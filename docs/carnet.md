@@ -621,3 +621,10 @@ refusés.
   gardée trente jours sur les relais, et la touche « Justifier une absence »
   sur l'écran du jour ([prototype.md](prototype.md), partie « Les choix du
   prototype, à valider »).
+
+## 30 novembre 2026 : sur `main`
+
+- Le mainteneur : « tu peux pousser tout sur main et faire le readme ». La
+  branche `claude/quirky-fermat-tgb4d4` arrive sur `main`, avec un README
+  qui présente le projet, ses choix techniques et ses tests, et deux
+  captures faites avec des données inventées (`docs/images/`).

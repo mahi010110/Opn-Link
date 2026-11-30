@@ -1,48 +1,160 @@
 # Opn-Link
 
-Opn-Link relie le centre de formation, les formateurs et les apprenants
-d'une classe. On y fait l'appel, on y signe les documents, le centre et les
-formateurs y passent leurs annonces et leurs supports de cours, chaque
-apprenant peut leur écrire en privé, et les formateurs voient où en est
-chacun dans sa recherche de stage ou d'alternance. L'app est libre, gratuite,
-et marche sans serveur à payer.
+Opn-Link relie le centre de formation, les formateurs, les apprenants et
+leurs tuteurs en entreprise. On y fait l'appel, on y signe les documents,
+les responsables y publient leurs annonces, et chaque apprenant peut leur
+écrire en privé. L'app est libre et gratuite. Elle n'a pas de serveur : les
+données restent sur les appareils, et ce qui doit voyager passe chiffré par
+des relais publics.
 
-Le prototype de l'appel a commencé, dans `coeur/`. Le cadrage est fini : toutes les questions de
-produit sont tranchées. Le concept, la navigation et les maquettes sont
-validés, et les règles aussi.
+![Six écrans du téléphone : l'appel ouvert, la signature en visant le QR, la clôture par le formateur, « En règle » en sombre, un message privé, « Mes présences »](docs/images/telephone.png)
 
-- [docs/projet.md](docs/projet.md) : ce que fait l'app, et ce que contient la
-  première version
-- [docs/brief-conception.md](docs/brief-conception.md) : tout ce qu'il faut
-  savoir pour concevoir l'app, son design et sa navigation
+## Ce que fait l'app
+
+- L'appel en salle. L'écran de la salle montre un QR qui change toutes les
+  dix secondes, et jamais un nom. L'apprenant signe en le visant avec son
+  téléphone, ou en tapant les six chiffres. Sans réseau, son téléphone
+  affiche un QR que le formateur lit avec le sien.
+- La feuille de présence. Le formateur la clôt et la signe. Elle ne change
+  plus ensuite : une correction s'ajoute et reste visible.
+- L'écran du jour de l'apprenant répond d'abord à sa question : « Je suis en
+  règle ? ». Il montre sa semaine, ses absences, et la seule chose à faire
+  maintenant.
+- Les absences. L'apprenant les retrouve dans « Mes présences », et les
+  justifie. Le motif ne part qu'aux responsables.
+- Les annonces de la classe, que l'apprenant lit ou écoute, et les messages
+  privés entre un apprenant et ses responsables. Écrits le soir, ils
+  n'arrivent qu'à l'ouverture suivante.
+- Plusieurs classes par téléphone. L'app s'ouvre sur la classe du moment.
+- Les responsables : un chef, des adjoints, la main qui se passe, et l'état
+  de la classe partagé entre eux par des lettres signées.
+
+![L'écran de la salle pendant l'appel](docs/images/salle.png)
+
+## Où en est le projet
+
+Au 30 novembre 2026, le cadrage, la recherche, la conception, les 71
+maquettes et les règles sont faits et validés. La première version complète
+est construite à environ 40 % : l'appel, les classes et les responsables, les
+annonces, les messages et la justification des absences marchent de bout en
+bout. Restent le justificatif en pièce jointe et la page du tuteur, puis les
+documents à signer, la feuille exportée en PDF, les demandes, le suivi de la
+recherche de stage, plusieurs appareils par personne, et l'app pour
+ordinateur. L'ordre est dans [docs/prototype.md](docs/prototype.md).
+
+## Les choix techniques
+
+- Un cœur en Rust, compilé en WebAssembly pour le site. Le même cœur servira
+  l'app pour ordinateur, avec Tauri. Il ne lit ni l'horloge, ni le réseau, ni
+  le disque : il reçoit l'heure et rend des décisions, ce qui le rend
+  testable à l'octet près.
+- Pas de serveur à payer. Les lettres passent par des relais Nostr publics,
+  choisis après les avoir mesurés, avec des relais de secours. Le protocole
+  Nostr est écrit à la main avec k256 : la bibliothèque complète pesait
+  1,2 Mo de trop.
+- Le chiffrement : P-256 pour signer (ECDSA) et pour la boîte aux lettres
+  (ECDH), AES-256-GCM, HKDF et PBKDF2. Une lettre est scellée pour son seul
+  destinataire, avec une clé jetable, et chaque événement est signé par une
+  clé jetable : un relais ne relie pas deux messages à la même personne.
+- Les formats sont décrits à l'octet près dans
+  [docs/contrat.md](docs/contrat.md), chacun avec son vecteur de test et un
+  numéro de version. Une version future devra toujours lire les anciennes.
+- Un site léger. Le premier chargement d'un apprenant pèse 292 Ko
+  compressés, pour un plafond de 300 Ko. Les écrans des responsables se
+  chargent à part.
+- Le site reste utilisable sans réseau : il s'installe sur l'écran
+  d'accueil, et ce qui attend de partir est gardé et dit à l'écran.
+- L'accessibilité compte dès les maquettes : texte agrandi à 200 %,
+  étiquettes pour les lecteurs d'écran, thème clair et sombre. Le texte
+  agrandi est vérifié par le scénario.
+
+## Comment c'est testé
+
+- 86 tests du cœur, lancés en natif puis dans Chromium, en WebAssembly. Les
+  formats sont vérifiés contre leurs vecteurs.
+- Un scénario Playwright joue une classe de bout en bout sur dix appareils et
+  des relais locaux : créer la classe, la rejoindre, faire l'appel, couper le
+  réseau, décaler les horloges, essayer de tricher. Il fait 153
+  vérifications.
+- Chaque vérification nouvelle se prouve en cassant exprès ce qu'elle garde,
+  dans une copie du site : le scénario doit échouer. Une vérification qui ne
+  voit pas son défaut est renforcée.
+- Un écran qui change est montré avant et après, sur téléphone et sur
+  ordinateur, en clair et en sombre.
+
+## Comment le projet est mené
+
+Rien n'a été codé avant que le produit soit cadré : la recherche sur les
+usagers et leurs écrans, le concept, la navigation, les maquettes, puis dix
+règles à ne jamais casser, chacune avec la façon de la vérifier
+([docs/regles.md](docs/regles.md)). Ce qui dépend d'un service public se
+mesure avant d'être décidé ([docs/mesures.md](docs/mesures.md)). Chaque
+décision est datée dans [docs/carnet.md](docs/carnet.md), et ce qui reste à
+trancher attend dans [docs/questions-ouvertes.md](docs/questions-ouvertes.md),
+avec une recommandation.
+
+Le mainteneur conduit le produit : il fixe le cadre et les règles, tranche
+les décisions et valide chaque étape. Le code et la documentation sont écrits
+avec Claude Code, un agent d'IA, qui suit ces règles
+([CLAUDE.md](CLAUDE.md)).
+
+## Lancer le projet
+
+Il faut Rust, Node.js, et le dépôt
+d'[OpenContact](https://github.com/mahi010110/Open-Contact) cloné à côté de
+celui-ci, pour son matériel de design.
+
+```sh
+git clone --depth 1 https://github.com/mahi010110/Open-Contact
+rustup target add wasm32-unknown-unknown
+cargo install wasm-bindgen-cli --version 0.2.130 --locked
+(cd opn-link/maquettes && npm install && npm run style)
+(cd opn-link/site && npm install)
+
+cd opn-link/coeur && cargo test
+cd ../site && npm run construire && npm run verifier && npm run classe
+```
+
+`npm run classe` joue le scénario, et range ses captures dans
+`site/captures/`. `node outils/planches.mjs` les réunit en planches.
+
+## La documentation
+
+- [docs/projet.md](docs/projet.md) : ce que fait l'app, et ce que contient
+  la première version
 - [docs/conception.md](docs/conception.md) : le concept, « la réponse
   d'abord », et la navigation de chaque interface
 - [maquettes/](maquettes/) : les 71 écrans validés, en HTML
-- [docs/regles.md](docs/regles.md) : les règles d'Opn-Link, chacune avec la
-  façon de la vérifier
-- [docs/ux.md](docs/ux.md) : les exigences d'UX et de design, et ce que font
-  les concurrents
-- [docs/architecture.md](docs/architecture.md) : une app en Rust qui marche
-  aussi sur le web
-- [docs/prototype.md](docs/prototype.md) : le prototype de l'appel, en cours
-- [coeur/](coeur/) : le cœur en Rust, avec ses tests
-- [site/](site/) : le site, et l'appel joué à six appareils par Playwright
-- [docs/contrat.md](docs/contrat.md) : les formats, à l'octet près, avec leurs
-  vecteurs de test
-- [docs/mesures.md](docs/mesures.md) : les relais, les fichiers, l'horodatage,
-  le poids du site, les QR et les PDF, mesurés avant les maquettes (les sondes
-  sont dans [mesures/](mesures/))
-- [docs/questions-ouvertes.md](docs/questions-ouvertes.md) : ce qui reste à
-  décider
-- [docs/carnet.md](docs/carnet.md) : les décisions prises, avec leur date
+- [docs/regles.md](docs/regles.md) : les règles, chacune avec la façon de la
+  vérifier
+- [docs/ux.md](docs/ux.md) : les exigences d'UX et de design
+- [docs/architecture.md](docs/architecture.md) : l'architecture
+- [docs/contrat.md](docs/contrat.md) : les formats et leurs vecteurs de test
+- [docs/prototype.md](docs/prototype.md) : ce qui est construit, la suite,
+  et les choix à valider
+- [docs/mesures.md](docs/mesures.md) : les relais, les fichiers,
+  l'horodatage, le poids du site, mesurés (les sondes sont dans
+  [mesures/](mesures/))
 - [docs/recherche/](docs/recherche/) : les recherches faites avant de
-  commencer, et celle sur les usagers et leurs écrans
+  commencer
 
-Opn-Link utilise le même matériel de design
-qu'[OpenContact](https://github.com/mahi010110/Open-Contact), l'app de suivi
-de la recherche de stage : le style « Utilitaire 98 ». Ses écrans, sa
-navigation et son UX sont pensés pour lui, pour les apprenants, les
-formateurs, le centre et les tuteurs, et pour leurs différents écrans.
+Opn-Link utilise le matériel de design
+d'[OpenContact](https://github.com/mahi010110/Open-Contact), l'app de suivi de
+la recherche de stage, le style « Utilitaire 98 ». Ses écrans et sa
+navigation sont propres à Opn-Link.
 
-Licence : MIT ou Apache-2.0, comme Rust et Tauri
+## In English
+
+Opn-Link is a free, serverless app for vocational training centres:
+attendance by rotating QR code (it also works offline), signed attendance
+sheets, class announcements, private messages and absence reporting. Data
+stays on the devices and travels end-to-end encrypted through public Nostr
+relays. The core is written in Rust and compiled to WebAssembly; the site is
+TypeScript without a framework. It is tested by 86 core tests and a
+153-check Playwright scenario played on ten devices, and every new check is
+proven by breaking on purpose what it guards.
+
+## Licence
+
+MIT ou Apache-2.0, au choix, comme Rust et Tauri
 ([LICENSE-MIT](LICENSE-MIT), [LICENSE-APACHE](LICENSE-APACHE)).
