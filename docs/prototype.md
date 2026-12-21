@@ -12,20 +12,19 @@ Pour une nouvelle discussion, dans un conteneur neuf.
 1. Partir de `main`, et travailler sur la branche que donne la session.
 2. Préparer les outils. Le script de démarrage de l'environnement « OpenContact
    et Opn-Link » le fait tout seul, s'il est enregistré. Sinon, depuis le
-   dossier qui contient `opn-link` et `Open-Contact` :
+   dossier qui contient `opn-link` :
 
    ```sh
-   git clone --depth 1 https://github.com/mahi010110/Open-Contact
    rustup target add wasm32-unknown-unknown
    cargo install wasm-bindgen-cli --version 0.2.130 --locked
-   (cd opn-link/maquettes && npm install && npm run style)
+   (cd opn-link/maquettes && npm install)
    (cd opn-link/site && npm install)
    ```
 
-   `npm run style` prend le matériel dans le dépôt d'OpenContact posé à côté.
-   Si son clone est trop court pour la version voulue (`VERSION_OC` dans
-   `maquettes/outils/prendre-style.mjs`) : `git -C Open-Contact fetch
-   --depth=1 origin <version>`.
+   Le matériel de design est dans `maquettes/kit/` depuis le 21 décembre
+   2026. Pour changer la version d'OpenContact (`VERSION_OC` dans
+   `maquettes/outils/prendre-style.mjs`), cloner `Open-Contact` à côté de
+   `opn-link`, puis lancer `npm run style` dans `maquettes/`.
 3. Vérifier que tout passe, comme le 24 novembre 2026 :
    - `cd coeur && cargo test` : 86 tests ;
    - `cargo test --target wasm32-unknown-unknown` : les mêmes, dans

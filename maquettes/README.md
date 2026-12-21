@@ -19,7 +19,9 @@ npm run planches
   les icônes d'OpenContact, pris dans son dépôt posé à côté de celui-ci
   (`../../Open-Contact`, ou le chemin donné par `OC_REPO`), à la version
   notée dans `outils/prendre-style.mjs`. Rien n'est recopié à la main, et
-  rien ne vient de l'interface d'OpenContact.
+  rien ne vient de l'interface d'OpenContact. OpenContact est privé : ce que
+  sort le script est gardé dans le dépôt, pour que le site se construise
+  sans lui. On ne le relance que pour changer de version.
 - `npm run qr` refait les QR de `images/`.
 - `npm run captures` photographie chaque écran dans `captures/`, en clair et
   en sombre. La classe du `<body>` dit pour quel écran la maquette est

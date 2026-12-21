@@ -21,15 +21,10 @@ jobs:
   construire:
     runs-on: ubuntu-latest
     steps:
+      # Le matériel de design est déjà dans maquettes/kit/ : OpenContact, d'où il vient, est privé.
       - uses: actions/checkout@v4
         with:
           path: opn-link
-      # Le matériel de design vient d'OpenContact, à la version que fixe maquettes/outils/prendre-style.mjs.
-      - uses: actions/checkout@v4
-        with:
-          repository: mahi010110/Open-Contact
-          path: Open-Contact
-          fetch-depth: 0
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: wasm32-unknown-unknown
@@ -40,9 +35,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Le matériel de design
-        working-directory: opn-link/maquettes
-        run: npm ci && npm run style
       - name: Les tests du cœur
         working-directory: opn-link/coeur
         run: cargo test

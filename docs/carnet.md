@@ -641,3 +641,9 @@ refusés.
 - Le site construit depuis zéro, comme sur GitHub, puis servi sous
   `/opn-link/` : rien ne manque, et le service worker s'installe sous ce
   chemin.
+- La première construction sur GitHub échoue : OpenContact, d'où vient le
+  matériel de design, ne s'y lit plus, il est privé. Le mainteneur choisit de
+  garder dans ce dépôt ce que sort le script, `maquettes/kit/` : les jetons,
+  les polices avec leurs licences, et les icônes. Le site en ligne les sert
+  de toute façon. Le script reste le seul à l'écrire, quand la version
+  d'OpenContact change.

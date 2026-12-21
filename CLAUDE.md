@@ -96,6 +96,8 @@ Le détail et les dates sont dans `docs/carnet.md`.
 - Le matériel de design est celui d'OpenContact, « Utilitaire 98 » : ses
   jetons, ses polices, ses icônes et les règles de son kit `design/`, pris
   dans son dépôt par un script, jamais recopiés à la main (15 novembre 2026).
+  Ce que sort le script est gardé dans `maquettes/kit/`, pour que le site se
+  construise sans OpenContact, qui est privé (21 décembre 2026).
 - Les écrans, la navigation et l'UX sont propres à Opn-Link, pensés pour ses
   usagers et pour leurs différents écrans. Rien n'est repris de l'interface
   d'OpenContact, qui est en refonte. Le concept : « la réponse d'abord »,
@@ -189,7 +191,7 @@ la livraison sont dans ses parties 2 à 5.
 
 ## Les autres dépôts
 
-- OpenContact (`mahi010110/Open-Contact`, public) : son `CLAUDE.md` décrit en
+- OpenContact (`mahi010110/Open-Contact`, privé) : son `CLAUDE.md` décrit en
   détail la façon de livrer, son `CONTRAT.md` les formats qu'Opn-Link devra
   lire. Son kit `design/` et ses jetons donnent le matériel « Utilitaire 98 ».
   Son interface, elle, ne s'applique pas à Opn-Link.

@@ -123,15 +123,12 @@ avec Claude Code, un agent d'IA, qui suit ces règles
 
 ## Lancer le projet
 
-Il faut Rust, Node.js, et le dépôt
-d'[OpenContact](https://github.com/mahi010110/Open-Contact) cloné à côté de
-celui-ci, pour son matériel de design.
+Il faut Rust et Node.js. `npm run classe` demande aussi Playwright et
+Chromium.
 
 ```sh
-git clone --depth 1 https://github.com/mahi010110/Open-Contact
 rustup target add wasm32-unknown-unknown
 cargo install wasm-bindgen-cli --version 0.2.130 --locked
-(cd opn-link/maquettes && npm install && npm run style)
 (cd opn-link/site && npm install)
 
 cd opn-link/coeur && cargo test
@@ -139,7 +136,9 @@ cd ../site && npm run construire && npm run verifier && npm run classe
 ```
 
 `npm run classe` joue le scénario, et range ses captures dans
-`site/captures/`. `node outils/planches.mjs` les réunit en planches.
+`site/captures/`. `node outils/planches.mjs` les réunit en planches. Le site
+construit est dans `site/dist/`, et se publie sur GitHub Pages à chaque
+arrivée sur `main`.
 
 ## La documentation
 
@@ -161,10 +160,10 @@ cd ../site && npm run construire && npm run verifier && npm run classe
 - [docs/recherche/](docs/recherche/) : les recherches faites avant de
   commencer
 
-Opn-Link utilise le matériel de design
-d'[OpenContact](https://github.com/mahi010110/Open-Contact), l'app de suivi de
-la recherche de stage, le style « Utilitaire 98 ». Ses écrans et sa
-navigation sont propres à Opn-Link.
+Opn-Link utilise le matériel de design d'OpenContact, l'app de suivi de la
+recherche de stage, le style « Utilitaire 98 ». Ses jetons, ses polices et
+ses icônes sont dans [maquettes/kit/](maquettes/kit/), avec les licences des
+polices. Les écrans et la navigation sont propres à Opn-Link.
 
 ## In English
 
