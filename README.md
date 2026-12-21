@@ -7,7 +7,30 @@ les responsables y publient leurs annonces, et chaque apprenant peut leur
 données restent sur les appareils, et ce qui doit voyager passe chiffré par
 des relais publics.
 
+Le site est en ligne : **https://mahi010110.github.io/opn-link/**
+
 ![Six écrans du téléphone : l'appel ouvert, la signature en visant le QR, la clôture par le formateur, « En règle » en sombre, un message privé, « Mes présences »](docs/images/telephone.png)
+
+## L'essayer seul, dans un navigateur
+
+C'est un prototype : prenez des noms inventés. Chaque onglet ci-dessous joue
+un appareil différent.
+
+1. Ouvrez https://mahi010110.github.io/opn-link/#creer et créez une classe :
+   vous êtes le formateur. « Inviter des apprenants » montre le code de la
+   classe.
+2. Dans un deuxième onglet, ouvrez
+   https://mahi010110.github.io/opn-link/?appareil=lea, tapez ce code et
+   demandez à entrer : vous êtes Léa, une apprenante.
+3. Revenez au formateur, et acceptez Léa dans « À suivre ».
+4. Dans un troisième onglet, ouvrez
+   https://mahi010110.github.io/opn-link/?ecran=salle : c'est l'écran de la
+   salle, lié au formateur.
+5. Lancez l'appel chez le formateur. La salle montre le QR et six chiffres.
+   Chez Léa, « Signer ma présence », puis tapez les chiffres.
+
+Les lettres passent par des relais Nostr publics : il faut le réseau, et
+quelques secondes parfois.
 
 ## Ce que fait l'app
 

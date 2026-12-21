@@ -1,0 +1,71 @@
+# Construit le site et le publie sur GitHub Pages, à chaque arrivée sur main.
+# Le site est fait de fichiers fixes : pas de serveur Opn-Link (docs/regles.md, règle 8).
+
+name: Site
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  construire:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: opn-link
+      # Le matériel de design vient d'OpenContact, à la version que fixe maquettes/outils/prendre-style.mjs.
+      - uses: actions/checkout@v4
+        with:
+          repository: mahi010110/Open-Contact
+          path: Open-Contact
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      # La même version que la dépendance wasm-bindgen du cœur : les deux doivent s'accorder.
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-bindgen@0.2.130
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Le matériel de design
+        working-directory: opn-link/maquettes
+        run: npm ci && npm run style
+      - name: Les tests du cœur
+        working-directory: opn-link/coeur
+        run: cargo test
+      # Playwright dessine les icônes de l'app pendant la construction.
+      - name: Les outils du site
+        working-directory: opn-link/site
+        run: |
+          npm ci
+          npm install --no-save playwright@1.63.0
+          npx playwright install --with-deps chromium
+      - name: Construire et vérifier les types
+        working-directory: opn-link/site
+        run: npm run construire && npm run verifier
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: opn-link/site/dist
+
+  publier:
+    needs: construire
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.publication.outputs.page_url }}
+    steps:
+      - id: publication
+        uses: actions/deploy-pages@v4

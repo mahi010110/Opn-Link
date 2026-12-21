@@ -628,3 +628,16 @@ refusés.
   branche `claude/quirky-fermat-tgb4d4` arrive sur `main`, avec un README
   qui présente le projet, ses choix techniques et ses tests, et deux
   captures faites avec des données inventées (`docs/images/`).
+
+## 21 décembre 2026 : le site en ligne
+
+- Le dépôt est public. Le mainteneur : « oui mets le site en ligne sur
+  GitHub Pages ». Le workflow `.github/workflows/site.yml` construit le site
+  et le publie à chaque arrivée sur `main`, après les tests du cœur et la
+  vérification des types. Le site vit à
+  https://mahi010110.github.io/opn-link/, depuis le compte du mainteneur :
+  l'organisation `opn-link`, décidée le 15 novembre 2026, n'existe pas
+  encore, et le site la rejoindra quand elle sera créée.
+- Le site construit depuis zéro, comme sur GitHub, puis servi sous
+  `/opn-link/` : rien ne manque, et le service worker s'installe sous ce
+  chemin.

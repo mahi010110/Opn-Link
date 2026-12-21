@@ -160,12 +160,6 @@ gros morceau, qui demande deux versions compilées.
   mainteneur de le faire depuis son compte. Le nom avait l'air libre le
   15 novembre 2026. L'adresse exacte du site (`opn-link.github.io`, avec ou
   sans chemin) se réglera au premier déploiement.
-- Mettre le site en ligne pour l'essayer. Le mainteneur le demande le
-  24 novembre 2026, et verra plus tard. Ce dépôt est privé : GitHub Pages
-  gratuit ne publie qu'un dépôt public, et le site doit d'abord être
-  construit. Recommandation : un dépôt public de l'organisation `opn-link`,
-  qui ne reçoit que le site construit, déposé par un workflow à chaque
-  fusion dans `main`. Ce dépôt-ci reste privé.
 - Vérifier que le nom est libre ailleurs : nom de domaine, INPI. Des noms
   proches comme « OpenLink » existent déjà.
 - Faire valider la feuille de présence exportée par deux ou trois OPCO et un
