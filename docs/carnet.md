@@ -677,3 +677,24 @@ refusés.
   prototype, à valider »).
 - Le site s'allège de 13 Ko, sans rien changer à l'écran. Avec le
   justificatif, le premier chargement de l'apprenant pèse 287 Ko.
+
+## 22 décembre 2026 : le tuteur
+
+- La suite de l'étape 4, dans l'ordre de [prototype.md](prototype.md). Un
+  responsable invite le tuteur d'un apprenant par un mail, « Prévenir
+  l'entreprise » en prépare un autre après la clôture, et le lien ouvre une
+  page qui dit d'abord s'il y a eu une absence. L'apprenant sait qu'un tuteur
+  le suit, et un responsable arrête le partage quand il veut.
+- Le tuteur lit par un lien, sans boîte aux lettres
+  ([contrat.md](contrat.md), partie « Ce que lit un tuteur »). Choisi en
+  codant, à valider, avec « Prévenir l'entreprise » qui attend la fin des
+  trente secondes, « Copier le mail », et une seule page pour un tuteur qui
+  suit plusieurs apprentis ([prototype.md](prototype.md), partie « Les choix
+  du prototype, à valider »).
+- Un scénario qui rouvre les téléphones montre quatre défauts qui étaient déjà
+  en ligne : des lettres en double entre responsables, un refus envoyé à un
+  apprenant déjà compté, une demande d'entrée cachée après la clôture, et ce
+  qui se perdait quand une lettre arrivait avant celle qui présente son
+  auteur. Une admission inventée passait aussi. Les cinq sont corrigés, et
+  l'app remet le focus à sa place à chaque écran.
+- Le premier chargement de l'apprenant pèse 292 Ko.

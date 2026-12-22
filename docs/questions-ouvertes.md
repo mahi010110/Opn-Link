@@ -34,7 +34,10 @@ classe gardés sur l'appareil. Puis les annonces : « Classe » qui s'ouvre sur
 ses onglets, la republication après trois semaines, « Écouter » avec une
 voix de l'appareil. Puis les messages : partis sans « Annuler », gardés
 trente jours sur les relais, et « Messages » pour toutes les classes du
-formateur.
+formateur. Puis, le 22 décembre 2026, le justificatif : la photo refaite par
+le téléphone, et la copie effacée dès qu'un responsable l'a reçu. Puis le
+tuteur : le lien qui se lit sans compte, « Prévenir l'entreprise » une fois la
+clôture passée, et une seule page pour plusieurs apprentis.
 
 ### Rejoindre une autre classe
 
@@ -143,7 +146,9 @@ pour l'apprenant, qui revient à 289 Ko. Reste le cœur, 154 Ko, le plus
 gros morceau, qui demande deux versions compilées.
 
 Le 22 décembre 2026, avec le justificatif : 287 Ko. Le JavaScript du cœur et
-les styles sont mieux tassés, 13 Ko de moins, et le cœur monte à 160 Ko.
+les styles sont mieux tassés, 13 Ko de moins, et le cœur monte à 160 Ko. Avec
+le tuteur, 292 Ko, dont 164 pour le cœur. Il reste 8 Ko sous le plafond : la
+question se tranche avant l'étape 5.
 
 ## À fixer au prototype
 

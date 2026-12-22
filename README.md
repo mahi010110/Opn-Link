@@ -47,6 +47,10 @@ quelques secondes parfois.
   justifie, avec une photo ou un PDF s'il en a un. Le motif et le justificatif
   ne partent qu'aux responsables, chiffrés, et sa copie s'efface de son
   téléphone quand ils l'ont reçue.
+- Le tuteur en entreprise. Un responsable lui envoie un lien, qui ouvre une
+  page sans compte : les présences et les absences de son apprenti, jamais le
+  motif. L'apprenant le sait, et le partage s'arrête quand le centre veut.
+  Après l'appel, « Prévenir l'entreprise » prépare le mail d'une absence.
 - Les annonces de la classe, que l'apprenant lit ou écoute, et les messages
   privés entre un apprenant et ses responsables. Écrits le soir, ils
   n'arrivent qu'à l'ouverture suivante.
@@ -60,11 +64,11 @@ quelques secondes parfois.
 
 Au 22 décembre 2026, le cadrage, la recherche, la conception, les 71
 maquettes et les règles sont faits et validés. La première version complète
-est construite à environ 40 % : l'appel, les classes et les responsables, les
-annonces, les messages et la justification des absences marchent de bout en
-bout. Restent la page du tuteur, puis les documents à signer, la feuille
-exportée en PDF, les demandes, le suivi de la recherche de stage, plusieurs
-appareils par personne, et l'app pour ordinateur. L'ordre est dans
+est construite à environ 45 % : l'appel, les classes et les responsables, les
+annonces, les messages, la justification des absences et la page du tuteur
+marchent de bout en bout. Restent les documents à signer, la feuille exportée
+en PDF, les demandes, le suivi de la recherche de stage, plusieurs appareils
+par personne, et l'app pour ordinateur. L'ordre est dans
 [docs/prototype.md](docs/prototype.md).
 
 ## Les choix techniques
@@ -84,9 +88,9 @@ appareils par personne, et l'app pour ordinateur. L'ordre est dans
 - Les formats sont décrits à l'octet près dans
   [docs/contrat.md](docs/contrat.md), chacun avec son vecteur de test et un
   numéro de version. Une version future devra toujours lire les anciennes.
-- Un site léger. Le premier chargement d'un apprenant pèse 287 Ko
-  compressés, pour un plafond de 300 Ko. Les écrans des responsables se
-  chargent à part.
+- Un site léger. Le premier chargement d'un apprenant pèse 292 Ko
+  compressés, pour un plafond de 300 Ko. Les écrans des responsables et la page
+  du tuteur se chargent à part.
 - Le site reste utilisable sans réseau : il s'installe sur l'écran
   d'accueil, et ce qui attend de partir est gardé et dit à l'écran.
 - L'accessibilité compte dès les maquettes : texte agrandi à 200 %,
@@ -95,13 +99,18 @@ appareils par personne, et l'app pour ordinateur. L'ordre est dans
 
 ## Comment c'est testé
 
-- 95 tests du cœur, lancés en natif puis dans Chromium, en WebAssembly. Les
+- 100 tests du cœur, lancés en natif puis dans Chromium, en WebAssembly. Les
   formats sont vérifiés contre leurs vecteurs.
 - Un scénario Playwright joue une classe de bout en bout sur dix appareils et
   des relais locaux : créer la classe, la rejoindre, faire l'appel, couper le
   réseau, décaler les horloges, essayer de tricher. Il fait 153
   vérifications. Un deuxième joue le justificatif, de la photo prise de
-  travers jusqu'à ce qu'elle s'efface : 51 vérifications.
+  travers jusqu'à ce qu'elle s'efface : 51 vérifications. Un troisième joue le
+  tuteur, de l'invitation à l'arrêt du partage : 48. Un quatrième rouvre les
+  téléphones fermés, pour voir que rien ne se redit et que rien ne se perd :
+  12.
+- Le banc d'essai surveille à chaque écran que le focus ne se perd pas, pour
+  qui navigue au clavier ou avec un lecteur d'écran.
 - Chaque vérification nouvelle se prouve en cassant exprès ce qu'elle garde,
   dans une copie du site : le scénario doit échouer. Une vérification qui ne
   voit pas son défaut est renforcée.

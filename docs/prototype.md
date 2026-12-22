@@ -26,13 +26,14 @@ Pour une nouvelle discussion, dans un conteneur neuf.
    `maquettes/outils/prendre-style.mjs`), cloner `Open-Contact` à côté de
    `opn-link`, puis lancer `npm run style` dans `maquettes/`.
 3. Vérifier que tout passe, comme le 22 décembre 2026 :
-   - `cd coeur && cargo test` : 95 tests ;
+   - `cd coeur && cargo test` : 100 tests ;
    - `cargo test --target wasm32-unknown-unknown` : les mêmes, dans
      Chromium ;
    - `cd ../site && npm run construire && npm run verifier` : le cœur
      d'abord, dont les types de l'interface ont besoin ;
-   - `npm run classe` et `npm run justificatifs` : les scénarios, sans aucun
-     échec. Ils peuvent tourner en même temps ;
+   - `npm run classe`, `npm run justificatifs`, `npm run tuteur` et `npm run
+     ouvertures` : les scénarios, sans aucun échec. Ils peuvent tourner en
+     même temps ;
    - `node outils/planches.mjs` : les captures en planches, à regarder.
 4. Reprendre la suite, dans l'ordre de « La suite » plus bas. Les
    questions qui attendent le mainteneur sont dans
@@ -704,6 +705,75 @@ avec l'ancienne construction sont les mêmes, au pixel près, avec la nouvelle.
 Le premier chargement de l'apprenant pèse 287 Ko, polices comprises, au lieu
 de 292 : 13 Ko de moins pour la construction, 8 de plus pour le justificatif.
 
+Fait le 22 décembre 2026, le tuteur, la fin de l'étape 4 :
+
+- dans le cœur, ce que lit un tuteur ([contrat.md](contrat.md), partie du
+  même nom) : une clé par apprenant suivi, un lien de 22 caractères qui ouvre
+  ses présences et rien d'autre, et la lettre signée qui dit à l'apprenant
+  qu'un tuteur les voit. 100 tests ;
+- chez un responsable, « Membres » mène à « Inviter un tuteur » : une ligne
+  par apprenant. L'écran dit ce que verra le tuteur, et que l'apprenant le
+  saura. Le mail part de la messagerie du responsable, avec le lien. Le lien
+  se renvoie, et le partage s'arrête au même endroit, avec trente secondes
+  pour annuler ;
+- « Prévenir l'entreprise » est à côté de chaque absent qui a un tuteur, une
+  fois que la clôture ne s'annule plus, et dans « Ses présences ». Il prépare
+  un mail dont l'objet porte la réponse. Les autres responsables voient qu'il
+  est préparé, et n'en écrivent pas un second ;
+- la page du tuteur répond d'abord : « Une absence, mercredi matin. »
+  Dessous, la semaine, puis celles d'avant, sur huit semaines au plus. Elle
+  s'ouvre sans compte, ne garde rien sur son téléphone, et se met à jour
+  toute seule. Un tuteur qui suit deux apprentis a une seule page ;
+- l'apprenant lit dans « Mes présences » que son tuteur voit ces cases et
+  rien d'autre, et dans « Absence » qu'il verra « justifiée », jamais le
+  motif.
+
+Un troisième scénario le joue, `site/tests/tuteur.mjs`, à sept téléphones.
+Awa invite le tuteur de Karim, puis clôt un appel où Karim manque. Karim
+justifie, et le tuteur ne voit pas le motif. Awa arrête le partage : plus rien
+ne part ensuite, même du téléphone d'un adjoint resté fermé dix ou quarante
+jours. Le scénario fait 48 vérifications, en une demi-minute.
+
+Un quatrième, `site/tests/ouvertures.mjs`, rouvre les téléphones : 12
+vérifications, en une demi-minute. Il est venu de quatre défauts qui étaient
+déjà sur le site en ligne :
+
+- à chaque ouverture, deux responsables se renvoyaient tout ce qu'ils
+  savaient, une fois par lettre de la semaine. Ils ne se répondent plus que
+  si l'un en sait moins que l'autre ;
+- une présence comptée, relue après la clôture, valait un refus à
+  l'apprenant. Elle ne reçoit plus de seconde réponse ;
+- une demande d'entrée arrivée après la clôture ne se voyait qu'à la
+  demi-journée suivante. Elle se montre tout de suite dans « À suivre » ;
+- les relais rendent le plus récent d'abord. Un téléphone fermé pendant une
+  passation recevait la porte du nouveau chef avant la passation, et la
+  jetait, comme le message d'un apprenant accepté entre-temps. Ce qu'un
+  téléphone ne peut pas encore juger attend maintenant, et se relit quand il
+  en sait plus.
+
+En corrigeant ce dernier, une faille est apparue : un apprenant qui attend
+croyait l'admission de n'importe qui, à condition qu'elle vienne avec sa
+propre porte. Elle doit maintenant suivre le chef que le lien a donné.
+
+Le focus se perdait à chaque écran redessiné, et une fenêtre qui s'ouvrait ne
+le donnait pas à son titre ([regles.md](regles.md), partie 3). Il va au titre,
+et reste sinon sur ce qu'on touchait, ou passe au voisin. Le banc d'essai le
+surveille sur chaque écran des quatre scénarios.
+
+62 défauts posés exprès, chacun dans une copie du site, sont tous vus par le
+contrôle qui les vise. Quatre ne l'étaient pas au premier passage : l'heure
+d'une présence signée dans deux groupes, qui n'était vérifiée que dans un
+sens, le nom corrigé, qui partait au tuteur avec la justification d'avant,
+l'annonce arrivée avant la porte chez un responsable, et la place des semaines
+d'avant quand un tuteur suit deux apprentis.
+
+Le banc d'essai avance les horloges au lieu d'attendre les trente secondes
+d'« Annuler » : le scénario de la classe passe de cinq minutes et demie à
+moins de trois. Le premier chargement de l'apprenant pèse 292 Ko, pour un
+plafond de 300 : la moitié qui reste de la recommandation de
+[questions-ouvertes.md](questions-ouvertes.md), partie « Le poids du site de
+l'apprenant », est à trancher avant l'étape 5.
+
 ## La suite : la première version complète
 
 Le mainteneur ne veut ni bêta ni essai avec une classe (17 novembre 2026) :
@@ -730,10 +800,10 @@ on construit directement la première version complète
    publics, l'appel annoncé sur le fil et la caméra sont faits le 17
    novembre 2026. La caméra du formateur, la semaine de l'apprenant, « En
    règle » et le prochain cours sont faits le 23 novembre 2026. « À lire »
-   montre les annonces depuis le 24 novembre 2026. Reste, pour l'écran
-   d'entrée : « Ensuite » et les documents dans « À lire », qui viendront
-   avec les documents, et l'écran d'entrée du centre et du tuteur, qui
-   viendront avec eux.
+   montre les annonces depuis le 24 novembre 2026, et la page du tuteur est
+   faite le 22 décembre 2026. Reste, pour l'écran d'entrée : « Ensuite » et
+   les documents dans « À lire », qui viendront avec les documents, et
+   l'écran d'entrée du centre, à l'étape 7.
 3. Les annonces et les messages privés. Les annonces, puis les messages
    privés et « Répondre » à une annonce, sont faits le 24 novembre 2026.
    « Joindre » viendra avec les documents, à l'étape 5. La semaine de
@@ -744,8 +814,8 @@ on construit directement la première version complète
    chaque responsable garde les feuilles closes de la classe, et voit la
    semaine d'un apprenant dans sa conversation. L'apprenant voit « Mes
    présences », justifie une absence ou dit « C'est une erreur ». Le
-   justificatif en pièce jointe est fait le 22 décembre 2026. Reste le
-   tuteur : son lien, « Prévenir l'entreprise » et sa page.
+   justificatif en pièce jointe et le tuteur sont faits le 22 décembre 2026 :
+   l'étape est finie.
 5. Les documents à signer, la feuille exportée en PDF et le registre
    public.
 6. Les demandes suivies et la documentation partagée.
@@ -784,8 +854,13 @@ npm run construire                              # le cœur, l'interface, et leur
 npm run verifier                                # les types de l'interface, après le cœur
 npm run classe                                  # le scénario et ses captures
 npm run justificatifs                           # celui du justificatif, à trois téléphones
+npm run tuteur                                  # celui du tuteur, à sept téléphones
+npm run ouvertures                              # rouvrir l'app : rien ne se redit, rien ne se perd
 node outils/planches.mjs                        # les captures en planches
 ```
+
+Les quatre scénarios ont chacun leurs relais, et se jouent en même temps sur
+une machine à quatre cœurs.
 
 ## Le plan de départ : l'appel, de bout en bout
 
@@ -920,8 +995,7 @@ Pour l'écran d'entrée et le prochain cours (23 novembre 2026) :
   maquettes viendra avec cette fenêtre ;
 - dans « Membres », « des apprenants » reste une liste sous les
   responsables, comme le 17 novembre, plutôt que la ligne « 24 apprenants »
-  de la maquette. « Inviter un tuteur » et « Fermer la classe » viendront
-  avec leurs étapes ;
+  de la maquette. « Fermer la classe » viendra avec son étape ;
 - « accepté le » devient « depuis le », dans « Membres » : l'app ne connaît
   pas le genre de la personne ;
 - « Réglages » s'ouvre depuis « Membres », chez le chef, en attendant
@@ -1001,8 +1075,8 @@ Pour les absences justifiées (25 novembre 2026) :
 - une absence justifiée ne compte plus dans « Une absence » ;
 - la case d'une absence justifiée dit « just. », pour ne pas tenir à la
   seule couleur ;
-- « Ton tuteur voit ces cases et rien d'autre », dans « Mes présences »,
-  viendra avec le tuteur.
+- « Ton tuteur voit ces cases et rien d'autre » ne s'affiche dans « Mes
+  présences » que si un tuteur suit l'apprenant (22 décembre 2026).
 
 Pour le justificatif (22 décembre 2026) :
 
@@ -1025,6 +1099,32 @@ Pour le justificatif (22 décembre 2026) :
   huit semaines. « Ses présences » les garde sous « Avant le … » ;
 - « Ses présences » et « Justificatif » n'ont pas de maquette au téléphone.
   Ils reprennent « Mes présences » et la fiche d'un apprenant du bureau.
+
+Pour le tuteur (22 décembre 2026) :
+
+- un lien qui se lit, plutôt qu'une boîte aux lettres au tuteur : la page n'a
+  pas à savoir qui est responsable de la classe pour croire ce qu'elle lit
+  ([architecture.md](architecture.md)) ;
+- « Inviter un tuteur » passe par la liste des apprenants, depuis « Membres ».
+  Changer de tuteur, c'est arrêter le partage, puis inviter le nouveau : son
+  lien est à lui ;
+- « Prévenir l'entreprise » n'apparaît qu'une fois la clôture passée pour de
+  bon. La maquette le montre pendant les trente secondes, mais un mail parti
+  ne s'annule pas ;
+- ensuite, « Copier le mail » prend sa place : une messagerie sur le web
+  n'ouvre pas les liens de mail. L'app dit « mail préparé », jamais
+  « envoyé », parce qu'elle n'en sait rien ;
+- l'objet dit « Karim Benali : absence mardi 17 novembre, matin », et le
+  texte « n'était pas en cours », sans mot qui s'accorde avec la personne ;
+- l'e-mail du centre est facultatif, partagé entre responsables, et se retire.
+  Sans lui, la page n'a pas « Écrire au centre » ;
+- deux apprentis invités avec la même adresse, majuscules ou non, se suivent
+  sur une seule page : les réponses d'abord, puis les semaines d'avant, et un
+  « Écrire au centre » par centre ;
+- quand deux formateurs ont vu le même apprenant dans la même demi-journée, la
+  première heure compte ;
+- la page prend 13 h 30 comme début de l'après-midi : les textes ne portent
+  pas les horaires de la classe.
 
 Pour les feuilles closes (25 novembre 2026) :
 
@@ -1106,9 +1206,9 @@ Pour les messages privés (24 novembre 2026) :
   `signer`, `semaine`, `lire`, `prochain`, `redemande`, `membres`,
   `adjoint`, `passer`, `reglages`, `moi`, `moi-formateur`, `mes-cours`,
   `deux-classes`, `classe`, `fil`, `messages`, `messages-formateur`,
-  `sa-semaine`, `absences`, `justificatif` et `ses-presences` existent. Un
-  écran neuf ajoute le sien dans `CAS` : ses états, et le geste qui mène à
-  l'écran.
+  `sa-semaine`, `absences`, `justificatif`, `ses-presences`, `tuteurs`,
+  `tuteur` et `suivi` existent. Un écran neuf ajoute le sien dans `CAS` : ses
+  états, et le geste qui mène à l'écran.
 - Un contrôle neuf se prouve en cassant exprès ce qu'il garde : le
   scénario doit échouer ([regles.md](regles.md), partie 4). On casse dans
   une copie du site hors du dépôt, faite comme le fait `avant-apres.mjs`

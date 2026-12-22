@@ -28,7 +28,9 @@ chaque responsable garde les feuilles closes de la classe, et voit la
 semaine d'un apprenant dans sa conversation. L'apprenant retrouve ses
 absences dans « Mes présences », et les justifie. Le 22 décembre 2026, il
 joint un justificatif, une photo ou un PDF, que les responsables ouvrent
-depuis « Ses présences ».
+depuis « Ses présences ». Le même jour, un responsable invite le tuteur d'un
+apprenant, dont le lien ouvre une page sans compte, et prévient l'entreprise
+d'une absence par un mail préparé.
 Les formats sont dans `docs/contrat.md`. Ce qui reste ouvert est dans
 `docs/questions-ouvertes.md`, et ce qui s'est décidé jour après jour dans
 `docs/carnet.md`.
