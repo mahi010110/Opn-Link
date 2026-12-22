@@ -217,14 +217,20 @@ export async function gardesDe(nom, base) {
   return new Map(gardes.map(([cle, chose]) => [cle, typeof chose === 'string' ? chose : Buffer.from(chose.octets, 'base64')]));
 }
 
-/// Ce que quelqu'un publie lui-même sur un relais, sans passer par l'app : un événement sous une étiquette.
-export async function publierSur(relais, etiquette, contenu, jours = 1) {
-  const seconde = Math.floor(horloge() / 1000);
+/// Donne ces événements à un relais, comme le ferait un autre client.
+export async function rendreAuRelais(relais, evenements) {
   const ws = new WebSocket(relais.url);
   await new Promise((ok) => ws.on('open', ok));
-  ws.send(`["EVENT",${coeur.evenement_nostr(etiquette, seconde + jours * 86_400, contenu, seconde)}]`);
-  await new Promise((ok) => ws.on('message', ok));
+  for (const e of evenements) {
+    ws.send(JSON.stringify(['EVENT', e]));
+    await new Promise((ok) => ws.once('message', ok));
+  }
   ws.close();
+}
+/// Ce que quelqu'un publie lui-même sur un relais, sans passer par l'app : un événement sous une étiquette.
+export function publierSur(relais, etiquette, contenu, jours = 1) {
+  const seconde = Math.floor(horloge() / 1000);
+  return rendreAuRelais(relais, [JSON.parse(coeur.evenement_nostr(etiquette, seconde + jours * 86_400, contenu, seconde))]);
 }
 
 /// Un vrai PDF, fait par Chromium. Chaque `<section>` finit sa page.
@@ -245,6 +251,30 @@ export function pdfEcrit(objets, fin = '') {
   });
   const table = texte.length;
   return Buffer.from(`${texte}xref\n0 ${objets.length + 1}\n0000000000 65535 f \n${places.join('')}trailer\n<< /Size ${objets.length + 1} /Root 1 0 R ${fin} >>\nstartxref\n${table}\n%%EOF\n`, 'latin1');
+}
+/// Choisit un fichier dans la fenêtre du téléphone.
+export async function choisirUnFichier(page, geste, name, buffer, mimeType = 'application/pdf') {
+  const [choix] = await Promise.all([page.waitForEvent('filechooser'), page.click(geste)]);
+  await choix.setFiles({ name, mimeType, buffer });
+}
+/// Le fichier que l'app enregistre : son nom, et ses octets.
+export async function enregistre(page, geste) {
+  const [t] = await Promise.all([page.waitForEvent('download'), page.click(geste)]);
+  return { nom: t.suggestedFilename(), octets: readFileSync(await t.path()) };
+}
+/// Défile jusqu'à la dernière page du document ouvert, et attend la touche.
+export async function lireJusquAuBout(page) {
+  await page.locator('#feuilles > *').first().waitFor();
+  await page.evaluate(() => document.querySelector('main').scrollTo(0, 1e9));
+  await page.locator('#touche .touche:not(.attend)').waitFor();
+}
+/// Une signature au doigt, d'un trait.
+export async function dessiner(page) {
+  const { x, y, width, height } = await page.locator('.dessin').boundingBox();
+  await page.mouse.move(x + width * 0.2, y + height * 0.6);
+  await page.mouse.down();
+  for (let i = 1; i <= 12; i++) await page.mouse.move(x + width * (0.2 + i * 0.05), y + height * (0.5 + 0.25 * Math.sin(i)));
+  await page.mouse.up();
 }
 /// Le texte de chaque page d'un PDF, lu sans l'app.
 export async function pagesDuPdf(octets) {

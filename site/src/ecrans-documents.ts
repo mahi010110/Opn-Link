@@ -244,7 +244,7 @@ export function ecransDesDocuments(o: PourLesEcransDesDocuments) {
          <main class="page">
            <section><h2 class="gros">${esc(d.titre)}</h2><p class="mono" id="combien"></p></section>
            <div class="bloc" id="signature"></div>
-           <p class="mono">Ta signature va sur le document de chacun, avec la clé de ce téléphone. Chacun reçoit la sienne.</p>
+           <p class="mono">Ta signature va sur le document de chacun, avec la clé de cet appareil. Chacun reçoit le sien.</p>
          </main>
          <footer class="bas"><div class="gestes">${retour}<button class="touche" data-geste="valider">${ic('check', 'ic-24')}<span>Contresigner</span></button></div><div id="faits"></div></footer>`,
         {

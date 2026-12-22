@@ -12,7 +12,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { lancerRelais } from '../outils/relais.mjs';
-import { DIST, ORDI, TEL, adresses, coeur, horloge, lancerLeNavigateur, pages, regler, serveur, uneClasse } from './banc.mjs';
+import { DIST, ORDI, TEL, adresses, choisirUnFichier, coeur, enregistre, horloge, lancerLeNavigateur, lireJusquAuBout, pages, regler, serveur, uneClasse } from './banc.mjs';
 import { agrandir, avancer, capturer, capturerLEchec, conclure, enPdf, gardesDe, jusqua, ouvrirUnAppareil, pagesDuPdf, pdfEcrit, reseau, stocke, tropPetits, verifier } from './banc.mjs';
 
 const papier = await import(pathToFileURL(join(DIST, 'papier', 'opn_papier.js')).href);
@@ -39,19 +39,6 @@ const texteDe = async (page) => (await page.evaluate(() => document.body.innerTe
 const sansNom = async (page) => !/Noah|Petit|Yanis|Haddad|Léa|Martin|Inès|Roux/i.test(await texteDe(page));
 
 const article = (titre, fois = 6) => `<h2>${titre}</h2>${'<p>L’apprenant suit tous les cours prévus à son emploi du temps. Sa présence est signée à chaque demi-journée. Une absence se justifie dans les 48 heures.</p>'.repeat(fois)}`;
-const choisir = async (page, geste, name, buffer, mimeType = 'application/pdf') => {
-  const [choix] = await Promise.all([page.waitForEvent('filechooser'), page.click(geste)]);
-  await choix.setFiles({ name, mimeType, buffer });
-};
-const enregistre = async (page, geste) => {
-  const [t] = await Promise.all([page.waitForEvent('download'), page.click(geste)]);
-  return { nom: t.suggestedFilename(), octets: readFileSync(await t.path()) };
-};
-const lireJusquAuBout = async (page) => {
-  await page.locator('#feuilles > *').first().waitFor();
-  await page.evaluate(() => document.querySelector('main').scrollTo(0, 1e9));
-  await page.locator('#touche .touche:not(.attend)').waitFor();
-};
 
 try {
   const reglement = await enPdf(navigateur, `<section><h1>Règlement intérieur</h1>${article('Article 1. Objet')}</section><section>${article('Article 2. Assiduité')}</section>${article('Article 3. Matériel')}`);
@@ -82,7 +69,7 @@ try {
   ];
   let geste = '[data-geste="documentASigner"]';
   for (const [nom, sorte, octets, phrase] of refuses) {
-    await choisir(telAwa, geste, nom, octets, sorte);
+    await choisirUnFichier(telAwa, geste, nom, octets, sorte);
     await telAwa.locator('.fichier.faux').filter({ hasText: nom.replace(/\.png$/, '') }).waitFor();
     verifier((await texteDe(telAwa)).includes(phrase) && (await telAwa.locator('.touche.attend').count()) === 1, `${nom} : « ${phrase.split(/[.:]/)[0].trim()} », sous le fichier, et rien ne peut partir`);
     geste = '[data-geste="changer"]';
@@ -90,7 +77,7 @@ try {
   await capturer(telAwa, '81-formateur-pdf-refuse');
 
   // Le règlement et la charte, avec leur titre, leur date, et trente secondes pour annuler.
-  await choisir(telAwa, geste, 'reglement-interieur_2026.pdf', reglement);
+  await choisirUnFichier(telAwa, geste, 'reglement-interieur_2026.pdf', reglement);
   await telAwa.locator('.touche:not(.attend)').waitFor();
   const [titre] = [telAwa.locator('.champ').first()];
   verifier((await titre.inputValue()) === 'Reglement interieur 2026' && (await texteDe(telAwa)).includes(`3 pages · ${Math.round(reglement.length / 1000)} Ko`), 'un bon PDF : son titre vient du nom du fichier, et l’écran dit ses trois pages');
@@ -98,7 +85,7 @@ try {
   await telAwa.click('.touche[data-geste="partir"]');
   verifier((await telAwa.getByText('Donne-lui un titre.').count()) === 1 && !(await stocke(telAwa, 'awa', 'classes'))[0].envoiEnAttente, 'sans titre, rien ne part, et le champ le dit');
   await titre.fill('Règlement intérieur');
-  await choisir(telAwa, '[data-geste="ajouter"]', 'charte-informatique.pdf', charte);
+  await choisirUnFichier(telAwa, '[data-geste="ajouter"]', 'charte-informatique.pdf', charte);
   await telAwa.locator('.touche:not(.attend)').waitFor();
   verifier((await titre.inputValue()) === 'Règlement intérieur' && (await telAwa.locator('.champ').nth(1).inputValue()) === 'Charte informatique' && !(await telAwa.locator('.erreur').count()), 'un deuxième document s’ajoute : le titre corrigé reste, sans son erreur');
   await capturer(telAwa, '82-formateur-envoyer');
@@ -303,7 +290,7 @@ try {
   verifier(true, 'Awa quitte la page : la salle ne montre plus rien');
 
   // Un document à garder, pour Léa seule, puis une photo pour tous.
-  await choisir(telAwa, '[data-geste="documentAGarder"]', 'certificat-de-scolarité.pdf', certificat);
+  await choisirUnFichier(telAwa, '[data-geste="documentAGarder"]', 'certificat-de-scolarité.pdf', certificat);
   await telAwa.locator('.touche:not(.attend)').waitFor();
   verifier((await telAwa.getByText('Avant le').count()) === 0, 'un document à garder n’a pas de dernier jour');
   await telAwa.click('[data-geste="choisir"]');
@@ -312,7 +299,7 @@ try {
   await telAwa.getByText('part à Léa Martin dans').waitFor();
   await avancer(31_000);
   await telAwa.locator('.rangee', { hasText: 'Certificat de scolarité' }).filter({ hasText: 'Léa Martin' }).waitFor();
-  await choisir(telAwa, '[data-geste="documentAGarder"]', 'plan-du-centre.png', await telAwa.screenshot(), 'image/png');
+  await choisirUnFichier(telAwa, '[data-geste="documentAGarder"]', 'plan-du-centre.png', await telAwa.screenshot(), 'image/png');
   await telAwa.click('.touche[data-geste="partir"]:not(.attend)');
   await telAwa.getByText('part à la classe dans').waitFor();
   await avancer(31_000);

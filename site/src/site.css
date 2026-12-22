@@ -128,6 +128,10 @@ a.touche {
   border-top: 1px solid var(--border-strong);
 }
 
+.mono > .ic {
+  vertical-align: middle;
+}
+
 /* Un document à lire : ses pages l'une sous l'autre. Une page dessinée garde sa forme avant même
    d'être dessinée, pour que la fin du document soit à sa place. */
 #feuilles {
