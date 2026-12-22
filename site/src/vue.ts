@@ -61,6 +61,16 @@ document.addEventListener('click', (e) => {
   if (cible && !cible.hasAttribute('disabled')) gestes[cible.dataset.geste!]?.(cible);
 });
 
+// L'erreur d'un champ s'en va dès qu'on le corrige, sans réécrire l'écran sous le clavier.
+document.addEventListener('input', (e) => {
+  const champ = e.target as Element;
+  const erreur = champ.getAttribute('aria-describedby');
+  if (!erreur?.startsWith('erreur')) return;
+  document.getElementById(erreur)?.remove();
+  champ.removeAttribute('aria-describedby');
+  champ.classList.remove('faux');
+});
+
 const HORLOGE = /(id="horloge">)([^<]*)/;
 /// Le jour et l'heure, dans la barre d'un écran.
 export const horloge = (ms: number): string => `<span class="mono" id="horloge">${jour(ms)} · ${heure(ms)}</span>`;
