@@ -13,7 +13,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { lancerRelais } from '../outils/relais.mjs';
-import { DIST, ORDI, TEL, adresses, choisirUnFichier, coeur, enregistre, horloge, lancerLeNavigateur, lireJusquAuBout, pages, regler, serveur, uneClasse } from './banc.mjs';
+import { DIST, ORDI, TEL, adresses, choisirUnFichier, coeur, deQuoiLire, enregistre, horloge, lancerLeNavigateur, lireJusquAuBout, pages, regler, serveur, uneClasse } from './banc.mjs';
 import { agrandir, avancer, capturer, capturerLEchec, conclure, enPdf, gardesDe, jusqua, ouvrirUnAppareil, pagesDuPdf, pdfEcrit, reseau, stocke, texteDe, tropPetits, verifier } from './banc.mjs';
 
 const papier = await import(pathToFileURL(join(DIST, 'papier', 'opn_papier.js')).href);
@@ -228,7 +228,8 @@ try {
   await ordiJulien.click('[data-onglet="suivi"]');
   await ordiJulien.getByText('1 sur 4').nth(1).waitFor();
   await capturer(ordiJulien, '89-formateur-suivi-ordinateur');
-  verifier(true, 'Julien, l’adjoint, ouvre l’app après coup : les documents et les signatures sont là');
+  await jusqua(() => deQuoiLire(ordiJulien), 'de quoi lire un PDF, gardé chez Julien');
+  verifier(true, 'Julien, l’adjoint, ouvre l’app après coup : les documents et les signatures sont là, et son ordinateur garde de quoi les lire sans réseau');
 
   // Le PDF signé, chez Awa puis chez Noah.
   await telAwa.locator('[data-geste="document"]', { hasText: 'Règlement' }).click();

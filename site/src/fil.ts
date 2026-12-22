@@ -67,6 +67,7 @@ export function leFilDeLaClasse(o: PourLeFil) {
     const cites = annonces.map((a) => a.joint?.etiquette);
     const jointsPartis = Object.fromEntries(Object.entries(partis()).filter(([etiquette]) => cites.includes(etiquette)));
     o.noter({ ...o.classe(), ...avec, jointsPartis, annoncesDeLaClasse: annonces.map((a) => a.signee) });
+    if (enVigueur(annonces).some((a) => a.joint?.sorte === 'application/pdf')) garderDeQuoiLire();
     o.aChange();
   };
   const ecrire = (texte = '', id?: string, joint?: Piece) => {
@@ -195,7 +196,6 @@ export function leFilDeLaClasse(o: PourLeFil) {
       if (!a) return false;
       const ajour = garderLaVersion(annonces, a);
       if (!ajour) return true;
-      if (a.joint?.sorte === 'application/pdf') garderDeQuoiLire();
       garder(ajour);
       o.redessiner();
       return true;

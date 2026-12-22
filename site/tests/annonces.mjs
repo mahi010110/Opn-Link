@@ -8,7 +8,7 @@
 // npm run construire, puis npm run annonces.
 
 import { lancerRelais } from '../outils/relais.mjs';
-import { ORDI, TEL, adresses, choisirUnFichier, coeur, ditsALaVoix, enregistre, horloge, lancerLeNavigateur, regler, serveur, uneClasse } from './banc.mjs';
+import { ORDI, TEL, adresses, choisirUnFichier, coeur, deQuoiLire, ditsALaVoix, enregistre, horloge, lancerLeNavigateur, regler, serveur, uneClasse } from './banc.mjs';
 import { agrandir, avancer, capturer, capturerLEchec, classeDe, conclure, enPdf, eteindre, gardesDe, jusqua, ouvrirUnAppareil, rallumer, rendreAuRelais, reseau, seRecouvrent, simulerUneVoix, texteDe, tropPetits, verifier } from './banc.mjs';
 
 const HEURE = 3_600_000;
@@ -150,8 +150,9 @@ try {
   await auFil(ordiJulien);
   await laNote(ordiJulien, 'le planning est joint').waitFor();
   await jusqua(async () => (await empreintesDe('julien')).includes(duPlanning.empreinte), 'le planning chez Julien');
+  await jusqua(() => deQuoiLire(ordiJulien), 'de quoi lire un PDF, gardé chez Julien');
   await capturer(ordiJulien, '116-julien-fil');
-  verifier((await ordiJulien.locator('[data-geste="modifier"]').count()) === 0 && (await liens(ordiJulien)).length === 1, 'chez Julien, la même annonce, qu’il ne peut que retirer');
+  verifier((await ordiJulien.locator('[data-geste="modifier"]').count()) === 0 && (await liens(ordiJulien)).length === 1, 'chez Julien, la même annonce, qu’il ne peut que retirer, et de quoi lire le planning sans réseau');
   await ordiJulien.click('[data-geste="ouvrirLeJoint"]');
   await ordiJulien.locator('.feuille.dessinee canvas[data-dessinee]').waitFor();
   verifier((await texteDe(ordiJulien)).includes('planning Awa Diallo · PDF'), 'Julien ouvre le planning dans l’app');
