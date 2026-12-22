@@ -110,6 +110,9 @@ const TEXTE_DE_L_ANNONCE: &str = "Lundi 23, le cours a lieu en salle B12.\nAppor
 // Le dimanche 22 novembre 2026 à 21 h 14, heure de Paris ; elle arrive le lundi à 8 h.
 const ECRITE: u64 = 1_795_378_440_000;
 const ARRIVEE: u64 = 1_795_417_200_000;
+const ANNONCE_AVEC_UN_FICHIER: &str = include_str!("vecteurs/annonce-v2.txt");
+// Deux minutes plus tard, Awa y joint le planning.
+const MODIFIEE: u64 = ECRITE + 120_000;
 const MESSAGE: &str = include_str!("vecteurs/message-v1.txt");
 const TEXTE_DU_MESSAGE: &str = "Je n’ai pas d’ordinateur portable.\nJe peux en emprunter un au centre ?";
 // Le lundi 23 novembre 2026 à 21 h 14, heure de Paris ; il arrive le mardi à 8 h.
@@ -249,8 +252,21 @@ fn l_annonce_de_la_classe() {
         ("QkJCQkJCQkJCQkJCQkJCQg", awa().publique(), ECRITE, ECRITE, ARRIVEE)
     );
     assert_eq!((annonce.etat, annonce.texte.as_str()), (EtatDeLAnnonce::Publiee, TEXTE_DE_L_ANNONCE));
-    let signee = AnnonceDeLaClasse::publier(&fil, "QkJCQkJCQkJCQkJCQkJCQg", ECRITE, TEXTE_DE_L_ANNONCE, &awa(), ECRITE, ARRIVEE).unwrap();
+    let signee = AnnonceDeLaClasse::publier(&fil, &annonce.id, ECRITE, TEXTE_DE_L_ANNONCE, None, &awa(), ECRITE, ARRIVEE).unwrap();
     assert_eq!(signee.texte(&fil).unwrap(), ANNONCE_DE_LA_CLASSE);
+}
+
+#[test]
+fn l_annonce_de_la_classe_avec_un_fichier() {
+    let fil = SecretDuFil::depuis_octets([9u8; 32]);
+    let annonce = AnnonceDeLaClasse::lire(&fil, ANNONCE_AVEC_UN_FICHIER, &[awa().publique()]).unwrap();
+    assert_eq!((annonce.id.as_str(), annonce.creee, annonce.quand), ("QkJCQkJCQkJCQkJCQkJCQg", ECRITE, MODIFIEE));
+    assert_eq!(annonce.texte, TEXTE_DE_L_ANNONCE);
+    let planning = annonce.joint.unwrap();
+    assert_eq!((planning.nom.as_str(), planning.taille), ("planning.pdf", 57));
+    let signee =
+        AnnonceDeLaClasse::publier(&fil, &annonce.id, ECRITE, TEXTE_DE_L_ANNONCE, Some(&planning), &awa(), MODIFIEE, ARRIVEE).unwrap();
+    assert_eq!(signee.texte(&fil).unwrap(), ANNONCE_AVEC_UN_FICHIER);
 }
 
 #[test]

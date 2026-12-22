@@ -7,9 +7,12 @@
 use crate::cles::{CleAppareil, ClePublique, Signature};
 use crate::encodage::{a_signer, avec_signature, b64, de_b64, identifiant, lire_signe, texte_ecrit};
 use crate::erreur::Erreur;
+use crate::fichier::Fichier;
 use crate::fil::SecretDuFil;
 
 const FORMAT: &str = "opn-link·annonce·v1";
+// La version 1, puis le fichier joint. Sans fichier, la version 1 suffit.
+const AVEC_FICHIER: &str = "opn-link·annonce·v2";
 const SANS_TEXTE: &str = "-";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -50,6 +53,7 @@ pub struct AnnonceDeLaClasse {
     pub etat: EtatDeLAnnonce,
     /// Vide pour une annonce retirée.
     pub texte: String,
+    pub joint: Option<Fichier>,
     pub par: ClePublique,
     pub signature: Signature,
 }
@@ -65,6 +69,7 @@ impl AnnonceDeLaClasse {
         arrivee: u64,
         etat: EtatDeLAnnonce,
         texte: &str,
+        joint: Option<&Fichier>,
         par: &ClePublique,
     ) -> Result<Vec<u8>, Erreur> {
         let texte = match etat {
@@ -74,35 +79,37 @@ impl AnnonceDeLaClasse {
         if !(creee <= quand && quand <= arrivee) {
             return Err(Erreur::ChampInvalide);
         }
-        a_signer(
-            FORMAT,
-            &[
-                &fil.etiquette(),
-                identifiant(id)?,
-                &auteur.texte(),
-                &creee.to_string(),
-                &quand.to_string(),
-                &arrivee.to_string(),
-                etat.texte(),
-                &texte,
-                &par.texte(),
-            ],
-        )
+        let mut champs = vec![
+            fil.etiquette(),
+            identifiant(id)?.into(),
+            auteur.texte(),
+            creee.to_string(),
+            quand.to_string(),
+            arrivee.to_string(),
+            etat.texte().into(),
+            texte,
+            par.texte(),
+        ];
+        champs.extend(joint.map(Fichier::texte));
+        a_signer(if joint.is_some() { AVEC_FICHIER } else { FORMAT }, &champs.iter().map(String::as_str).collect::<Vec<_>>())
     }
 
     /// Un responsable publie une annonce neuve, ou une nouvelle version de la sienne : même
-    /// identifiant, même heure de création.
+    /// identifiant, même heure de création. Il y joint un fichier, ou non.
+    #[allow(clippy::too_many_arguments)]
     pub fn publier(
         fil: &SecretDuFil,
         id: &str,
         creee: u64,
         texte: &str,
+        joint: Option<&Fichier>,
         responsable: &CleAppareil,
         quand: u64,
         arrivee: u64,
     ) -> Result<Self, Erreur> {
         let par = responsable.publique();
-        let signature = responsable.signer(&Self::octets(fil, id, &par, creee, quand, arrivee, EtatDeLAnnonce::Publiee, texte, &par)?);
+        let signature =
+            responsable.signer(&Self::octets(fil, id, &par, creee, quand, arrivee, EtatDeLAnnonce::Publiee, texte, joint, &par)?);
         Ok(AnnonceDeLaClasse {
             id: id.into(),
             auteur: par.clone(),
@@ -111,6 +118,7 @@ impl AnnonceDeLaClasse {
             arrivee,
             etat: EtatDeLAnnonce::Publiee,
             texte: texte.into(),
+            joint: joint.cloned(),
             par,
             signature,
         })
@@ -126,7 +134,7 @@ impl AnnonceDeLaClasse {
         quand: u64,
     ) -> Result<Self, Erreur> {
         let par = responsable.publique();
-        let signature = responsable.signer(&Self::octets(fil, id, auteur, creee, quand, quand, EtatDeLAnnonce::Retiree, "", &par)?);
+        let signature = responsable.signer(&Self::octets(fil, id, auteur, creee, quand, quand, EtatDeLAnnonce::Retiree, "", None, &par)?);
         Ok(AnnonceDeLaClasse {
             id: id.into(),
             auteur: auteur.clone(),
@@ -135,20 +143,27 @@ impl AnnonceDeLaClasse {
             arrivee: quand,
             etat: EtatDeLAnnonce::Retiree,
             texte: String::new(),
+            joint: None,
             par,
             signature,
         })
     }
 
     pub fn texte(&self, fil: &SecretDuFil) -> Result<String, Erreur> {
-        let octets = Self::octets(fil, &self.id, &self.auteur, self.creee, self.quand, self.arrivee, self.etat, &self.texte, &self.par)?;
-        avec_signature(octets, &self.signature)
+        avec_signature(self.octets_signes(fil)?, &self.signature)
+    }
+
+    fn octets_signes(&self, fil: &SecretDuFil) -> Result<Vec<u8>, Erreur> {
+        let joint = self.joint.as_ref();
+        Self::octets(fil, &self.id, &self.auteur, self.creee, self.quand, self.arrivee, self.etat, &self.texte, joint, &self.par)
     }
 
     /// Relit une annonce venue du fil. Elle ne compte que signée par l'un des responsables donnés,
     /// pour ce fil. Une version publiée est signée par son auteur ; un retrait, par n'importe lequel.
     pub fn lire(fil: &SecretDuFil, texte: &str, responsables: &[ClePublique]) -> Result<Self, Erreur> {
-        let (champs, signature, _) = lire_signe(texte, FORMAT)?;
+        let format = if texte.starts_with(AVEC_FICHIER) { AVEC_FICHIER } else { FORMAT };
+        let (mut champs, signature, _) = lire_signe(texte, format)?;
+        let joint = if format == AVEC_FICHIER { champs.pop().map(Fichier::lire).transpose()? } else { None };
         let [etiquette, id, auteur, creee, quand, arrivee, etat, contenu, par] = champs[..] else {
             return Err(Erreur::Encodage);
         };
@@ -159,7 +174,7 @@ impl AnnonceDeLaClasse {
         let etat = EtatDeLAnnonce::lire(etat)?;
         let texte = match etat {
             EtatDeLAnnonce::Publiee => String::from_utf8(de_b64(contenu)?).map_err(|_| Erreur::Encodage)?,
-            EtatDeLAnnonce::Retiree if contenu == SANS_TEXTE => String::new(),
+            EtatDeLAnnonce::Retiree if contenu == SANS_TEXTE && joint.is_none() => String::new(),
             EtatDeLAnnonce::Retiree => return Err(Erreur::Encodage),
         };
         let annonce = AnnonceDeLaClasse {
@@ -170,24 +185,14 @@ impl AnnonceDeLaClasse {
             arrivee: nombre(arrivee)?,
             etat,
             texte,
+            joint,
             par: ClePublique::lire(par)?,
             signature,
         };
         if !responsables.contains(&annonce.par) || (etat == EtatDeLAnnonce::Publiee && annonce.par != annonce.auteur) {
             return Err(Erreur::PasLeFormateur);
         }
-        let octets = Self::octets(
-            fil,
-            &annonce.id,
-            &annonce.auteur,
-            annonce.creee,
-            annonce.quand,
-            annonce.arrivee,
-            etat,
-            &annonce.texte,
-            &annonce.par,
-        )?;
-        annonce.par.verifier(&octets, &annonce.signature)?;
+        annonce.par.verifier(&annonce.octets_signes(fil)?, &annonce.signature)?;
         Ok(annonce)
     }
 }
@@ -214,7 +219,7 @@ mod tests {
     fn une_annonce_se_relit_avec_ses_lignes() {
         let (fil, awa, julien, _) = cles();
         let id = nouvel_identifiant().unwrap();
-        let texte = AnnonceDeLaClasse::publier(&fil, &id, 5, TEXTE, &awa, 5, 9).unwrap().texte(&fil).unwrap();
+        let texte = AnnonceDeLaClasse::publier(&fil, &id, 5, TEXTE, None, &awa, 5, 9).unwrap().texte(&fil).unwrap();
         let lue = AnnonceDeLaClasse::lire(&fil, &texte, &[awa.publique(), julien.publique()]).unwrap();
         assert_eq!((lue.id, lue.auteur, lue.creee, lue.quand, lue.arrivee), (id, awa.publique(), 5, 5, 9));
         assert_eq!((lue.etat, lue.texte.as_str()), (EtatDeLAnnonce::Publiee, TEXTE));
@@ -225,11 +230,11 @@ mod tests {
         let (fil, awa, julien, lea) = cles();
         let responsables = [awa.publique(), julien.publique()];
         let id = nouvel_identifiant().unwrap();
-        let par_lea = AnnonceDeLaClasse::publier(&fil, &id, 5, TEXTE, &lea, 5, 5).unwrap().texte(&fil).unwrap();
+        let par_lea = AnnonceDeLaClasse::publier(&fil, &id, 5, TEXTE, None, &lea, 5, 5).unwrap().texte(&fil).unwrap();
         assert_eq!(AnnonceDeLaClasse::lire(&fil, &par_lea, &responsables), Err(Erreur::PasLeFormateur));
-        let d_awa = AnnonceDeLaClasse::publier(&fil, &id, 5, TEXTE, &awa, 5, 5).unwrap().texte(&fil).unwrap();
+        let d_awa = AnnonceDeLaClasse::publier(&fil, &id, 5, TEXTE, None, &awa, 5, 5).unwrap().texte(&fil).unwrap();
         let octets =
-            AnnonceDeLaClasse::octets(&fil, &id, &awa.publique(), 5, 6, 6, EtatDeLAnnonce::Publiee, "Salle C4.", &julien.publique())
+            AnnonceDeLaClasse::octets(&fil, &id, &awa.publique(), 5, 6, 6, EtatDeLAnnonce::Publiee, "Salle C4.", None, &julien.publique())
                 .unwrap();
         let au_nom_d_awa = AnnonceDeLaClasse {
             id: id.clone(),
@@ -239,6 +244,7 @@ mod tests {
             arrivee: 6,
             etat: EtatDeLAnnonce::Publiee,
             texte: "Salle C4.".into(),
+            joint: None,
             par: julien.publique(),
             signature: julien.signer(&octets),
         };
@@ -266,13 +272,39 @@ mod tests {
     }
 
     #[test]
+    fn le_fichier_joint_voyage_dans_l_annonce_signee() {
+        let (fil, awa, _, _) = cles();
+        let responsables = [awa.publique()];
+        let id = nouvel_identifiant().unwrap();
+        let planning = Fichier::nouveau("planning.pdf", "application/pdf", b"planning").unwrap();
+        let publier = |joint| AnnonceDeLaClasse::publier(&fil, &id, 5, TEXTE, joint, &awa, 5, 9).unwrap().texte(&fil).unwrap();
+        let texte = publier(Some(&planning));
+        assert!(texte.starts_with("opn-link·annonce·v2\n") && publier(None).starts_with("opn-link·annonce·v1\n"));
+        let lue = AnnonceDeLaClasse::lire(&fil, &texte, &responsables).unwrap();
+        assert_eq!((lue.texte.as_str(), lue.joint.as_ref()), (TEXTE, Some(&planning)));
+
+        // Un autre fichier, une version changée, ou un retrait qui porterait un fichier.
+        let autre = Fichier::nouveau("planning.pdf", "application/pdf", b"autre").unwrap();
+        let avec_un_autre = texte.replace(&planning.texte(), &autre.texte());
+        assert_eq!(AnnonceDeLaClasse::lire(&fil, &avec_un_autre, &responsables), Err(Erreur::SignatureInvalide));
+        assert_eq!(AnnonceDeLaClasse::lire(&fil, &texte.replacen("·v2\n", "·v1\n", 1), &responsables), Err(Erreur::Encodage));
+        assert_eq!(AnnonceDeLaClasse::lire(&fil, &publier(None).replacen("·v1\n", "·v2\n", 1), &responsables), Err(Erreur::Encodage));
+        let retrait = AnnonceDeLaClasse { etat: EtatDeLAnnonce::Retiree, texte: String::new(), ..lue };
+        let signe = AnnonceDeLaClasse { signature: awa.signer(&retrait.octets_signes(&fil).unwrap()), ..retrait };
+        assert_eq!(AnnonceDeLaClasse::lire(&fil, &signe.texte(&fil).unwrap(), &responsables), Err(Erreur::Encodage));
+    }
+
+    #[test]
     fn une_annonce_vide_trop_longue_ou_qui_arrive_avant_d_etre_ecrite_ne_se_signe_pas() {
         let (fil, awa, _, _) = cles();
         let id = nouvel_identifiant().unwrap();
-        assert_eq!(AnnonceDeLaClasse::publier(&fil, &id, 5, "  \n ", &awa, 5, 5), Err(Erreur::ChampInvalide));
-        assert_eq!(AnnonceDeLaClasse::publier(&fil, &id, 5, &"é".repeat(crate::TEXTE_AU_PLUS), &awa, 5, 5), Err(Erreur::ChampInvalide));
-        assert_eq!(AnnonceDeLaClasse::publier(&fil, &id, 5, TEXTE, &awa, 5, 4), Err(Erreur::ChampInvalide));
-        assert_eq!(AnnonceDeLaClasse::publier(&fil, &id, 6, TEXTE, &awa, 5, 5), Err(Erreur::ChampInvalide));
-        assert_eq!(AnnonceDeLaClasse::publier(&fil, "court", 5, TEXTE, &awa, 5, 5), Err(Erreur::ChampInvalide));
+        assert_eq!(AnnonceDeLaClasse::publier(&fil, &id, 5, "  \n ", None, &awa, 5, 5), Err(Erreur::ChampInvalide));
+        assert_eq!(
+            AnnonceDeLaClasse::publier(&fil, &id, 5, &"é".repeat(crate::TEXTE_AU_PLUS), None, &awa, 5, 5),
+            Err(Erreur::ChampInvalide)
+        );
+        assert_eq!(AnnonceDeLaClasse::publier(&fil, &id, 5, TEXTE, None, &awa, 5, 4), Err(Erreur::ChampInvalide));
+        assert_eq!(AnnonceDeLaClasse::publier(&fil, &id, 6, TEXTE, None, &awa, 5, 5), Err(Erreur::ChampInvalide));
+        assert_eq!(AnnonceDeLaClasse::publier(&fil, "court", 5, TEXTE, None, &awa, 5, 5), Err(Erreur::ChampInvalide));
     }
 }

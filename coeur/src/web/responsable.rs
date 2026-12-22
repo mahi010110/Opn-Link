@@ -45,10 +45,21 @@ impl Appareil {
     }
 
     /// Le responsable publie une annonce à la classe, ou une nouvelle version de la sienne : même
-    /// identifiant, même heure de création. Elle arrive à l'heure dite.
-    pub fn publier_annonce(&self, fil: &str, id: &str, creee: f64, texte: &str, maintenant: f64, arrivee: f64) -> Result<String, Erreur> {
+    /// identifiant, même heure de création. Elle arrive à l'heure dite, avec le fichier qu'on y joint.
+    #[allow(clippy::too_many_arguments)]
+    pub fn publier_annonce(
+        &self,
+        fil: &str,
+        id: &str,
+        creee: f64,
+        texte: &str,
+        maintenant: f64,
+        arrivee: f64,
+        joint: Option<String>,
+    ) -> Result<String, Erreur> {
         let fil = SecretDuFil::lire(fil)?;
-        AnnonceDeLaClasse::publier(&fil, id, heure(creee), texte, &self.0, heure(maintenant), heure(arrivee))?.texte(&fil)
+        let joint = joint.map(|j| Fichier::lire(&j)).transpose()?;
+        AnnonceDeLaClasse::publier(&fil, id, heure(creee), texte, joint.as_ref(), &self.0, heure(maintenant), heure(arrivee))?.texte(&fil)
     }
 
     /// Le responsable retire une annonce, la sienne ou celle d'un autre.

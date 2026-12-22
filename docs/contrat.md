@@ -437,16 +437,34 @@ opn-link·annonce·v1
   qui ne porte pas l'auteur et la création de la première ne compte pas.
 - Elle montre « modifiée » quand son heure est après sa création.
 
+Avec un fichier joint, elle s'écrit en version 2 : les mêmes champs, puis le
+texte du fichier (partie « Le fichier en morceaux ») avant la signature.
+
+```
+opn-link·annonce·v2
+<les neuf champs de la version 1>
+<texte du fichier>
+<signature du signataire>
+```
+
+- Sans fichier, elle s'écrit toujours en version 1. L'app lit les deux.
+- Enlever le fichier, c'est publier une version plus récente qui n'en porte
+  pas. Chaque appareil l'efface alors, comme quand l'annonce est retirée.
+- Un retrait ne porte pas de fichier.
+
 Elle voyage chiffrée par la clé du fil (`OPC1.`), dans un événement sous
 l'étiquette du fil, qui expire trente jours après son arrivée. Chaque
 responsable republie, une fois par jour au plus, les annonces en vigueur qui
 ont plus de trois semaines : un apprenant qui arrive plus tard les reçoit
-encore. Sur les appareils, une annonce vit jusqu'à son retrait, et son
+encore. Leur fichier repart aussi, si les relais ne l'ont plus. Sur les
+appareils, une annonce et son fichier vivent jusqu'à son retrait, et son
 retrait jusqu'à la fermeture de la classe.
 
-Vecteur : `coeur/tests/vecteurs/annonce-v1.txt`, publiée par Awa pour le
+Vecteurs : `coeur/tests/vecteurs/annonce-v1.txt`, publiée par Awa pour le
 même fil le dimanche 22 novembre 2026 à 21 h 14, et qui arrive le lundi à
-8 h.
+8 h. `annonce-v2.txt` : deux minutes plus tard, elle y joint le planning, un
+faux PDF de 57 octets, « %PDF-1.7 Planning de la semaine du 23 novembre, BTS
+SIO 2 ».
 
 ## Le message privé
 

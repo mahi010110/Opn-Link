@@ -397,6 +397,8 @@ pub struct AnnonceDeLaClasseJs {
     pub retiree: bool,
     /// Vide pour une annonce retirée.
     pub texte: String,
+    /// Le texte du fichier joint, avec sa clé.
+    pub joint: Option<String>,
     /// La clé du responsable qui a signé cette version.
     pub par: String,
 }
@@ -414,6 +416,7 @@ pub fn lire_annonce(fil: &str, texte: &str, responsables: Vec<String>) -> Result
         arrivee: a.arrivee as f64,
         retiree: a.etat == EtatDeLAnnonce::Retiree,
         texte: a.texte,
+        joint: a.joint.map(|f| f.texte()),
         par: a.par.texte(),
     })
 }
