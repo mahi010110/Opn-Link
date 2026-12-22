@@ -258,7 +258,7 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
     classe = nouvelle;
     porte = coeur.lire_porte(classe.code, classe.porte);
     garder();
-    documents.envoyerLesSignatures();
+    documents.renvoyerLesSignatures();
     relireCeQuiAttend();
   };
   const relireCeQuiAttend = () =>
@@ -962,6 +962,7 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
     const avant = classe.nomEnAttente;
     envoyerLeNomALHeure();
     if (avant && vue.ecran === 'moi') rendre();
+    documents.chaqueSeconde();
     if (quelqueChoseArrive([...messages, ...annoncesDeLaClasse, ...documents.tous()])) redessiner();
   }, 1000);
   // Les voix de l'appareil se chargent après la page : « Écouter » apparaît quand elles sont là.
@@ -969,7 +970,6 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
   if ('speechSynthesis' in window) speechSynthesis.addEventListener('voiceschanged', voixChargees);
   envoyerLeNomALHeure();
   envoyerLesJustificatifs();
-  documents.envoyerLesSignatures();
   void suivreLesFichiers();
   const reseauAttendu = setTimeout(() => vue.ecran === 'jour' && rendre(), HORS_LIGNE_MS + 100);
   ecouterLAppel();

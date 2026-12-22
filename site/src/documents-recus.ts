@@ -6,7 +6,7 @@ import type { Contexte } from './contexte';
 import type { Trace } from './dessin';
 import { changerLe, enCours, garde, garderDeQuoiLire, idDe, leSuit, parEnvoi, parUrgence, ranger } from './documents';
 import type { ClasseGardee, DocumentGarde, SignatureGardee } from './etat';
-import { type Lettre, envoyerPourUnMois } from './lettres';
+import { type Lettre, boiteLue, envoyerPourUnMois } from './lettres';
 
 // Les relais gardent une signature trente jours.
 const TROIS_SEMAINES_MS = 21 * 86_400_000;
@@ -55,7 +55,7 @@ export function lesDocumentsRecus(o: PourLesDocumentsRecus) {
       const d = un(id);
       if (t !== 'relance' || !d || quand <= (d.relance?.quand ?? 0)) return true;
       changer(id, (x) => ({ ...x, relance: { par: de, quand } }));
-      envoyerLesSignatures();
+      aRenvoyer = true;
       return true;
     } catch {
       return false; // Une relance qu'un responsable n'a pas signée ne compte pas.
@@ -76,6 +76,13 @@ export function lesDocumentsRecus(o: PourLesDocumentsRecus) {
       for (const r of attendent) envoyerPourUnMois(coeur, relais, r.boite, { v: 1, t: 'signature', code: o.classe().code, signature: texte, quand });
       noterLaSignature(d.id, () => ({ parties: { ...parties, ...Object.fromEntries(attendent.map((r) => [r.cle, quand])) } }));
     }
+  };
+  // Un reçu attend peut-être dans la boîte : une signature ne repart qu'une fois la boîte lue.
+  let aRenvoyer = true;
+  const chaqueSeconde = () => {
+    if (!aRenvoyer || !boiteLue(relais)) return;
+    aRenvoyer = false;
+    envoyerLesSignatures();
   };
   /// Un seul dessin signe tous ces documents.
   const signer = (ids: string[], { maniere, trace }: Trace, { prenom, nom }: { prenom: string; nom: string }) => {
@@ -125,7 +132,11 @@ export function lesDocumentsRecus(o: PourLesDocumentsRecus) {
       if (!un(id)?.lu) changer(id, (d) => ({ ...d, lu: true }));
     },
     signer,
-    envoyerLesSignatures,
+    chaqueSeconde,
+    /// La classe a un nouveau responsable : il n'a encore aucune signature.
+    renvoyerLesSignatures: () => {
+      aRenvoyer = true;
+    },
     recevoirDuFil: (texte: string) => recevoir(texte, true),
     /// Rend `true` si la lettre a pu se juger, ou rien si elle ne parle pas d'un document.
     recevoirUneLettre: (l: Lettre): boolean | undefined => {

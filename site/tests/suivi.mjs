@@ -16,7 +16,7 @@ const JOUR = 24 * HEURE;
 regler(new Date('2026-11-17T10:00:00+01:00'));
 const relais = await lancerRelais(0, { horloge });
 const LISTE = { principaux: [relais.url], secours: [] };
-const reseauDeNoah = await reseau(relais);
+const [reseauDeNoah, reseauDeLea] = await Promise.all([reseau(relais), reseau(relais)]);
 const navigateur = await lancerLeNavigateur();
 
 const [awa, julien, sandrine, noah, yanis, lea, ines, karim, kevin] = Array.from({ length: 9 }, () => new coeur.Appareil());
@@ -171,7 +171,7 @@ try {
     await telAwa.locator('[data-geste="relancer"]').first().click();
     await jusqua(async () => (await telAwa.locator('[data-geste="relancer"]').count()) === reste, 'une relance de plus');
   }
-  const telLea = await lApprenant('lea', lea, deLea);
+  const telLea = await lApprenant('lea', lea, deLea, { liste: { principaux: reseauDeLea.urls, secours: [] } });
   await telLea.locator('.touche', { hasText: 'Règlement intérieur' }).waitFor();
   await jusqua(async () => (await documentsDe('lea')).filter((d) => d.arrive).length === 2, 'les deux documents chez Léa');
   await lireEtSigner(telLea);
@@ -306,10 +306,12 @@ try {
   verifier(redonnes[0] === morceaux.length && [recents(duReglement.etiquette).length, recents(LE_FIL).length].join() === redonnes.join(), 'trois semaines après, Awa redonne le règlement et son fichier aux relais, et Julien voit que c’est fait');
   await auSuivi(ordiJulien);
   await laLigne(ordiJulien, 'Attestation de stage').getByText('Léa Martin · pas encore signé').waitFor();
+  // Son réseau est lent : le reçu d'Awa arrive trois secondes après l'ouverture.
+  reseauDeLea.retarder(0, 3000);
   await rallumer('lea');
   await laLigne(ordiJulien, 'Attestation de stage').getByText('Léa Martin · signé').waitFor();
   const renvoyees = (cles) => recents(boiteDe(cles)).filter((e) => JSON.parse(cles.ouvrir(e.content)).t === 'signature').length;
-  verifier(renvoyees(julien) === 1, 'Julien n’a jamais eu la signature de l’attestation : trois semaines après, le téléphone de Léa la lui renvoie');
+  verifier(renvoyees(julien) === 1 && renvoyees(awa) === 0, 'Julien n’a jamais eu la signature de l’attestation : trois semaines après, le téléphone de Léa la lui renvoie, et rien à Awa, qui l’a');
 
   // Un document pour une seule personne ne se redonne pas tout seul : c'est la relance qui le fait.
   verifier(recents(lAvenant).length === 0, 'personne n’a redonné aux relais l’avenant de Yanis');
@@ -340,7 +342,7 @@ try {
 } finally {
   await navigateur.close();
   serveur.close();
-  await reseauDeNoah.fermer();
+  await Promise.all([reseauDeNoah.fermer(), reseauDeLea.fermer()]);
   await relais.fermer();
 }
 conclure();
