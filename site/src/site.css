@@ -127,3 +127,63 @@ a.touche {
   padding-top: 16px;
   border-top: 1px solid var(--border-strong);
 }
+
+/* Un document à lire : ses pages l'une sous l'autre. Une page dessinée garde sa forme avant même
+   d'être dessinée, pour que la fin du document soit à sa place. */
+#feuilles {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 45rem;
+}
+#touche {
+  display: contents;
+}
+#lecture:empty {
+  display: none;
+}
+.feuille p {
+  overflow-wrap: anywhere;
+}
+.feuille.dessinee {
+  display: block;
+  position: relative;
+  padding: 0;
+  overflow: auto;
+}
+.feuille canvas {
+  display: block;
+  width: 100%;
+  background: #fff;
+}
+/* Pour un lecteur d'écran : le texte d'une page dessinée. */
+.a-l-oreille {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* Le cadre où l'on signe est deux fois plus large que haut, comme dans le contrat : le trait reste
+   sous le doigt. La page ne défile pas pendant qu'on y dessine. */
+.dessin {
+  flex: none !important;
+  width: 100%;
+  max-width: 32rem;
+  min-height: 0;
+  aspect-ratio: 2 / 1;
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.dessin path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}

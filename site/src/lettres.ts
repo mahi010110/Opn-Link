@@ -9,7 +9,8 @@ export type Lettre =
   | { v: 1; t: 'entree'; code: string; demande: string }
   | { v: 1; t: 'admis'; code: string; porte: string; fil: string; acceptation: string }
   | { v: 1; t: 'classe'; classe: ClasseGardee }
-  | { v: 1; t: 'montrer'; code: string; quoi: 'rejoindre' | 'rien' }
+  | { v: 1; t: 'montrer'; code: string; quoi: 'rejoindre' | 'rien'; quand?: number }
+  | { v: 1; t: 'ensemble'; code: string; titre: string; fait: number; total: number; quand: number }
   | { v: 1; t: 'appel'; code?: string; journal: string; secret: string }
   | { v: 1; t: 'presence'; presence: string }
   | { v: 1; t: 'recu'; seance: string; quand: number; par: string }
@@ -24,7 +25,12 @@ export type Lettre =
   | { v: 1; t: 'feuille'; code: string; journal: string }
   | { v: 1; t: 'justification'; code: string; justification: string }
   | { v: 1; t: 'arrive'; code: string; etiquette: string; empreinte: string }
-  | { v: 1; t: 'suivi'; code: string; lettre: string };
+  | { v: 1; t: 'suivi'; code: string; lettre: string }
+  | { v: 1; t: 'document'; code: string; document: string }
+  | { v: 1; t: 'relance'; code: string; document: string; lettre: string }
+  | { v: 1; t: 'signature'; code: string; signature: string; quand: number }
+  | { v: 1; t: 'recu-signature'; code: string; recu: string }
+  | { v: 1; t: 'contreseing'; code: string; cle: string; contreseing: string };
 
 export const UN_JOUR = 24 * 3600;
 const SEPT_JOURS = 7 * UN_JOUR;
@@ -145,16 +151,16 @@ export function ecouterLeFil(coeur: Coeur, relais: Relais, fil: string, rappel: 
   });
 }
 
-/// Les morceaux chiffrés d'un fichier, sous son étiquette. Les relais les gardent sept jours. La
-/// promesse se tient quand ils sont tous partis.
-export function publierLesMorceaux(coeur: Coeur, relais: Relais, etiquette: string, morceaux: string[]): Promise<void> {
+/// Les morceaux chiffrés d'un fichier, sous son étiquette. Les relais les gardent sept jours, ou
+/// jusqu'à l'heure donnée, en secondes. La promesse se tient quand ils sont tous partis.
+export function publierLesMorceaux(coeur: Coeur, relais: Relais, etiquette: string, morceaux: string[], jusqua = secondes() + SEPT_JOURS): Promise<void> {
   const maintenant = secondes();
-  return relais.confier(morceaux.map((m) => coeur.evenement_nostr(etiquette, maintenant + SEPT_JOURS, m, maintenant)));
+  return relais.confier(morceaux.map((m) => coeur.evenement_nostr(etiquette, jusqua, m, maintenant)));
 }
 
 /// Les morceaux d'un fichier qui arrivent, encore chiffrés. Rend de quoi arrêter d'écouter.
 export function ecouterLesMorceaux(relais: Relais, etiquette: string, rappel: (morceau: string) => void): () => void {
-  fichiers ??= abonnementPartage(relais, 'fichiers', SEPT_JOURS + UN_JOUR);
+  fichiers ??= abonnementPartage(relais, 'fichiers', TRENTE_JOURS + UN_JOUR);
   return fichiers(etiquette, rappel);
 }
 

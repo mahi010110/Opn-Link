@@ -20,6 +20,9 @@ export const plusJours = (date: string, n: number): string => {
 };
 export const ouvre = (date: string): boolean => enJour(date).getDay() % 6 !== 0;
 export const lundiDe = (date: string): string => plusJours(date, -((enJour(date).getDay() + 6) % 7));
+/// « Cette semaine », ou « Semaine du lundi 23 novembre ».
+export const nomDeLaSemaine = (lundi: string, aujourdhui: string): string =>
+  lundi === lundiDe(aujourdhui) ? 'Cette semaine' : `Semaine du ${new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }).format(enJour(lundi))}`;
 export const joursEntre = (de: string, a: string): number => Math.round((enJour(a).getTime() - enJour(de).getTime()) / 86_400_000);
 
 /// Pour comparer deux créneaux comme des textes : le matin passe avant l'après-midi.

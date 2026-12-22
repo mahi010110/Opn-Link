@@ -12,6 +12,7 @@ import { build } from 'esbuild';
 
 const SITE = fileURLToPath(new URL('..', import.meta.url));
 const COEUR = join(SITE, '..', 'coeur');
+const PAPIER = join(SITE, '..', 'papier');
 // Le vrai chemin : avant-apres.mjs construit une autre version avec un lien vers ce dossier, et
 // esbuild donne aux polices leur adresse d'après lui.
 const MAQUETTES = realpathSync(join(SITE, '..', 'maquettes'));
@@ -25,24 +26,44 @@ if (!existsSync(join(MAQUETTES, 'kit'))) {
 rmSync(DIST, { recursive: true, force: true });
 mkdirSync(DIST, { recursive: true });
 
-const lancer = (commande, options) => new Promise((ok, ko) => {
+const lancer = (commande, options, cwd) => new Promise((ok, ko) => {
   const fini = (code) => (code === 0 ? ok() : ko(new Error(`${commande} s'est arrêté avec le code ${code}`)));
-  spawn(commande, options, { cwd: COEUR, stdio: 'inherit' }).on('error', ko).on('close', fini);
+  spawn(commande, options, { cwd, stdio: 'inherit' }).on('error', ko).on('close', fini);
 });
-// Le cœur entier sert aux responsables et à l'écran de la salle, le léger aux apprenants et aux
-// tuteurs. Chacun a son dossier de construction : cargo donne le même nom aux deux fichiers.
-await Promise.all([['entier', []], ['leger', ['--no-default-features', '--features', 'site']]].map(async ([version, options]) => {
-  const cible = join(COEUR, 'target', version);
-  const sortie = join(DIST, 'coeur', version);
-  await lancer('cargo', ['build', '--release', '--target', 'wasm32-unknown-unknown', '--target-dir', cible, ...options]);
+const enWebAssembly = async (dossier, nom, cible, sortie, options = []) => {
+  await lancer('cargo', ['build', '--release', '--target', 'wasm32-unknown-unknown', '--target-dir', cible, ...options], dossier);
   await lancer('wasm-bindgen', [
     '--target', 'web', '--remove-name-section', '--remove-producers-section',
     '--out-dir', sortie,
-    join(cible, 'wasm32-unknown-unknown', 'release', 'opn_core.wasm'),
-  ]);
+    join(cible, 'wasm32-unknown-unknown', 'release', `${nom}.wasm`),
+  ], dossier);
   // wasm-bindgen écrit son JavaScript avec ses commentaires : 6 Ko compressés de trop.
-  await build({ entryPoints: [join(sortie, 'opn_core.js')], outfile: join(sortie, 'opn_core.js'), allowOverwrite: true, format: 'esm', target: 'es2020', minify: true, logLevel: 'warning' });
-}));
+  await build({ entryPoints: [join(sortie, `${nom}.js`)], outfile: join(sortie, `${nom}.js`), allowOverwrite: true, format: 'esm', target: 'es2020', minify: true, logLevel: 'warning' });
+};
+// Le cœur entier sert aux responsables et à l'écran de la salle, le léger aux apprenants et aux
+// tuteurs. Chacun a son dossier de construction : cargo donne le même nom aux deux fichiers. Ce qui
+// écrit un PDF signé est à part : il ne se charge que pour en faire un.
+await Promise.all([
+  enWebAssembly(COEUR, 'opn_core', join(COEUR, 'target', 'entier'), join(DIST, 'coeur', 'entier')),
+  enWebAssembly(COEUR, 'opn_core', join(COEUR, 'target', 'leger'), join(DIST, 'coeur', 'leger'), ['--no-default-features', '--features', 'site']),
+  enWebAssembly(PAPIER, 'opn_papier', join(PAPIER, 'target', 'site'), join(DIST, 'papier')),
+]);
+
+// pdf.js montre les documents. Il pèse plus que tout le reste : il se charge avec le premier qu'on
+// ouvre. Seul ce que le site appelle part, dans sa version pour les navigateurs plus anciens. Les
+// deux polices de symboles et les trois décodeurs servent aux PDF qui n'apportent pas les leurs.
+const PDFJS = join(SITE, 'node_modules', 'pdfjs-dist');
+await Promise.all(
+  [
+    ['pdf.js', "export { GlobalWorkerOptions, OPS, getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';"],
+    ['pdf.worker.js', "import 'pdfjs-dist/legacy/build/pdf.worker.mjs';"],
+  ].map(([sortie, contents]) =>
+    build({ stdin: { contents, resolveDir: SITE, loader: 'js' }, outfile: join(DIST, 'pdf', sortie), bundle: true, format: 'esm', target: 'es2022', minify: true, logLevel: 'error' }),
+  ),
+);
+const POUR_PDFJS = ['wasm/openjpeg.wasm', 'wasm/jbig2.wasm', 'wasm/qcms_bg.wasm', 'standard_fonts/FoxitSymbol.pfb', 'standard_fonts/FoxitDingbats.pfb'];
+const LICENCES = ['LICENSE', 'wasm/LICENSE_OPENJPEG', 'wasm/LICENSE_JBIG2', 'wasm/LICENSE_QCMS', 'standard_fonts/LICENSE_FOXIT'];
+for (const f of [...POUR_PDFJS, ...LICENCES]) cpSync(join(PDFJS, f), join(DIST, 'pdf', f));
 
 cpSync(join(MAQUETTES, 'kit'), join(DIST, 'kit'), { recursive: true });
 cpSync(join(SITE, 'index.html'), join(DIST, 'index.html'));
@@ -135,12 +156,14 @@ const pourTous = [
   ...icones.map((n) => `kit/assets/icons/${n}.svg`),
 ];
 const pourLesResponsables = ['coeur/entier/opn_core.js', 'coeur/entier/opn_core_bg.wasm', ...demandesPar(ECRANS_DES_RESPONSABLES)].filter((f) => !pourTous.includes(f));
+const pourLesDocuments = ['pdf/pdf.js', 'pdf/pdf.worker.js', ...POUR_PDFJS.map((f) => `pdf/${f}`), 'papier/opn_papier.js', 'papier/opn_papier_bg.wasm'];
 const version = createHash('sha256');
-for (const f of [...pourTous, ...pourLesResponsables]) version.update(f).update(readFileSync(join(DIST, f)));
+for (const f of [...pourTous, ...pourLesResponsables, ...pourLesDocuments]) version.update(f).update(readFileSync(join(DIST, f)));
 writeFileSync(join(DIST, 'sw.js'), readFileSync(join(SITE, 'src', 'sw.js'), 'utf8')
   .replace('__VERSION__', version.digest('hex').slice(0, 12))
   .replace('__POUR_TOUS__', JSON.stringify(pourTous.map(encoder)))
-  .replace('__POUR_LES_RESPONSABLES__', JSON.stringify(pourLesResponsables.map(encoder))));
+  .replace('__POUR_LES_RESPONSABLES__', JSON.stringify(pourLesResponsables.map(encoder)))
+  .replace('__POUR_LES_DOCUMENTS__', JSON.stringify(pourLesDocuments.map(encoder))));
 
 const poids = (f) => (/\.(woff2|png)$/.test(f) ? statSync(join(DIST, f)).size : gzipSync(readFileSync(join(DIST, f)), { level: 9 }).length);
 const somme = (fichiers) => fichiers.reduce((o, f) => o + poids(f), 0);
@@ -160,4 +183,4 @@ const lignes = Object.entries(chargements).map(([qui, [version, depart]]) => {
   return `  ${`chez ${qui}`.padEnd(20)} ${ko(total)} au premier chargement, sans les polices (${Object.entries(parts).map(([nom, o]) => `${nom} ${ko(o)}`).join(', ')})`;
 });
 console.log(lignes.join('\n'));
-console.log(`  ${'gardé hors ligne'.padEnd(20)} ${ko(somme(pourTous))}, dont les polices et ${icones.length} icônes, et ${ko(somme(pourLesResponsables))} de plus chez un responsable`);
+console.log(`  ${'gardé hors ligne'.padEnd(20)} ${ko(somme(pourTous))}, dont les polices et ${icones.length} icônes, ${ko(somme(pourLesResponsables))} de plus chez un responsable, et ${ko(somme(pourLesDocuments))} avec le premier document`);

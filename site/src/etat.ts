@@ -45,6 +45,69 @@ export interface JustificationGardee extends Creneau {
   arrive?: boolean;
 }
 
+/// Un document envoyé par un responsable, déjà vérifié : ce qu'il dit, et ce qui lui est arrivé
+/// depuis sur cet appareil.
+export interface DocumentGarde {
+  id: string;
+  /// Les documents envoyés ensemble portent le même : un seul dessin les signe.
+  envoi: string;
+  /// La clé du responsable qui l'a envoyé.
+  par: string;
+  quand: number;
+  arrivee: number;
+  aSigner: boolean;
+  /// Le dernier jour pour le signer.
+  avant?: string;
+  titre: string;
+  /// Le texte du fichier, qui porte sa clé. Le fichier est à part (fichiers.ts).
+  fichier: string;
+  /// Le texte signé, et celui de son retrait.
+  texte: string;
+  retrait?: string;
+  /// Le fichier est sur cet appareil.
+  arrive?: boolean;
+
+  /// L'apprenant : il l'a lu jusqu'au bout. Cela ne sort pas de son téléphone (règle 3).
+  lu?: boolean;
+  signature?: SignatureGardee;
+  /// Un responsable lui a redemandé de le signer.
+  relance?: Relance;
+
+  /// Rien s'il est envoyé à toute la classe. Sinon, chez les responsables, les clés de ceux qu'on a
+  /// choisis.
+  pour?: string[];
+  /// Les responsables : ceux qui l'ont signé, par leur clé. Les textes signés sont à part (documents-envoyes.ts).
+  signatures?: Record<string, SignatureRecue>;
+  relances?: Relance[];
+  /// Quand les relais ont eu son fichier en entier.
+  publie?: number;
+}
+
+export interface Relance {
+  par: string;
+  quand: number;
+}
+
+/// L'apprenant : sa signature d'un document, et ce que les responsables lui ont rendu.
+export interface SignatureGardee {
+  texte: string;
+  quand: number;
+  /// Quand elle est partie à chaque responsable, puis quand il l'a reçue.
+  parties: Record<string, number>;
+  recues?: Record<string, number>;
+  /// Le premier reçu, et le contreseing.
+  recu?: string;
+  contreseing?: string;
+}
+
+/// Le responsable : la signature d'un apprenant. `rendu` date le dernier reçu que cet appareil lui a
+/// rendu.
+export interface SignatureRecue {
+  quand: number;
+  rendu: number;
+  contresignee?: Relance;
+}
+
 /// Chez les responsables, celui qui suit un apprenant dans son entreprise : son adresse, et la clé du
 /// lien qu'il a reçu. Un partage arrêté n'a plus ni l'une ni l'autre.
 export interface TuteurGarde {
@@ -132,6 +195,11 @@ export interface ClasseGardee {
   /// Les absences justifiées : huit semaines chez l'apprenant, jusqu'à la fermeture de la classe
   /// chez les responsables.
   justifications?: JustificationGardee[];
+  /// Les documents reçus ou envoyés, et ceux qui ont été retirés, jusqu'à la fermeture de la classe.
+  documents?: DocumentGarde[];
+  /// Le responsable : ce qui part dans trente secondes, le temps d'annuler. Un envoi, un retrait.
+  envoiEnAttente?: EnvoiEnAttente;
+  retraitEnAttente?: { id: string; part: number };
   /// Chez les responsables, les tuteurs des apprenants, et le mail du centre, où ils écrivent.
   tuteurs?: TuteurGarde[];
   mailDuCentre?: { mail: string; quand: number };
@@ -144,6 +212,15 @@ export interface ClasseGardee {
   arretsEnAttente?: { cle: string; quand: number; part: number }[];
   /// L'apprenant : si un tuteur voit ses présences.
   tuteur?: { suit: boolean; quand: number };
+}
+
+/// Un envoi préparé : ses documents, à qui, et le dernier jour pour les signer.
+export interface EnvoiEnAttente {
+  documents: { id: string; titre: string; fichier: string }[];
+  aSigner: boolean;
+  pour?: string[];
+  avant?: string;
+  part: number;
 }
 
 export const estResponsable = (c: ClasseGardee): boolean => c.role === 'chef' || c.role === 'adjoint';

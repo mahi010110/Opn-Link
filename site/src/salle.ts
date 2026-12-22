@@ -1,11 +1,12 @@
-// L'écran de la salle : le QR pour rejoindre la classe, puis celui de l'appel. Aucun nom, jamais.
-// Il tourne sur l'ordinateur du formateur, qui reçoit de son téléphone l'état de ses classes. Il
-// montre la classe dont le téléphone lance l'appel, ou qu'il montre à la salle.
+// L'écran de la salle : le QR pour rejoindre la classe, celui de l'appel, ou le document que tous
+// signent ensemble. Aucun nom, jamais. Il tourne sur l'ordinateur du formateur, qui reçoit de son
+// téléphone l'état de ses classes. Il montre la classe dont le téléphone lance l'appel, ou qu'il
+// montre à la salle.
 
 import type { Appel } from './coeur';
 import { type ContexteEntier } from './contexte';
 import { type ClasseGardee, ecrire, lire } from './etat';
-import { recevoir } from './lettres';
+import { type Lettre, recevoir } from './lettres';
 import { lienDeLaClasse } from './publier';
 import { afficher, codeAffiche, esc, heure, jour, paves } from './vue';
 
@@ -34,7 +35,10 @@ export function salle(ctx: ContexteEntier): void {
   const seules = Object.keys(connues);
   let code = seules.length === 1 ? seules[0] : undefined;
   const classe = () => (code ? connues[code] : undefined);
-  let rejoindre = false;
+  // Ce que le téléphone montre, et depuis quand : les relais redonnent les lettres de la semaine à
+  // chaque ouverture, les plus récentes d'abord.
+  let montre: Extract<Lettre, { t: 'ensemble' }> | 'rejoindre' | undefined;
+  let montreDepuis = 0;
   let appel: Appel | undefined;
   let compte = [0, 0];
   let clos: number | undefined;
@@ -77,6 +81,16 @@ export function salle(ctx: ContexteEntier): void {
     );
   };
 
+  const ecranEnsemble = ({ titre, fait, total }: Extract<Lettre, { t: 'ensemble' }>) =>
+    afficher(
+      'salle',
+      `Ensemble · ${nom()}`,
+      `<header class="barre maintenant"><h1 class="barre-titre" tabindex="-1">Ensemble · ${esc(nom())}</h1><span class="mono">${jour(Date.now())}</span></header>
+       <main class="salle-corps" style="grid-template-columns: 1fr"><div><p class="salle-mot">À lire et à signer sur votre téléphone</p><p class="salle-titre">${esc(titre)}</p></div></main>
+       <footer class="salle-bas">${paves(fait, total)}<p class="salle-compte">${fait} sur ${total}</p></footer>`,
+      {},
+    );
+
   const rendre = () => {
     const maintenant = Date.now();
     const titre = `Appel · ${nom()}`;
@@ -91,7 +105,7 @@ export function salle(ctx: ContexteEntier): void {
       );
       return;
     }
-    if (!appel) return rejoindre && classe() ? ecranRejoindre() : attente();
+    if (!appel) return !montre || !classe() ? attente() : montre === 'rejoindre' ? ecranRejoindre() : ecranEnsemble(montre);
     let qr;
     try {
       qr = appel.qr(maintenant);
@@ -122,16 +136,18 @@ export function salle(ctx: ContexteEntier): void {
       reprendre(l.classe);
       ecrire('classes-de-la-salle', connues);
       code ??= Object.keys(connues).length === 1 ? l.classe.code : undefined;
-    } else if (l.t === 'montrer') {
+    } else if (l.t === 'montrer' || l.t === 'ensemble') {
+      if ((l.quand ?? 0) < montreDepuis) return;
+      montreDepuis = l.quand ?? 0;
       code = l.code;
-      rejoindre = l.quoi === 'rejoindre';
+      montre = l.t === 'ensemble' ? l : l.quoi === 'rejoindre' ? 'rejoindre' : undefined;
     } else if (l.t === 'appel') {
       code = l.code ?? code;
       appel = coeur.Appel.relire(l.journal, l.secret, moi);
       const [presents, inscrits] = appel.compte();
       compte = [presents, inscrits];
       clos = undefined;
-      rejoindre = false;
+      montre = undefined;
     } else if (appel && 'seance' in l && l.seance === appel.seance()) {
       if (l.t === 'compte') compte = [l.presents, l.inscrits];
       if (l.t === 'reouvert') clos = undefined;

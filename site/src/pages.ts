@@ -7,6 +7,8 @@ import { afficher, ic } from './vue';
 /// redessine quand quelque chose change.
 export interface Page {
   rendre(): void;
+  /// L'écran n'est plus là : ce qu'il tenait se relâche. Il peut se rouvrir.
+  fermer?(): void;
 }
 
 const RECHARGE = 'opl_proto_recharge';

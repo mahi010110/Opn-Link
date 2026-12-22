@@ -6,7 +6,7 @@
 
 import type { CoeurEntier } from './coeur';
 import type { ContexteEntier } from './contexte';
-import type { ClasseGardee, MailPrepare, TuteurGarde } from './etat';
+import type { ClasseGardee, DocumentGarde, MailPrepare, Relance, TuteurGarde } from './etat';
 import { envoyer, envoyerPourUnMois } from './lettres';
 import { nomsAJour, passationsDe, porteAJour, union } from './responsables';
 
@@ -22,6 +22,15 @@ export interface EtatPartage {
   noms?: string[];
   tuteurs?: TuteurGarde[];
   mailDuCentre?: { mail: string; quand: number };
+}
+
+/// Un document tel que les responsables se le disent. Ceux de la classe sont aussi sur son fil, mais
+/// un document personnel, à qui il est envoyé et les relances ne passent que par là.
+export interface DocumentPartage {
+  texte: string;
+  retrait?: string;
+  pour?: string[];
+  relances?: Relance[];
 }
 
 export interface LettreDeResponsable {
@@ -111,6 +120,26 @@ export const direLeMailPrepare = (ctx: ContexteEntier, classe: ClasseGardee, { c
 /// écrire à celui dont on a arrêté le partage.
 export const direLeTuteur = (ctx: ContexteEntier, classe: ClasseGardee, tuteur: TuteurGarde): void =>
   ecrireAChacun(ctx, classe, { v: 1, t: 'tuteur', tuteur }, tuteur.quand, envoyerPourUnMois);
+
+// Un relais refuse un événement de plus de 64 Ko, et une lettre scellée s'allonge d'un tiers.
+const LETTRE_AU_PLUS = 40_000;
+
+/// Ce que cet appareil sait de ces documents, en autant de lettres qu'il faut.
+export function direLesDocuments(ctx: ContexteEntier, classe: ClasseGardee, documents: DocumentGarde[]): void {
+  const lots: DocumentPartage[][] = [];
+  let poids = LETTRE_AU_PLUS;
+  for (const { texte, retrait, pour, relances } of documents) {
+    const partage: DocumentPartage = { texte, retrait, pour, relances };
+    const pese = new TextEncoder().encode(JSON.stringify(partage)).length;
+    if (poids + pese > LETTRE_AU_PLUS) {
+      lots.push([]);
+      poids = 0;
+    }
+    lots[lots.length - 1].push(partage);
+    poids += pese;
+  }
+  for (const lot of lots) ecrireAChacun(ctx, classe, { v: 1, t: 'documents', documents: lot }, Date.now(), envoyerPourUnMois);
+}
 
 /// Ouvre la lettre d'un autre responsable, ou rien si elle n'est pas signée par un responsable de la
 /// porte à jour.

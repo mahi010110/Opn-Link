@@ -581,8 +581,8 @@ impl From<SignatureDeDocument> for SignatureDeDocumentJs {
 /// Relit la signature d'un apprenant. Elle ne compte que pour ce document : son identifiant, et
 /// l'empreinte de son fichier.
 #[wasm_bindgen]
-pub fn lire_signature(code: &str, texte: &str, document: &str, fichier: &str) -> Result<SignatureDeDocumentJs, Erreur> {
-    Ok(SignatureDeDocument::lire(&secrets(code)?, texte, document, fichier)?.into())
+pub fn lire_signature(code: &str, texte: &str, document: &str, empreinte: &str) -> Result<SignatureDeDocumentJs, Erreur> {
+    Ok(SignatureDeDocument::lire(&secrets(code)?, texte, document, empreinte)?.into())
 }
 
 /// Relit le contreseing de cette signature, et vérifie qu'un des responsables donnés l'a signé.

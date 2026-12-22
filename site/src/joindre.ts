@@ -1,6 +1,6 @@
-// Le fichier que l'apprenant joint. Un PDF part tel quel. Une photo est refaite, plus petite : elle
-// passe par les relais, et ce que le téléphone y avait écrit, comme le lieu où elle a été prise,
-// n'en fait plus partie (règle 1).
+// Le fichier qu'on joint : le justificatif d'un apprenant, ou le document qu'un responsable envoie.
+// Un PDF part tel quel. Une photo est refaite, plus petite : elle passe par les relais, et ce que le
+// téléphone y avait écrit, comme le lieu où elle a été prise, n'en fait plus partie (règle 1).
 
 export interface FichierJoint {
   nom: string;
@@ -24,12 +24,13 @@ const REGLAGES = [
 let champ: HTMLInputElement | undefined;
 
 /// Ouvre l'appareil photo ou les fichiers du téléphone, et rend le fichier choisi.
-export function choisir(rappel: (fichier: File) => void): void {
+export function choisir(rappel: (fichier: File) => void, accept = 'image/*,application/pdf'): void {
   if (!champ) {
-    champ = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/*,application/pdf', hidden: true });
+    champ = Object.assign(document.createElement('input'), { type: 'file', hidden: true });
     document.documentElement.append(champ);
   }
   const ici = champ;
+  ici.accept = accept;
   ici.value = '';
   ici.onchange = () => ici.files?.[0] && rappel(ici.files[0]);
   ici.click();
@@ -37,7 +38,7 @@ export function choisir(rappel: (fichier: File) => void): void {
 
 // Le cœur refuse un nom vide, trop long, ou avec des caractères de contrôle.
 const nomPropre = (nom: string, extension: string) =>
-  `${nom.replace(/\.[^.]*$/, '').replace(/\p{C}/gu, '').trim().slice(0, 60) || 'justificatif'}.${extension}`;
+  `${nom.replace(/\.[^.]*$/, '').replace(/\p{C}/gu, '').trim().slice(0, 60) || 'document'}.${extension}`;
 
 const enPhoto = (image: HTMLImageElement, cote: number, qualite: number): Promise<Blob | null> => {
   const echelle = Math.min(1, cote / Math.max(image.naturalWidth, image.naturalHeight));

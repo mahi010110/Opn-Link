@@ -878,7 +878,8 @@ destinataire. Elles ne sont pas encore figées.
 | `compte`, `clos`, `reouvert` | le formateur, à ses propres appareils | ce que la salle affiche : le compte, la clôture, son annulation |
 | `entree` | l'apprenant, à chaque responsable | sa demande d'entrée |
 | `admis` | le responsable, à l'apprenant | la porte, l'acceptation et le secret du fil |
-| `classe`, `montrer` | le formateur, à ses propres appareils | la porte, les membres et les demandes d'une classe, et ce que la salle montre de quelle classe |
+| `classe`, `montrer` | le formateur, à ses propres appareils | la porte, les membres et les demandes d'une classe, et ce que la salle montre de quelle classe, avec l'heure |
+| `ensemble` | le formateur, à ses propres appareils | le document que la classe signe ensemble : son titre, combien l'ont signé, sur combien, et l'heure. La salle le montre, sans aucun nom (règle 4) |
 | `adjoint` | l'adjoint invité, au chef seul | sa demande, signée comme celle d'un apprenant, et le jeton de l'invitation |
 | `nom` | l'apprenant, à chaque responsable | son nom corrigé (partie « Le nom corrigé ») |
 | `responsables` | un responsable, à chacun des autres | la porte et les passations, puis une lettre entre responsables (partie du même nom) |
@@ -886,6 +887,11 @@ destinataire. Elles ne sont pas encore figées.
 | `feuille` | le responsable qui a tenu l'appel, à chacun des autres | le code de la classe, et le journal de la feuille close, quand la clôture ne s'annule plus |
 | `justification` | l'apprenant, à chaque responsable | le code de la classe, et la justification signée (partie « La justification d'une absence ») |
 | `suivi` | un responsable, à l'apprenant | le code de la classe, et une lettre signée comme entre responsables : un tuteur voit ses présences, ou ne les voit plus |
+| `document` | un responsable, à chaque apprenant choisi | le code de la classe, et un document ou son retrait (partie « Le document envoyé »). Ceux de toute la classe passent par son fil |
+| `relance` | un responsable, à chaque apprenant qui n'a pas signé | le code de la classe, le document, et une lettre signée comme entre responsables, `{"v":1,"t":"relance","document":<identifiant>}` |
+| `signature` | l'apprenant, à chaque responsable | le code de la classe, sa signature (partie « La signature d'un document »), et l'heure de l'envoi (`quand`). Une signature renvoyée demande un nouveau reçu |
+| `recu-signature` | l'appareil d'un responsable, à l'apprenant | le code de la classe et le reçu |
+| `contreseing` | un responsable, à l'apprenant et aux autres responsables | le code de la classe, la clé de l'apprenant et le contreseing de sa signature |
 | `arrive` | un responsable, à l'apprenant | le code de la classe, l'étiquette et l'empreinte du justificatif que son appareil a reçu en entier. L'apprenant ne le croit que si les deux sont les bonnes : l'étiquette se lit sur les relais, l'empreinte seulement dans la justification. Elle ne dit pas si quelqu'un l'a ouvert (règle 3) |
 
 La lettre entre responsables porte en contenu
@@ -911,7 +917,7 @@ feuille ou une justification avant la lettre qui présente celui qui signe.
 L'appareil les garde en mémoire, deux cents au plus par sorte, et les relit
 quand la porte ou les membres changent. Ils ne s'affichent pas avant.
 
-Trois autres contenus voyagent dans la même lettre signée, et restent trente
+D'autres contenus voyagent dans la même lettre signée, et restent trente
 jours sur les relais :
 
 - `{"v":1,"t":"tuteur","tuteur":{...}}`, aux autres responsables : le dernier
@@ -923,7 +929,18 @@ jours sur les relais :
   préparé ;
 - `{"v":1,"t":"suivi","cle":...,"suit":true}`, à l'apprenant. Il ne dit pas
   `tuteur` : renvoyé par l'apprenant à un responsable, il passerait pour un
-  arrêt du partage.
+  arrêt du partage ;
+- `{"v":1,"t":"documents","documents":[...]}`, aux autres responsables : ce
+  que l'appareil sait des documents. Pour chacun, son texte signé (`texte`),
+  celui de son retrait (`retrait`), les clés de ceux à qui il est envoyé si
+  ce n'est pas toute la classe (`pour`), et les relances, qui et quand
+  (`relances`). Au-delà de 40 000 octets, il y a plusieurs lettres.
+
+Les relais gardent un document trente jours. Tant que personne ne l'a retiré,
+l'appareil d'un responsable le leur redonne au bout de trois semaines, avec
+son fichier, s'ils n'ont plus que l'ancien. Un apprenant renvoie sa signature
+au responsable dont il n'a pas de reçu, au bout de trois semaines, ou quand on
+la lui redemande.
 
 La porte voyage autrement : un événement sous l'étiquette de la classe, dont
 le contenu est la porte chiffrée par la clé de la classe (`OPC1.`). Le chef
@@ -970,11 +987,17 @@ nom de l'appareil. Elles disparaîtront avec lui.
 - `envois` : les événements Nostr qu'aucun relais n'a encore acceptés, en
   texte. Les morceaux d'un fichier n'y sont pas : le fichier reste sur
   l'appareil, et repart en entier à l'ouverture suivante ;
-- `fichiers` : vrai quand l'appareil garde des fichiers joints.
+- `fichiers` : vrai quand l'appareil garde des fichiers joints ou des
+  documents.
 
 Ces fichiers sont dans IndexedDB, dans la base
 `opl_proto_<appareil>_fichiers`, chacun sous son empreinte. À l'ouverture,
 l'app efface ceux qu'aucune classe ne cite plus.
+
+Un responsable a une deuxième base, `opl_proto_<appareil>_preuves` : les
+textes signés de chaque document. Ils y sont sous `signature`, `recu` ou
+`contreseing`, puis l'identifiant du document et la clé de l'apprenant,
+séparés par des espaces.
 
 Chaque classe de `classes` garde son code, le rôle de la personne, la porte
 et ses passations (`passations`), le secret du fil, et ses secrets gardés
@@ -987,7 +1010,9 @@ n'a pas le secret du fil. En plus :
   responsable (`noms`), les annonces à la classe, signées, la dernière
   version de chacune, retraits compris (`annoncesDeLaClasse`), et les
   messages privés écrits et reçus, déjà vérifiés, ceux qu'on n'a pas encore
-  ouverts marqués `nouveau` (`messages`) ;
+  ouverts marqués `nouveau` (`messages`), et les documents, avec leur texte
+  signé, celui de leur retrait, et si le fichier est sur l'appareil
+  (`documents`) ;
 - chez l'apprenant : son acceptation, ou sa demande tant qu'il attend, ses
   présences signées avec leur demi-journée et leur réception
   (`presences`), les annonces de l'appel des huit dernières semaines, une
@@ -995,7 +1020,9 @@ n'a pas le secret du fil. En plus :
   le texte du justificatif, quand il est parti en entier (`parti`) et si un
   responsable l'a reçu (`recu`) (`justifications`), le dernier prochain cours
   vérifié (`prochain`), si un tuteur voit ses présences (`tuteur`), et son
-  dernier nom corrigé (`nom`) ;
+  dernier nom corrigé (`nom`). Pour chaque document, s'il l'a lu, ce qui ne
+  sort pas de son téléphone, sa signature, quand elle est partie à chaque
+  responsable et quand chacun l'a reçue, et la dernière relance ;
 - chez les responsables : les acceptations, les demandes et les clés
   laissées dehors, les demi-journées où l'appel a été clos (`cours`), le
   dernier prochain cours annoncé (`prochain`) et celui qui attend la fin des
@@ -1012,7 +1039,10 @@ n'a pas le secret du fil. En plus :
   mails préparés pour une entreprise (`mailsPrepares`), les partages qui
   s'arrêtent dans trente secondes (`arretsEnAttente`), et quand redire à
   chaque tuteur ce que disent les feuilles, ou aux responsables qu'un partage
-  est arrêté (`tuteursADire`) ;
+  est arrêté (`tuteursADire`). Pour chaque document, à qui il est envoyé, qui
+  l'a signé et quand, qui a contresigné, les relances, et quand les relais ont
+  eu le fichier en entier (`publie`). L'envoi et le retrait qui partent dans
+  trente secondes (`envoiEnAttente`, `retraitEnAttente`) ;
 - chez le chef : les invitations d'adjoint de moins de sept jours
   (`invitations`), les demandes d'adjoint qui attendent son accord
   (`candidats`), la main qu'il passe (`passationEnAttente`) et les horaires
@@ -1032,11 +1062,11 @@ Le service worker garde le site dans une réserve nommée `opn-link-` suivi de
 l'empreinte des fichiers gardés. Une nouvelle version efface l'ancienne. Chaque
 appareil y garde les écrans d'un apprenant. La page d'un responsable envoie le
 message `responsable` au service worker, qui garde alors aussi le cœur entier
-et ses écrans. Une nouvelle version les garde à son tour si l'ancienne les
-avait.
+et ses écrans. Au premier document, le message `documents` lui fait garder de
+quoi lire un PDF et fabriquer celui d'un document signé. Une nouvelle version
+les garde à son tour si l'ancienne les avait.
 
 ## Ce qui n'est pas encore écrit
 
 - Les clés de stockage, dans le navigateur et dans l'app pour ordinateur.
-- Comment voyagent les documents à signer, et où l'appareil les garde.
 - Les demandes.

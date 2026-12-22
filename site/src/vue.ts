@@ -99,11 +99,25 @@ export function afficher(classe: string, titre: string, html: string, nouveauxGe
   if (typeof debut === 'number') cible?.setSelectionRange?.(debut, fin!);
 }
 
+const ecrit = new WeakMap<Element, string>();
+/// Réécrit une partie de l'écran, si elle a changé, et rend si elle l'a été. Le focus y reste. Un
+/// écran où un geste dure, lire ou dessiner, s'écrit une fois : le réécrire en entier arrêterait le geste.
+export function remplacer(id: string, html: string): boolean {
+  const ici = document.getElementById(id);
+  if (!ici || ecrit.get(ici) === html) return false;
+  const tenu = ici.contains(document.activeElement) ? document.activeElement!.id : '';
+  ici.innerHTML = html;
+  ecrit.set(ici, html);
+  if (tenu) (document.getElementById(tenu) ?? ici.querySelector<HTMLElement>('button, input'))?.focus({ preventScroll: true });
+  return true;
+}
+
 /// Un champ d'une ligne : son nom au-dessus, son erreur dessous. Ce qui est tapé reste.
 export const champDeTexte = (id: string, libelle: string, valeur: string, attributs = '', erreur = ''): string =>
   `<label class="champ-nom" for="${id}">${libelle}</label>
    <input id="${id}" class="champ${erreur ? ' faux' : ''}" value="${esc(valeur)}" autocorrect="off" spellcheck="false"${attributs}${erreur ? ` aria-describedby="erreur-${id}"` : ''}>
-   ${erreur ? `<p class="erreur" id="erreur-${id}" role="alert">${ic('info-box')}<span>${esc(erreur)}</span></p>` : ''}`;
+   ${erreur ? ligneDErreur(erreur, `erreur-${id}`) : ''}`;
+export const ligneDErreur = (erreur: string, id = ''): string => `<p class="erreur"${id ? ` id="${id}"` : ''} role="alert">${ic('info-box')}<span>${esc(erreur)}</span></p>`;
 
 export const paves = (fait: number, total: number): string =>
   `<div class="paves" role="img" aria-label="${fait} sur ${total}">${Array.from({ length: total }, (_, n) => `<span class="pave${n < fait ? ' fait' : ''}"></span>`).join('')}</div>`;
