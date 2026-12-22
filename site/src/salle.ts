@@ -137,11 +137,12 @@ export function salle(ctx: ContexteEntier): void {
       ecrire('classes-de-la-salle', connues);
       code ??= Object.keys(connues).length === 1 ? l.classe.code : undefined;
     } else if (l.t === 'montrer' || l.t === 'ensemble') {
-      if ((l.quand ?? 0) < montreDepuis) return;
-      montreDepuis = l.quand ?? 0;
+      const quand = l.quand ?? 0;
+      if (quand < montreDepuis) return;
+      montreDepuis = quand;
       code = l.code;
       // Un téléphone qui s'éteint ne dit pas à la salle d'arrêter : ce qu'il montrait ne passe pas la nuit.
-      montre = l.t === 'ensemble' ? (dateIso(l.quand) === dateIso(Date.now()) ? l : undefined) : l.quoi === 'rejoindre' ? 'rejoindre' : undefined;
+      montre = dateIso(quand) !== dateIso(Date.now()) ? undefined : l.t === 'ensemble' ? l : l.quoi === 'rejoindre' ? 'rejoindre' : undefined;
     } else if (l.t === 'appel') {
       code = l.code ?? code;
       appel = coeur.Appel.relire(l.journal, l.secret, moi);
@@ -178,7 +179,7 @@ export function salle(ctx: ContexteEntier): void {
   setInterval(() => {
     if (dateIso(Date.now()) !== aujourdhui) {
       aujourdhui = dateIso(Date.now());
-      if (montre !== 'rejoindre') montre = undefined;
+      montre = undefined;
       rendre();
     }
     if (!appel || clos !== undefined) return;

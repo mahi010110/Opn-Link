@@ -416,18 +416,27 @@ try {
   await telAwa.click('[data-geste="montrer"]');
   await salle.getByText(SORTIE).waitFor();
   await telAwa.goto('about:blank');
-  await salle.reload();
-  await salle.getByText(SORTIE).waitFor();
-  await avancer(24 * HEURE);
-  const enAttente = salle.getByText('Lance l’appel depuis ton téléphone');
-  await enAttente.waitFor();
-  const leLendemain = await texteDe(salle);
-  await salle.reload();
-  await enAttente.waitFor();
-  await salle.waitForTimeout(1500);
+  const lendemains = [];
+  const nePassePasLaNuit = async (montre) => {
+    await salle.reload();
+    await montre.waitFor();
+    await avancer(24 * HEURE);
+    const enAttente = salle.getByText('Lance l’appel depuis ton téléphone');
+    await enAttente.waitFor();
+    lendemains.push(await salle.locator('.barre .mono').textContent());
+    await salle.reload();
+    await enAttente.waitFor();
+    await salle.waitForTimeout(1500);
+    return !(await montre.count());
+  };
   verifier(
-    leLendemain.includes('jeu. 19 nov.') && !(await texteDe(salle)).includes(SORTIE),
-    'le téléphone d’Awa s’éteint sans prévenir : le lendemain, la salle ne montre plus le document, qu’elle soit restée ouverte ou qu’on la rouvre',
+    await nePassePasLaNuit(salle.getByText(SORTIE)),
+    'le lendemain, la salle ne montre plus le document, qu’elle soit restée ouverte ou qu’on la rouvre',
+  );
+  await publierSur(relais[0], boiteDe(awa), coeur.sceller(awa.boite(), JSON.stringify({ v: 1, t: 'montrer', code: classe.code, quoi: 'rejoindre', quand: horloge() })), 7);
+  verifier(
+    (await nePassePasLaNuit(salle.locator('[data-lien]'))) && lendemains.join() === 'jeu. 19 nov.,ven. 20 nov.',
+    `ni le QR de la classe, et sa date suit les jours (${lendemains.join(', ')})`,
   );
 
   const attendues = [new URL(relais[0].url).host, new URL(relais[1].url).host, ...reseauDeNoah.urls.map((u) => new URL(u).host), `127.0.0.1:${serveur.address().port}`];
