@@ -2,8 +2,8 @@
 // et l'interface en TypeScript. Puis mesure ce que pèse le premier chargement.
 
 import { execFileSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
@@ -12,7 +12,9 @@ import { build } from 'esbuild';
 
 const SITE = fileURLToPath(new URL('..', import.meta.url));
 const COEUR = join(SITE, '..', 'coeur');
-const MAQUETTES = join(SITE, '..', 'maquettes');
+// Le vrai chemin : avant-apres.mjs construit une autre version avec un lien vers ce dossier, et
+// esbuild donne aux polices leur adresse d'après lui.
+const MAQUETTES = realpathSync(join(SITE, '..', 'maquettes'));
 const DIST = join(SITE, 'dist');
 
 if (!existsSync(join(MAQUETTES, 'kit'))) {
@@ -30,11 +32,21 @@ execFileSync('wasm-bindgen', [
   join(COEUR, 'target', 'wasm32-unknown-unknown', 'release', 'opn_core.wasm'),
 ], { stdio: 'inherit' });
 
+// wasm-bindgen écrit son JavaScript avec ses commentaires : 6 Ko compressés de trop.
+await build({ entryPoints: [join(DIST, 'coeur', 'opn_core.js')], outfile: join(DIST, 'coeur', 'opn_core.js'), allowOverwrite: true, format: 'esm', target: 'es2020', minify: true, logLevel: 'warning' });
+
 cpSync(join(MAQUETTES, 'kit'), join(DIST, 'kit'), { recursive: true });
-cpSync(join(MAQUETTES, 'opn-link.css'), join(DIST, 'opn-link.css'));
-cpSync(join(SITE, 'src', 'site.css'), join(DIST, 'site.css'));
-writeFileSync(join(DIST, 'style.css'), readFileSync(join(MAQUETTES, 'style.css'), 'utf8') + '@import url("site.css");\n');
 cpSync(join(SITE, 'index.html'), join(DIST, 'index.html'));
+// Les styles des maquettes et ceux du site, en un seul fichier : neuf demandes de moins. Les
+// polices restent à part.
+await build({
+  stdin: { contents: '@import url("maquettes/style.css");\n@import url("site/src/site.css");', resolveDir: join(SITE, '..'), loader: 'css' },
+  bundle: true,
+  minify: true,
+  outfile: join(DIST, 'style.css'),
+  plugins: [{ name: 'polices', setup: (b) => b.onResolve({ filter: /\.woff2$/ }, (a) => ({ path: relative(MAQUETTES, join(a.resolveDir, a.path)), external: true })) }],
+  logLevel: 'warning',
+});
 
 // Les écrans des responsables et de la salle partent en morceaux à part, chargés quand il le faut :
 // un apprenant ne les télécharge pas (docs/regles.md, partie 4).
@@ -100,9 +112,8 @@ const source = readdirSync(join(SITE, 'src')).filter((f) => f.endsWith('.ts')).m
 const icones = [...new Set([...source.matchAll(/'([a-z0-9-]+)'/g)].map((m) => m[1]))].filter((n) => existsSync(join(DIST, 'kit', 'assets', 'icons', `${n}.svg`)));
 const encoder = (chemin) => chemin.split('/').map(encodeURIComponent).join('/');
 const gardes = [
-  'index.html', 'app.js', ...morceaux, 'style.css', 'opn-link.css', 'site.css', 'manifest.webmanifest', 'icone-180.png', 'icone-192.png',
+  'index.html', 'app.js', ...morceaux, 'style.css', 'manifest.webmanifest', 'icone-180.png', 'icone-192.png',
   'coeur/opn_core.js', 'coeur/opn_core_bg.wasm',
-  ...readdirSync(join(DIST, 'kit', 'styles', 'tokens')).map((f) => `kit/styles/tokens/${f}`),
   ...['IBMPlexMono-Regular.woff2', 'PublicSans[wght].woff2', 'Silkscreen-Regular.woff2'].map((f) => `kit/assets/fonts/${f}`),
   ...icones.map((n) => `kit/assets/icons/${n}.svg`),
 ];
@@ -118,8 +129,7 @@ const premier = {
   'le cœur (WebAssembly)': poids(join(DIST, 'coeur', 'opn_core_bg.wasm')),
   'le JavaScript du cœur': poids(join(DIST, 'coeur', 'opn_core.js')),
   "l'interface": [...importesDEmblee('app.js')].reduce((o, f) => o + poids(join(DIST, f)), poids(join(DIST, 'app.js'))),
-  'les styles': ['style.css', 'opn-link.css', 'site.css', ...readdirSync(join(DIST, 'kit', 'styles', 'tokens')).map((f) => join('kit', 'styles', 'tokens', f))]
-    .map((f) => poids(join(DIST, f))).reduce((a, b) => a + b, 0),
+  'les styles': poids(join(DIST, 'style.css')),
   'la page': poids(join(DIST, 'index.html')),
 };
 const polices = readdirSync(join(DIST, 'kit', 'assets', 'fonts')).map((f) => statSync(join(DIST, 'kit', 'assets', 'fonts', f)).size).reduce((a, b) => a + b, 0);
