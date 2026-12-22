@@ -51,9 +51,15 @@ quelques secondes parfois.
   page sans compte : les présences et les absences de son apprenti, jamais le
   motif. L'apprenant le sait, et le partage s'arrête quand le centre veut.
   Après l'appel, « Prévenir l'entreprise » prépare le mail d'une absence.
-- Les annonces de la classe, que l'apprenant lit ou écoute, et les messages
-  privés entre un apprenant et ses responsables. Écrits le soir, ils
-  n'arrivent qu'à l'ouverture suivante.
+- Les annonces de la classe, que l'apprenant lit ou écoute, avec un fichier ou
+  un lien, et les messages privés entre un apprenant et ses responsables. Écrits
+  le soir, ils n'arrivent qu'à l'ouverture suivante.
+- Les documents à signer. Un responsable envoie un PDF à la classe ou à quelques
+  apprenants. Chacun le lit jusqu'à la dernière page sur son téléphone, et signe
+  d'un dessin, même sans réseau. Le PDF signé garde les octets du PDF envoyé, avec
+  une page de signature et de quoi vérifier qui a signé. Un responsable relance
+  ceux qui manquent, et contresigne d'un seul dessin. Le chef peut réserver ces
+  documents au centre.
 - Plusieurs classes par téléphone. L'app s'ouvre sur la classe du moment.
 - Les responsables : un chef, des adjoints, la main qui se passe, et l'état
   de la classe partagé entre eux par des lettres signées.
@@ -64,11 +70,11 @@ quelques secondes parfois.
 
 Au 22 décembre 2026, le cadrage, la recherche, la conception, les 71
 maquettes et les règles sont faits et validés. La première version complète
-est construite à environ 45 % : l'appel, les classes et les responsables, les
-annonces, les messages, la justification des absences et la page du tuteur
-marchent de bout en bout. Restent les documents à signer, la feuille exportée
-en PDF, les demandes, le suivi de la recherche de stage, plusieurs appareils
-par personne, et l'app pour ordinateur. L'ordre est dans
+est construite à environ 50 % : l'appel, les classes et les responsables, les
+annonces, les messages, la justification des absences, la page du tuteur et les
+documents à signer marchent de bout en bout. Restent la feuille exportée en PDF,
+les demandes, le suivi de la recherche de stage, plusieurs appareils par
+personne, et l'app pour ordinateur. L'ordre est dans
 [docs/prototype.md](docs/prototype.md).
 
 ## Les choix techniques
@@ -88,10 +94,13 @@ par personne, et l'app pour ordinateur. L'ordre est dans
 - Les formats sont décrits à l'octet près dans
   [docs/contrat.md](docs/contrat.md), chacun avec son vecteur de test et un
   numéro de version. Une version future devra toujours lire les anciennes.
-- Un site léger. Le premier chargement d'un apprenant pèse 266 Ko
+- Un site léger. Le premier chargement d'un apprenant pèse 280 Ko
   compressés, pour un plafond de 300 Ko. Le cœur se compile en deux versions :
   celle d'un apprenant laisse de côté ce que seuls les responsables appellent.
-  Leurs écrans et la page du tuteur se chargent à part.
+  Leurs écrans, la page du tuteur et ce qui lit un PDF se chargent à part.
+- Le PDF signé se fabrique sur l'appareil, en Rust, sans service extérieur :
+  rien n'est réécrit dans le fichier du centre, et un sceau PAdES montre s'il a
+  changé depuis.
 - Le site reste utilisable sans réseau : il s'installe sur l'écran
   d'accueil, et ce qui attend de partir est gardé et dit à l'écran.
 - L'accessibilité compte dès les maquettes : texte agrandi à 200 %,
@@ -100,17 +109,17 @@ par personne, et l'app pour ordinateur. L'ordre est dans
 
 ## Comment c'est testé
 
-- 100 tests du cœur, lancés en natif puis dans Chromium, en WebAssembly. Les
-  formats sont vérifiés contre leurs vecteurs.
-- Un scénario Playwright joue une classe de bout en bout sur dix appareils et
-  des relais locaux : créer la classe, la rejoindre, faire l'appel, couper le
-  réseau, décaler les horloges, essayer de tricher. Il fait 153
-  vérifications. Un deuxième joue le justificatif, de la photo prise de
-  travers jusqu'à ce qu'elle s'efface : 51 vérifications. Un troisième joue le
-  tuteur, de l'invitation à l'arrêt du partage : 48. Un quatrième rouvre les
-  téléphones fermés, pour voir que rien ne se redit et que rien ne se perd :
-  12. Un cinquième coupe le réseau dès la première visite, puis publie une
-  nouvelle version : 8.
+- 122 tests du cœur, lancés en natif puis dans Chromium, en WebAssembly. Les
+  formats sont vérifiés contre leurs vecteurs. 37 autres tests portent sur ce qui
+  fabrique les PDF, et un programme à part fait relire 25 sortes de documents
+  signés par poppler, OpenSSL et pyHanko.
+- Neuf scénarios Playwright jouent la classe de bout en bout, sur plusieurs
+  appareils et des relais locaux : 434 vérifications. Le plus long crée une
+  classe, la rejoint, fait l'appel sur dix appareils, coupe le réseau, décale les
+  horloges et essaie de tricher. Les autres jouent le justificatif d'une absence,
+  le tuteur, les annonces avec un fichier, les documents à signer et les jours
+  d'après, ceux réservés au centre, les téléphones qu'on rouvre, et le site sans
+  réseau, puis avec une nouvelle version.
 - Le banc d'essai surveille à chaque écran que le focus ne se perd pas, pour
   qui navigue au clavier ou avec un lecteur d'écran.
 - Chaque vérification nouvelle se prouve en cassant exprès ce qu'elle garde,
@@ -149,10 +158,11 @@ cd opn-link/coeur && cargo test
 cd ../site && npm run construire && npm run verifier && npm run classe
 ```
 
-`npm run classe` joue le scénario, et range ses captures dans
-`site/captures/`. `node outils/planches.mjs` les réunit en planches. Le site
-construit est dans `site/dist/`, et se publie sur GitHub Pages à chaque
-arrivée sur `main`.
+`npm run classe` joue le plus long des scénarios, et range ses captures dans
+`site/captures/`. Les huit autres sont dans
+[docs/prototype.md](docs/prototype.md), partie « Lancer les tests ».
+`node outils/planches.mjs` réunit les captures en planches. Le site construit est
+dans `site/dist/`, et se publie sur GitHub Pages à chaque arrivée sur `main`.
 
 ## La documentation
 
@@ -183,12 +193,12 @@ polices. Les écrans et la navigation sont propres à Opn-Link.
 
 Opn-Link is a free, serverless app for vocational training centres:
 attendance by rotating QR code (it also works offline), signed attendance
-sheets, class announcements, private messages and absence reporting. Data
-stays on the devices and travels end-to-end encrypted through public Nostr
-relays. The core is written in Rust and compiled to WebAssembly; the site is
-TypeScript without a framework. It is tested by 86 core tests and a
-153-check Playwright scenario played on ten devices, and every new check is
-proven by breaking on purpose what it guards.
+sheets, documents to sign, class announcements, private messages and absence
+reporting. Data stays on the devices and travels end-to-end encrypted through
+public Nostr relays. The core is written in Rust and compiled to WebAssembly;
+the site is TypeScript without a framework. It is tested by 122 core tests and
+nine Playwright scenarios (434 checks, up to ten devices at once), and every new
+check is proven by breaking on purpose what it guards.
 
 ## Licence
 

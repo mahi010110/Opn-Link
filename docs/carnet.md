@@ -718,6 +718,19 @@ refusés.
   `lopdf` et `underskrift` prévus le 15 novembre 2026. La partie des PDF passe
   de 300 à 235 Ko, et le sceau est écrit dans Opn-Link, après le défaut trouvé
   dans `underskrift` ([mesures.md](mesures.md)).
+- Puis les écrans : envoyer, lire, signer, relancer, contresigner, retirer,
+  « Mes documents », et le PDF signé fait sur chaque appareil. Une annonce porte
+  un fichier ou un lien.
+- Le réglage « Réserver au centre les documents à signer », décidé le 15 novembre
+  2026, existe chez le chef, éteint par défaut. Allumé, seul le centre les envoie
+  et voit qui a signé.
+- Les défauts posés exprès en ont montré trois dans l'app, corrigés : ce qui
+  devait arriver à l'ouverture de la classe ne se montrait pas sur un écran resté
+  ouvert, le document montré à la salle y restait le lendemain, et le téléphone
+  d'un apprenant renvoyait ses signatures sans avoir lu les reçus qui
+  l'attendaient.
+- Choisis en codant, à valider : la liste est dans [prototype.md](prototype.md),
+  partie « Les choix du prototype, à valider ».
 
 ## 22 décembre 2026 : le premier écran
 

@@ -385,8 +385,10 @@ d'un vrai centre se découvriront à la première vraie utilisation.
   passerait plus, et serait à couper en deux.
 - Avant 15 ans, il faut l'accord des parents. Ce qui part sur des relais
   publics est presque impossible à effacer.
-- Le poids du site : 186 Ko compressés de WebAssembly pour un apprenant, 486
-  Ko pour un responsable qui travaille sur les PDF (mesuré).
+- Le poids du site. Le premier chargement d'un apprenant fait 280 Ko
+  compressés, polices comprises, pour un plafond de 300. Un responsable en
+  charge 62 de plus, et le travail sur les PDF ne se charge qu'au premier
+  document (mesuré le 22 décembre 2026).
 - La caméra d'un site ajouté à l'écran d'accueil d'un iPhone a des bugs
   connus jusqu'en 2025. Un code de 6 chiffres sous le QR sert de secours. À
   vérifier sur de vrais iPhone et de vieux Android.

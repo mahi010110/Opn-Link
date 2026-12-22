@@ -26,15 +26,13 @@ Pour une nouvelle discussion, dans un conteneur neuf.
    `maquettes/outils/prendre-style.mjs`), cloner `Open-Contact` à côté de
    `opn-link`, puis lancer `npm run style` dans `maquettes/`.
 3. Vérifier que tout passe, comme le 22 décembre 2026 :
-   - `cd coeur && cargo test` : 100 tests ;
+   - `cd coeur && cargo test` : 122 tests ;
    - `cargo test --target wasm32-unknown-unknown` : les mêmes, dans
      Chromium ;
    - `cd ../papier && cargo test` : 37 tests, sur ce qui fabrique les PDF ;
    - `cd ../site && npm run construire && npm run verifier` : le cœur
      d'abord, dont les types de l'interface ont besoin ;
-   - `npm run classe`, `npm run justificatifs`, `npm run tuteur` et `npm run
-     ouvertures` : les scénarios, sans aucun échec. Ils peuvent tourner en
-     même temps ;
+   - les neuf scénarios de « Lancer les tests », plus bas, sans aucun échec ;
    - `node outils/planches.mjs` : les captures en planches, à regarder.
 4. Reprendre la suite, dans l'ordre de « La suite » plus bas. Les
    questions qui attendent le mainteneur sont dans
@@ -790,16 +788,15 @@ Avant d'ajouter les PDF, le site se sépare en deux, comme le recommandait
 - quand le premier écran ne se charge pas, la page dit « Pas de réseau », et
   s'ouvre à son retour. Elle restait avant sur « Chargement… ».
 
-Un cinquième scénario, `site/tests/hors-ligne.mjs`, le joue en sept secondes :
-8 vérifications. Il a montré un défaut du site en ligne : pendant dix minutes
-après une visite, une mise à jour pouvait garder l'ancien `app.js` avec les
-nouveaux morceaux, et la page ne s'ouvrait plus. 14 défauts posés exprès sont
-tous vus.
+Le scénario `site/tests/hors-ligne.mjs` le joue en moins de vingt secondes. Il
+a montré un défaut du site en ligne : pendant dix minutes après une visite, une
+mise à jour pouvait garder l'ancien `app.js` avec les nouveaux morceaux, et la
+page ne s'ouvrait plus. 14 défauts posés exprès sont tous vus.
 
 Le même jour, le cœur sait écrire et relire le document envoyé, son retrait, sa
 signature, le contreseing d'un responsable et le reçu
-([contrat.md](contrat.md)). Aucun écran ne s'en sert encore. 33 défauts posés
-exprès dans ce code sont tous vus par ses tests.
+([contrat.md](contrat.md)). 33 défauts posés exprès dans ce code sont tous vus
+par ses tests.
 
 Une partie à part, `papier/`, fabrique le PDF d'un document signé. Le site ne la
 charge que pour un PDF. Elle garde les octets du centre et ajoute à la suite la
@@ -817,6 +814,29 @@ signé, en PDF »).
   pas.
 - 76 défauts posés exprès sont tous vus par les tests.
 
+Puis les écrans, le 22 décembre 2026 encore :
+
+- chez un responsable, l'onglet « Suivi » de la classe. Il envoie un PDF à
+  signer, ou un fichier à garder, à toute la classe ou à quelques apprenants. Il
+  voit qui n'a pas signé et relance, contresigne d'un seul dessin, montre à la
+  salle combien ont signé, et retire un document ;
+- chez l'apprenant, « À signer » devient la réponse de l'écran du jour. Il lit
+  jusqu'à la dernière page, puis un seul dessin signe tout ce qui est arrivé
+  ensemble, même sans réseau. « Mes documents » garde ce qu'il a signé et ce
+  qu'il a reçu. Le PDF signé se fait sur son téléphone ;
+- un fichier ou un lien dans une annonce. Le PDF s'ouvre dans l'app, et le
+  justificatif d'une absence aussi ;
+- « Réserver au centre les documents à signer », dans les réglages du chef ;
+- « Créer une classe » sur le premier écran, et « Viser le QR de ma classe » ;
+- ce qui a été écrit le soir se montre à l'heure dite sur un écran resté ouvert.
+
+`documents.mjs`, `suivi.mjs`, `centre.mjs` et `annonces.mjs` les jouent. Les
+défauts posés exprès ont montré ce que ces scénarios ne voyaient pas : ils sont
+renforcés, et tous sont vus.
+
+Reste, dans cette étape : la feuille de présence en PDF, le registre public et
+la vérification de l'identité.
+
 ## La suite : la première version complète
 
 Le mainteneur ne veut ni bêta ni essai avec une classe (17 novembre 2026) :
@@ -833,26 +853,23 @@ on construit directement la première version complète
    responsable sont faits le 24 novembre 2026. « Refaire l'invitation », qui
    donnerait un nouveau code à la classe, attend le mainteneur
    ([questions-ouvertes.md](questions-ouvertes.md)). Les
-   interrupteurs des réglages viendront avec leurs fonctions : l'identité avec
-   « Moi », les documents à l'étape 5, le suivi à l'étape 6. À l'ordinateur,
-   la conception met « Mes cours » à gauche et le cours au milieu. Le site
-   montre encore chaque écran du formateur comme au téléphone.
+   interrupteurs des réglages viennent avec leurs fonctions : les documents
+   sont faits le 22 décembre 2026, l'identité vient à l'étape 5, et le suivi de
+   la recherche à l'étape 7. À l'ordinateur, la conception met « Mes cours » à
+   gauche et le cours au milieu. Le site montre encore chaque écran du
+   formateur comme au téléphone.
 2. L'appel complet : la caméra, l'appel annoncé sur le fil de la classe, les
    relais publics, l'écran d'entrée de chacun. Il passe avant la fin du 1 :
    sans les relais publics, rien ne marchait hors des tests. Les relais
    publics, l'appel annoncé sur le fil et la caméra sont faits le 17
    novembre 2026. La caméra du formateur, la semaine de l'apprenant, « En
    règle » et le prochain cours sont faits le 23 novembre 2026. « À lire »
-   montre les annonces depuis le 24 novembre 2026, et la page du tuteur est
-   faite le 22 décembre 2026. Reste, pour l'écran d'entrée : « Ensuite » et
-   les documents dans « À lire », qui viendront avec les documents, et
-   l'écran d'entrée du centre, à l'étape 7.
+   montre les annonces depuis le 24 novembre 2026. La page du tuteur,
+   « Ensuite » et les documents dans « À lire » sont faits le 22 décembre 2026.
+   Reste l'écran d'entrée du centre, à l'étape 7.
 3. Les annonces et les messages privés. Les annonces, puis les messages
-   privés et « Répondre » à une annonce, sont faits le 24 novembre 2026.
-   « Joindre » viendra avec les documents, à l'étape 5. La semaine de
-   l'apprenant, en haut de sa conversation chez le formateur, viendra avec
-   les absences, à l'étape 4 : le formateur ne garde pas encore les feuilles
-   closes.
+   privés et « Répondre » à une annonce, sont faits le 24 novembre 2026, et
+   « Joindre » le 22 décembre 2026.
 4. Les absences, et la page du tuteur. Fait en partie le 25 novembre 2026 :
    chaque responsable garde les feuilles closes de la classe, et voit la
    semaine d'un apprenant dans sa conversation. L'apprenant voit « Mes
@@ -860,7 +877,8 @@ on construit directement la première version complète
    justificatif en pièce jointe et le tuteur sont faits le 22 décembre 2026 :
    l'étape est finie.
 5. Les documents à signer, la feuille exportée en PDF et le registre
-   public.
+   public. Les documents sont faits le 22 décembre 2026 (« Étape 5 », plus
+   haut).
 6. Les demandes suivies et la documentation partagée.
 7. Le suivi de la recherche et le tableau de bord, dans l'app pour
    ordinateur.
@@ -888,23 +906,28 @@ l'environnement cloud n'a pas la même version que Chromium, alors le script
 fait ouvrir la page des tests par Playwright. `NAVIGATEUR=firefox` ou
 `NAVIGATEUR=webkit` choisit un autre moteur, une fois installé.
 
-La classe jouée de bout en bout, à huit appareils :
+Les scénarios, joués de bout en bout par plusieurs appareils :
 
 ```sh
 cd maquettes && npm install && npm run style    # le matériel, une fois
 cd ../site && npm install
 npm run construire                              # le cœur, l'interface, et leur poids
 npm run verifier                                # les types de l'interface, après le cœur
-npm run classe                                  # le scénario et ses captures
-npm run justificatifs                           # celui du justificatif, à trois téléphones
-npm run tuteur                                  # celui du tuteur, à sept téléphones
+npm run classe                                  # créer une classe, la rejoindre, faire l'appel, écrire
+npm run annonces                                # un fichier ou un lien dans une annonce
+npm run justificatifs                           # le justificatif d'une absence
+npm run tuteur                                  # le tuteur et sa page
+npm run documents                               # envoyer, lire, signer, et le PDF signé
+npm run suivi                                   # les jours d'après : relancer, contresigner, retirer
+npm run centre                                  # les documents réservés au centre
 npm run ouvertures                              # rouvrir l'app : rien ne se redit, rien ne se perd
 npm run hors-ligne                              # sans réseau, puis avec une nouvelle version
 node outils/planches.mjs                        # les captures en planches
 ```
 
-Les cinq scénarios ont chacun leurs relais. Quatre se jouent en même temps sur
-une machine à quatre cœurs.
+Les neuf scénarios ont chacun leurs relais. Quatre se jouent en même temps sur
+une machine à quatre cœurs. `classe` prend moins de trois minutes, les autres
+moins d'une.
 
 ## Le plan de départ : l'appel, de bout en bout
 
@@ -1146,7 +1169,9 @@ Pour le justificatif (22 décembre 2026) :
   jusqu'à la fermeture de la classe, alors que les feuilles s'effacent après
   huit semaines. « Ses présences » les garde sous « Avant le … » ;
 - « Ses présences » et « Justificatif » n'ont pas de maquette au téléphone.
-  Ils reprennent « Mes présences » et la fiche d'un apprenant du bureau.
+  Ils reprennent « Mes présences » et la fiche d'un apprenant du bureau ;
+- le justificatif s'ouvre dans l'app, comme un document : le texte du PDF, ou la
+  page telle quelle.
 
 Pour les documents à signer (22 décembre 2026) :
 
@@ -1175,6 +1200,62 @@ Pour le document signé, en PDF (22 décembre 2026) :
   Opn-Link ;
 - un nom écrit dans un autre alphabet que le latin s'affiche en cases vides sur
   la page de signature. Les textes joints le gardent.
+
+Pour « Suivi », « À signer » et « Mes documents » (22 décembre 2026) :
+
+- la page d'un document porte tout : qui a signé, qui manque, le PDF signé de
+  chacun, « Contresigner ». Aucun autre écran ne s'ouvre en dessous ;
+- « Relancer » part tout de suite, une fois par jour et par document, pour tous
+  les responsables. La date de la relance reste sur cette page, et l'apprenant
+  lit « redemandé par Awa Diallo » ;
+- « Montrer à la salle » ne vaut que pour un document à signer envoyé à toute la
+  classe. La salle voit son titre et combien l'ont signé, et plus rien quand on
+  quitte la page. Ce que montrait un téléphone qui s'est éteint, ce document ou
+  le QR de la classe, ne passe pas la nuit ;
+- un document à garder est un PDF ou une image ;
+- tant qu'un envoi attend ses trente secondes, on n'en prépare pas un autre ;
+- un document retiré que quelqu'un avait signé reste sous « Retirés », avec ses
+  preuves ;
+- une signature ne compte que d'un apprenant accepté, à qui le document est
+  envoyé ;
+- chez l'apprenant, l'appel ouvert passe d'abord, puis une absence à justifier,
+  puis les documents, le dernier jour le plus proche d'abord ;
+- celui qui entre dans la classe après le dernier jour d'un document ne lit ni
+  cette date, ni « en retard » ;
+- une ligne de « Mes documents » ouvre le document dans l'app, et
+  « Enregistrer » y est. « Envoyés », que montre la maquette, viendra avec les
+  demandes, à l'étape 6 ;
+- l'expéditeur est la personne, « Awa Diallo ». La maquette dit « Centre
+  Exemple » ;
+- une signature restée sans reçu repart toute seule après trois semaines, ou
+  quand un responsable relance ;
+- un nouvel adjoint reçoit les signatures des téléphones des apprenants, à
+  mesure qu'ils ouvrent l'app, et non des autres responsables.
+
+Pour un fichier ou un lien dans une annonce (22 décembre 2026) :
+
+- un seul fichier par annonce, un PDF ou une image, et le texte reste
+  obligatoire ;
+- chaque téléphone garde le fichier sans qu'on le demande, pour l'ouvrir sans
+  réseau ;
+- « Enlever » ôte le fichier, « Retirer » retire l'annonce ;
+- un lien est une adresse collée dans le texte d'une annonce ou d'un message. Il
+  s'ouvre d'un toucher, et « Écouter » dit « un lien » ;
+- une annonce à moitié écrite reste quand on quitte le fil. Une modification
+  laissée en route s'oublie.
+
+Pour « Réserver au centre les documents à signer » (22 décembre 2026) :
+
+- la réserve est écrite dans chaque document. Ceux envoyés avant restent
+  partagés, et un document réservé le reste quand le réglage s'éteint ;
+- seuls les responsables du centre envoient ces documents et reçoivent les
+  signatures. Un formateur, même chef, ne les voit pas ;
+- tant que personne du centre n'est dans la classe, le réglage laisse sa place à
+  « Inviter le centre » ;
+- le réglage s'applique tout de suite, et le même geste le défait ;
+- quelqu'un du centre qui arrive reçoit ces documents d'un autre du centre ;
+- « et les archives », que dit aussi [projet.md](projet.md), viendra dans ce
+  réglage avec le bureau du centre, à l'étape 7.
 
 Pour le tuteur (22 décembre 2026) :
 
@@ -1283,7 +1364,8 @@ Pour les messages privés (24 novembre 2026) :
   `adjoint`, `passer`, `reglages`, `moi`, `moi-formateur`, `mes-cours`,
   `deux-classes`, `classe`, `fil`, `messages`, `messages-formateur`,
   `sa-semaine`, `absences`, `justificatif`, `ses-presences`, `tuteurs`,
-  `tuteur` et `suivi` existent. Un écran neuf ajoute le sien dans `CAS` : ses
+  `tuteur`, `suivi`, `sans-classe`, `documents`, `suivi-des-documents`,
+  `joindre` et `reserver` existent. Un écran neuf ajoute le sien dans `CAS` : ses
   états, et le geste qui mène à l'écran.
 - Un contrôle neuf se prouve en cassant exprès ce qu'il garde : le
   scénario doit échouer ([regles.md](regles.md), partie 4). On casse dans

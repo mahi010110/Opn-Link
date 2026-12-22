@@ -30,7 +30,10 @@ absences dans « Mes présences », et les justifie. Le 22 décembre 2026, il
 joint un justificatif, une photo ou un PDF, que les responsables ouvrent
 depuis « Ses présences ». Le même jour, un responsable invite le tuteur d'un
 apprenant, dont le lien ouvre une page sans compte, et prévient l'entreprise
-d'une absence par un mail préparé.
+d'une absence par un mail préparé. Le même jour encore, les responsables
+envoient des documents à signer. L'apprenant les lit et les signe sur son
+téléphone, et chacun en fait le PDF signé. Une annonce porte un fichier ou un
+lien, et le premier écran propose de créer une classe.
 Les formats sont dans `docs/contrat.md`. Ce qui reste ouvert est dans
 `docs/questions-ouvertes.md`, et ce qui s'est décidé jour après jour dans
 `docs/carnet.md`.

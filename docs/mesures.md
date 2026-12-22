@@ -145,6 +145,11 @@ Mesuré le 22 décembre 2026, pour couper le cœur en deux versions :
   polices. Celui d'un responsable fait 226 Ko sans les polices ;
 - `wasm-opt`, l'outil de Binaryen qui retasse le WebAssembly, n'aide pas : une
   fois compressé, le cœur pèse 164,5 Ko au mieux, contre 162,3 sans lui ;
+- avec les documents, les annonces qui portent un fichier et le premier écran
+  complété, le premier chargement d'un apprenant fait 280 Ko, et celui d'un
+  responsable 253 Ko sans les polices. Hors ligne, un apprenant garde 385 Ko, un
+  responsable 220 de plus, et de quoi lire un PDF en ajoute 965 au premier
+  document ;
 - GitHub Pages dit au navigateur de garder chaque fichier dix minutes. Une
   mise à jour du site demande donc si le fichier a changé avant de le garder,
   sinon l'ancien `app.js` entrait dans la réserve de la nouvelle version.
@@ -228,6 +233,7 @@ dans le navigateur, compressé (gzip) :
 | hayro-syntax 0.10.0 et pdf-writer 0.16.0, en Rust | lisent et écrivent la structure | 128 Ko |
 
 pdf.js pèse trois fois moins que hayro, et rend le texte que « Écouter » lit.
+Le site n'en garde que ce qu'il appelle : 539 Ko.
 
 Écrit ensuite, `papier/` fabrique un document signé avec hayro-syntax, et sans
 pdf-writer : 235 Ko, dont 42 pour les deux graisses de la police. Le premier

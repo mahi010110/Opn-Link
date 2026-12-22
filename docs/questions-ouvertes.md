@@ -39,7 +39,10 @@ le téléphone, et la copie effacée dès qu'un responsable l'a reçu. Puis le
 tuteur : le lien qui se lit sans compte, « Prévenir l'entreprise » une fois la
 clôture passée, et une seule page pour plusieurs apprentis. Puis le document
 signé : la case du PDF remplie d'après son nom, le sceau qui ne se voit pas, et
-la notice avec son programme.
+la notice avec son programme. Puis « Suivi » et les documents chez l'apprenant :
+la relance une fois par jour, ce que voit la salle, et l'ordre de ce qu'on lui
+demande. Puis le fichier d'une annonce, un seul par annonce, et le réglage du
+chef qui réserve au centre les documents à signer.
 
 ### Rejoindre une autre classe
 
