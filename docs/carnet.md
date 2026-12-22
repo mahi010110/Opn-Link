@@ -706,3 +706,15 @@ refusés.
   visite. Un cinquième scénario coupe le réseau et publie une nouvelle version.
   Il a montré qu'une mise à jour, dans les dix minutes après une visite,
   pouvait casser le site en ligne : corrigé.
+
+## 22 décembre 2026 : les documents à signer, le cœur et le PDF
+
+- Le cœur écrit et relit le document envoyé, sa signature, le reçu et le
+  contreseing d'un responsable ([contrat.md](contrat.md)).
+- Le PDF signé garde les octets du PDF du centre, et tout s'ajoute à la suite :
+  la page de signature, les textes signés en pièces jointes, un sceau. Chacun le
+  fabrique sur son appareil.
+- Changé en codant, à valider : `hayro-syntax` lit les PDF, à la place de
+  `lopdf` et `underskrift` prévus le 15 novembre 2026. La partie des PDF passe
+  de 300 à 235 Ko, et le sceau est écrit dans Opn-Link, après le défaut trouvé
+  dans `underskrift` ([mesures.md](mesures.md)).

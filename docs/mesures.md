@@ -229,6 +229,11 @@ dans le navigateur, compressé (gzip) :
 
 pdf.js pèse trois fois moins que hayro, et rend le texte que « Écouter » lit.
 
+Écrit ensuite, `papier/` fabrique un document signé avec hayro-syntax, et sans
+pdf-writer : 235 Ko, dont 42 pour les deux graisses de la police. Le premier
+essai, avec lopdf et underskrift, en ajoutait 300 au cœur. Un document signé
+pèse 40 Ko de plus que son PDF.
+
 ## Trouvé par recherche, à vérifier sur un vrai iPhone
 
 - La caméra d'un site ajouté à l'écran d'accueil d'un iPhone a des bugs

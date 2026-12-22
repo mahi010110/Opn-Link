@@ -673,6 +673,37 @@ ci-dessus à 9 h 14, d'un dessin de deux traits. `recu-v1.txt`, l'appareil
 d'Awa la reçoit une seconde après. `contreseing-v1.txt`, Awa contresigne à
 9 h 20, de son nom tapé.
 
+## Le document signé, en PDF
+
+L'appareil de l'apprenant ou d'un responsable le fabrique quand quelqu'un le
+demande. Il ne voyage pas : chacun le refait avec le PDF et les textes signés
+qu'il garde.
+
+- Il commence par les octets du PDF envoyé, sans aucun changement. Leur
+  nombre et leur empreinte sont dans le texte du document. Le reste s'ajoute à
+  la suite, comme le permet le format (ISO 32000-1, partie 7.5.6).
+- Une page de signature vient après la dernière. Elle dit le titre, la classe
+  et le centre, qui a signé et quand, avec sa trace, quel responsable a reçu la
+  signature, qui a contresigné, et comment tout vérifier.
+- La trace va aussi dans la case de signature du PDF, s'il en a une. Une case
+  seule est à l'apprenant. Quand il y en a plusieurs, leur nom dit à qui elles
+  sont : l'apprenant, ou le centre pour un contreseing. Celle de l'entreprise
+  ou d'un parent reste vide, comme celle dont le nom ne dit rien.
+- Les textes signés sont joints au PDF, à l'octet près : `porte.txt`,
+  `acceptation.txt`, `document.txt`, `signature.txt`, puis `recu.txt` et
+  `contreseing.txt` s'il y en a. `verifier.txt` explique comment les vérifier
+  sans Opn-Link, avec un programme d'une page. Le code de la classe n'y est
+  pas.
+- L'appareil qui fabrique le fichier y pose un sceau PAdES
+  (`ETSI.CAdES.detached`, ECDSA P-256 avec SHA-256), avec sa clé et un
+  certificat qu'elle signe elle-même. Un lecteur de PDF voit ainsi que rien n'a
+  changé depuis. Il ne sait pas à qui est la clé : les textes joints le disent.
+
+Il ne se fabrique que si les textes vont ensemble : la clé qui a signé est
+celle qu'un responsable a acceptée, le document est à signer, et le PDF est
+bien celui qu'il annonce. Un PDF chiffré, certifié ou abîmé ne peut pas
+recevoir de page. L'app le dit avant l'envoi.
+
 ## Ce que lit un tuteur
 
 Un tuteur ouvre une page depuis un mail, sans app ni compte. Il y lit les

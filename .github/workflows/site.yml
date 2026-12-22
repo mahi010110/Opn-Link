@@ -38,6 +38,9 @@ jobs:
       - name: Les tests du cœur
         working-directory: opn-link/coeur
         run: cargo test
+      - name: Les tests des PDF
+        working-directory: opn-link/papier
+        run: cargo test
       # Playwright dessine les icônes de l'app pendant la construction.
       - name: Les outils du site
         working-directory: opn-link/site

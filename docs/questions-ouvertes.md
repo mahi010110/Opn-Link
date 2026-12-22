@@ -37,7 +37,9 @@ trente jours sur les relais, et « Messages » pour toutes les classes du
 formateur. Puis, le 22 décembre 2026, le justificatif : la photo refaite par
 le téléphone, et la copie effacée dès qu'un responsable l'a reçu. Puis le
 tuteur : le lien qui se lit sans compte, « Prévenir l'entreprise » une fois la
-clôture passée, et une seule page pour plusieurs apprentis.
+clôture passée, et une seule page pour plusieurs apprentis. Puis le document
+signé : la case du PDF remplie d'après son nom, le sceau qui ne se voit pas, et
+la notice avec son programme.
 
 ### Rejoindre une autre classe
 
@@ -68,6 +70,17 @@ change le secret du fil, que les autres membres reçoivent par une lettre.
 Refaire l'invitation ne sert que si une photo du QR circule et que des
 inconnus demandent à entrer : « Laisser dehors » y répond déjà, et le
 prototype ne refait pas le code.
+
+### Vérifier un document signé
+
+Un document signé porte de quoi se vérifier sans Opn-Link : les textes signés
+en pièces jointes, et un programme en Python. Celui qui contrôle n'a pas
+toujours Python, et un lecteur de PDF lui dit seulement que le fichier n'a pas
+changé.
+
+Recommandation : une page « Vérifier un document » sur le site. On y dépose le
+PDF, elle dit qui a signé, quand, et si tout va ensemble. Le fichier ne quitte
+pas l'appareil. Elle viendrait avec le bureau du centre, à l'étape 7.
 
 ## La conception
 

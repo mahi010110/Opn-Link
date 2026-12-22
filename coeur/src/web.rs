@@ -17,7 +17,6 @@ use crate::appel::{Demi, IdSeance, Presence, Qr};
 use crate::classe::{Acceptation, CodeDeClasse, Membre, SecretsDeClasse};
 use crate::cles::{CleAppareil, ClePublique};
 use crate::document::{Destinataires, Document, Retrait, Usage};
-use crate::encodage::{b64, de_b64};
 use crate::entree::{Demande, Porte};
 use crate::erreur::Erreur;
 use crate::fichier::{Fichier, FichierQuiArrive};
@@ -80,21 +79,12 @@ impl Appareil {
 
     /// Relit les clés gardées : le texte rendu par `secrets()`.
     pub fn relire(secrets: &str) -> Result<Appareil, Erreur> {
-        let octets = de_b64(secrets)?;
-        if octets.len() != 64 {
-            return Err(Erreur::CleInvalide);
-        }
-        let (signe, boite) = octets.split_at(32);
-        Ok(Appareil(CleAppareil::depuis_octets(
-            signe.try_into().map_err(|_| Erreur::CleInvalide)?,
-            boite.try_into().map_err(|_| Erreur::CleInvalide)?,
-        )?))
+        Ok(Appareil(CleAppareil::relire(secrets)?))
     }
 
     /// Les deux clés secrètes en un texte, pour que l'appareil les garde.
     pub fn secrets(&self) -> String {
-        let (signe, boite) = self.0.octets();
-        b64(&[signe, boite].concat())
+        self.0.secrets()
     }
 
     pub fn cle(&self) -> String {

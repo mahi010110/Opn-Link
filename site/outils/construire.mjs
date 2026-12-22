@@ -31,7 +31,7 @@ const lancer = (commande, options) => new Promise((ok, ko) => {
 });
 // Le cœur entier sert aux responsables et à l'écran de la salle, le léger aux apprenants et aux
 // tuteurs. Chacun a son dossier de construction : cargo donne le même nom aux deux fichiers.
-await Promise.all([['entier', []], ['leger', ['--no-default-features']]].map(async ([version, options]) => {
+await Promise.all([['entier', []], ['leger', ['--no-default-features', '--features', 'site']]].map(async ([version, options]) => {
   const cible = join(COEUR, 'target', version);
   const sortie = join(DIST, 'coeur', version);
   await lancer('cargo', ['build', '--release', '--target', 'wasm32-unknown-unknown', '--target-dir', cible, ...options]);

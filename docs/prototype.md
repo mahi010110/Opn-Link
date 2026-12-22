@@ -29,6 +29,7 @@ Pour une nouvelle discussion, dans un conteneur neuf.
    - `cd coeur && cargo test` : 100 tests ;
    - `cargo test --target wasm32-unknown-unknown` : les mêmes, dans
      Chromium ;
+   - `cd ../papier && cargo test` : 37 tests, sur ce qui fabrique les PDF ;
    - `cd ../site && npm run construire && npm run verifier` : le cœur
      d'abord, dont les types de l'interface ont besoin ;
    - `npm run classe`, `npm run justificatifs`, `npm run tuteur` et `npm run
@@ -800,6 +801,22 @@ signature, le contreseing d'un responsable et le reçu
 ([contrat.md](contrat.md)). Aucun écran ne s'en sert encore. 33 défauts posés
 exprès dans ce code sont tous vus par ses tests.
 
+Une partie à part, `papier/`, fabrique le PDF d'un document signé. Le site ne la
+charge que pour un PDF. Elle garde les octets du centre et ajoute à la suite la
+page de signature, le dessin dans la case du document, les textes signés en
+pièces jointes et un sceau ([contrat.md](contrat.md), partie « Le document
+signé, en PDF »).
+
+- Ses 37 tests partent de PDF écrits objet par objet, dans les trois façons de
+  ranger un PDF.
+- `papier/outils/controler.py` signe 25 sortes de PDF sortis de vrais
+  logiciels, puis les fait vérifier par poppler, OpenSSL, pyHanko et le
+  programme joint au fichier. À relancer quand `papier/` change.
+- 28 000 PDF abîmés au hasard : aucun ne fait tomber la fabrication. L'app
+  essaie d'abord d'ajouter une page, et refuse le PDF où elle ne se retrouve
+  pas.
+- 76 défauts posés exprès sont tous vus par les tests.
+
 ## La suite : la première version complète
 
 Le mainteneur ne veut ni bêta ni essai avec une classe (17 novembre 2026) :
@@ -1137,6 +1154,24 @@ Pour les documents à signer (22 décembre 2026) :
 - l'appareil qui reçoit une signature en rend un reçu à l'apprenant, tout seul.
   Il dit « reçu », jamais « lu » ;
 - un responsable contresigne avec son propre dessin, ou son nom tapé.
+
+Pour le document signé, en PDF (22 décembre 2026) :
+
+- chacun fabrique le fichier sur son appareil, avec le PDF et les textes signés
+  qu'il garde. Le PDF signé ne voyage pas ;
+- le dessin va aussi dans la case de signature du PDF, quand son nom dit qu'elle
+  est à l'apprenant ou au centre. Celle de l'entreprise ou d'un parent reste
+  vide. Quand il y a plusieurs cases et que leurs noms ne disent rien, elles
+  restent toutes vides, et la page de signature suffit ;
+- un PDF avec un mot de passe, ou certifié, se refuse à l'envoi. Un PDF que
+  l'entreprise a déjà signé passe : sa signature reste bonne, et un lecteur de
+  PDF dit que le fichier a changé depuis ;
+- le sceau ne se voit pas sur la page. Il est au nom de celui qui fabrique le
+  fichier ;
+- la notice jointe porte un programme en Python qui vérifie tout sans
+  Opn-Link ;
+- un nom écrit dans un autre alphabet que le latin s'affiche en cases vides sur
+  la page de signature. Les textes joints le gardent.
 
 Pour le tuteur (22 décembre 2026) :
 

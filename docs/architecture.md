@@ -248,10 +248,13 @@ signé tienne lors d'un contrôle. Voici comment Opn-Link le fait.
   une modification se voit.
 - Pas de rattrapage : après la clôture, aucune signature n'entre plus, sauf
   une correction du formateur, qui reste dans le journal.
-- Lisible par un contrôleur : l'export est un PDF/A signé (PAdES), avec un
-  paquet de preuve (le journal, les clés publiques, les vérifications
-  d'identité, les preuves OpenTimestamps) et une notice qui explique comment
-  tout vérifier.
+- Lisible par un contrôleur : l'export est un PDF scellé (PAdES) qui porte ses
+  preuves en pièces jointes (le journal ou les textes signés, les clés
+  publiques, les vérifications d'identité, les preuves OpenTimestamps) et une
+  notice qui explique comment tout vérifier. La feuille sera un PDF/A, fait
+  pour l'archivage. Un document signé garde les octets du PDF du centre, et n'est
+  un PDF/A que si le centre l'a choisi ([contrat.md](contrat.md), partie « Le
+  document signé, en PDF »).
 
 Ce que les mesures ont montré :
 
@@ -259,11 +262,9 @@ Ce que les mesures ont montré :
   relire la preuve complète. C'est l'app pour ordinateur qui complète les
   preuves, en général dans l'heure qui suit. Celui qui vérifie peut aussi le
   faire lui-même avec l'outil `ots` ;
-- le sceau PAdES se fait avec la bibliothèque underskrift et notre propre
-  signataire. Le sien, en version 0.1.4, hache deux fois l'empreinte et rend
-  une signature fausse. Le nôtre signe l'empreinte telle quelle, et c'est
-  aussi lui qui permet de garder la clé dans le trousseau du système ou dans
-  le navigateur.
+- Opn-Link écrit lui-même le sceau PAdES, en 200 lignes que pyHanko et
+  OpenSSL acceptent. La bibliothèque underskrift, essayée d'abord en version
+  0.1.4, hachait deux fois l'empreinte et rendait une signature fausse.
 
 ## Ce qui ne passe pas par le fil de la classe
 
@@ -399,8 +400,10 @@ d'un vrai centre se découvriront à la première vraie utilisation.
   envoi (mesuré sur nostr.data.haus). Derrière la box d'un centre, c'est tout
   le centre qui serait bloqué sur ce relais : d'où les morceaux répartis, et le
   relais écarté dès qu'il refuse.
-- La bibliothèque underskrift (0.1.4) signe mal en ECDSA : on lui donne notre
-  propre signataire. Le bug peut être signalé à ses auteurs.
+- Le sceau d'un PDF est signé par l'appareil, avec un certificat que personne
+  d'autre ne garantit. Un lecteur comme Acrobat dit que le fichier n'a pas
+  changé, et que l'identité du signataire est inconnue. La page de signature et
+  les textes joints disent à qui est la clé.
 - Publier chez Apple coûte 99 $ par an, pour signer l'app macOS et publier
   sur iOS. La signature de l'app Windows est gratuite pour un projet sous
   licence libre, avec la SignPath Foundation. Linux ne coûte rien. En
@@ -417,7 +420,7 @@ d'un vrai centre se découvriront à la première vraie utilisation.
 | Chiffrement | RustCrypto (`p256`, `aes-gcm`, `hkdf`, `pbkdf2`, `sha2`, `ed25519-dalek`) |
 | Relais Nostr | écrit à la main avec `k256` ; `rust-nostr` ajoute 1,2 Mo au site (mesuré) |
 | Stockage | SQLite (`rusqlite`) dans l'app, IndexedDB dans le navigateur |
-| PDF | `lopdf` pour lire un PDF, trouver ses cases de signature et ajouter une page ; `underskrift` avec notre signataire pour le sceau PAdES (mesuré) |
+| PDF | `hayro-syntax` pour lire un PDF. Ce qui s'ajoute et le sceau PAdES sont écrits par Opn-Link, dans `papier/` (mesuré) |
 | Date des feuilles | OpenTimestamps, un registre public gratuit |
 | Gros fichiers | en morceaux par les relais jusqu'à 1 Mo, en direct entre deux appareils, sinon un lien |
 | QR | `qrcode` pour les créer, `rqrr` pour les lire. Le prototype prend `quircs` : `rqrr` pèse 85 Ko de plus (mesuré le 17 novembre 2026, à valider) |

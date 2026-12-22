@@ -27,7 +27,7 @@ mod nostr;
 mod responsables;
 mod signature_de_document;
 mod tuteur;
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(target_arch = "wasm32", feature = "site"))]
 mod web;
 
 pub use annonce::{AnnonceDeLAppel, EtatDeLAppel, ProchainCours};

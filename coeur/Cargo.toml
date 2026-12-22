@@ -11,8 +11,10 @@ crate-type = ["cdylib", "rlib"]
 
 [features]
 default = ["responsable"]
-# Ce que le navigateur d'un responsable appelle. Celui d'un apprenant charge un cœur sans elle.
-responsable = []
+# Ce que le navigateur appelle. Les autres parties en Rust se passent d'elle.
+site = []
+# Ce que seul le navigateur d'un responsable appelle. Celui d'un apprenant charge un cœur sans elle.
+responsable = ["site"]
 
 [dependencies]
 aes-gcm = "0.11.1"

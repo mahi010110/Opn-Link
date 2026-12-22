@@ -27,7 +27,7 @@ impl CleAppareil {
         }
     }
 
-    /// Relit les deux clés gardées par l'appareil.
+    /// Refait un appareil avec ses deux clés secrètes.
     pub fn depuis_octets(signe: &[u8; 32], boite: &[u8; 32]) -> Result<Self, Erreur> {
         Ok(Self {
             signe: SigningKey::from_slice(signe).map_err(|_| Erreur::CleInvalide)?,
@@ -35,9 +35,16 @@ impl CleAppareil {
         })
     }
 
-    /// Les deux clés secrètes, pour que l'appareil les garde.
-    pub fn octets(&self) -> ([u8; 32], [u8; 32]) {
-        (self.signe.to_bytes().into(), self.boite.to_bytes().into())
+    /// Les deux clés secrètes en un texte, pour que l'appareil les garde.
+    pub fn secrets(&self) -> String {
+        b64(&[self.signe.to_bytes(), self.boite.to_bytes()].concat())
+    }
+
+    /// Relit le texte rendu par `secrets`.
+    pub fn relire(secrets: &str) -> Result<Self, Erreur> {
+        let octets = de_b64(secrets)?;
+        let (signe, boite) = octets.split_first_chunk().ok_or(Erreur::CleInvalide)?;
+        Self::depuis_octets(signe, boite.try_into().map_err(|_| Erreur::CleInvalide)?)
     }
 
     /// La clé publique qui vérifie ses signatures.
@@ -77,9 +84,14 @@ impl ClePublique {
         PublicKey::from_sec1_bytes(&octets).map(ClePublique).map_err(|_| Erreur::CleInvalide)
     }
 
+    /// Ses 65 octets : 04, x, y.
+    pub fn octets(&self) -> Vec<u8> {
+        self.0.to_sec1_bytes().into()
+    }
+
     /// La forme longue : c'est elle qui entre dans tout ce qu'on signe.
     pub fn texte(&self) -> String {
-        b64(&self.0.to_sec1_bytes())
+        b64(&self.octets())
     }
 
     /// La forme courte, pour faire tenir une clé dans un QR.
@@ -107,6 +119,10 @@ impl Signature {
     pub fn texte(&self) -> String {
         b64(&self.0)
     }
+
+    pub fn octets(&self) -> &[u8; 64] {
+        &self.0
+    }
 }
 
 #[cfg(test)]
@@ -128,10 +144,11 @@ mod tests {
     #[test]
     fn les_cles_se_relisent() {
         let cle = CleAppareil::nouvelle().unwrap();
-        let (signe, boite) = cle.octets();
-        let relue = CleAppareil::depuis_octets(&signe, &boite).unwrap();
+        let relue = CleAppareil::relire(&cle.secrets()).unwrap();
         assert_eq!(relue.publique(), cle.publique());
         assert_eq!(relue.boite(), cle.boite());
+        assert_eq!(CleAppareil::relire(&cle.secrets()[..64]).err(), Some(Erreur::CleInvalide));
+        assert_eq!(CleAppareil::relire(&format!("{}AAAA", cle.secrets())).err(), Some(Erreur::CleInvalide));
         let texte = cle.publique().texte();
         assert_eq!(texte.len(), 87);
         assert_eq!(ClePublique::lire(&texte).unwrap(), cle.publique());

@@ -83,6 +83,11 @@ impl Fichier {
         b64(&self.empreinte)
     }
 
+    /// Ces octets sont les siens : ils ont sa taille et son empreinte.
+    pub fn est_fait_de(&self, octets: &[u8]) -> bool {
+        octets.len() == self.taille && sha256(&[octets]) == self.empreinte
+    }
+
     pub fn nombre_de_morceaux(&self) -> usize {
         self.taille.div_ceil(MORCEAU_DE_FICHIER)
     }
@@ -142,10 +147,7 @@ impl FichierQuiArrive {
     /// Les octets du fichier entier, si son empreinte est la bonne.
     pub fn octets(&self) -> Result<Vec<u8>, Erreur> {
         let octets: Vec<u8> = self.morceaux.iter().flatten().flatten().copied().collect();
-        if octets.len() != self.fichier.taille || sha256(&[&octets]) != self.fichier.empreinte {
-            return Err(Erreur::FichierAbime);
-        }
-        Ok(octets)
+        if self.fichier.est_fait_de(&octets) { Ok(octets) } else { Err(Erreur::FichierAbime) }
     }
 }
 
