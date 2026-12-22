@@ -12,8 +12,8 @@
 
 import { lancerRelais } from '../outils/relais.mjs';
 import { TEL, adresses, chromium, coeur, horloge, pages, regler, serveur } from './banc.mjs';
-import { agrandir, capturer, capturerLEchec, conclure, enregistre, eteindre, gardesDe, jusqua, ouvrirUnAppareil } from './banc.mjs';
-import { choisirUnFichier, publierSur, rallumer, reseau, stocke, tropPetits, verifier } from './banc.mjs';
+import { agrandir, capturer, capturerLEchec, conclure, deQuoiLire, enregistre, eteindre, gardesDe, jusqua, ouvrirUnAppareil } from './banc.mjs';
+import { choisirUnFichier, pdfEcrit, publierSur, rallumer, reseau, stocke, tropPetits, verifier } from './banc.mjs';
 
 const MERCREDI = new Date('2026-11-18T10:00:00+01:00');
 regler(MERCREDI);
@@ -119,6 +119,16 @@ const pdf = (octets) => {
   const debut = Buffer.from('%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\n');
   return Buffer.concat([debut, Buffer.alloc(Math.max(0, octets - debut.length), 0x20)]);
 };
+
+// Un arrêt de travail d'une page, assez lourd pour partir en plusieurs morceaux.
+const ARRET = pdfEcrit([
+  '<< /Type /Catalog /Pages 2 0 R >>',
+  '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+  '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F 5 0 R >> >> >>',
+  '<< /Length 49 >>\nstream\nBT /F 18 Tf 60 760 Td (Arr\\352t de travail) Tj ET\nendstream',
+  '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
+  `<< /Length 120000 >>\nstream\n${'x'.repeat(120_000)}\nendstream`,
+]);
 
 const joindre = async (page, name, mimeType, buffer) => {
   await choisirUnFichier(page, '[data-geste=joindre]', name, buffer, mimeType);
@@ -282,7 +292,7 @@ try {
   });
   await capturer(telAwa, '51-formateur-justificatif');
   verifier(vue.taille === '1200 × 1600' && vue.aDroite && !vue.aGauche, `Awa voit la photo droite, comme Noah l’a prise (${vue.taille})`);
-  const laPhoto = await enregistre(telAwa, '.touche[download]');
+  const laPhoto = await enregistre(telAwa, '.touche[data-geste="enregistrer"]');
   verifier(
     laPhoto.nom === 'justificatif-noah-petit-2026-11-17-matin.jpg' && laPhoto.octets.equals(recue),
     `« Enregistrer » la donne avec un nom qui la retrouve (${laPhoto.nom})`,
@@ -331,17 +341,18 @@ try {
   };
   await remplacer('apres-midi', async () => {
     verifier((await tel.getByText('Le justificatif déjà envoyé s’efface de leur app.').count()) === 1, 'retirer ce qui est déjà parti : l’écran prévient avant l’envoi qu’il s’effacera chez les responsables (règle 6)');
-    await joindre(tel, 'arrêt de travail.pdf', 'application/pdf', pdf(130_000));
+    await joindre(tel, 'arrêt de travail.pdf', 'application/pdf', ARRET);
   });
   await jusqua(async () => (await fichiersDe('awa')).size === 2, 'le PDF chez Awa');
   await telAwa.click('[data-geste="voir"][data-demi="apres-midi"]');
-  await telAwa.locator('.fichier', { hasText: '.pdf' }).waitFor();
+  await telAwa.locator('.feuille', { hasText: 'Arrêt de travail' }).waitFor();
   await capturer(telAwa, '53-formateur-justificatif-pdf');
-  const lePdf = await enregistre(telAwa, '.touche[download]');
+  const lePdf = await enregistre(telAwa, '.touche[data-geste="enregistrer"]');
   verifier(
-    lePdf.nom === 'justificatif-noah-petit-2026-11-17-apres-midi.pdf' && lePdf.octets.equals(pdf(130_000)),
-    `le PDF remplace la photo de l’après-midi, octet pour octet (${lePdf.nom})`,
+    lePdf.nom === 'justificatif-noah-petit-2026-11-17-apres-midi.pdf' && lePdf.octets.equals(ARRET),
+    `le PDF remplace la photo de l’après-midi : Awa le lit dans l’app, et l’enregistre octet pour octet (${lePdf.nom})`,
   );
+  await jusqua(() => deQuoiLire(telAwa), 'de quoi lire un PDF, gardé chez Awa');
   await telAwa.click('[data-geste="retour"]');
   await remplacer('matin', () => joindre(tel, 'petite.jpg', 'image/jpeg', petitePhoto));
   await jusqua(async () => (await fichiersDe('awa')).size === 2 && !(await fichiersDe('awa')).has(empreinte), 'la petite photo chez Awa');

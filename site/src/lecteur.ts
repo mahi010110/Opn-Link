@@ -15,6 +15,8 @@ export interface ALire {
   titre: string;
   /// Sous le titre : qui l'envoie, et le dernier jour pour le signer.
   sous: string;
+  /// Sous le document : qui d'autre le voit.
+  note?: string;
   sorte: string;
   /// Le fichier, ou rien tant qu'il n'est pas arrivé.
   octets: () => Promise<Uint8Array | undefined>;
@@ -24,11 +26,16 @@ export interface ALire {
   fini?: () => void;
   /// La touche, une fois la dernière page atteinte, ou tant qu'elle l'attend. Le nombre de pages
   /// n'est connu qu'une fois le document ouvert. Un document qui ne s'affiche pas n'a pas de touche.
-  touche: (fini: boolean, pages?: number) => string;
+  /// Sans elle, « Enregistrer ».
+  touche?: (fini: boolean, pages?: number) => string;
+  /// Le nom du fichier qu'on enregistre, quand ce n'est pas le titre.
+  nom?: string;
   gestes?: Record<string, (c: HTMLElement) => void>;
   faits: () => string;
   retour: () => void;
 }
+
+const toucheEnregistrer = (_: boolean, pages?: number): string => (pages ? `<button class="touche" data-geste="enregistrer">${ic('download', 'ic-24')}<span>Enregistrer</span></button>` : '');
 
 const ETROIT = '(max-width: 600px)';
 // Au téléphone, une page A4 dessinée sur la largeur est trop petite pour se lire : « Agrandir » la
@@ -41,6 +48,7 @@ const POINTS_AU_PLUS = 2400;
 const POINTS_EN_TOUT = 12_000_000;
 
 export function lecteur(o: ALire): Page {
+  const touche = o.touche ?? toucheEnregistrer;
   let etat: 'ferme' | 'ouvre' | 'attend' | 'sans-reseau' | 'refuse' | 'ouvert' = 'ferme';
   // L'ouverture en cours, par son numéro : quitter l'écran la laisse tomber.
   let enCours = 0;
@@ -126,7 +134,7 @@ export function lecteur(o: ALire): Page {
         o.fini?.();
       }
     }
-    remplacer('touche', etat === 'refuse' ? '' : o.touche(etat === 'ouvert' && fini, etat === 'ouvert' ? (pdf?.pages.length ?? 1) : undefined));
+    remplacer('touche', etat === 'refuse' ? '' : touche(etat === 'ouvert' && fini, etat === 'ouvert' ? (pdf?.pages.length ?? 1) : undefined));
   };
 
   const taireLaVoix = () => {
@@ -169,7 +177,7 @@ export function lecteur(o: ALire): Page {
       remplir();
       completer();
     },
-    enregistrer: () => enregistrer(contenu!, o.sorte, o.titre),
+    enregistrer: () => enregistrer(contenu!, o.sorte, o.nom ?? o.titre),
     ...o.gestes,
   };
 
@@ -215,7 +223,7 @@ export function lecteur(o: ALire): Page {
       } else {
         URL.revokeObjectURL(adresse);
         adresse = URL.createObjectURL(new Blob([octets as Uint8Array<ArrayBuffer>], { type: o.sorte }));
-        const image = Object.assign(new Image(), { className: 'piece', alt: o.titre, src: adresse });
+        const image = Object.assign(new Image(), { className: 'piece', alt: `${o.barre} : ${o.titre}`, src: adresse });
         await image.decode();
         if (quitte()) return;
         feuilles.replaceChildren(image);
@@ -239,6 +247,7 @@ export function lecteur(o: ALire): Page {
            <section><h2 class="gros">${esc(o.titre)}</h2><p class="mono">${esc(o.sous)}</p></section>
            <div class="note-gestes" id="lecture"></div>
            <div id="feuilles"></div>
+           ${o.note ? `<p class="mono">${esc(o.note)}</p>` : ''}
          </main>
          <footer class="bas"><div class="gestes"><button class="btn retour" data-geste="retour">${ic('arrow-left', 'ic-20')}Retour</button><div id="touche"></div></div><div id="faits"></div></footer>`,
         gestes,

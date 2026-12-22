@@ -8,7 +8,7 @@ import type { Moment, Navigation, Suivi } from './classes';
 import type { Appel } from './coeur';
 import { type ContexteEntier, faits, nomDe } from './contexte';
 import { type Creneau, type Demi, arrivee, bornes, enJour, enTexte, guetterLesArrivees, lireCreneau, lundiDe, nomDeLaSemaine, ouvre, pareil, plusJours, proposerLeProchain, rang, suivant } from './creneaux';
-import { estUnDocument } from './documents';
+import { estUnDocument, garderDeQuoiLire } from './documents';
 import { DOCUMENTS_AU_CENTRE, lesDocumentsEnvoyes } from './documents-envoyes';
 import { type Ensemble, ecransDesDocuments } from './ecrans-documents';
 import { ceQueDisentLesFeuilles, dejaGardee, garderLaFeuille, lireFeuille } from './feuilles';
@@ -706,7 +706,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
         entree: dateIso(qui.quand),
         sait: () => ceQueSaitLaClasse(qui.cle),
         justifications: () => justifications.filter((j) => j.cle === qui.cle),
-        fichier: (texte) => coeur.lire_fichier(texte),
+        sorte: (texte) => coeur.lire_fichier(texte).sorte,
         lire: async (texte) => {
           const octets = await lireLeFichier(coeur.lire_fichier(texte).empreinte);
           if (!octets) await suivreLesFichiers();
@@ -1295,6 +1295,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
       if (!gardees) return true;
       justifications = gardees;
       noter({ ...classe, justifications, tuteursADire: tuteurs.aDire([j.cle]) });
+      if (j.justificatif && coeur.lire_fichier(j.justificatif).sorte === 'application/pdf') garderDeQuoiLire();
       void suivreLesFichiers();
       if (vue.ecran === 'conversation') rendre();
     } else if (l.t === 'message' && l.code === classe.code) {

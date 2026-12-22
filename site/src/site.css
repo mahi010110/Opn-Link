@@ -106,9 +106,6 @@ button.rangee:first-child {
   height: auto;
   border: 1px solid var(--border-strong);
 }
-a.touche {
-  text-decoration: none;
-}
 
 /* « Sa semaine », dans une conversation chez le formateur : la ligne de dix cases à droite du nom. */
 .rangee > .dix {
