@@ -8,7 +8,7 @@ import { type ContexteEntier } from './contexte';
 import { type ClasseGardee, ecrire, lire } from './etat';
 import { type Lettre, recevoir } from './lettres';
 import { lienDeLaClasse } from './publier';
-import { afficher, codeAffiche, esc, heure, horloge, jour, paves } from './vue';
+import { afficher, codeAffiche, dateIso, esc, heure, horloge, jour, paves } from './vue';
 
 const AFFICHER_CLOS_MS = 3000;
 const CLOTURE_RECENTE_MS = 60_000;
@@ -140,7 +140,8 @@ export function salle(ctx: ContexteEntier): void {
       if ((l.quand ?? 0) < montreDepuis) return;
       montreDepuis = l.quand ?? 0;
       code = l.code;
-      montre = l.t === 'ensemble' ? l : l.quoi === 'rejoindre' ? 'rejoindre' : undefined;
+      // Un téléphone qui s'éteint ne dit pas à la salle d'arrêter : ce qu'il montrait ne passe pas la nuit.
+      montre = l.t === 'ensemble' ? (dateIso(l.quand) === dateIso(Date.now()) ? l : undefined) : l.quoi === 'rejoindre' ? 'rejoindre' : undefined;
     } else if (l.t === 'appel') {
       code = l.code ?? code;
       appel = coeur.Appel.relire(l.journal, l.secret, moi);
@@ -173,7 +174,13 @@ export function salle(ctx: ContexteEntier): void {
     rendre();
   });
 
+  let aujourdhui = dateIso(Date.now());
   setInterval(() => {
+    if (dateIso(Date.now()) !== aujourdhui) {
+      aujourdhui = dateIso(Date.now());
+      if (montre !== 'rejoindre') montre = undefined;
+      rendre();
+    }
     if (!appel || clos !== undefined) return;
     try {
       if (appel.qr(Date.now()).texte !== dernier) rendre();

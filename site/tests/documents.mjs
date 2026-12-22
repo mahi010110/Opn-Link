@@ -365,6 +365,24 @@ try {
   await jusqua(async () => (await laTouche(ordiJulien)) === 'Publier', 'la touche de Julien, une fois la classe ouverte');
   verifier(!(await texteDe(telAwa)).includes('arrivera'), 'chez Awa et Julien aussi, l’écran suit l’ouverture : plus rien n’« arrivera demain »');
 
+  // Awa le montre à la salle, puis son téléphone s'éteint : le jour d'après, la salle n'en montre plus rien.
+  await telAwa.click('[data-geste="montrer"]');
+  await salle.getByText(SORTIE).waitFor();
+  await telAwa.goto('about:blank');
+  await salle.reload();
+  await salle.getByText(SORTIE).waitFor();
+  await avancer(24 * HEURE);
+  const enAttente = salle.getByText('Lance l’appel depuis ton téléphone');
+  await enAttente.waitFor();
+  const leLendemain = await texteDe(salle);
+  await salle.reload();
+  await enAttente.waitFor();
+  await salle.waitForTimeout(1500);
+  verifier(
+    leLendemain.includes('jeu. 19 nov.') && !(await texteDe(salle)).includes(SORTIE),
+    'le téléphone d’Awa s’éteint sans prévenir : le lendemain, la salle ne montre plus le document, qu’elle soit restée ouverte ou qu’on la rouvre',
+  );
+
   const attendues = [new URL(relais[0].url).host, new URL(relais[1].url).host, ...reseauDeNoah.urls.map((u) => new URL(u).host), `127.0.0.1:${serveur.address().port}`];
   verifier([...adresses].every((a) => attendues.includes(a)), `l’app ne parle qu’à son site et aux relais (${adresses.size} adresses)`);
 } catch (e) {
