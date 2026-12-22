@@ -5,13 +5,15 @@
 // seul le QR à tendre au formateur.
 
 import { etatDuJustificatif, garderLaJustification, lAbsence, lireJustification } from './absences';
-import { type AnnonceDeLaClasse, ecouter, enVigueur, garderLaVersion, lireAnnonce, noteHtml, relireLesAnnonces, toucheEcouter } from './annonces';
+import { type AnnonceDeLaClasse, enVigueur, garderLaVersion, lireAnnonce, noteHtml, relireLesAnnonces, toucheEcouter } from './annonces';
 import { couper, poser, viser } from './camera';
 import { type Moment, type Navigation, type Suivi, titreDesClasses } from './classes';
 import { type Contexte, faits, nomDe } from './contexte';
 import { type Creneau, type Demi, arrivee, bornes, enJour, joursEntre, ouvre, pareil, plusJours, rang, sansCours } from './creneaux';
+import { avantLe, enRetard, estUnDocument, sorteEtPoids } from './documents';
+import { lesDocumentsRecus } from './documents-recus';
 import { type Erreurs, nomTape } from './entree';
-import { type AnnonceGardee, type ClasseGardee, type JustificationGardee, type PresenceGardee, classes, ecrire, garderClasse, lire, oublierClasse } from './etat';
+import { type AnnonceGardee, type ClasseGardee, type DocumentGarde, type JustificationGardee, type PresenceGardee, classes, ecrire, garderClasse, lire, oublierClasse } from './etat';
 import type { FichierJoint } from './joindre';
 import { type Lettre, ecouterLaPorte, ecouterLeFil, envoyer, envoyerPourUnMois, envoyerUnMessage, quiAttend, recevoir } from './lettres';
 import { afficherConversation, avec, bullesHtml, dejaGarde, lignesDesNonLus, lireMessage, marquerLus, nonLus, phraseDuMessage } from './messages';
@@ -20,6 +22,7 @@ import { type Page, charger } from './pages';
 import { nomCorrige, porteAJour, suivreLaClasse } from './responsables';
 import { type CeQueSaitLeTelephone, absences, ajusterLaSemaine, lAbsenceDuJour, semaineHtml, toutesLesAbsences } from './semaine';
 import { phrase } from './textes';
+import { ecouter } from './voix';
 import { aQuelMoment, afficher, dateIso, demiJournee, esc, heure, horaire, ic, installable, installer, jour, surIPhone, surLEcranDAccueil } from './vue';
 
 type Vue =
@@ -48,7 +51,7 @@ const UNE_SEMAINE = 7;
 const SANS_VISITE_JOURS = 7;
 // Le temps de joindre un relais au démarrage, avant de conclure qu'il n'y a pas de réseau.
 const HORS_LIGNE_MS = 5_000;
-const MENU = `<nav class="menu" aria-label="Entrées"><a href="#" data-geste="classe">Classe</a><a href="#" data-geste="messages">Messages</a><a href="#">Mes documents</a><a href="#" data-geste="moi">Moi</a></nav>`;
+const MENU = `<nav class="menu" aria-label="Entrées"><a href="#" data-geste="classe">Classe</a><a href="#" data-geste="messages">Messages</a><a href="#" data-geste="documents">Mes documents</a><a href="#" data-geste="moi">Moi</a></nav>`;
 const POUR_LES_RESPONSABLES: PourQui = {
   voit: 'le nom que voient les responsables',
   part: 'part aux responsables',
@@ -62,8 +65,14 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
   let classe = classes().find((c) => c.code === code)!;
   let porte = coeur.lire_porte(classe.code, classe.porte);
   let vue: Vue = { ecran: 'jour' };
+  // Quitter un écran arrête ce qu'il tenait : la caméra, un document ouvert.
+  const quitter = (pour: Vue) => {
+    if (vue.ecran === 'signer' && pour.ecran !== 'signer') couper();
+    if (vue.ecran === 'page' && !(pour.ecran === 'page' && pour.page === vue.page)) vue.page.fermer?.();
+    vue = pour;
+  };
   const vers = (v: Vue) => {
-    vue = v;
+    quitter(v);
     rendre();
   };
   let arrete = false;
@@ -149,6 +158,34 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
   };
 
   const responsables = () => porte.responsables.map((r) => r.cle);
+  /// « Awa Diallo et Sandrine Robert » : ceux qui reçoivent ce qu'il envoie.
+  const tousLesResponsables = () => {
+    const noms = porte.responsables.map(nomDuResponsableDe);
+    return noms.length > 1 ? `${noms.slice(0, -1).join(', ')} et ${noms[noms.length - 1]}` : noms[0];
+  };
+  const documents = lesDocumentsRecus({
+    ctx,
+    classe: () => classe,
+    porte: () => porte,
+    garder: (gardes) => {
+      classe = { ...classe, documents: gardes };
+      garder();
+      void suivreLesFichiers();
+      relireCeQuiAttend();
+      if (vue.ecran === 'jour' || vue.ecran === 'page') rendre();
+    },
+  });
+  // Les fichiers des documents arrivent en morceaux, à côté des textes qui portent leur clé.
+  let attendus: ReturnType<typeof import('./fichiers').fichiersAttendus> | undefined;
+  const suivreLesFichiers = async () => {
+    if (!classe.documents?.length) return;
+    const { balayer, fichiersAttendus } = await fichiers();
+    const gardes = await balayer(coeur);
+    if (arrete) return;
+    documents.fichiersLa((texte) => gardes.has(coeur.lire_fichier(texte).empreinte));
+    attendus ??= fichiersAttendus(coeur, relais, () => void suivreLesFichiers());
+    attendus.suivre(documents.manquants());
+  };
   const recevoirProchain = (texte: string): boolean => {
     let p;
     try {
@@ -171,6 +208,7 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
     if (vue.ecran === 'jour' || vue.ecran === 'classe') rendre();
   };
   const leFil = quiAttend((texte: string): boolean => {
+    if (estUnDocument(texte)) return documents.recevoirDuFil(texte);
     const deLaClasse = lireAnnonce(coeur, classe.fil!, texte, responsables());
     if (deLaClasse) {
       recevoirUneAnnonce(deLaClasse);
@@ -209,10 +247,13 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
     classe = nouvelle;
     porte = coeur.lire_porte(classe.code, classe.porte);
     garder();
+    documents.envoyerLesSignatures();
+    relireCeQuiAttend();
+  };
+  const relireCeQuiAttend = () =>
     queueMicrotask(() => {
       if (!arrete) for (const ce of [laPorte, leFil, laBoite]) ce.relire();
     });
-  };
 
   const attente = () => {
     const demande = coeur.lire_demande(classe.code, classe.demande!);
@@ -276,12 +317,11 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
   };
 
   const envoyerPresence = (seanceSignee: string, presence: string) => {
-    couper();
     const garde: PresenceGardee = { seance: seanceSignee, ...creneauDe(seanceSignee), presence, signee: maintenant() };
     presences = [...presences.filter((p) => p.seance !== seanceSignee), garde];
     garder();
     for (const r of porte.responsables) envoyer(coeur, relais, r.boite, { v: 1, t: 'presence', presence });
-    vue = { ecran: 'jour' };
+    quitter({ ecran: 'jour' });
     setTimeout(() => {
       const encore = presences.find((p) => p.seance === seanceSignee);
       if (encore?.signee === garde.signee && !encore.recu && vue.ecran === 'jour') {
@@ -410,12 +450,11 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
     });
   const ouvrirLAbsence = (c: Creneau) => {
     const depart = vue;
-    const noms = porte.responsables.map(nomDuResponsableDe);
     return ouvrirLaPage(async () => {
       const { justifier } = await charger(() => import('./justifier'));
       return justifier({
         absence: c,
-        aQui: noms.length > 1 ? `${noms.slice(0, -1).join(', ')} et ${noms[noms.length - 1]}` : noms[0],
+        aQui: tousLesResponsables(),
         deja: () => {
           const j = justification(c);
           const etat = j && etatDuJustificatif(j);
@@ -432,6 +471,43 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
           return erreur;
         },
       });
+    });
+  };
+
+  /// « redemandé par Awa Diallo », ou rien.
+  const redemande = (d: DocumentGarde) => (d.relance ? `redemandé par ${nomDeLaCle(d.relance.par)}` : '');
+  const ouvrirMesDocuments = () =>
+    ouvrirLaPage(async () => {
+      const { mesDocuments } = await charger(() => import('./mes-documents'));
+      return mesDocuments({ documents, coeur, responsable: nomDeLaCle, redemande, signer: lireEtSigner, ouvrir: ouvrirUnDocument, faits: () => faits(relais), retour: () => vers({ ecran: 'jour' }) });
+    });
+  const lireEtSigner = (id: string) => {
+    const depart = vue;
+    return ouvrirLaPage(async () => {
+      const { signer } = await charger(() => import('./signer'));
+      return signer({
+        coeur,
+        documents,
+        premier: id,
+        responsable: nomDeLaCle,
+        aQui: tousLesResponsables,
+        // Le geste dû est fait : retour à l'écran du jour, qui porte la chose suivante.
+        signer: (ids, trace) => {
+          vers({ ecran: 'jour' });
+          documents.signer(ids, trace, monNom());
+        },
+        faits: () => faits(relais),
+        redessiner: () => rendre(),
+        retour: () => vers(depart),
+      });
+    });
+  };
+  const ouvrirUnDocument = (id: string) => {
+    const depart = vue;
+    return ouvrirLaPage(async () => {
+      const { ouvrirUnDocument: page } = await charger(() => import('./mes-documents'));
+      documents.noterLu(id);
+      return page({ ctx, documents, id, classe: () => classe, responsable: nomDeLaCle, faits: () => faits(relais), redessiner: () => rendre(), retour: () => vers(depart) });
     });
   };
 
@@ -504,7 +580,6 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
     chiffre: (c: HTMLElement) => taper(c.dataset.n!),
     effacer,
     retour: () => {
-      couper();
       vers(vue.ecran === 'nom' ? { ecran: 'moi' } : vue.ecran === 'conversation' ? vue.retour : { ecran: 'jour' });
     },
     messages: () => {
@@ -520,6 +595,9 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
     },
     envoyerMessage: () => envoyerLeMessage(),
     presences: () => ouvrirMesPresences(),
+    documents: () => ouvrirMesDocuments(),
+    lireEtSigner: (c: HTMLElement) => lireEtSigner(c.dataset.document!),
+    ouvrirDocument: (c: HTMLElement) => ouvrirUnDocument(c.dataset.document!),
     justifier: (c: HTMLElement) => ouvrirLAbsence({ date: c.dataset.date!, demi: c.dataset.demi as Demi }),
     moi: () => {
       vers({ ecran: 'moi' });
@@ -551,7 +629,7 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
     },
     ecouter: (c: HTMLElement) => {
       const a = annoncesDeLaClasse.find((x) => x.id === c.dataset.annonce);
-      if (a) ecouter(a.texte);
+      if (a) ecouter([a.texte]);
     },
   };
 
@@ -564,6 +642,7 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
 
   const toucheJustifier = (c: Creneau) =>
     `<div class="gestes"><button class="touche" data-geste="justifier" data-date="${c.date}" data-demi="${c.demi}">${ic('attachment', 'ic-24')}<span>Justifier une absence</span></button></div>`;
+  const pourLeSigner = (d: DocumentGarde) => [enRetard(d) ? 'en retard' : '', avantLe(d), redemande(d)].filter(Boolean);
   const ecranDuJour = () => {
     const fois = cetteFois();
     const annonce = annonceDuMoment();
@@ -576,6 +655,8 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
     const ouvert = !fois && annonce?.etat === 'ouvert';
     const clos = annonce?.etat === 'clos';
     const absence = absences(sait())[0];
+    const dus = documents.aSigner();
+    let ensuite = dus;
     let reponse: string;
     let touche = '';
     let fenetre = '';
@@ -598,10 +679,16 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
       touche = toucheJustifier(absence);
     } else if (appelAttendu() && !fois) {
       reponse = `${ic('clock', 'ic-32')}<div><h2 class="tres-gros">Pas d’appel ouvert</h2><p class="mono">${moment}</p></div>`;
+    } else if (dus.length) {
+      reponse = `${ic('pen-square', 'ic-32')}<div><h2 class="tres-gros">À signer</h2><p class="mono">${esc([dus[0].titre, ...pourLeSigner(dus[0])].join(' · '))}</p></div>`;
+      ensuite = dus.slice(1);
     } else {
       const avenir = prochain && rang(prochain) > rang(creneau(maintenant())) ? prochain : undefined;
       const quand = avenir ? `${sansCoursMaintenant() ? 'Retour au centre' : 'Prochain appel'} : ${jour(enJour(avenir.date).getTime())}, ${debutDe(avenir)}` : '';
       reponse = `${ic('checkbox-on', 'ic-32')}<div><h2 class="tres-gros">En règle</h2>${quand ? `<p class="mono">${quand}</p>` : ''}</div>`;
+    }
+    if (!touche && dus.length) {
+      touche = `<div class="gestes"><button class="touche" data-geste="lireEtSigner" data-document="${dus[0].id}">${ic('pen-square', 'ic-24')}<span>Lire et signer<small>${esc(dus[0].titre)}</small></span></button></div>`;
     }
     const demande = demandeDAccueil();
     if (demande) {
@@ -609,11 +696,15 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
       if (!surIPhone()) touche = `<div class="gestes"><button class="touche" data-geste="installer">${ic('download', 'ic-24')}<span>Installer</span></button></div>`;
     }
     const semaine = `<a class="bloc lien-bloc" href="#" data-geste="presences" aria-label="Mes présences"><p class="etiquette">Ma semaine ${ic('chevron-right')}</p>${semaineHtml(sait())}</a>`;
+    const lignesASigner = ensuite.map((d) => `<button class="rangee" data-geste="lireEtSigner" data-document="${d.id}"><div><b>${esc(d.titre)}</b><span class="mono">${esc(['à signer', ...pourLeSigner(d)].join(' · '))}</span></div>${ic('chevron-right')}</button>`);
     const aLire = derniereAnnonce();
     const perdus = justifications
       .filter((j) => etatDuJustificatif(j) === 'perdu')
       .map((j) => `<button class="rangee" data-geste="justifier" data-date="${j.date}" data-demi="${j.demi}">${ic('attachment', 'ic-20')}<div><b>Ton justificatif n’est pas arrivé</b><span class="mono">${esc(lAbsenceDuJour(j))}</span></div>${ic('chevron-right')}</button>`);
-    const lignes = [...perdus, ...lignesDesNonLus(messages, nomDeLaCle)];
+    const aGarder = documents
+      .aLire()
+      .map((d) => `<button class="rangee" data-geste="ouvrirDocument" data-document="${d.id}">${ic('file-text', 'ic-20')}<div><b>${esc(d.titre)}</b><span class="mono">${esc(`${nomDeLaCle(d.par)} · ${sorteEtPoids(coeur, d.fichier)}`)}</span></div>${ic('chevron-right')}</button>`);
+    const lignes = [...perdus, ...aGarder, ...lignesDesNonLus(messages, nomDeLaCle)];
     const lire =
       aLire || lignes.length
         ? `<section class="bloc"><p class="etiquette">À lire</p>${aLire ? annonceHtml(aLire) : ''}${lignes.length ? `<div class="liste">${lignes.join('')}</div>` : ''}</section>`
@@ -621,7 +712,7 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
     afficher(
       'tel',
       'Aujourd’hui',
-      `${barre(ouvert)}${MENU}<main class="page"><section class="reponse">${reponse}</section>${fenetre}${semaine}${lire}</main><footer class="bas">${touche}${faits(relais)}</footer>`,
+      `${barre(ouvert)}${MENU}<main class="page"><section class="reponse">${reponse}</section>${fenetre}${semaine}${lignesASigner.length ? `<section class="bloc"><p class="etiquette">Ensuite</p><div class="liste">${lignesASigner.join('')}</div></section>` : ''}${lire}</main><footer class="bas">${touche}${faits(relais)}</footer>`,
       gestes,
     );
     ajusterLaSemaine(sait());
@@ -783,6 +874,8 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
   };
 
   const laBoite = quiAttend((l: Lettre): boolean => {
+    const document = 'code' in l && l.code === classe.code ? documents.recevoirUneLettre(l) : undefined;
+    if (document !== undefined) return document;
     if (l.t === 'admis' && l.code === classe.code && !classe.acceptation) {
       try {
         const aJour = porteAJour(ctx, classe.code, classe.porte, [l.porte, ...(classe.passations ?? [])]);
@@ -852,15 +945,19 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
     const vient = (t: number) => t > vuJusqua && t <= Date.now();
     const annonceArrivee = annoncesDeLaClasse.some((a) => vient(a.arrivee));
     const messageArrive = messages.some((m) => vient(m.arrivee));
+    const documentArrive = documents.vient(vient);
     vuJusqua = Date.now();
-    if (annonceArrivee && (vue.ecran === 'jour' || vue.ecran === 'classe')) rendre();
+    if (documentArrive && (vue.ecran === 'jour' || vue.ecran === 'page')) rendre();
+    else if (annonceArrivee && (vue.ecran === 'jour' || vue.ecran === 'classe')) rendre();
     else if (messageArrive && (vue.ecran === 'jour' || vue.ecran === 'messages' || vue.ecran === 'conversation')) rendre();
   }, 1000);
   // Les voix de l'appareil se chargent après la page : « Écouter » apparaît quand elles sont là.
-  const voixChargees = () => (vue.ecran === 'jour' || vue.ecran === 'classe') && rendre();
+  const voixChargees = () => (vue.ecran === 'jour' || vue.ecran === 'classe' || vue.ecran === 'page') && rendre();
   if ('speechSynthesis' in window) speechSynthesis.addEventListener('voiceschanged', voixChargees);
   envoyerLeNomALHeure();
   envoyerLesJustificatifs();
+  documents.envoyerLesSignatures();
+  void suivreLesFichiers();
   const reseauAttendu = setTimeout(() => vue.ecran === 'jour' && rendre(), HORS_LIGNE_MS + 100);
   ecouterLAppel();
   arrets.push(ecouterLaPorte(coeur, relais, classe.code, laPorte.lire));
@@ -868,10 +965,7 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
   return {
     code,
     rendre,
-    revenir: () => {
-      if (vue.ecran === 'signer') couper();
-      vue = { ecran: 'jour' };
-    },
+    revenir: () => quitter({ ecran: 'jour' }),
     aLEntree: () => vue.ecran === 'jour',
     moment,
     // Un redessin pendant qu'on tape remettrait le nom d'avant dans les champs.
@@ -881,6 +975,8 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
     arreter: () => {
       arrete = true;
       if (vue.ecran === 'signer' && nav.affichee()) couper();
+      if (vue.ecran === 'page') vue.page.fermer?.();
+      attendus?.suivre([]);
       for (const fin of arrets) fin();
       clearInterval(chaqueSeconde);
       clearTimeout(reseauAttendu);

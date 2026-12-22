@@ -2,6 +2,7 @@
 // dernière version de chacune, retraits compris, et ne montre une annonce qu'une fois arrivée.
 
 import type { Coeur } from './coeur';
+import { peutEcouter } from './voix';
 import { aQuelMoment, esc, ic, jour } from './vue';
 
 /// Le cœur refuse le texte d'une annonce ou d'un message de plus de 8 Ko (docs/contrat.md).
@@ -47,21 +48,6 @@ export function garderLaVersion(annonces: AnnonceDeLaClasse[], a: AnnonceDeLaCla
 /// Les annonces en vigueur, la plus ancienne d'abord. Chez l'apprenant, seulement celles arrivées.
 export const enVigueur = (annonces: AnnonceDeLaClasse[], arriveesAvant = Infinity): AnnonceDeLaClasse[] =>
   annonces.filter((a) => !a.retiree && a.arrivee <= arriveesAvant).sort((x, y) => x.creee - y.creee);
-
-// Une voix française de l'appareil : une voix en ligne enverrait le texte de l'annonce sur Internet.
-const voixLocale = () => ('speechSynthesis' in window ? speechSynthesis.getVoices().find((v) => v.lang.startsWith('fr') && v.localService) : undefined);
-export const peutEcouter = (): boolean => voixLocale() !== undefined;
-
-/// Lit une annonce à voix haute, avec la voix française de l'appareil.
-export function ecouter(texte: string): void {
-  const voix = voixLocale();
-  if (!voix) return;
-  speechSynthesis.cancel();
-  const dit = new SpeechSynthesisUtterance(texte);
-  dit.voice = voix;
-  dit.lang = voix.lang;
-  speechSynthesis.speak(dit);
-}
 
 /// Une annonce comme dans les maquettes : qui, son rôle, le jour où elle est arrivée, puis le
 /// texte, en entier.
