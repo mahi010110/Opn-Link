@@ -8,8 +8,8 @@
 // npm run construire, puis npm run annonces.
 
 import { lancerRelais } from '../outils/relais.mjs';
-import { ORDI, TEL, adresses, choisirUnFichier, coeur, ditsALaVoix, enregistre, horloge, lancerLeNavigateur, pages, regler, serveur, uneClasse } from './banc.mjs';
-import { agrandir, avancer, capturer, capturerLEchec, conclure, enPdf, eteindre, gardesDe, jusqua, ouvrirUnAppareil, rallumer, rendreAuRelais, reseau, seRecouvrent, simulerUneVoix, stocke, tropPetits, verifier } from './banc.mjs';
+import { ORDI, TEL, adresses, choisirUnFichier, coeur, ditsALaVoix, enregistre, horloge, lancerLeNavigateur, regler, serveur, uneClasse } from './banc.mjs';
+import { agrandir, avancer, capturer, capturerLEchec, classeDe, conclure, enPdf, eteindre, gardesDe, jusqua, ouvrirUnAppareil, rallumer, rendreAuRelais, reseau, seRecouvrent, simulerUneVoix, texteDe, tropPetits, verifier } from './banc.mjs';
 
 const HEURE = 3_600_000;
 const JOUR = 24 * HEURE;
@@ -43,8 +43,6 @@ const stockageLent = () => {
     return getAllKeys.call(this);
   };
 };
-const texteDe = async (page) => (await page.evaluate(() => document.body.innerText)).replace(/\s+/g, ' ');
-const classeDe = async (nom) => (await stocke(pages[nom].page, nom, 'classes'))[0];
 /// Le dernier fichier joint à une annonce que garde un appareil, tel que son texte le dit.
 const jointsDe = async (nom) => (await classeDe(nom)).annoncesDeLaClasse.filter((t) => t.startsWith('opn-link·annonce·v2')).map((t) => coeur.lire_fichier(t.split('\n').at(-2)));
 const empreintesDe = async (nom) => [...(await gardesDe(nom, 'fichiers')).keys()];

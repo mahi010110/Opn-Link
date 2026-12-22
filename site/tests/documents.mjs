@@ -13,7 +13,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { lancerRelais } from '../outils/relais.mjs';
 import { DIST, ORDI, TEL, adresses, choisirUnFichier, coeur, enregistre, horloge, lancerLeNavigateur, lireJusquAuBout, pages, regler, serveur, uneClasse } from './banc.mjs';
-import { agrandir, avancer, capturer, capturerLEchec, conclure, enPdf, gardesDe, jusqua, ouvrirUnAppareil, pagesDuPdf, pdfEcrit, reseau, stocke, tropPetits, verifier } from './banc.mjs';
+import { agrandir, avancer, capturer, capturerLEchec, conclure, enPdf, gardesDe, jusqua, ouvrirUnAppareil, pagesDuPdf, pdfEcrit, reseau, stocke, texteDe, tropPetits, verifier } from './banc.mjs';
 
 const papier = await import(pathToFileURL(join(DIST, 'papier', 'opn_papier.js')).href);
 await papier.default({ module_or_path: readFileSync(join(DIST, 'papier', 'opn_papier_bg.wasm')) });
@@ -35,7 +35,6 @@ const ouvrir = async (nom, cles, stockage, { options = TEL, url, liste = LISTE }
 };
 const documentsDe = async (nom) => (await stocke(pages[nom].page, nom, 'classes'))[0].documents ?? [];
 const surLesRelais = () => [...new Map(relais.flatMap((r) => r.gardes).map((e) => [e.id, e])).values()];
-const texteDe = async (page) => (await page.evaluate(() => document.body.innerText)).replace(/\s+/g, ' ');
 const sansNom = async (page) => !/Noah|Petit|Yanis|Haddad|Léa|Martin|Inès|Roux/i.test(await texteDe(page));
 
 const article = (titre, fois = 6) => `<h2>${titre}</h2>${'<p>L’apprenant suit tous les cours prévus à son emploi du temps. Sa présence est signée à chaque demi-journée. Une absence se justifie dans les 48 heures.</p>'.repeat(fois)}`;

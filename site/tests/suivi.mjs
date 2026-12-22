@@ -8,8 +8,8 @@
 // npm run construire, puis npm run suivi.
 
 import { lancerRelais } from '../outils/relais.mjs';
-import { ORDI, TEL, choisirUnFichier, coeur, dessiner, enregistre, horloge, lancerLeNavigateur, lireJusquAuBout, pages, regler, serveur, uneClasse } from './banc.mjs';
-import { avancer, capturer, capturerLEchec, conclure, enPdf, eteindre, gardesDe, jusqua, ouvrirUnAppareil, pagesDuPdf, publierSur, rallumer, rendreAuRelais, reseau, stocke, verifier } from './banc.mjs';
+import { ORDI, TEL, coeur, dessiner, enregistre, horloge, lancerLeNavigateur, lireJusquAuBout, regler, serveur, uneClasse } from './banc.mjs';
+import { auSuivi, avancer, boiteDe, capturer, capturerLEchec, classeDe, conclure, enPdf, envoyerASigner, eteindre, gardesDe, jusqua, lireEtSigner, ouvrirUnAppareil, pagesDuPdf, publierSur, rallumer, rendreAuRelais, reseau, texteDe, verifier } from './banc.mjs';
 
 const HEURE = 3_600_000;
 const JOUR = 24 * HEURE;
@@ -31,13 +31,10 @@ const ouvrir = async (nom, cles, stockage, { options = TEL, url, liste = LISTE }
   return page;
 };
 const lApprenant = (nom, cles, acceptation, options) => ouvrir(nom, cles, { classes: [classe.chezUnApprenant(acceptation)] }, options);
-const classeDe = async (nom) => (await stocke(pages[nom].page, nom, 'classes'))[0];
 const documentsDe = async (nom) => (await classeDe(nom)).documents ?? [];
 const leDocument = async (nom, titre) => (await documentsDe(nom)).find((d) => d.titre === titre);
-const texteDe = async (page) => (await page.evaluate(() => document.body.innerText)).replace(/\s+/g, ' ');
 
 const LE_FIL = coeur.etiquette_du_fil(fil);
-const boiteDe = (cles) => coeur.etiquette_de_boite(cles.boite());
 const sous = (etiquette) => relais.gardes.filter((e) => e.tags.some(([t, v]) => t === 'x' && v === etiquette));
 const relancesDe = (cles) => sous(boiteDe(cles)).filter((e) => JSON.parse(cles.ouvrir(e.content)).t === 'relance').length;
 /// Ce que le relais perd, pour un temps.
@@ -49,32 +46,7 @@ const perdre = (etiquette) => {
 const surLeFil = (texte) => publierSur(relais, LE_FIL, coeur.chiffrer_pour_le_fil(fil, texte));
 const ecrireA = (cles, lettre) => publierSur(relais, boiteDe(cles), coeur.sceller(cles.boite(), JSON.stringify({ v: 1, code, ...lettre })));
 
-const auSuivi = async (page) => {
-  await page.click('[data-geste="classe"]');
-  await page.click('[data-onglet="suivi"]');
-};
 const laLigne = (page, titre) => page.locator('.rangee', { hasText: titre }).first();
-const envoyer = async (page, titre, pdf, pour) => {
-  await choisirUnFichier(page, '[data-geste="documentASigner"]', `${titre}.pdf`, pdf);
-  if (pour) {
-    await page.click('[data-geste="choisir"]');
-    await page.locator('[data-geste="cocher"]', { hasText: pour }).click();
-    await page.click('[data-geste="leJour"]');
-    await page.check('input[name="avant"][value=""]');
-  }
-  await page.click('.touche[data-geste="partir"]:not(.attend)');
-  await page.locator('[data-geste="annulerEnvoi"]').waitFor();
-  await avancer(31_000);
-  await page.locator('[data-geste="document"]', { hasText: titre }).waitFor();
-};
-const lireEtSigner = async (page) => {
-  await page.click('.touche[data-geste="lireEtSigner"]');
-  await lireJusquAuBout(page);
-  await page.click('.touche[data-geste="dessiner"]');
-  await dessiner(page);
-  await page.click('.touche[data-geste="valider"]');
-  await page.locator('.semaine').waitFor();
-};
 
 try {
   const unPdf = (titre) => enPdf(navigateur, `<h1>${titre}</h1><p>L’apprenant suit tous les cours prévus à son emploi du temps.</p>`);
@@ -83,8 +55,8 @@ try {
   // Mardi. Awa envoie, Noah signe, Julien n'ouvre pas l'app.
   const telAwa = await ouvrir('awa', awa, { classes: [{ ...classe.chezUnResponsable('chef'), invitations: [{ jeton: JETON, role: 'formateur', quand: horloge() }] }], moi: { prenom: 'Awa', nom: 'Diallo' } });
   await auSuivi(telAwa);
-  await envoyer(telAwa, 'Règlement intérieur', reglement);
-  await envoyer(telAwa, 'Attestation de stage', attestation, 'Léa Martin');
+  await envoyerASigner(telAwa, 'Règlement intérieur', reglement);
+  await envoyerASigner(telAwa, 'Attestation de stage', attestation, 'Léa Martin');
   verifier((await laLigne(telAwa, 'Attestation de stage').innerText()).includes('Léa Martin · pas encore signé'), 'un document à signer pour Léa seule : « Suivi » dit si elle a signé, sans compte');
   const telNoah = await lApprenant('noah', noah, deNoah, { liste: { principaux: reseauDeNoah.urls, secours: [] } });
   await lireEtSigner(telNoah);
@@ -234,7 +206,7 @@ try {
   await auSuivi(telAwa);
   await laLigne(telAwa, 'Règlement intérieur').getByText('4 sur 4').waitFor();
   verifier((await laLigne(telAwa, 'Attestation de stage').innerText()).includes('Léa Martin · signé'), 'Awa rouvre l’app : les signatures de Léa l’attendaient');
-  await envoyer(telAwa, 'Autorisation de sortie', sortie);
+  await envoyerASigner(telAwa, 'Autorisation de sortie', sortie);
   await rallumer('julien');
   await auSuivi(ordiJulien);
   await laLigne(ordiJulien, 'Autorisation de sortie').click();

@@ -205,6 +205,12 @@ export async function rallumer(nom) {
 }
 /// Ce que garde un appareil, sous une clé.
 export const stocke = async (page, nom, cle) => JSON.parse(await page.evaluate((c) => localStorage.getItem(c), `opl_proto_${nom}_${cle}`));
+/// Sa première classe.
+export const classeDe = async (nom) => (await stocke(pages[nom].page, nom, 'classes'))[0];
+/// Tout ce qu'on lit à l'écran, sur une ligne.
+export const texteDe = async (page) => (await page.evaluate(() => document.body.innerText)).replace(/\s+/g, ' ');
+/// L'étiquette sous laquelle arrivent les lettres de quelqu'un.
+export const boiteDe = (cles) => coeur.etiquette_de_boite(cles.boite());
 
 /// Ce que garde un appareil dans IndexedDB, sous une base : la clé de chaque chose, et la chose.
 export async function gardesDe(nom, base) {
@@ -301,6 +307,35 @@ export async function dessiner(page) {
   await page.mouse.down();
   for (let i = 1; i <= 12; i++) await page.mouse.move(x + width * (0.2 + i * 0.05), y + height * (0.5 + 0.25 * Math.sin(i)));
   await page.mouse.up();
+}
+/// Un apprenant lit et signe ce que porte sa touche.
+export async function lireEtSigner(page) {
+  await page.click('.touche[data-geste="lireEtSigner"]');
+  await lireJusquAuBout(page);
+  await page.click('.touche[data-geste="dessiner"]');
+  await dessiner(page);
+  await page.click('.touche[data-geste="valider"]');
+  await page.locator('.semaine').waitFor();
+}
+/// Un responsable ouvre « Suivi ».
+export async function auSuivi(page) {
+  await page.click('[data-geste="classe"]');
+  await page.click('[data-onglet="suivi"]');
+}
+/// Il envoie un document à signer depuis « Suivi », à toute la classe ou à une personne, et les
+/// trente secondes passent.
+export async function envoyerASigner(page, titre, pdf, pour) {
+  await choisirUnFichier(page, '[data-geste="documentASigner"]', `${titre}.pdf`, pdf);
+  if (pour) {
+    await page.click('[data-geste="choisir"]');
+    await page.locator('[data-geste="cocher"]', { hasText: pour }).click();
+    await page.click('[data-geste="leJour"]');
+    await page.check('input[name="avant"][value=""]');
+  }
+  await page.click('.touche[data-geste="partir"]:not(.attend)');
+  await page.locator('[data-geste="annulerEnvoi"]').waitFor();
+  await avancer(31_000);
+  await page.locator('[data-geste="document"]', { hasText: titre }).waitFor();
 }
 /// Le texte de chaque page d'un PDF, lu sans l'app.
 export async function pagesDuPdf(octets) {

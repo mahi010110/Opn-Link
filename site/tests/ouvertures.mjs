@@ -12,7 +12,7 @@
 
 import { lancerRelais } from '../outils/relais.mjs';
 import { TEL, avancer, chromium, coeur, horloge, pages, regler, serveur } from './banc.mjs';
-import { capturerLEchec, conclure, eteindre, jusqua, ouvrirUnAppareil, publierSur, stocke, verifier } from './banc.mjs';
+import { boiteDe, capturerLEchec, classeDe, conclure, eteindre, jusqua, ouvrirUnAppareil, publierSur, stocke, verifier } from './banc.mjs';
 
 const MERCREDI = new Date('2026-11-18T09:05:00+01:00');
 const JOUR = 86_400_000;
@@ -37,8 +37,6 @@ const rouvrir = async (nom) => {
   await pages[nom].page.goto(pages[nom].adresse);
   await pages[nom].page.waitForTimeout(1800); // La boîte se lit, puis une seconde passe.
 };
-const classeDe = async (nom) => (await stocke(pages[nom].page, nom, 'classes'))[0];
-const boiteDe = (x) => coeur.etiquette_de_boite(x.boite());
 const lettresDe = (x) => relais.gardes.filter((e) => e.tags.some(([t, v]) => t === 'x' && v === boiteDe(x))).map((e) => JSON.parse(x.ouvrir(e.content)));
 const combien = (x, t) => lettresDe(x).filter((l) => l.t === t).length;
 const ecrireA = (x, lettre) => publierSur(relais, boiteDe(x), coeur.sceller(x.boite(), JSON.stringify(lettre)));
