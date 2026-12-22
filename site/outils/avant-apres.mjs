@@ -38,8 +38,7 @@
 import { execSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { WebSocket } from 'ws';
@@ -53,13 +52,19 @@ const SORTIE = join(CAPTURES, `.avant-apres-${cas}`);
 mkdirSync(SORTIE, { recursive: true });
 const { chromium } = createRequire(import.meta.url)('playwright');
 
-// La version d'avant, construite dans un dossier à part : le cœur et le matériel sont partagés.
-const AVANT = mkdtempSync(join(tmpdir(), 'opn-link-avant-'));
-symlinkSync(join(RACINE, 'coeur'), join(AVANT, 'coeur'));
-symlinkSync(join(RACINE, 'maquettes'), join(AVANT, 'maquettes'));
-execSync(`git archive ${reference} site | tar -x -C ${AVANT}`, { cwd: RACINE });
-symlinkSync(join(SITE, 'node_modules'), join(AVANT, 'site', 'node_modules'));
-execSync('node outils/construire.mjs', { cwd: join(AVANT, 'site'), stdio: 'ignore' });
+// La version d'avant, construite à part avec son cœur et ses styles. Elle reste dans captures/ : le
+// cas suivant la retrouve prête.
+const commit = execSync(`git rev-parse --short ${reference}`, { cwd: RACINE, encoding: 'utf8' }).trim();
+const AVANT = join(CAPTURES, `.version-${commit}`);
+const PRETE = join(AVANT, 'prete');
+if (!existsSync(PRETE)) {
+  rmSync(AVANT, { recursive: true, force: true });
+  mkdirSync(AVANT, { recursive: true });
+  execSync(`git archive ${commit} | tar -x -C ${AVANT}`, { cwd: RACINE });
+  symlinkSync(join(SITE, 'node_modules'), join(AVANT, 'site', 'node_modules'));
+  execSync('node outils/construire.mjs', { cwd: join(AVANT, 'site'), stdio: 'ignore' });
+  writeFileSync(PRETE, '');
+}
 
 const COEUR = join(SITE, 'dist', 'coeur', 'entier');
 const coeur = await import(pathToFileURL(join(COEUR, 'opn_core.js')).href);
@@ -672,5 +677,4 @@ await navigateur.close();
 await navigateurCamera.close();
 for (const r of [relaisVide, relaisOuvert, relaisClos, relaisProchain, relaisLoin, relaisAutreClasse, relaisJustificatif, relaisTuteur]) await r.fermer();
 for (const [, , site] of VERSIONS) site.fermer();
-rmSync(AVANT, { recursive: true, force: true });
 console.log(`✓ captures/avant-apres-${cas}.png`);
