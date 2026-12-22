@@ -25,6 +25,8 @@ export interface PourEnvoyer {
   coeur: CoeurEntier;
   classe: string;
   aSigner: boolean;
+  /// Le chef a réservé au centre les documents à signer.
+  pourLeCentre: boolean;
   apprenants: () => Apprenant[];
   /// L'heure où arrive ce qui part maintenant.
   arrivee: () => number;
@@ -122,7 +124,7 @@ export function envoyer(o: PourEnvoyer, depart: Depart): Page {
     if (pieces.some((p) => p.erreurDuTitre || !p.octets)) return o.redessiner();
     const documents = pieces.map((p) => ({ id: o.coeur.nouvel_identifiant(), titre: p.titre.trim(), fichier: o.coeur.nouveau_fichier(p.nom, p.sorte, p.octets!) }));
     o.partir(
-      { documents, aSigner: o.aSigner, pour: pour && [...pour], avant },
+      { documents, aSigner: o.aSigner, pourLeCentre: o.pourLeCentre || undefined, pour: pour && [...pour], avant },
       documents.map((d, n) => [o.coeur.lire_fichier(d.fichier).empreinte, pieces[n].octets!]),
     );
   };
@@ -200,6 +202,7 @@ export function envoyer(o: PourEnvoyer, depart: Depart): Page {
              ${o.aSigner ? `<div class="rangee"><div><span class="mono">Avant le</span><b>${avant ? leJour(avant) : 'Sans date'}</b></div><button class="btn" id="le-jour" data-geste="leJour" aria-expanded="${choisitLeJour}">${choisitLeJour ? 'Fermer' : 'Changer'}</button></div>` : ''}
            </div>
            ${choisitLeJour ? lesJours() : ''}
+           ${o.pourLeCentre ? '<p class="mono">Réservé au centre : lui seul reçoit les signatures.</p>' : ''}
          </main>
          <footer class="bas"><div class="gestes"><button class="btn retour" data-geste="retour">${ic('arrow-left', 'ic-20')}Retour</button><button class="touche${pret ? '' : ' attend'}" data-geste="partir"${pret ? '' : ' disabled'}>${ic('send', 'ic-24')}<span>${envoyerA}${suite ? `<small>${suite}</small>` : ''}</span></button></div>${o.faits()}</footer>`,
         gestes,

@@ -4,7 +4,7 @@
 import type { Coeur } from './coeur';
 import type { Contexte } from './contexte';
 import type { Trace } from './dessin';
-import { changerLe, enCours, garde, garderDeQuoiLire, idDe, parEnvoi, parUrgence, ranger } from './documents';
+import { changerLe, enCours, garde, garderDeQuoiLire, idDe, leSuit, parEnvoi, parUrgence, ranger } from './documents';
 import type { ClasseGardee, DocumentGarde, SignatureGardee } from './etat';
 import { type Lettre, envoyerPourUnMois } from './lettres';
 
@@ -58,15 +58,16 @@ export function lesDocumentsRecus(o: PourLesDocumentsRecus) {
     }
   };
 
-  // Une signature part à chaque responsable. Elle repart à celui qui n'a pas rendu de reçu : trois
-  // semaines après, avant que les relais l'effacent, ou quand un responsable la redemande.
+  // Une signature part à chaque responsable qui suit le document. Elle repart à celui qui n'a pas
+  // rendu de reçu : trois semaines après, avant que les relais l'effacent, ou quand un responsable la
+  // redemande.
   const envoyerLesSignatures = () => {
     const quand = Date.now();
     for (const d of tous()) {
       if (!d.signature) continue;
       const { texte, parties, recues } = d.signature;
       const limite = Math.max(quand - TROIS_SEMAINES_MS, d.relance?.quand ?? 0);
-      const attendent = o.porte().responsables.filter((r) => !recues?.[r.cle] && (parties[r.cle] ?? 0) < limite);
+      const attendent = o.porte().responsables.filter((r) => leSuit(r, d) && !recues?.[r.cle] && (parties[r.cle] ?? 0) < limite);
       if (!attendent.length) continue;
       for (const r of attendent) envoyerPourUnMois(coeur, relais, r.boite, { v: 1, t: 'signature', code: o.classe().code, signature: texte, quand });
       noterLaSignature(d.id, () => ({ parties: { ...parties, ...Object.fromEntries(attendent.map((r) => [r.cle, quand])) } }));

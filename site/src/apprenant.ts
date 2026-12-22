@@ -10,7 +10,7 @@ import { couper, poser, viser } from './camera';
 import { type Moment, type Navigation, type Suivi, titreDesClasses } from './classes';
 import { type Contexte, faits, nomDe } from './contexte';
 import { type Creneau, type Demi, arrivee, bornes, enJour, joursEntre, ouvre, pareil, plusJours, rang, sansCours } from './creneaux';
-import { avantLe, enRetard, estUnDocument, garderDeQuoiLire, lireLeTexte, sorteEtPoids } from './documents';
+import { avantLe, enRetard, estUnDocument, garderDeQuoiLire, leSuit, lireLeTexte, sorteEtPoids } from './documents';
 import { lesDocumentsRecus } from './documents-recus';
 import { type Erreurs, nomTape } from './entree';
 import { type AnnonceGardee, type ClasseGardee, type DocumentGarde, type PresenceGardee, classes, ecrire, garderClasse, lire, oublierClasse } from './etat';
@@ -160,8 +160,8 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
 
   const responsables = () => porte.responsables.map((r) => r.cle);
   /// « Awa Diallo et Sandrine Robert » : ceux qui reçoivent ce qu'il envoie.
-  const tousLesResponsables = () => {
-    const noms = porte.responsables.map(nomDuResponsableDe);
+  const lesNoms = (qui = porte.responsables) => {
+    const noms = qui.map(nomDuResponsableDe);
     return noms.length > 1 ? `${noms.slice(0, -1).join(', ')} et ${noms[noms.length - 1]}` : noms[0];
   };
   const documents = lesDocumentsRecus({
@@ -464,7 +464,7 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
       const { justifier } = await charger(() => import('./justifier'));
       return justifier({
         absence: c,
-        aQui: tousLesResponsables(),
+        aQui: lesNoms(),
         deja: () => {
           const j = justification(c);
           const etat = j && etatDuJustificatif(j);
@@ -500,7 +500,7 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
         documents,
         premier: id,
         responsable: nomDeLaCle,
-        aQui: tousLesResponsables,
+        aQui: (signes) => lesNoms(porte.responsables.filter((r) => signes.some((d) => leSuit(r, d)))),
         // Le geste dû est fait : retour à l'écran du jour, qui porte la chose suivante.
         signer: (ids, trace) => {
           vers({ ecran: 'jour' });

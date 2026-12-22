@@ -9,7 +9,7 @@ import type { Appel } from './coeur';
 import { type ContexteEntier, faits, nomDe } from './contexte';
 import { type Creneau, type Demi, arrivee, bornes, enJour, enTexte, lireCreneau, lundiDe, nomDeLaSemaine, ouvre, pareil, plusJours, proposerLeProchain, rang, suivant } from './creneaux';
 import { estUnDocument } from './documents';
-import { lesDocumentsEnvoyes } from './documents-envoyes';
+import { DOCUMENTS_AU_CENTRE, lesDocumentsEnvoyes } from './documents-envoyes';
 import { type Ensemble, ecransDesDocuments } from './ecrans-documents';
 import { ceQueDisentLesFeuilles, dejaGardee, garderLaFeuille, lireFeuille } from './feuilles';
 import { type ClasseGardee, appelGarde, classes, ecrire, garderAppel, garderClasse } from './etat';
@@ -41,7 +41,7 @@ type Vue =
   | { ecran: 'nom'; cle: string }
   | { ecran: 'lire'; cle: string; erreur?: string; sansCamera?: boolean }
   | { ecran: 'prochain'; choix: Creneau }
-  | { ecran: 'adjoint'; jeton: string; role: 'formateur' | 'centre'; montre: boolean; copie?: boolean }
+  | { ecran: 'adjoint'; jeton: string; role: 'formateur' | 'centre'; montre: boolean; copie?: boolean; retour: 'membres' | 'reglages' }
   | { ecran: 'passer'; vers: string }
   | { ecran: 'reglages' }
   | { ecran: 'horaires'; saisis?: Horaires; erreur?: string; heuresFausses?: string[] }
@@ -147,6 +147,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
   // Ce que les responsables partagent repart aux autres, par une lettre signée.
   const changer = (nouvelle: ClasseGardee, diffuser = true) => {
     const change = etatChange(classe, nouvelle);
+    const connus = responsables();
     classe = change ? { ...nouvelle, partageLe: diffuser ? Date.now() : undefined } : nouvelle;
     porte = coeur.lire_porte(classe.code, classe.porte);
     garderClasse(classe);
@@ -155,6 +156,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     envoyer(coeur, relais, moi.boite(), { v: 1, t: 'classe', classe: { code, role, porte: p, membres, demandes, secrets } });
     if (diffuser && change) ecrireAuxResponsables(ctx, classe);
     if (change) relireCeQuiAttend();
+    if (!estChef() && porte.responsables.some((r) => r.role === 'centre' && !connus.includes(r.cle))) documents.direCeuxDuCentre();
   };
   const relireCeQuiAttend = () =>
     queueMicrotask(() => {
@@ -234,13 +236,13 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
   // l'horloge de cet appareil retarde sur celle d'un autre responsable : sinon, elle ne compterait pas.
   const heureSuivante = () =>
     Math.max(Date.now(), porte.quand + 1, ...(classe.passations ?? []).map((t) => coeur.lire_passation(classe.code, t).quand + 1));
-  const signerLaPorte = (lignes: string[], matin = porte.matin, apresMidi = porte.apres_midi) =>
-    coeur.signer_porte(classe.code, porte.nom, porte.centre, matin, apresMidi, porte.reglages, lignes.join('\n'), moi, heureSuivante());
+  const signerLaPorte = ({ qui = porte.responsables.map(enLigne), matin = porte.matin, apresMidi = porte.apres_midi, reglages = porte.reglages }) =>
+    coeur.signer_porte(classe.code, porte.nom, porte.centre, matin, apresMidi, reglages, qui.join('\n'), moi, heureSuivante());
   // Le nouveau chef publie aussitôt une porte où il est en premier : l'ancien y reste, comme adjoint.
   const prendreLaMain = () => {
     if (!estChef() || porte.responsables[0].cle === moi.cle()) return;
     const moiDAbord = [...porte.responsables].sort((a, b) => Number(b.cle === moi.cle()) - Number(a.cle === moi.cle()));
-    const nouvelle = signerLaPorte(moiDAbord.map(enLigne));
+    const nouvelle = signerLaPorte({ qui: moiDAbord.map(enLigne) });
     publierPorte(coeur, relais, classe.code, nouvelle);
     changer({ ...classe, role: 'chef', porte: nouvelle, portePubliee: Date.now() });
   };
@@ -314,7 +316,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     const attente = classe.horairesEnAttente;
     if (!attente || Date.now() < attente.part) return;
     if (!estChef()) return changer({ ...classe, horairesEnAttente: undefined });
-    const nouvelle = signerLaPorte(porte.responsables.map(enLigne), attente.matin, attente.apresMidi);
+    const nouvelle = signerLaPorte({ matin: attente.matin, apresMidi: attente.apresMidi });
     publierPorte(coeur, relais, classe.code, nouvelle);
     changer({ ...classe, porte: nouvelle, portePubliee: Date.now(), horairesEnAttente: undefined });
   };
@@ -550,7 +552,8 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
       const copie = await ecrans.copierLeMail(c);
       if (copie && vue.ecran === 'cours') vers({ ecran: 'cours', copie });
     },
-    nommer: () => vers({ ecran: 'adjoint', jeton: nouveauJeton(), role: 'formateur', montre: false }),
+    nommer: () => vers({ ecran: 'adjoint', jeton: nouveauJeton(), role: 'formateur', montre: false, retour: 'membres' }),
+    inviterLeCentre: () => vers({ ecran: 'adjoint', jeton: nouveauJeton(), role: 'centre', montre: false, retour: 'reglages' }),
     montrerInvitation: () => {
       if (vue.ecran !== 'adjoint') return;
       garderInvitation(vue);
@@ -581,6 +584,14 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     reglages: () => {
       if (estChef()) vers({ ecran: 'reglages' });
     },
+    // Un réglage vaut tout de suite, pour les documents à venir, et se défait du même geste.
+    reserver: () => {
+      if (!estChef()) return;
+      const autres = porte.reglages.filter((r) => r !== DOCUMENTS_AU_CENTRE);
+      const nouvelle = signerLaPorte({ reglages: documents.reserves() ? autres : [...autres, DOCUMENTS_AU_CENTRE] });
+      publierPorte(coeur, relais, classe.code, nouvelle);
+      changer({ ...classe, porte: nouvelle, portePubliee: Date.now() });
+    },
     horaires: () => {
       if (estChef()) vers({ ecran: 'horaires' });
     },
@@ -605,7 +616,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
       const candidat = candidats().find((x) => x.qui.cle === c.dataset.cle);
       if (!candidat || !estChef()) return;
       const { prenom, nom, cle, boite } = candidat.qui;
-      const nouvelle = signerLaPorte([...porte.responsables.map(enLigne), enLigne({ prenom, nom, role: candidat.role, cle, boite })]);
+      const nouvelle = signerLaPorte({ qui: [...porte.responsables, { prenom, nom, role: candidat.role, cle, boite }].map(enLigne) });
       publierPorte(coeur, relais, classe.code, nouvelle);
       changer({
         ...classe,
@@ -628,9 +639,11 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
           ? { ecran: 'reglages' }
           : vue.ecran === 'monNom'
             ? { ecran: 'moi' }
-            : vue.ecran === 'adjoint' || vue.ecran === 'passer' || vue.ecran === 'reglages'
-              ? { ecran: 'membres' }
-              : { ecran: 'cours' },
+            : vue.ecran === 'adjoint'
+              ? { ecran: vue.retour }
+              : vue.ecran === 'passer' || vue.ecran === 'reglages'
+                ? { ecran: 'membres' }
+                : { ecran: 'cours' },
       );
     },
     ici: () => {
@@ -903,8 +916,17 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     }
   };
 
-  // Les réglages ne montrent que ce qui marche déjà : les horaires. Les interrupteurs de la maquette
-  // (l'identité, les documents, le suivi) viendront avec leurs fonctions.
+  // Les réglages ne montrent que ce qui marche déjà. Les autres interrupteurs de la maquette
+  // (l'identité, le suivi) viendront avec leurs fonctions, et « les archives » avec le bureau.
+  const reserver = () => {
+    const titre = '<b>Réserver au centre les documents à signer</b>';
+    const allume = documents.reserves();
+    if (!allume && !porte.responsables.some((r) => r.role === 'centre')) {
+      return `<div class="rangee"><div>${titre}<span class="mono">quand le centre sera dans la classe</span></div><button class="btn" data-geste="inviterLeCentre">${ic('plus')}Inviter le centre</button></div>`;
+    }
+    const etat = allume ? 'allumé · lui seul les envoie et voit qui a signé' : 'éteint · tous les responsables les envoient';
+    return `<button class="rangee" role="switch" aria-checked="${allume}" data-geste="reserver"><div>${titre}<span class="mono">${etat}</span></div><span class="inter${allume ? ' allume' : ''}"></span></button>`;
+  };
   const ecranReglages = () => {
     const attente = classe.horairesEnAttente;
     const texte = (matin: string, apresMidi: string) =>
@@ -917,7 +939,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
       'Réglages',
       `<header class="barre"><h1 class="barre-titre" tabindex="-1">Réglages</h1><span class="mono">${esc(porte.nom)} · chef</span></header>
        <main class="page">
-         <div class="liste">${ligne}</div>
+         <div class="liste">${reserver()}${ligne}</div>
          <p class="mono">Seul le chef voit cet écran.</p>
        </main>
        <footer class="bas"><div class="gestes">${retour}</div>${faits(relais)}</footer>`,

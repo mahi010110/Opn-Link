@@ -56,6 +56,8 @@ export interface DocumentGarde {
   quand: number;
   arrivee: number;
   aSigner: boolean;
+  /// Réservé au centre : lui seul reçoit la signature.
+  pourLeCentre?: boolean;
   /// Le dernier jour pour le signer.
   avant?: string;
   titre: string;
@@ -220,6 +222,7 @@ export interface ClasseGardee {
 export interface EnvoiEnAttente {
   documents: { id: string; titre: string; fichier: string }[];
   aSigner: boolean;
+  pourLeCentre?: boolean;
   pour?: string[];
   avant?: string;
   part: number;

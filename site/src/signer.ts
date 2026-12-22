@@ -17,8 +17,8 @@ export interface PourSigner {
   /// Celui qu'on a touché.
   premier: string;
   responsable: (cle: string) => string;
-  /// Ceux qui recevront la signature : « Awa Diallo et Sandrine Robert ».
-  aQui: () => string;
+  /// Ceux qui recevront la signature de ces documents : « Awa Diallo et Sandrine Robert ».
+  aQui: (documents: DocumentGarde[]) => string;
   signer: (ids: string[], trace: Trace) => void;
   faits: () => string;
   redessiner: () => void;
@@ -104,7 +104,7 @@ export function signer(o: PourSigner): Page {
     leCadre.poser();
   };
   // Dessiner prend du temps : l'heure affichée est celle qu'aura la signature.
-  const direLHeure = () => remplacer('quand', `Signé avec la clé de ce téléphone, ${jour(Date.now())}, ${heure(Date.now())}. Ta signature part à ${esc(o.aQui())}.`);
+  const direLHeure = () => remplacer('quand', `Signé avec la clé de ce téléphone, ${jour(Date.now())}, ${heure(Date.now())}. Ta signature part à ${esc(o.aQui(lus()))}.`);
 
   const ecranRetire = (d: DocumentGarde) =>
     afficher(

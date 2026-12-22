@@ -71,6 +71,7 @@ export function ecransDesDocuments(o: PourLesEcransDesDocuments) {
           coeur,
           classe: o.nomDeLaClasse(),
           aSigner,
+          pourLeCentre: aSigner && documents.reserves(),
           apprenants: o.apprenants,
           arrivee: o.arrivee,
           partir: async (prepare, fichiers) => {
@@ -105,17 +106,23 @@ export function ecransDesDocuments(o: PourLesEcransDesDocuments) {
   const suivi = (): { contenu: string; touche: string } => {
     const enVigueur = documents.enVigueur();
     const attente = o.classe().envoiEnAttente;
+    const peutFaireSigner = documents.peutFaireSigner();
     const part = attente
       ? `<div class="liste"><div class="rangee"><div><b>${esc(attente.documents.map((d) => d.titre).join(', '))}</b><span class="mono">part ${attente.pour ? `à ${esc(quelques(attente.pour))}` : 'à la classe'} ${dans(attente.part)}</span></div><button class="btn" data-geste="annulerEnvoi">${ic('undo')}Annuler</button></div></div>`
       : '';
     return {
       contenu: `${part}
-        ${enVigueur.length || attente ? '' : '<p class="mono">Pas encore de document. Envoie un PDF à signer, ou un fichier à garder.</p>'}
+        ${enVigueur.length || attente ? '' : `<p class="mono">Pas encore de document.${peutFaireSigner ? ' Envoie un PDF à signer, ou un fichier à garder.' : ''}</p>`}
         ${bloc('À signer', enVigueur.filter((d) => d.aSigner))}
         ${bloc('À garder', enVigueur.filter((d) => !d.aSigner))}
         ${bloc('Retirés', documents.retires())}
-        ${attente ? '' : `<div class="note-gestes"><button class="btn" data-geste="documentAGarder">${ic('plus')}Document à garder</button></div>`}`,
-      touche: attente ? '' : `<button class="touche" data-geste="documentASigner">${ic('pen-square', 'ic-24')}<span>Document à signer</span></button>`,
+        ${peutFaireSigner ? '' : '<p class="mono">Les documents à signer viennent du centre.</p>'}
+        ${attente || !peutFaireSigner ? '' : `<div class="note-gestes"><button class="btn" data-geste="documentAGarder">${ic('plus')}Document à garder</button></div>`}`,
+      touche: attente
+        ? ''
+        : peutFaireSigner
+          ? `<button class="touche" data-geste="documentASigner">${ic('pen-square', 'ic-24')}<span>Document à signer</span></button>`
+          : `<button class="touche" data-geste="documentAGarder">${ic('plus', 'ic-24')}<span>Document à garder</span></button>`,
     };
   };
 
@@ -219,7 +226,7 @@ export function ecransDesDocuments(o: PourLesEcransDesDocuments) {
         `<header class="barre"><h1 class="barre-titre" tabindex="-1">Document</h1><span class="mono">${esc(o.nomDeLaClasse())}</span></header>
          <main class="page">
            <section class="bloc"><div><h2 class="gros">${esc(d.titre)}</h2><p class="mono">${esc(sous.filter(Boolean).join(' · '))}</p></div>${d.aSigner && total > 1 ? paves(fait, total) : ''}</section>
-           <div class="fichier">${ic(sorte === 'application/pdf' ? 'file-text' : 'image', 'ic-24')}<div><b>${sorte === 'application/pdf' ? 'PDF' : 'Image'} · ${poids(taille)}</b><span class="mono">envoyé ${par ? `par ${esc(par)} ` : ''}le ${jour(d.quand)}</span></div>${d.arrive ? `<button class="btn" data-geste="enregistrer">${ic('download')}Enregistrer</button>` : '<span class="mono">le fichier arrive</span>'}</div>
+           <div class="fichier">${ic(sorte === 'application/pdf' ? 'file-text' : 'image', 'ic-24')}<div><b>${sorte === 'application/pdf' ? 'PDF' : 'Image'} · ${poids(taille)}</b><span class="mono">envoyé ${par ? `par ${esc(par)} ` : ''}le ${jour(d.quand)}${d.pourLeCentre ? ' · réservé au centre' : ''}</span></div>${d.arrive ? `<button class="btn" data-geste="enregistrer">${ic('download')}Enregistrer</button>` : '<span class="mono">le fichier arrive</span>'}</div>
            ${retrait ? `<div class="liste"><div class="rangee"><div><b>Le document sera retiré ${dans(retrait.part)}</b><span class="mono">${d.aSigner ? 'ceux qui l’ont signé gardent leur preuve' : 'il disparaît chez ceux qui l’ont reçu'}</span></div><button class="btn" id="retrait" data-geste="annulerRetrait">${ic('undo')}Annuler</button></div></div>` : ''}
            ${boutons ? `<div class="note-gestes">${boutons}</div>` : ''}
            ${relance ? `<p class="mono">Relance le ${jour(relance.quand)}, ${heure(relance.quand)}${nomDeLaRelance ? `, par ${esc(nomDeLaRelance)}` : ''}.</p>` : ''}

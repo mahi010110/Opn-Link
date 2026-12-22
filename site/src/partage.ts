@@ -6,6 +6,7 @@
 
 import type { CoeurEntier } from './coeur';
 import type { ContexteEntier } from './contexte';
+import { leSuit } from './documents';
 import type { ClasseGardee, DocumentGarde, MailPrepare, Relance, TuteurGarde } from './etat';
 import { envoyer, envoyerPourUnMois } from './lettres';
 import { nomsAJour, passationsDe, porteAJour, union } from './responsables';
@@ -98,11 +99,18 @@ export const chefActuel = (ctx: ContexteEntier, classe: ClasseGardee): string =>
 /// Écrit aux autres responsables, chacun dans sa boîte. La porte et les passations voyagent aussi à
 /// côté de la lettre : celui qui la reçoit met d'abord sa porte à jour, pour reconnaître la
 /// signature d'un responsable qu'il ne connaissait pas encore.
-function ecrireAChacun(ctx: ContexteEntier, classe: ClasseGardee, contenu: unknown, quand: number, partir: typeof envoyerPourUnMois): void {
+function ecrireAChacun(
+  ctx: ContexteEntier,
+  classe: ClasseGardee,
+  contenu: unknown,
+  quand: number,
+  partir: typeof envoyerPourUnMois,
+  pourLui: (r: { role: string }) => boolean = () => true,
+): void {
   const { coeur, relais, moi } = ctx;
   const lettre = moi.ecrire_aux_responsables(classe.code, JSON.stringify(contenu), quand);
   for (const r of coeur.lire_porte(classe.code, classe.porte).responsables) {
-    if (r.cle === moi.cle()) continue;
+    if (r.cle === moi.cle() || !pourLui(r)) continue;
     partir(coeur, relais, r.boite, { v: 1, t: 'responsables', code: classe.code, porte: classe.porte, passations: classe.passations ?? [], lettre });
   }
 }
@@ -124,8 +132,17 @@ export const direLeTuteur = (ctx: ContexteEntier, classe: ClasseGardee, tuteur: 
 // Un relais refuse un événement de plus de 64 Ko, et une lettre scellée s'allonge d'un tiers.
 const LETTRE_AU_PLUS = 40_000;
 
-/// Ce que cet appareil sait de ces documents, en autant de lettres qu'il faut.
+/// Ce que cet appareil sait de ces documents. Un formateur n'apprend rien de ceux du centre.
 export function direLesDocuments(ctx: ContexteEntier, classe: ClasseGardee, documents: DocumentGarde[]): void {
+  for (const pourLeCentre of [false, true]) {
+    for (const lot of enLettres(documents.filter((d) => !!d.pourLeCentre === pourLeCentre))) {
+      ecrireAChacun(ctx, classe, { v: 1, t: 'documents', documents: lot }, Date.now(), envoyerPourUnMois, (r) => leSuit(r, { pourLeCentre }));
+    }
+  }
+}
+
+/// En autant de lettres qu'il faut.
+function enLettres(documents: DocumentGarde[]): DocumentPartage[][] {
   const lots: DocumentPartage[][] = [];
   let poids = LETTRE_AU_PLUS;
   for (const { texte, retrait, pour, relances } of documents) {
@@ -138,7 +155,7 @@ export function direLesDocuments(ctx: ContexteEntier, classe: ClasseGardee, docu
     lots[lots.length - 1].push(partage);
     poids += pese;
   }
-  for (const lot of lots) ecrireAChacun(ctx, classe, { v: 1, t: 'documents', documents: lot }, Date.now(), envoyerPourUnMois);
+  return lots;
 }
 
 /// Ouvre la lettre d'un autre responsable, ou rien si elle n'est pas signée par un responsable de la

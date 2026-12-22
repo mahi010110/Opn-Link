@@ -6,7 +6,7 @@ import type { CoeurEntier } from './coeur';
 import type { ContexteEntier } from './contexte';
 import { fichiersConfies } from './confier';
 import { arrivee, joursEntre } from './creneaux';
-import { changerLe, enCours, garde, garderDeQuoiLire, idDe, parEnvoi, parUrgence, ranger } from './documents';
+import { changerLe, enCours, garde, garderDeQuoiLire, idDe, leSuit, parEnvoi, parUrgence, ranger } from './documents';
 import type { ClasseGardee, DocumentGarde, EnvoiEnAttente, Relance } from './etat';
 import { type Lettre, envoyerPourUnMois } from './lettres';
 import { magasin } from './magasin';
@@ -16,6 +16,8 @@ import type { Apprenant } from './tuteurs';
 import { dateIso } from './vue';
 
 const ANNULER_MS = 30_000;
+/// Le réglage du chef, tel que l'écrit la porte de la classe.
+export const DOCUMENTS_AU_CENTRE = 'documents-au-centre';
 // « À suivre » montre ce qui manque à trois jours du dernier jour. Sans date, trois jours après l'envoi.
 const TROIS_JOURS = 3;
 
@@ -48,6 +50,9 @@ export function lesDocumentsEnvoyes(o: PourLesDocuments) {
     o.aChange();
   };
   const changer = (id: string, change: (d: DocumentGarde) => DocumentGarde) => garder(changerLe(tous(), id, change));
+  const reserves = () => o.porte().reglages.includes(DOCUMENTS_AU_CENTRE);
+  /// Un document réservé au centre ne regarde pas un formateur : ni lui, ni ceux qui l'ont signé.
+  const meRegarde = (d: { pourLeCentre?: boolean }) => o.porte().responsables.some((r) => r.cle === moi.cle() && leSuit(r, d));
   const attendre = (avec: Partial<ClasseGardee>) => {
     o.noter({ ...o.classe(), ...avec });
     o.aChange();
@@ -66,7 +71,7 @@ export function lesDocumentsEnvoyes(o: PourLesDocuments) {
   const relanceDuJour = (d: DocumentGarde) => d.relances?.find((r) => dateIso(r.quand) === dateIso(Date.now()));
 
   const recevoirDuFil = (texte: string): boolean => {
-    const documents = ranger(coeur, o.classe().code, tous(), texte, responsables(), true);
+    const documents = ranger(coeur, o.classe().code, tous(), texte, responsables(), true, meRegarde);
     if (typeof documents === 'boolean') return documents;
     garder(documents);
     return true;
@@ -108,15 +113,16 @@ export function lesDocumentsEnvoyes(o: PourLesDocuments) {
   const envoyerALHeure = () => {
     const { code, fil, envoiEnAttente: attente } = o.classe();
     if (!attente || Date.now() < attente.part || !fil) return;
-    const { aSigner, avant, pour } = attente;
+    const { aSigner, pourLeCentre, avant, pour } = attente;
+    const usage = !aSigner ? 'a-garder' : pourLeCentre ? 'a-signer-pour-le-centre' : 'a-signer';
     const envoi = coeur.nouvel_identifiant();
     const maintenant = Date.now();
     // Les relais rendent le plus récent d'abord : une milliseconde d'écart garde l'ordre choisi.
     const envoyes = attente.documents.map(({ id, titre, fichier }, n): DocumentGarde => {
       const quand = maintenant + n;
       const arrive = arrivee(o.porte(), quand);
-      const texte = moi.envoyer_document(code, id, envoi, pour ? 'personnes' : 'classe', aSigner ? 'a-signer' : 'a-garder', avant, titre, fichier, quand, arrive);
-      return { id, envoi, par: moi.cle(), quand, arrivee: arrive, aSigner, avant, titre, fichier, texte, arrive: true, pour };
+      const texte = moi.envoyer_document(code, id, envoi, pour ? 'personnes' : 'classe', usage, avant, titre, fichier, quand, arrive);
+      return { id, envoi, par: moi.cle(), quand, arrivee: arrive, aSigner, pourLeCentre, avant, titre, fichier, texte, arrive: true, pour };
     });
     garder([...tous(), ...envoyes], { envoiEnAttente: undefined });
     for (const d of envoyes) diffuser(d, d.texte);
@@ -201,16 +207,16 @@ export function lesDocumentsEnvoyes(o: PourLesDocuments) {
   /// Ceux dont la signature n'a pas encore de contreseing.
   const aContresigner = (d: DocumentGarde) => ontSigne(d).filter((a) => !d.signatures![a.cle].contresignee);
   /// Un seul dessin contresigne toutes ces signatures. Chaque apprenant reçoit le sien, et les autres
-  /// responsables les reçoivent tous.
+  /// responsables qui suivent le document les reçoivent tous.
   const contresigner = async (id: string, maniere: 'dessin' | 'nom', trace: string, { prenom, nom }: { prenom: string; nom: string }) => {
     const { code } = o.classe();
+    const autres = o.porte().responsables.filter((r) => r.cle !== moi.cle() && leSuit(r, un(id)!));
     for (const { cle, boite } of aContresigner(un(id)!)) {
       const signature = await preuves.lire(`signature ${id} ${cle}`);
       if (!signature || o.arrete()) continue;
       const quand = Date.now();
       const contreseing = moi.contresigner(code, signature, prenom, nom, maniere, trace, quand);
       await garderLeContreseing(id, cle, contreseing, { par: moi.cle(), quand });
-      const autres = o.porte().responsables.filter((r) => r.cle !== moi.cle());
       for (const b of [boite, ...autres.map((r) => r.boite)]) envoyerPourUnMois(coeur, relais, b, { v: 1, t: 'contreseing', code, cle, contreseing });
     }
   };
@@ -236,6 +242,10 @@ export function lesDocumentsEnvoyes(o: PourLesDocuments) {
 
   return {
     un,
+    /// Le chef a réservé au centre les documents à signer.
+    reserves,
+    /// Cet appareil peut en envoyer un.
+    peutFaireSigner: () => meRegarde({ pourLeCentre: reserves() }),
     enVigueur: () => tous().filter((d) => !d.retrait).sort(parEnvoi),
     /// Ceux qu'on a retirés après une signature : leurs preuves restent.
     retires: () => tous().filter((d) => d.retrait && garde(d)).sort(parEnvoi),
@@ -259,6 +269,9 @@ export function lesDocumentsEnvoyes(o: PourLesDocuments) {
     /// Dit aux autres responsables tout ce qu'on sait des documents : à un nouvel adjoint, ou après
     /// une longue absence.
     direTout: () => direLesDocuments(o.ctx, o.classe(), tous()),
+    /// Dit ceux du centre à quelqu'un du centre qui arrive : le chef qui l'accepte ne les a pas
+    /// toujours.
+    direCeuxDuCentre: () => direLesDocuments(o.ctx, o.classe(), tous().filter((d) => d.pourLeCentre)),
     manquants: () => tous().filter((d) => garde(d) && !d.arrive).map((d) => d.fichier),
     /// Dit ceux dont le fichier est sur cet appareil.
     fichiersLa: (la: (fichier: string) => boolean) => {

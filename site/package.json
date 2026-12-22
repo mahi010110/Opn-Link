@@ -13,6 +13,7 @@
     "tuteur": "node tests/tuteur.mjs",
     "documents": "node tests/documents.mjs",
     "suivi": "node tests/suivi.mjs",
+    "centre": "node tests/centre.mjs",
     "ouvertures": "node tests/ouvertures.mjs",
     "hors-ligne": "node tests/hors-ligne.mjs",
     "avant-apres": "node outils/avant-apres.mjs"
