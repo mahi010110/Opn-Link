@@ -263,8 +263,12 @@ Ce que les mesures ont montré :
 ## Ce qui ne passe pas par le fil de la classe
 
 - Le tuteur ne reçoit pas le code de la classe, qui ouvrirait les annonces.
-  Il a sa propre clé, et les responsables lui envoient par sa boîte aux
-  lettres seulement les présences et les absences de ses apprentis.
+  Chaque apprenti suivi a une clé, que les responsables tirent et se
+  partagent. Le lien du mail vient de cette clé : il ouvre les présences et
+  les absences de cet apprenti, et rien d'autre. Il permet de lire, pas
+  d'écrire ([contrat.md](contrat.md), partie « Ce que lit un tuteur »).
+  Avec une boîte aux lettres à la place, comme prévu d'abord, la page aurait
+  dû savoir qui est responsable de la classe pour croire ce qu'elle reçoit.
 - Le mail préparé pour l'entreprise est un lien `mailto:`. Il s'ouvre dans la
   messagerie du responsable, et Opn-Link n'envoie rien lui-même.
 - Un justificatif médical part dans la boîte aux lettres des seuls

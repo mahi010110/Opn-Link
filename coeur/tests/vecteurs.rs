@@ -124,6 +124,10 @@ const FICHIER: &str = include_str!("vecteurs/fichier-v1.txt");
 const ETIQUETTE_DU_FICHIER: &str = "opl-fichier-e8da3086f8a7aa7d22367079d7dc279f";
 const EMPREINTE_DU_FICHIER: &str = "JOZj7CHiw3vIHmXtTBH6vEMrlckWu1SeXM4k7OXoZ3Y";
 const CONTENU_DU_FICHIER: &str = "Certificat médical de Léa Martin, le 17 novembre 2026";
+const POUR_LE_TUTEUR: &str = include_str!("vecteurs/tuteur-v1.txt");
+const POUR_LE_TUTEUR_CHIFFRE: &str = include_str!("vecteurs/tuteur-chiffre-v1.txt");
+const LIEN_DU_TUTEUR: &str = "oIrWXfnX9bZ6h4ATdHZSZA";
+const ETIQUETTE_DU_TUTEUR: &str = "opl-tuteur-82d8816ee6e371085439fd4d2c0e0281";
 const JULIEN_CLE: &str = "BHQxsY8FWshzset9dNhxatHj3waQiwDML5ARU_jrZCgYSGfA_asznGxJCjmucE0ptbTC8SRDUKKQWWIs9JtCEVU";
 
 #[test]
@@ -292,4 +296,33 @@ fn le_fichier_en_morceaux() {
     let mut arrive = FichierQuiArrive::nouveau(fichier);
     assert_eq!(arrive.ajouter(morceau), Ok(0));
     assert_eq!(arrive.octets().unwrap(), CONTENU_DU_FICHIER.as_bytes());
+}
+
+#[test]
+fn ce_que_lit_un_tuteur() {
+    let cle = CleDuTuteur::depuis_octets(&[0x51; 32]).unwrap();
+    let lien = cle.lien();
+    assert_eq!((lien.texte().as_str(), lien.etiquette().as_str()), (LIEN_DU_TUTEUR, ETIQUETTE_DU_TUTEUR));
+    assert_eq!(lien.dechiffrer(POUR_LE_TUTEUR_CHIFFRE).unwrap(), POUR_LE_TUTEUR.as_bytes());
+    let lu = PourLeTuteur::lire(&lien, POUR_LE_TUTEUR).unwrap();
+    // Le lundi 16 novembre 2026 à 8 h 01 et à 13 h 02, puis une absence le mardi matin, à l'heure de Paris.
+    let case = |date: &str, demi, etat| Case { date: date.into(), demi, etat };
+    let ecrit = PourLeTuteur {
+        prenom: "Karim".into(),
+        nom: "Benali".into(),
+        classe: "CAP Mécanique 1".into(),
+        centre: "Centre Exemple".into(),
+        adresse: Some("contact@centre-exemple.fr".into()),
+        quand: 1_794_903_180_000,
+        partage: Partage::EnCours {
+            depuis: "2026-11-02".into(),
+            cases: vec![
+                case("2026-11-16", Demi::Matin, EtatDeLaCase::Presente(1_794_812_460_000)),
+                case("2026-11-16", Demi::ApresMidi, EtatDeLaCase::Presente(1_794_830_520_000)),
+                case("2026-11-17", Demi::Matin, EtatDeLaCase::Absente),
+            ],
+        },
+    };
+    assert_eq!(lu, ecrit);
+    assert_eq!(ecrit.signer(&cle).unwrap(), POUR_LE_TUTEUR);
 }

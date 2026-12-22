@@ -558,6 +558,59 @@ morceau d'un faux certificat de 55 octets, « Certificat médical de Léa
 Martin, le 17 novembre 2026 ». Son étiquette :
 `opl-fichier-e8da3086f8a7aa7d22367079d7dc279f`.
 
+## Ce que lit un tuteur
+
+Un tuteur ouvre une page depuis un mail, sans app ni compte. Il y lit les
+présences et les absences d'un seul apprenti, telles que les disent les
+feuilles closes. Les responsables tirent une clé P-256 pour chaque apprenti
+suivi, et se la partagent.
+
+```
+opn-link·tuteur·v1
+<clé publique du lien>
+<prénom>
+<nom>
+<classe>
+<centre>
+<mail du centre>
+<heure>
+<premier jour>
+<date> <demi> <ce que dit la feuille>
+…
+<signature, par la clé du lien>
+```
+
+- Le lien, ce sont les 16 premiers octets du SHA-256 de `opn-link·tuteur·v1`
+  suivi de la clé publique, sur ses 65 octets : 22 caractères. Celui qui a
+  le lien peut lire. Seuls les responsables, qui ont la clé secrète, peuvent
+  écrire.
+- HKDF-SHA-256 sur ces 16 octets, sel `opn-link·tuteur·v1`, info `tuteur`, 48
+  octets : les 16 premiers donnent l'étiquette `opl-tuteur-` et leur écriture
+  hexadécimale, les 32 suivants la clé qui chiffre le texte (`OPC1.`).
+- Une ligne par demi-journée où l'appel a été clos, sur huit semaines au
+  plus : `2026-11-17 matin absent`, `justifiee`, ou l'heure de la présence. Le
+  motif d'une absence n'y est jamais.
+- Le premier jour est celui dont parlent ces lignes. Avant lui, elles ne
+  disent rien, même pas qu'il n'y avait pas cours.
+- À la place du premier jour, `fini` arrête le partage, et aucune ligne ne
+  suit.
+- Le mail du centre s'écrit `-` quand personne ne l'a donné.
+
+La page vérifie que la clé publique donne bien le lien, puis la signature.
+Chaque responsable publie ce que disent les feuilles qu'il a : la page
+rassemble les textes des trente derniers jours, durée de vie de l'événement
+qui les porte. Pour une même demi-journée, une présence l'emporte sur une
+absence, et une absence justifiée sur une absence qui ne l'est pas. Les noms
+et le mail du centre sont ceux du texte le plus récent. Un partage arrêté le
+reste.
+
+Vecteurs : la clé secrète de 32 octets valant `51` donne le lien
+`oIrWXfnX9bZ6h4ATdHZSZA` et l'étiquette
+`opl-tuteur-82d8816ee6e371085439fd4d2c0e0281`.
+`coeur/tests/vecteurs/tuteur-v1.txt` dit que Karim Benali était au centre le
+lundi 16 novembre 2026, puis absent le mardi matin.
+`coeur/tests/vecteurs/tuteur-chiffre-v1.txt` est le même texte, chiffré.
+
 ## La feuille de présence
 
 Un journal où l'on ne peut qu'ajouter. La première ligne vaut

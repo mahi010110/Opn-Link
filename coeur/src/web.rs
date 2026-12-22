@@ -19,6 +19,7 @@ use crate::fil::SecretDuFil;
 use crate::justification::{Justification, Motif};
 use crate::message::MessagePrive;
 use crate::responsables::{CorrectionDeNom, EntreResponsables, Passation};
+use crate::tuteur::{Case, CleDuTuteur, LienDuTuteur, Partage, PourLeTuteur};
 use crate::{appel, feuille, lettre};
 
 impl From<Erreur> for JsValue {
@@ -597,6 +598,94 @@ pub fn lire_message(code: &str, texte: &str, moi: &str, autres: Vec<String>) -> 
         arrivee: m.arrivee as f64,
         annonce: m.annonce,
         texte: m.texte,
+    })
+}
+
+/// La clé secrète d'un lien neuf, pour le tuteur d'un apprenti. Seuls les responsables la gardent.
+#[wasm_bindgen]
+pub fn nouvelle_cle_de_tuteur() -> Result<String, Erreur> {
+    Ok(CleDuTuteur::nouvelle()?.texte())
+}
+
+/// Ce que porte l'adresse que reçoit le tuteur.
+#[wasm_bindgen]
+pub fn lien_du_tuteur(cle: &str) -> Result<String, Erreur> {
+    Ok(CleDuTuteur::lire(cle)?.lien().texte())
+}
+
+#[wasm_bindgen]
+pub fn etiquette_du_tuteur(lien: &str) -> Result<String, Erreur> {
+    Ok(LienDuTuteur::lire(lien)?.etiquette())
+}
+
+/// Ce que lit le tuteur d'un apprenti, signé par la clé de son lien et chiffré pour lui. Une ligne
+/// par demi-journée : `2026-11-17 matin absent`, `justifiee`, ou l'heure de la présence. Sans
+/// premier jour, le partage est arrêté.
+#[wasm_bindgen]
+#[allow(clippy::too_many_arguments)]
+pub fn ecrire_au_tuteur(
+    cle: &str,
+    prenom: &str,
+    nom: &str,
+    classe: &str,
+    centre: &str,
+    adresse: Option<String>,
+    depuis: Option<String>,
+    cases: Vec<String>,
+    maintenant: f64,
+) -> Result<String, Erreur> {
+    let cle = CleDuTuteur::lire(cle)?;
+    let partage = match depuis {
+        Some(depuis) => Partage::EnCours { depuis, cases: cases.iter().map(|c| Case::lire(c)).collect::<Result<_, Erreur>>()? },
+        None => Partage::Arrete,
+    };
+    let texte = PourLeTuteur {
+        prenom: prenom.into(),
+        nom: nom.into(),
+        classe: classe.into(),
+        centre: centre.into(),
+        adresse,
+        quand: heure(maintenant),
+        partage,
+    }
+    .signer(&cle)?;
+    cle.lien().chiffrer(texte.as_bytes())
+}
+
+/// Ce que lit le tuteur d'un apprenti.
+#[wasm_bindgen(getter_with_clone)]
+pub struct PourLeTuteurJs {
+    pub prenom: String,
+    pub nom: String,
+    pub classe: String,
+    pub centre: String,
+    pub adresse: Option<String>,
+    pub quand: f64,
+    /// Le premier jour dont parlent ces feuilles, ou rien quand le partage est arrêté.
+    pub depuis: Option<String>,
+    /// Une ligne par demi-journée, comme `ecrire_au_tuteur` les prend.
+    pub cases: Vec<String>,
+}
+
+/// Relit ce qui passe sous le lien d'un tuteur, et vérifie que la clé du lien l'a signé.
+#[wasm_bindgen]
+pub fn lire_pour_le_tuteur(lien: &str, chiffre: &str) -> Result<PourLeTuteurJs, Erreur> {
+    let lien = LienDuTuteur::lire(lien)?;
+    let texte = String::from_utf8(lien.dechiffrer(chiffre)?).map_err(|_| Erreur::LettreIllisible)?;
+    let p = PourLeTuteur::lire(&lien, &texte)?;
+    let (depuis, cases) = match p.partage {
+        Partage::EnCours { depuis, cases } => (Some(depuis), cases.iter().map(Case::texte).collect::<Result<_, Erreur>>()?),
+        Partage::Arrete => (None, vec![]),
+    };
+    Ok(PourLeTuteurJs {
+        prenom: p.prenom,
+        nom: p.nom,
+        classe: p.classe,
+        centre: p.centre,
+        adresse: p.adresse,
+        quand: p.quand as f64,
+        depuis,
+        cases,
     })
 }
 

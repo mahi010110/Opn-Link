@@ -52,14 +52,18 @@ impl CleAppareil {
 
     /// Signe des octets (ECDSA P-256 avec SHA-256, comme WebCrypto).
     pub fn signer(&self, octets: &[u8]) -> Signature {
-        let signature: p256::ecdsa::Signature = self.signe.sign(octets);
-        Signature(signature.to_bytes().into())
+        signer_avec(&self.signe, octets)
     }
 
     /// Ouvre une lettre scellée pour sa boîte.
     pub fn ouvrir(&self, lettre: &str) -> Result<Vec<u8>, Erreur> {
         lettre::ouvrir(&self.boite, lettre)
     }
+}
+
+pub(crate) fn signer_avec(cle: &SigningKey, octets: &[u8]) -> Signature {
+    let signature: p256::ecdsa::Signature = cle.sign(octets);
+    Signature(signature.to_bytes().into())
 }
 
 /// Une clé publique P-256. Écrite en base64url de ses 65 octets, comme la donne WebCrypto.
