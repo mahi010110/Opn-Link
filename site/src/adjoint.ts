@@ -4,7 +4,7 @@ import { type Navigation, type Suivi, ouvrirLesClasses, titreDesClasses } from '
 import { type ContexteEntier, faits, nomDe } from './contexte';
 import { type Erreurs, type Trouvee, champDuNom, chercherLaClasse, nomTape } from './entree';
 import { classes, ecrire, garderClasse, oublierClasse } from './etat';
-import { envoyer, recevoir } from './lettres';
+import { type Lettre, distribuer, envoyer, quiAttend, recevoir } from './lettres';
 import { fusionner, ouvrirLaLettre } from './partage';
 import { nomCorrige } from './responsables';
 import { afficher, esc, heure, ic } from './vue';
@@ -83,13 +83,18 @@ export function attenteDAdjoint(ctx: ContexteEntier, code: string, nav: Navigati
       },
     );
   };
-  const finDeLEcoute = recevoir(coeur, relais, moi, (l) => {
-    if (l.t !== 'responsables' || l.code !== classe.code) return;
-    const fusion = fusionner(ctx, classe, ouvrirLaLettre(ctx, classe, l));
-    if (!fusion || !coeur.lire_porte(classe.code, fusion.classe.porte).responsables.some((r) => r.cle === moi.cle())) return;
+  // La classe écrit à un nouvel adjoint dès qu'elle le connaît, parfois avant que lui le sache. Ces
+  // lettres attendent qu'elle s'ouvre ici.
+  const laBoite = quiAttend<Lettre>((l) => {
+    if (!('code' in l) || l.code !== classe.code) return true;
+    const fusion = l.t === 'responsables' && fusionner(ctx, classe, ouvrirLaLettre(ctx, classe, l));
+    if (!fusion || !coeur.lire_porte(classe.code, fusion.classe.porte).responsables.some((r) => r.cle === moi.cle())) return false;
     garderClasse({ ...fusion.classe, demande: undefined });
     nav.relancer();
+    distribuer(laBoite.enAttente());
+    return true;
   });
+  const finDeLEcoute = recevoir(coeur, relais, moi, laBoite.lire);
   return {
     code,
     rendre,

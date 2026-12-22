@@ -66,7 +66,7 @@ const EN_SUSPENS = 200;
 /// Les relais rendent le plus récent d'abord : une lettre peut arriver avant celle qui présente son
 /// auteur, et la porte d'un nouveau chef avant la passation. Ce que `lire` ne peut pas juger, en
 /// rendant `false`, attend, et se relit à chaque `relire`, quand l'appareil en sait plus.
-export function quiAttend<T>(lire: (x: T) => boolean): { lire: (x: T) => void; relire: () => void } {
+export function quiAttend<T>(lire: (x: T) => boolean): { lire: (x: T) => void; relire: () => void; enAttente: () => T[] } {
   let attente = new Set<T>();
   const recevoir = (x: T) => {
     if (lire(x)) return;
@@ -80,6 +80,7 @@ export function quiAttend<T>(lire: (x: T) => boolean): { lire: (x: T) => void; r
       attente = new Set();
       for (const x of avant) recevoir(x);
     },
+    enAttente: () => [...attente],
   };
 }
 
@@ -88,6 +89,9 @@ export function quiAttend<T>(lire: (x: T) => boolean): { lire: (x: T) => void; r
 // appareil suit jusqu'à dix classes. Chaque classe s'y inscrit, et chacune ne garde que ce qui est pour elle.
 const lecteursDeLettres = new Set<(l: Lettre) => void>();
 let boiteEcoutee = false;
+/// Donne des lettres aux classes de l'appareil : celles qui arrivent, ou celles d'une classe qui
+/// n'était pas encore ouverte.
+export const distribuer = (lettres: Lettre[]): void => lettres.forEach((l) => [...lecteursDeLettres].forEach((lecteur) => lecteur(l)));
 
 /// Les lettres de la boîte de cet appareil, celles du mois : un message privé reste trente jours
 /// sur les relais, les autres lettres sept. Rend de quoi arrêter de les lire.
@@ -102,7 +106,7 @@ export function recevoir(coeur: Coeur, relais: Relais, appareil: Appareil, rappe
       } catch {
         return; // Une lettre qui ne s'ouvre pas n'était pas pour nous.
       }
-      if (lettre?.v === 1) for (const lecteur of [...lecteursDeLettres]) lecteur(lettre);
+      if (lettre?.v === 1) distribuer([lettre]);
     });
   }
   return () => lecteursDeLettres.delete(rappel);
