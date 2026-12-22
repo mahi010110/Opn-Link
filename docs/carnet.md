@@ -658,3 +658,22 @@ refusés.
   la classe se crée, Léa entre avec le code, la salle montre le QR, Léa
   signe avec les six chiffres et le formateur compte 1 sur 1. Aucun fichier
   ne manque.
+
+## 22 décembre 2026 : le justificatif
+
+- Le mainteneur : « Oui vas-y, commence par le justificatif en pièce
+  jointe », puis « en route pour terminer cette app ! ». Les étapes qui
+  restent se codent à la suite, dans l'ordre de
+  [prototype.md](prototype.md), sur la branche. `main` attend toujours son
+  accord, captures à l'appui.
+- L'apprenant joint une photo ou un PDF à une absence, et les responsables
+  l'ouvrent depuis « Ses présences ». Le fichier passe par les relais en
+  morceaux chiffrés ([contrat.md](contrat.md), partie « Le fichier en
+  morceaux »). La justification passe en version 2, et l'app lit toujours la
+  première.
+- Choisis en codant, à valider : la photo toujours refaite par le téléphone,
+  un seul responsable qui suffit pour effacer la copie, et ce que montre
+  « Ses présences » ([prototype.md](prototype.md), partie « Les choix du
+  prototype, à valider »).
+- Le site s'allège de 13 Ko, sans rien changer à l'écran. Avec le
+  justificatif, le premier chargement de l'apprenant pèse 287 Ko.

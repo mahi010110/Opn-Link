@@ -25,13 +25,14 @@ Pour une nouvelle discussion, dans un conteneur neuf.
    2026. Pour changer la version d'OpenContact (`VERSION_OC` dans
    `maquettes/outils/prendre-style.mjs`), cloner `Open-Contact` à côté de
    `opn-link`, puis lancer `npm run style` dans `maquettes/`.
-3. Vérifier que tout passe, comme le 24 novembre 2026 :
-   - `cd coeur && cargo test` : 86 tests ;
+3. Vérifier que tout passe, comme le 22 décembre 2026 :
+   - `cd coeur && cargo test` : 95 tests ;
    - `cargo test --target wasm32-unknown-unknown` : les mêmes, dans
      Chromium ;
-   - `cd ../site && npm run construire && npm run verifier && npm run
-     classe` : le cœur d'abord, dont les types de l'interface ont besoin,
-     puis le scénario, sans aucun échec ;
+   - `cd ../site && npm run construire && npm run verifier` : le cœur
+     d'abord, dont les types de l'interface ont besoin ;
+   - `npm run classe` et `npm run justificatifs` : les scénarios, sans aucun
+     échec. Ils peuvent tourner en même temps ;
    - `node outils/planches.mjs` : les captures en planches, à regarder.
 4. Reprendre la suite, dans l'ordre de « La suite » plus bas. Les
    questions qui attendent le mainteneur sont dans
@@ -39,7 +40,7 @@ Pour une nouvelle discussion, dans un conteneur neuf.
 
 - Le travail avance sur une branche avant d'arriver sur `main`. Si une
   branche de travail a des commits que `main` n'a pas, demander au
-  mainteneur de les fusionner avant de reprendre. Le 24 novembre 2026, c'est
+  mainteneur de les fusionner avant de reprendre. Le 22 décembre 2026, c'est
   `claude/quirky-fermat-tgb4d4`.
 - Pousser sur `main` demande l'accord explicite du mainteneur, à chaque
   fois. La session le bloque sinon.
@@ -647,6 +648,62 @@ mène plus à « Mes présences », la touche oubliée, et « Sa semaine » sans
 justifications. Les captures avant et après viennent de
 `node outils/avant-apres.mjs absences`, et de `jour` pour la touche.
 
+Fait le 22 décembre 2026, le justificatif en pièce jointe, la suite de
+l'étape 4 :
+
+- dans le cœur, le fichier en morceaux ([contrat.md](contrat.md), partie du
+  même nom) : chiffré par une clé tirée pour lui seul, envoyé par morceaux
+  de 45 000 octets, recollé et vérifié à l'arrivée. La justification qui
+  porte un justificatif passe en version 2. 95 tests ;
+- « Absence » joint une photo ou un PDF, et nomme les responsables qui le
+  recevront. Le téléphone refait la photo : plus petite, droite, et sans le
+  lieu où elle a été prise, que les téléphones écrivent dedans. Un PDF part
+  tel quel, 1 Mo au plus. Un même justificatif couvre plusieurs absences,
+  avec « Aussi pour » ;
+- chaque relais reçoit un morceau à la fois. Si le réseau tombe, ou si la
+  page se ferme, le fichier reste sur le téléphone et repart à l'ouverture
+  suivante ;
+- chez les responsables, « Sa semaine » mène à « Ses présences » : les
+  absences de l'apprenant, et leur justificatif, qu'on ouvre ou qu'on
+  enregistre. Rien ne part quand on l'ouvre ;
+- quand un responsable l'a reçu, le téléphone de l'apprenant efface sa
+  copie. Si personne ne l'a reçu en sept jours, l'écran du jour le dit, avec
+  « Renvoyer » ;
+- une absence justifiée se rouvre, pour changer de motif, remplacer le
+  justificatif ou le retirer. Retiré, il s'efface chez les responsables ;
+- ce qui a passé son délai s'efface maintenant à l'ouverture de l'app, chez
+  l'apprenant et chez les responsables. Avant, ça attendait la prochaine
+  écriture.
+
+Un deuxième scénario le joue, `site/tests/justificatifs.mjs`, à trois
+téléphones. Noah, qui a trois absences, en justifie deux avec la photo d'un
+certificat prise de travers. Son réseau tombe après quelques morceaux, et la
+page se recharge. Awa et Julien reçoivent la photo, droite et sans le lieu.
+Le navigateur de Julien perd ses fichiers : l'app reprend la photo sur les
+relais. Noah change de motif, remplace la photo par un PDF, puis retire tout.
+Yanis joint une page web, qui ne compte pas, et envoie à Noah un faux reçu,
+qui ne compte pas non plus. Huit jours après un envoi que personne n'a reçu,
+Noah le renvoie. Neuf semaines plus tard, il ne reste rien sur son téléphone.
+Le scénario fait 51 vérifications, en une demi-minute.
+
+Les deux scénarios partagent leur banc d'essai, `site/tests/banc.mjs` : le
+site servi sur la machine, les appareils, l'horloge, le réseau qu'on coupe.
+Chacun est un processus à part, avec ses relais.
+
+33 défauts posés exprès, chacun dans une copie du site, sont tous vus par le
+contrôle qui les vise. Au premier passage, deux ne l'étaient pas. L'app qui
+oubliait « reçu » quand le motif change se réparait seule dès qu'Awa
+répondait : Noah change maintenant de motif sans réseau. Une photo plus large
+que l'écran débordait dans la partie qui défile, et le contrôle ne regardait
+que la page : il regarde maintenant les deux, dans les deux scénarios.
+
+Le site s'est aussi allégé. Le JavaScript que wasm-bindgen écrit pour le cœur
+gardait ses commentaires, et les styles se chargeaient en dix fichiers : ils
+tiennent maintenant en un seul. Rien ne change à l'écran : 100 captures faites
+avec l'ancienne construction sont les mêmes, au pixel près, avec la nouvelle.
+Le premier chargement de l'apprenant pèse 287 Ko, polices comprises, au lieu
+de 292 : 13 Ko de moins pour la construction, 8 de plus pour le justificatif.
+
 ## La suite : la première version complète
 
 Le mainteneur ne veut ni bêta ni essai avec une classe (17 novembre 2026) :
@@ -686,9 +743,9 @@ on construit directement la première version complète
 4. Les absences, et la page du tuteur. Fait en partie le 25 novembre 2026 :
    chaque responsable garde les feuilles closes de la classe, et voit la
    semaine d'un apprenant dans sa conversation. L'apprenant voit « Mes
-   présences », justifie une absence ou dit « C'est une erreur ». Restent,
-   dans l'ordre : le fichier en morceaux, pour le justificatif ; le tuteur,
-   son lien, « Prévenir l'entreprise » et sa page.
+   présences », justifie une absence ou dit « C'est une erreur ». Le
+   justificatif en pièce jointe est fait le 22 décembre 2026. Reste le
+   tuteur : son lien, « Prévenir l'entreprise » et sa page.
 5. Les documents à signer, la feuille exportée en PDF et le registre
    public.
 6. Les demandes suivies et la documentation partagée.
@@ -726,6 +783,7 @@ cd ../site && npm install
 npm run construire                              # le cœur, l'interface, et leur poids
 npm run verifier                                # les types de l'interface, après le cœur
 npm run classe                                  # le scénario et ses captures
+npm run justificatifs                           # celui du justificatif, à trois téléphones
 node outils/planches.mjs                        # les captures en planches
 ```
 
@@ -946,6 +1004,28 @@ Pour les absences justifiées (25 novembre 2026) :
 - « Ton tuteur voit ces cases et rien d'autre », dans « Mes présences »,
   viendra avec le tuteur.
 
+Pour le justificatif (22 décembre 2026) :
+
+- une photo est toujours refaite par le téléphone, même légère : c'est ce
+  qui enlève le lieu où elle a été prise. Seuls une photo et un PDF
+  comptent, chez celui qui envoie comme chez celui qui reçoit ;
+- il suffit qu'un responsable l'ait reçu pour que le téléphone de
+  l'apprenant efface sa copie. Un responsable qui n'ouvre pas l'app pendant
+  sept jours peut donc ne jamais l'avoir : « Ses présences » lui dit alors
+  « justificatif pas arrivé » ;
+- « reçu » veut dire que l'appareil d'un responsable l'a en entier, pas que
+  quelqu'un l'a ouvert (règle 3) ;
+- retirer ou remplacer un justificatif l'efface chez les responsables.
+  L'écran prévient avant l'envoi, sans « Annuler » après, comme pour la
+  justification elle-même ;
+- après sept jours sans réception, c'est l'apprenant qui choisit de
+  renvoyer : l'app ne le fait pas seule ;
+- chez les responsables, les justifications et leurs justificatifs vivent
+  jusqu'à la fermeture de la classe, alors que les feuilles s'effacent après
+  huit semaines. « Ses présences » les garde sous « Avant le … » ;
+- « Ses présences » et « Justificatif » n'ont pas de maquette au téléphone.
+  Ils reprennent « Mes présences » et la fiche d'un apprenant du bureau.
+
 Pour les feuilles closes (25 novembre 2026) :
 
 - la feuille part aux autres responsables quand sa clôture ne s'annule
@@ -1020,17 +1100,19 @@ Pour les messages privés (24 novembre 2026) :
   et après, au téléphone et à l'ordinateur, en clair et en sombre.
 - `node outils/avant-apres.mjs <cas> [référence]`, dans `site/`, après
   `npm run construire`, fait cette planche : il construit à part la version
-  de la référence (`main` par défaut), pose la même classe inventée dans
-  les deux, et écrit `captures/avant-apres-<cas>.png`. Les cas `jour`,
+  de la référence (`origin/main` par défaut, parce que la branche `main`
+  d'un clone peut dater), pose la même classe inventée dans les deux, et
+  écrit `captures/avant-apres-<cas>.png`. Les cas `jour`,
   `signer`, `semaine`, `lire`, `prochain`, `redemande`, `membres`,
   `adjoint`, `passer`, `reglages`, `moi`, `moi-formateur`, `mes-cours`,
   `deux-classes`, `classe`, `fil`, `messages`, `messages-formateur`,
-  `sa-semaine` et `absences` existent. Un écran neuf ajoute le sien dans `CAS` : ses états, et le
-  geste qui mène à l'écran.
+  `sa-semaine`, `absences`, `justificatif` et `ses-presences` existent. Un
+  écran neuf ajoute le sien dans `CAS` : ses états, et le geste qui mène à
+  l'écran.
 - Un contrôle neuf se prouve en cassant exprès ce qu'il garde : le
   scénario doit échouer ([regles.md](regles.md), partie 4). On casse dans
   une copie du site hors du dépôt, faite comme le fait `avant-apres.mjs`
   (le cœur et les maquettes en liens), pour ne jamais laisser le dépôt dans
   un état cassé.
-- Le scénario de la classe se relance après chaque morceau, et les
-  planches se refont depuis ses captures (`node outils/planches.mjs`).
+- Les scénarios se relancent après chaque morceau, et les planches se
+  refont depuis leurs captures (`node outils/planches.mjs`).

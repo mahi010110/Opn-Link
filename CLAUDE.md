@@ -26,7 +26,9 @@ des annonces sur le fil de la classe, et l'apprenant les lit ou les écoute.
 Il écrit en privé aux responsables, qui lui répondent. Le 25 novembre 2026,
 chaque responsable garde les feuilles closes de la classe, et voit la
 semaine d'un apprenant dans sa conversation. L'apprenant retrouve ses
-absences dans « Mes présences », et les justifie.
+absences dans « Mes présences », et les justifie. Le 22 décembre 2026, il
+joint un justificatif, une photo ou un PDF, que les responsables ouvrent
+depuis « Ses présences ».
 Les formats sont dans `docs/contrat.md`. Ce qui reste ouvert est dans
 `docs/questions-ouvertes.md`, et ce qui s'est décidé jour après jour dans
 `docs/carnet.md`.

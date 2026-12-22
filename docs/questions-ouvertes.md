@@ -142,6 +142,9 @@ Les écrans des responsables se chargent donc déjà à part : 12,7 Ko de moins
 pour l'apprenant, qui revient à 289 Ko. Reste le cœur, 154 Ko, le plus
 gros morceau, qui demande deux versions compilées.
 
+Le 22 décembre 2026, avec le justificatif : 287 Ko. Le JavaScript du cœur et
+les styles sont mieux tassés, 13 Ko de moins, et le cœur monte à 160 Ko.
+
 ## À fixer au prototype
 
 - Le nombre maximum de classes. Les relais acceptent de 20 à 200 abonnements
