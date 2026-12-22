@@ -23,6 +23,8 @@ pub enum Erreur {
     PorteInconnue,
     PorteAmbigue,
     PasDeQr,
+    FichierTropLourd,
+    FichierAbime,
 }
 
 impl Erreur {
@@ -50,6 +52,8 @@ impl Erreur {
             Erreur::PorteInconnue => "porte-inconnue",
             Erreur::PorteAmbigue => "porte-ambigue",
             Erreur::PasDeQr => "pas-de-qr",
+            Erreur::FichierTropLourd => "fichier-trop-lourd",
+            Erreur::FichierAbime => "fichier-abime",
         }
     }
 }

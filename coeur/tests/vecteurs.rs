@@ -116,8 +116,14 @@ const TEXTE_DU_MESSAGE: &str = "Je n’ai pas d’ordinateur portable.\nJe peux 
 const MESSAGE_ECRIT: u64 = 1_795_464_840_000;
 const MESSAGE_ARRIVE: u64 = 1_795_503_600_000;
 const JUSTIFICATION: &str = include_str!("vecteurs/justification-v1.txt");
+const JUSTIFICATION_AVEC_JUSTIFICATIF: &str = include_str!("vecteurs/justification-v2.txt");
 // Le mardi 17 novembre 2026 à midi, heure de Paris.
 const JUSTIFIEE: u64 = 1_794_913_200_000;
+// Le texte du fichier, puis son seul morceau.
+const FICHIER: &str = include_str!("vecteurs/fichier-v1.txt");
+const ETIQUETTE_DU_FICHIER: &str = "opl-fichier-e8da3086f8a7aa7d22367079d7dc279f";
+const EMPREINTE_DU_FICHIER: &str = "JOZj7CHiw3vIHmXtTBH6vEMrlckWu1SeXM4k7OXoZ3Y";
+const CONTENU_DU_FICHIER: &str = "Certificat médical de Léa Martin, le 17 novembre 2026";
 const JULIEN_CLE: &str = "BHQxsY8FWshzset9dNhxatHj3waQiwDML5ARU_jrZCgYSGfA_asznGxJCjmucE0ptbTC8SRDUKKQWWIs9JtCEVU";
 
 #[test]
@@ -260,7 +266,30 @@ fn la_justification_d_une_absence() {
         (justification.apprenant.clone(), justification.date.as_str(), justification.demi),
         (lea().publique(), "2026-11-17", Demi::Matin)
     );
-    assert_eq!((justification.motif, justification.quand), (Motif::Transport, JUSTIFIEE));
+    assert_eq!((justification.motif, justification.quand, justification.justificatif), (Motif::Transport, JUSTIFIEE, None));
     assert_eq!(justification.seance.texte(), SEANCE_MATIN);
-    assert_eq!(Justification::signer(&classe, &lea(), "2026-11-17", Demi::Matin, Motif::Transport, JUSTIFIEE).unwrap(), JUSTIFICATION);
+    let signee = Justification::signer(&classe, &lea(), "2026-11-17", Demi::Matin, Motif::Transport, None, JUSTIFIEE).unwrap();
+    assert_eq!(signee, JUSTIFICATION);
+}
+
+#[test]
+fn la_justification_avec_son_justificatif() {
+    let classe = CodeDeClasse::lire(CODE).unwrap().secrets();
+    let lue = Justification::lire(&classe, JUSTIFICATION_AVEC_JUSTIFICATIF).unwrap();
+    assert_eq!((lue.apprenant, lue.motif, lue.quand), (lea().publique(), Motif::Maladie, JUSTIFIEE));
+    let certificat = lue.justificatif.unwrap();
+    assert_eq!(certificat.texte(), FICHIER.lines().next().unwrap());
+    let signee = Justification::signer(&classe, &lea(), "2026-11-17", Demi::Matin, Motif::Maladie, Some(&certificat), JUSTIFIEE).unwrap();
+    assert_eq!(signee, JUSTIFICATION_AVEC_JUSTIFICATIF);
+}
+
+#[test]
+fn le_fichier_en_morceaux() {
+    let (texte, morceau) = FICHIER.trim_end().split_once('\n').unwrap();
+    let fichier = Fichier::lire(texte).unwrap();
+    assert_eq!((fichier.nom.as_str(), fichier.sorte.as_str(), fichier.taille), ("certificat.pdf", "application/pdf", 55));
+    assert_eq!((fichier.etiquette().as_str(), fichier.empreinte().as_str()), (ETIQUETTE_DU_FICHIER, EMPREINTE_DU_FICHIER));
+    let mut arrive = FichierQuiArrive::nouveau(fichier);
+    assert_eq!(arrive.ajouter(morceau), Ok(0));
+    assert_eq!(arrive.octets().unwrap(), CONTENU_DU_FICHIER.as_bytes());
 }

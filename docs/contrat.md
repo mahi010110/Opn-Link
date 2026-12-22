@@ -363,7 +363,7 @@ opn-link·appel·v1
   la calcule avec l'heure et les horaires de la porte.
 
 Elle voyage chiffrée par la clé du fil (`OPC1.`), dans un événement sous
-l'étiquette du fil, qui expire au bout d'un jour.
+l'étiquette du fil, qui expire au bout de trente jours.
 
 Vecteur : `coeur/tests/vecteurs/appel-v1.txt`, signé par Awa pour le fil de
 secret `09` et la classe des autres vecteurs, le matin du 17 novembre 2026.
@@ -509,6 +509,55 @@ opn-link·justification·v1
 Vecteur : `coeur/tests/vecteurs/justification-v1.txt`, Léa justifie son
 absence du mardi 17 novembre 2026, le matin, par le transport, à midi.
 
+Avec un justificatif joint, elle s'écrit en version 2 : les mêmes champs,
+puis le texte du fichier (partie suivante) avant la signature.
+
+```
+opn-link·justification·v2
+<les sept champs de la version 1>
+<texte du fichier>
+<signature de l'apprenant>
+```
+
+- Sans justificatif, elle s'écrit toujours en version 1. L'app lit les deux.
+- Retirer un justificatif, c'est signer une justification plus récente qui
+  n'en porte pas. Chaque responsable efface alors le fichier.
+- Un responsable ne prend qu'une photo (`image/jpeg`) ou un PDF
+  (`application/pdf`). Avec un autre type, il ne garde que le motif.
+
+Vecteur : `coeur/tests/vecteurs/justification-v2.txt`, la même absence,
+justifiée par la maladie, avec le fichier du vecteur ci-dessous.
+
+## Le fichier en morceaux
+
+Un relais refuse un événement de plus de 64 Ko. Un fichier part donc en
+morceaux, chiffrés par une clé tirée pour lui seul. Le texte du fichier porte
+cette clé. Il ne part que scellé, dans ce que le fichier accompagne.
+
+```
+OPF1.<clé>.<empreinte>.<taille>.<type>.<nom>
+```
+
+- La clé fait 32 octets tirés au hasard. L'empreinte est le SHA-256 du
+  fichier. La taille est en octets, 1 000 000 au plus.
+- Le type MIME et le nom, 255 octets au plus, s'écrivent en base64url.
+- HKDF-SHA-256 sur la clé, sel `opn-link·fichier·v1`, info `fichier`, 48
+  octets : les 16 premiers donnent l'étiquette `opl-fichier-` et leur
+  écriture hexadécimale, les 32 suivants la clé des morceaux.
+- Un morceau porte 45 000 octets du fichier, le dernier ce qui reste. Ce que
+  chiffre `OPC1.` commence par son rang, compté à partir de 0, sur 2 octets
+  gros-boutistes.
+- Celui qui reçoit range les morceaux, venus dans n'importe quel ordre. Il ne
+  garde le fichier que si sa taille et son empreinte sont les bonnes.
+- L'app donne un morceau à la fois à chaque relais, et attend sa réponse
+  avant le suivant : après un envoi d'un seul coup, un relais a refusé
+  toutes nos signatures ([mesures.md](mesures.md)).
+
+Vecteur : `coeur/tests/vecteurs/fichier-v1.txt`, le texte puis le seul
+morceau d'un faux certificat de 55 octets, « Certificat médical de Léa
+Martin, le 17 novembre 2026 ». Son étiquette :
+`opl-fichier-e8da3086f8a7aa7d22367079d7dc279f`.
+
 ## La feuille de présence
 
 Un journal où l'on ne peut qu'ajouter. La première ligne vaut
@@ -566,8 +615,14 @@ données possible ». Pour l'appel :
 - l'annonce de l'appel reste trente jours sur les relais : un apprenant qui
   rouvre l'app plus tard apprend encore son absence. Sur son téléphone, huit
   semaines, pour sa semaine et « Mes présences » ;
-- une justification reste trente jours sur les relais. Sur les appareils,
-  huit semaines ;
+- une justification reste trente jours sur les relais. Sur le téléphone de
+  l'apprenant, huit semaines. Chez les responsables, jusqu'à la fermeture de
+  la classe ;
+- un justificatif reste sept jours sur les relais. Le téléphone de
+  l'apprenant efface sa copie dès qu'un responsable l'a reçu, et au plus tard
+  avec la justification, au bout de huit semaines. Chez les responsables, il
+  vit jusqu'à la fermeture de la classe, ou jusqu'à ce que l'apprenant le
+  retire ;
 - le prochain cours reste sur les relais jusqu'au surlendemain du cours. Sur
   le téléphone de l'apprenant, le plus récent seulement, jusqu'à sept jours
   après sa date ;
@@ -591,9 +646,9 @@ données possible ». Pour l'appel :
 
 - La sorte 8571, celle de la boîte aux lettres d'OpenContact, gardée par six
   relais sur sept (mesuré).
-- Les étiquettes : `["x", <étiquette de la boîte>]` et
-  `["expiration", <secondes>]` (NIP-40).
-- Le contenu : une lettre `OPB1.`.
+- Les étiquettes : `["x", <étiquette>]`, celle d'une boîte, d'une classe,
+  d'un fil ou d'un fichier, et `["expiration", <secondes>]` (NIP-40).
+- Le contenu : une lettre `OPB1.` pour une boîte, `OPC1.` pour le reste.
 - Une clé jetable secp256k1 par événement, qui signe l'identifiant calculé
   comme NIP-01 le demande (`coeur/src/nostr.rs`).
 
@@ -617,6 +672,7 @@ destinataire. Elles ne sont pas encore figées.
 | `message` | l'apprenant ou un responsable, à celui à qui il écrit | le code de la classe, et le message privé signé (partie « Le message privé ») |
 | `feuille` | le responsable qui a tenu l'appel, à chacun des autres | le code de la classe, et le journal de la feuille close, quand la clôture ne s'annule plus |
 | `justification` | l'apprenant, à chaque responsable | le code de la classe, et la justification signée (partie « La justification d'une absence ») |
+| `arrive` | un responsable, à l'apprenant | le code de la classe, l'étiquette et l'empreinte du justificatif que son appareil a reçu en entier. L'apprenant ne le croit que si les deux sont les bonnes : l'étiquette se lit sur les relais, l'empreinte seulement dans la justification. Elle ne dit pas si quelqu'un l'a ouvert (règle 3) |
 
 La lettre entre responsables porte en contenu
 `{"v":1,"t":"classe","etat":{...}}` : la porte, les passations, le secret du
@@ -665,7 +721,13 @@ nom de l'appareil. Elles disparaîtront avec lui.
 - `relais` : la liste des relais, `{"principaux": [...], "secours": [...]}`.
   Seuls les tests l'écrivent ; sans elle, l'app prend la liste par défaut ;
 - `envois` : les événements Nostr qu'aucun relais n'a encore acceptés, en
-  texte.
+  texte. Les morceaux d'un fichier n'y sont pas : le fichier reste sur
+  l'appareil, et repart en entier à l'ouverture suivante ;
+- `fichiers` : vrai quand l'appareil garde des fichiers joints.
+
+Ces fichiers sont dans IndexedDB, dans la base
+`opl_proto_<appareil>_fichiers`, chacun sous son empreinte. À l'ouverture,
+l'app efface ceux qu'aucune classe ne cite plus.
 
 Chaque classe de `classes` garde son code, le rôle de la personne, la porte
 et ses passations (`passations`), le secret du fil, et ses secrets gardés
@@ -682,8 +744,9 @@ n'a pas le secret du fil. En plus :
 - chez l'apprenant : son acceptation, ou sa demande tant qu'il attend, ses
   présences signées avec leur demi-journée et leur réception
   (`presences`), les annonces de l'appel des huit dernières semaines, une
-  par séance, déjà vérifiées (`annoncesAppel`), ses absences justifiées
-  (`justifications`), le dernier prochain cours
+  par séance, déjà vérifiées (`annoncesAppel`), ses absences justifiées, avec
+  le texte du justificatif, quand il est parti en entier (`parti`) et si un
+  responsable l'a reçu (`recu`) (`justifications`), le dernier prochain cours
   vérifié (`prochain`), et son dernier nom corrigé (`nom`) ;
 - chez les responsables : les acceptations, les demandes et les clés
   laissées dehors, les demi-journées où l'appel a été clos (`cours`), le
@@ -694,7 +757,8 @@ n'a pas le secret du fil. En plus :
   voyage entre eux. Les feuilles closes de la classe, huit semaines, déjà
   vérifiées : leur demi-journée, qui a tenu l'appel, l'heure de chaque
   présence et les absents (`feuilles`). Les absences que les apprenants ont
-  justifiées, huit semaines (`justifications`) ;
+  justifiées, avec le texte du justificatif et si l'appareil l'a reçu
+  (`arrive`), jusqu'à la fermeture de la classe (`justifications`) ;
 - chez le chef : les invitations d'adjoint de moins de sept jours
   (`invitations`), les demandes d'adjoint qui attendent son accord
   (`candidats`), la main qu'il passe (`passationEnAttente`) et les horaires

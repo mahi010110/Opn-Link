@@ -14,6 +14,7 @@ use crate::encodage::{b64, de_b64};
 use crate::entree::{Demande, Porte, Responsable, Role};
 use crate::erreur::Erreur;
 use crate::feuille::{EtatPresence, Feuille, Recu, Voie};
+use crate::fichier::{Fichier, FichierQuiArrive};
 use crate::fil::SecretDuFil;
 use crate::justification::{Justification, Motif};
 use crate::message::MessagePrive;
@@ -149,9 +150,20 @@ impl Appareil {
             .texte(&classe)
     }
 
-    /// Justifie son absence à une demi-journée : le motif part aux seuls responsables.
-    pub fn justifier(&self, code: &str, date: &str, demi_journee: &str, motif: &str, maintenant: f64) -> Result<String, Erreur> {
-        Justification::signer(&secrets(code)?, &self.0, date, demi(demi_journee)?, Motif::lire(motif)?, heure(maintenant))
+    /// Justifie son absence à une demi-journée, avec le texte d'un justificatif ou non. Elle part
+    /// aux seuls responsables.
+    pub fn justifier(
+        &self,
+        code: &str,
+        date: &str,
+        demi_journee: &str,
+        motif: &str,
+        justificatif: Option<String>,
+        maintenant: f64,
+    ) -> Result<String, Erreur> {
+        let justificatif = justificatif.map(|t| Fichier::lire(&t)).transpose()?;
+        let (demi, motif) = (demi(demi_journee)?, Motif::lire(motif)?);
+        Justification::signer(&secrets(code)?, &self.0, date, demi, motif, justificatif.as_ref(), heure(maintenant))
     }
 
     /// Le responsable dit à la classe, sur le fil, la date et la demi-journée du prochain cours.
@@ -491,6 +503,8 @@ pub struct JustificationJs {
     /// `maladie`, `transport`, `entreprise` ou `autre`.
     pub motif: String,
     pub quand: f64,
+    /// Le texte du fichier joint.
+    pub justificatif: Option<String>,
 }
 
 /// Relit la justification d'une absence, et vérifie que l'apprenant qu'elle porte l'a signée.
@@ -504,7 +518,59 @@ pub fn lire_justification(code: &str, texte: &str) -> Result<JustificationJs, Er
         demi: j.demi.texte().to_owned(),
         motif: j.motif.texte().to_owned(),
         quand: j.quand as f64,
+        justificatif: j.justificatif.map(|f| f.texte()),
     })
+}
+
+/// Le texte d'un fichier neuf, avec sa clé, tirée pour lui.
+#[wasm_bindgen]
+pub fn nouveau_fichier(nom: &str, sorte: &str, octets: &[u8]) -> Result<String, Erreur> {
+    Ok(Fichier::nouveau(nom, sorte, octets)?.texte())
+}
+
+/// Ce que dit le texte d'un fichier.
+#[wasm_bindgen(getter_with_clone)]
+pub struct FichierJs {
+    pub nom: String,
+    pub sorte: String,
+    pub taille: usize,
+    pub empreinte: String,
+    /// L'étiquette de ses morceaux sur les relais.
+    pub etiquette: String,
+}
+
+#[wasm_bindgen]
+pub fn lire_fichier(texte: &str) -> Result<FichierJs, Erreur> {
+    let f = Fichier::lire(texte)?;
+    Ok(FichierJs { empreinte: f.empreinte(), etiquette: f.etiquette(), nom: f.nom, sorte: f.sorte, taille: f.taille })
+}
+
+/// Les morceaux chiffrés d'un fichier, dans l'ordre, prêts à partir.
+#[wasm_bindgen]
+pub fn morceaux_du_fichier(texte: &str, octets: &[u8]) -> Result<Vec<String>, Erreur> {
+    let f = Fichier::lire(texte)?;
+    (0..f.nombre_de_morceaux()).map(|rang| f.chiffrer_morceau(octets, rang)).collect()
+}
+
+/// Un fichier dont les morceaux arrivent.
+#[wasm_bindgen]
+pub struct Arrivage(FichierQuiArrive);
+
+#[wasm_bindgen]
+impl Arrivage {
+    #[wasm_bindgen(constructor)]
+    pub fn nouveau(texte: &str) -> Result<Arrivage, Erreur> {
+        Ok(Arrivage(FichierQuiArrive::nouveau(Fichier::lire(texte)?)))
+    }
+
+    /// Range un morceau, et rend le nombre de ceux qui manquent.
+    pub fn ajouter(&mut self, morceau: &str) -> Result<usize, Erreur> {
+        self.0.ajouter(morceau)
+    }
+
+    pub fn octets(&self) -> Result<Vec<u8>, Erreur> {
+        self.0.octets()
+    }
 }
 
 /// Un message privé, tel que celui qui l'a écrit l'a signé.
