@@ -89,6 +89,13 @@ export async function ouvrirUnAppareil(navigateur, nom, options, { quand, url = 
   return page;
 }
 
+/// Avance l'heure des relais et de chaque appareil ouvert, chacun depuis la sienne. L'app compare des
+/// heures : trente secondes pour annuler se jouent sans les attendre.
+export async function avancer(ms) {
+  regler(horloge() + ms);
+  await Promise.all(Object.values(pages).map(async ({ page, contexte }) => contexte.clock.setSystemTime((await page.evaluate(() => Date.now())) + ms)));
+}
+
 export const capturer = (page, nom) => page.screenshot({ path: join(CAPTURES, `${nom}.png`) });
 /// L'écran de chaque appareil au moment d'un échec, pour comprendre sans relancer.
 export async function capturerLEchec() {

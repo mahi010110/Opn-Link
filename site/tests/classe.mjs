@@ -17,7 +17,7 @@ import { extname, join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { WebSocket } from 'ws';
 import { lancerRelais, lancerRelaisMort } from '../outils/relais.mjs';
-import { CAPTURES, DIST, ORDI, TEL, adresses, chromium, coeur, horloge, pages, regler, serveur, site } from './banc.mjs';
+import { CAPTURES, DIST, ORDI, TEL, adresses, avancer, chromium, coeur, horloge, pages, regler, serveur, site } from './banc.mjs';
 import { capturer, capturerLEchec, conclure, ouvrirUnAppareil, publierSur, reseau, tientEnLargeur, verifier } from './banc.mjs';
 
 // Les appareils vivent le mardi 17 novembre 2026 au matin, comme dans les maquettes, et les
@@ -388,7 +388,8 @@ try {
     'à la clôture, l’app propose le prochain cours, la demi-journée suivante, qui part avec la feuille',
   );
   verifier(await telLea.getByText(/Prochain appel/).count() === 0, 'tant que la clôture peut s’annuler, le prochain cours n’est pas parti');
-  await telLea.getByText('Prochain appel : mar. 17 nov., 13 h 30').waitFor({ timeout: 45_000 });
+  await avancer(31_000);
+  await telLea.getByText('Prochain appel : mar. 17 nov., 13 h 30').waitFor({ timeout: 15_000 });
 
   // Un prochain cours part à toute la classe et remplace le précédent : trente secondes pour annuler.
   const etiquetteDuFil = coeur.etiquette_du_fil(classeDeYanis.fil);
@@ -411,7 +412,8 @@ try {
     '« Changer » : Awa choisit lundi 23 au matin, qui part dans trente secondes, avec « Annuler »',
   );
   await capturer(tel, '16e-formateur-prochain-part');
-  await telLea.getByText('Prochain appel : lun. 23 nov., 9 h').waitFor({ timeout: 45_000 });
+  await avancer(31_000);
+  await telLea.getByText('Prochain appel : lun. 23 nov., 9 h').waitFor({ timeout: 15_000 });
   verifier(surLeFil() === avantLesChangements + 1, `un seul prochain cours est parti, celui de lundi : l’annulé n’a rien envoyé (${surLeFil() - avantLesChangements})`);
 
   // La feuille close part aux autres responsables quand la clôture ne s'annule plus : Julien la
@@ -538,7 +540,8 @@ try {
   await capturer(tel, '17c-formateur-passation-attend');
   await telJulien.click('[data-geste="classe"]');
   await telJulien.click('[data-onglet="membres"]');
-  await telJulien.locator('[data-geste="nommer"]').waitFor({ timeout: 60_000 });
+  await avancer(31_000);
+  await telJulien.locator('[data-geste="nommer"]').waitFor({ timeout: 15_000 });
   await capturer(telJulien, '17d-julien-chef');
   verifier(
     (await telJulien.locator('[data-geste="passer"]').count()) === 1 && (await telJulien.getByText('formateur · chef').count()) === 1,
@@ -577,7 +580,8 @@ try {
   await tel.click('[data-geste="changerProchain"]');
   await tel.check('input[value="2026-11-30 matin"]');
   await tel.click('[data-geste="annoncerProchain"]');
-  await telLea.getByText('Ton prochain cours est le lun. 30 nov. : d’ici là').waitFor({ timeout: 45_000 });
+  await avancer(31_000);
+  await telLea.getByText('Ton prochain cours est le lun. 30 nov. : d’ici là').waitFor({ timeout: 15_000 });
   await capturer(telLea, '20b-apprenant-accueil-redemande');
   verifier(true, 'plus de sept jours sans cours : l’app redemande l’écran d’accueil, avec la raison');
   await telLea.click('[data-geste="plusTard"]');
@@ -599,7 +603,8 @@ try {
   const delaiDesHoraires = Number((await telJulien.getByText(/8\sh\s30 à 12\sh\s30 · 13\sh\s30 à 17\sh · dans \d+\ss/).textContent()).match(/dans (\d+)/)[1]);
   verifier(delaiDesHoraires >= 25 && (await telJulien.locator('[data-geste="annulerHoraires"]').count()) === 1, `les horaires attendent trente secondes, avec « Annuler » (${delaiDesHoraires} s)`);
   await capturer(telJulien, '20d-julien-reglages');
-  await telLea.getByText('Retour au centre : lun. 30 nov., 8 h 30').waitFor({ timeout: 60_000 });
+  await avancer(31_000);
+  await telLea.getByText('Retour au centre : lun. 30 nov., 8 h 30').waitFor({ timeout: 15_000 });
   verifier(true, 'le téléphone de Léa suit les nouveaux horaires : « Retour au centre : lun. 30 nov., 8 h 30 »');
 
   // Léa corrige son nom depuis « Moi » : trente secondes pour annuler, puis la correction signée part.
@@ -612,7 +617,8 @@ try {
   verifier(delaiDuNom >= 25 && (await telLea.locator('[data-geste="annulerNom"]').count()) === 1, `le nom corrigé attend trente secondes, avec « Annuler » (${delaiDuNom} s)`);
   await capturer(telLea, '20f-apprenant-nom-part');
   await telJulien.click('[data-geste="retour"]');
-  await telJulien.getByText('Léa Martin-Dupont').waitFor({ timeout: 60_000 });
+  await avancer(31_000);
+  await telJulien.getByText('Léa Martin-Dupont').waitFor({ timeout: 15_000 });
   verifier(await telJulien.getByText(/avant : Léa Martin ·/).count() === 1, 'chez Julien, le nouveau nom de Léa, et l’ancien à côté');
   await capturer(telJulien, '20g-julien-membres-nom');
 
@@ -629,7 +635,8 @@ try {
     `le nom corrigé d’un responsable attend trente secondes, avec « Annuler » (${delaiDuNomDAwa} s)`,
   );
   await capturer(tel, '20i-formateur-nom-part');
-  await telNoah.getByText(/appel clos à 9\sh\s\d+ par Awa Diallo-Sow/).waitFor({ timeout: 60_000 });
+  await avancer(31_000);
+  await telNoah.getByText(/appel clos à 9\sh\s\d+ par Awa Diallo-Sow/).waitFor({ timeout: 15_000 });
   await capturer(telNoah, '20j-apprenant-nom-du-responsable');
   verifier(true, 'chez Noah, son absence dit le nouveau nom d’Awa : la correction a voyagé avec la porte');
   await telJulien.getByText(/avant : Awa Diallo/).waitFor({ timeout: 30_000 });
@@ -831,7 +838,8 @@ try {
   await telInes.reload();
   await telInes.click('[data-geste="mesClasses"]');
   await telInes.click(`[data-geste="choisir"][data-code="${code}"]`);
-  await telInes.getByText('Lundi 30, le cours a lieu en salle B12.').waitFor({ timeout: 60_000 });
+  await avancer(31_000);
+  await telInes.getByText('Lundi 30, le cours a lieu en salle B12.').waitFor({ timeout: 15_000 });
   await capturer(telInes, '33-apprenant-a-lire');
   verifier(
     (await telInes.locator('section', { hasText: 'À lire' }).getByText(/Awa Diallo-Sow · formateur/).count()) === 1,
@@ -847,7 +855,8 @@ try {
   await tel.fill('#annonce', 'Lundi 30, le cours a lieu en salle C4.\nApportez votre ordinateur, chargé.');
   await tel.click('[data-geste="publier"]');
   await telInes.click('[data-geste="classe"]');
-  await telInes.getByText('Lundi 30, le cours a lieu en salle C4.').waitFor({ timeout: 60_000 });
+  await avancer(31_000);
+  await telInes.getByText('Lundi 30, le cours a lieu en salle C4.').waitFor({ timeout: 15_000 });
   await capturer(telInes, '34-apprenant-classe');
   verifier(
     (await telInes.getByText(/· modifiée/).count()) === 1 && (await telInes.getByText('salle B12').count()) === 0,
@@ -864,7 +873,8 @@ try {
   await capturer(tel, '35-formateur-fil-le-soir');
   verifier(/arrivera demain à 7\sh\s30/.test(toucheDuSoir), `écrite le soir, la touche dit quand l’annonce arrivera (${toucheDuSoir.replace(/\s+/g, ' ')})`);
   await tel.click('[data-geste="publier"]');
-  await tel.locator('[data-geste="annulerAnnonce"]').waitFor({ state: 'detached', timeout: 45_000 });
+  await avancer(31_000);
+  await tel.locator('[data-geste="annulerAnnonce"]').waitFor({ state: 'detached', timeout: 15_000 });
   await telInes.waitForTimeout(2000);
   verifier((await telInes.getByText('Demain, le centre ouvre').count()) === 0, 'chez Inès, jeudi matin, l’annonce du soir n’est pas encore arrivée');
   await pages.ines.contexte.clock.setSystemTime(new Date('2026-11-20T07:31:00+01:00'));
@@ -881,7 +891,8 @@ try {
   await telJulien.getByText('Lundi 30, le cours a lieu en salle C4.').waitFor({ timeout: 30_000 });
   await capturer(telJulien, '36-julien-fil');
   await telJulien.locator('article', { hasText: 'salle C4' }).locator('[data-geste="retirer"]').click();
-  await telJulien.locator('[data-geste="annulerAnnonce"]').waitFor({ state: 'detached', timeout: 45_000 });
+  await avancer(31_000);
+  await telJulien.locator('[data-geste="annulerAnnonce"]').waitFor({ state: 'detached', timeout: 15_000 });
   await telInes.click('[data-geste="classe"]');
   await telInes.getByText('salle C4').waitFor({ state: 'detached', timeout: 30_000 });
   verifier((await telInes.getByText('Demain, le centre ouvre').count()) === 1, 'un responsable retire l’annonce d’un autre : elle quitte la classe, et l’autre reste');
