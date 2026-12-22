@@ -9,6 +9,11 @@ publish = false
 [lib]
 crate-type = ["cdylib", "rlib"]
 
+[features]
+default = ["responsable"]
+# Ce que le navigateur d'un responsable appelle. Celui d'un apprenant charge un cœur sans elle.
+responsable = []
+
 [dependencies]
 aes-gcm = "0.11.1"
 base64 = "0.22.1"

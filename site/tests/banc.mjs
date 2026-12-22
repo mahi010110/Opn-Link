@@ -2,6 +2,7 @@
 // Playwright, et une horloge commune aux appareils et aux relais. Chaque scénario est un processus
 // à part, avec ses relais : plusieurs peuvent tourner en même temps.
 
+import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -16,8 +17,9 @@ export const DIST = join(SITE, 'dist');
 export const CAPTURES = join(SITE, 'captures');
 mkdirSync(CAPTURES, { recursive: true });
 
-export const coeur = await import(pathToFileURL(join(DIST, 'coeur', 'opn_core.js')).href);
-await coeur.default({ module_or_path: readFileSync(join(DIST, 'coeur', 'opn_core_bg.wasm')) });
+const COEUR = join(DIST, 'coeur', 'entier');
+export const coeur = await import(pathToFileURL(join(COEUR, 'opn_core.js')).href);
+await coeur.default({ module_or_path: readFileSync(join(COEUR, 'opn_core_bg.wasm')) });
 
 export const echecs = [];
 export const verifier = (condition, message) => {
@@ -31,11 +33,17 @@ export function conclure() {
 }
 
 const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.wasm': 'application/wasm', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
+/// Ce que sert le serveur : la version construite, ou une autre, et les fichiers qui n'arrivent pas.
+export const servi = { dossier: DIST, manque: undefined };
+// Comme GitHub Pages : le navigateur garde chaque fichier dix minutes, puis demande s'il a changé.
 export const serveur = createServer((requete, reponse) => {
   const chemin = normalize(decodeURIComponent(new URL(requete.url, 'http://x').pathname)).replace(/^(\.\.[/\\])+/, '');
+  if (servi.manque?.test(chemin)) return requete.destroy();
   try {
-    const contenu = readFileSync(join(DIST, chemin === '/' ? 'index.html' : chemin));
-    reponse.writeHead(200, { 'Content-Type': TYPES[extname(chemin)] ?? 'application/octet-stream' });
+    const contenu = readFileSync(join(servi.dossier, chemin === '/' ? 'index.html' : chemin));
+    const entetes = { 'Content-Type': TYPES[extname(chemin)] ?? 'application/octet-stream', 'Cache-Control': 'max-age=600', ETag: `"${createHash('sha256').update(contenu).digest('hex').slice(0, 16)}"` };
+    if (requete.headers['if-none-match'] === entetes.ETag) return reponse.writeHead(304, entetes).end();
+    reponse.writeHead(200, entetes);
     reponse.end(contenu);
   } catch {
     reponse.writeHead(404).end();
@@ -78,8 +86,8 @@ const surveillerLeFocus = () => {
 };
 
 /// Ouvre un appareil à l'heure donnée. Son stockage de départ ne se pose qu'une fois : ce que l'app
-/// y écrit ensuite reste au rechargement.
-export async function ouvrirUnAppareil(navigateur, nom, options, { quand, url = '/index.html', cles, liste, userAgent, camera = false, stockage = {} }) {
+/// y écrit ensuite reste au rechargement. Une erreur de la page est un échec, sauf celles attendues.
+export async function ouvrirUnAppareil(navigateur, nom, options, { quand, url = '/index.html', cles, liste, userAgent, camera = false, stockage = {}, attendues = /WebSocket/ }) {
   const contexte = await navigateur.newContext({
     ...options,
     locale: 'fr-FR',
@@ -100,7 +108,7 @@ export async function ouvrirUnAppareil(navigateur, nom, options, { quand, url = 
   await contexte.addInitScript(surveillerLeFocus);
   const page = await contexte.newPage();
   page.on('pageerror', (e) => echecs.push(`${nom} : ${e.message}`));
-  page.on('console', (m) => m.type() === 'error' && !m.text().includes('WebSocket') && echecs.push(`${nom} : ${m.text()} ${m.location().url}`));
+  page.on('console', (m) => m.type() === 'error' && !attendues.test(m.text()) && echecs.push(`${nom} : ${m.text()} ${m.location().url}`));
   // Une photo qu'on regarde a une adresse « blob: », dans l'appareil : elle n'a pas d'hôte.
   page.on('request', (r) => new URL(r.url()).host && adresses.add(new URL(r.url()).host));
   page.on('websocket', (ws) => adresses.add(new URL(ws.url()).host));

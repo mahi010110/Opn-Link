@@ -88,9 +88,10 @@ par personne, et l'app pour ordinateur. L'ordre est dans
 - Les formats sont décrits à l'octet près dans
   [docs/contrat.md](docs/contrat.md), chacun avec son vecteur de test et un
   numéro de version. Une version future devra toujours lire les anciennes.
-- Un site léger. Le premier chargement d'un apprenant pèse 292 Ko
-  compressés, pour un plafond de 300 Ko. Les écrans des responsables et la page
-  du tuteur se chargent à part.
+- Un site léger. Le premier chargement d'un apprenant pèse 266 Ko
+  compressés, pour un plafond de 300 Ko. Le cœur se compile en deux versions :
+  celle d'un apprenant laisse de côté ce que seuls les responsables appellent.
+  Leurs écrans et la page du tuteur se chargent à part.
 - Le site reste utilisable sans réseau : il s'installe sur l'écran
   d'accueil, et ce qui attend de partir est gardé et dit à l'écran.
 - L'accessibilité compte dès les maquettes : texte agrandi à 200 %,
@@ -108,7 +109,8 @@ par personne, et l'app pour ordinateur. L'ordre est dans
   travers jusqu'à ce qu'elle s'efface : 51 vérifications. Un troisième joue le
   tuteur, de l'invitation à l'arrêt du partage : 48. Un quatrième rouvre les
   téléphones fermés, pour voir que rien ne se redit et que rien ne se perd :
-  12.
+  12. Un cinquième coupe le réseau dès la première visite, puis publie une
+  nouvelle version : 8.
 - Le banc d'essai surveille à chaque écran que le focus ne se perd pas, pour
   qui navigue au clavier ou avec un lecteur d'écran.
 - Chaque vérification nouvelle se prouve en cassant exprès ce qu'elle garde,

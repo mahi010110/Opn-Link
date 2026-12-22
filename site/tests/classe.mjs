@@ -1219,8 +1219,8 @@ try {
   console.log(`Premier chargement chez un apprenant : ${(total / 1024).toFixed(1)} Ko compressés, dont ${(polices / 1024).toFixed(1)} Ko de polices`);
   verifier(total <= 300 * 1024, 'le premier chargement tient sous le plafond de 300 Ko');
   verifier(
-    scriptsCharges.length > 0 && scriptsCharges.every((t) => !t.includes('Clore et signer')),
-    'un apprenant ne télécharge pas les écrans des responsables : « Clore et signer » n’est dans aucun script qu’il charge',
+    scriptsCharges.length > 0 && scriptsCharges.every((t) => !t.includes('Clore et signer')) && poids.every(([c]) => !c.startsWith('/coeur/entier/')),
+    'un apprenant ne télécharge ni les écrans des responsables, ni leur cœur : « Clore et signer » n’est dans aucun script qu’il charge',
   );
 
   // La liste par défaut, sans toucher au réseau : Playwright tient le rôle des relais publics.

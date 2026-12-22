@@ -1,10 +1,11 @@
 // Créer une classe : le lien d'entrée « #creer », ou « Mes cours » chez un formateur.
 
 import { ouvrirLesClasses } from './classes';
-import { type Contexte } from './contexte';
+import { type ContexteEntier } from './contexte';
 import { type ClasseGardee, type Moi, ecrire, garderClasse, lire } from './etat';
 import { champsDesHoraires, lireLesHoraires } from './horaires';
-import { codeNormal, envoyer, publierPorte } from './lettres';
+import { codeNormal, envoyer } from './lettres';
+import { publierPorte } from './publier';
 import { afficher, champDeTexte, ic } from './vue';
 
 interface Saisie {
@@ -19,7 +20,7 @@ interface Saisie {
 type Erreurs = Partial<Record<'prenom' | 'nom' | 'classe' | 'centre' | 'horaires', string>> & { heuresFausses?: string[] };
 
 /// Le formulaire de la classe. Ouvert depuis « Mes cours », il a son « Retour ».
-export function creer(ctx: Contexte, saisie?: Saisie, erreurs: Erreurs = {}, retour?: () => void): void {
+export function creer(ctx: ContexteEntier, saisie?: Saisie, erreurs: Erreurs = {}, retour?: () => void): void {
   const moi = lire<Moi>('moi');
   const s: Saisie = saisie ?? { prenom: moi?.prenom ?? '', nom: moi?.nom ?? '', classe: '', centre: '', matin: ['9:00', '12:30'], apresMidi: ['13:30', '17:00'] };
   const champ = (id: 'prenom' | 'nom' | 'classe' | 'centre', libelle: string, valeur: string, extra = '') =>

@@ -61,8 +61,9 @@ execSync(`git archive ${reference} site | tar -x -C ${AVANT}`, { cwd: RACINE });
 symlinkSync(join(SITE, 'node_modules'), join(AVANT, 'site', 'node_modules'));
 execSync('node outils/construire.mjs', { cwd: join(AVANT, 'site'), stdio: 'ignore' });
 
-const coeur = await import(pathToFileURL(join(SITE, 'dist', 'coeur', 'opn_core.js')).href);
-await coeur.default({ module_or_path: readFileSync(join(SITE, 'dist', 'coeur', 'opn_core_bg.wasm')) });
+const COEUR = join(SITE, 'dist', 'coeur', 'entier');
+const coeur = await import(pathToFileURL(join(COEUR, 'opn_core.js')).href);
+await coeur.default({ module_or_path: readFileSync(join(COEUR, 'opn_core_bg.wasm')) });
 
 const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.wasm': 'application/wasm', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.png': 'image/png' };
 async function servir(dist) {

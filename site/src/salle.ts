@@ -3,15 +3,16 @@
 // montre la classe dont le téléphone lance l'appel, ou qu'il montre à la salle.
 
 import type { Appel } from './coeur';
-import { type Contexte } from './contexte';
+import { type ContexteEntier } from './contexte';
 import { type ClasseGardee, ecrire, lire } from './etat';
-import { lienDeLaClasse, recevoir } from './lettres';
+import { recevoir } from './lettres';
+import { lienDeLaClasse } from './publier';
 import { afficher, codeAffiche, esc, heure, jour, paves } from './vue';
 
 const AFFICHER_CLOS_MS = 3000;
 const CLOTURE_RECENTE_MS = 60_000;
 
-export function salle(ctx: Contexte): void {
+export function salle(ctx: ContexteEntier): void {
   const { coeur, relais, moi } = ctx;
   const connues = lire<Record<string, ClasseGardee>>('classes-de-la-salle') ?? {};
   // Avant le 24 novembre 2026, la salle ne gardait qu'une classe.

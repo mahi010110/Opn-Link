@@ -136,6 +136,19 @@ Mesuré le 17 novembre 2026, pour lire les QR avec la caméra : rqrr ajoute
 337 Ko. quircs, un portage en Rust de la bibliothèque quirc, sous licence
 MIT, en ajoute 11,5 : le premier chargement reste à 265 Ko.
 
+Mesuré le 22 décembre 2026, pour couper le cœur en deux versions :
+
+- le cœur entier et son JavaScript pèsent 172 Ko compressés. La version d'un
+  apprenant ou d'un tuteur, sans ce que seul un responsable appelle, en pèse
+  146 ;
+- le premier chargement d'un apprenant passe de 292 à 266 Ko, dont 88 Ko de
+  polices. Celui d'un responsable fait 226 Ko sans les polices ;
+- `wasm-opt`, l'outil de Binaryen qui retasse le WebAssembly, n'aide pas : une
+  fois compressé, le cœur pèse 164,5 Ko au mieux, contre 162,3 sans lui ;
+- GitHub Pages dit au navigateur de garder chaque fichier dix minutes. Une
+  mise à jour du site demande donc si le fichier a changé avant de le garder,
+  sinon l'ancien `app.js` entrait dans la réserve de la nouvelle version.
+
 ## Le code de la classe, dans le navigateur
 
 Le cœur tire les secrets d'une classe de son code par PBKDF2-SHA-256, 100 000

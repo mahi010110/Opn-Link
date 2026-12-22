@@ -882,7 +882,11 @@ La page d'un tuteur n'écrit aucune de ces clés, et n'installe pas le service
 worker.
 
 Le service worker garde le site dans une réserve nommée `opn-link-` suivi de
-l'empreinte des fichiers gardés. Une nouvelle version efface l'ancienne.
+l'empreinte des fichiers gardés. Une nouvelle version efface l'ancienne. Chaque
+appareil y garde les écrans d'un apprenant. La page d'un responsable envoie le
+message `responsable` au service worker, qui garde alors aussi le cœur entier
+et ses écrans. Une nouvelle version les garde à son tour si l'ancienne les
+avait.
 
 ## Ce qui n'est pas encore écrit
 

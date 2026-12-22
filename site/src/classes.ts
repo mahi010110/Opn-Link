@@ -4,11 +4,12 @@
 
 import { apprenant } from './apprenant';
 import type { Coeur } from './coeur';
-import { type Contexte, faits } from './contexte';
+import { type Contexte, type ContexteEntier, aLeCoeurEntier, faits } from './contexte';
 import { joursEntre } from './creneaux';
-import { attenteDAdjoint, sansClasse } from './entree';
-import { CLASSES_AU_PLUS, type ClasseGardee, classes, ecrire, estResponsable, garderClasse, lire } from './etat';
+import { sansClasse } from './entree';
+import { CLASSES_AU_PLUS, type ClasseGardee, classes, ecrire, estResponsable, garderClasse, lire, pourUnResponsable } from './etat';
 import { type Correspondance, afficherLesMessages } from './messages';
+import { attendreLeReseau, charger } from './pages';
 import { afficher, dateIso, esc, horaire, ic, jour } from './vue';
 
 /// Ce qu'une classe dit de maintenant : de quoi choisir la classe du moment et ranger « Mes cours ».
@@ -61,9 +62,17 @@ const suivis = new Map<string, Suivi>();
 
 // Les écrans des responsables se chargent à part : un apprenant ne les télécharge pas, et son
 // premier chargement tient sous 300 Ko (docs/regles.md, partie 4).
-let responsables: { formateur: typeof import('./formateur').formateur; creer: typeof import('./creer').creer } | undefined;
-export async function chargerLesEcransDesResponsables(): Promise<NonNullable<typeof responsables>> {
-  responsables ??= { formateur: (await import('./formateur')).formateur, creer: (await import('./creer')).creer };
+type EcransDesResponsables = typeof import('./formateur') & typeof import('./creer') & typeof import('./adjoint') & { ctx: ContexteEntier };
+let responsables: EcransDesResponsables | undefined;
+export async function chargerLesEcransDesResponsables(contexte: Contexte): Promise<EcransDesResponsables> {
+  if (!aLeCoeurEntier(contexte)) {
+    // La page s'est ouverte chez un apprenant, avec le cœur léger, et un autre onglet vient de créer
+    // une classe : en s'ouvrant à nouveau, elle prend le cœur entier.
+    location.reload();
+    return new Promise(() => {});
+  }
+  const [formateur, creer, adjoint] = await charger(() => Promise.all([import('./formateur'), import('./creer'), import('./adjoint')])).catch(attendreLeReseau);
+  responsables ??= { ...formateur, ...creer, ...adjoint, ctx: contexte };
   return responsables;
 }
 // La classe à l'écran, ou la dernière, quand « Mes cours » ou « Créer une classe » la recouvre.
@@ -114,16 +123,16 @@ function suivre(classe: ClasseGardee): Suivi {
     messagesChangent: () => aLEcran === 'messages' && ecranMessages(),
   };
   if (classe.role === 'apprenant') return apprenant(ctx!, code, nav);
-  if (estResponsable(classe) && classe.fil) return responsables!.formateur(ctx!, code, nav);
-  return attenteDAdjoint(ctx!, code, nav);
+  const { formateur, attenteDAdjoint, ctx: entier } = responsables!;
+  return estResponsable(classe) && classe.fil ? formateur(entier, code, nav) : attenteDAdjoint(entier, code, nav);
 }
 
 /// Ouvre les classes du téléphone, et montre celle demandée, ou la classe du moment.
 export function ouvrirLesClasses(contexte: Contexte, code?: string): void {
   ctx = contexte;
   const gardees = classes();
-  if (!responsables && gardees.some((c) => estResponsable(c) && c.fil)) {
-    chargerLesEcransDesResponsables().then(() => ouvrirLesClasses(contexte, code));
+  if (!responsables && pourUnResponsable()) {
+    chargerLesEcransDesResponsables(contexte).then(() => ouvrirLesClasses(contexte, code));
     return;
   }
   for (const [c, suivi] of suivis) {
@@ -185,12 +194,6 @@ function reconsiderer(): void {
 }
 
 function relancer(code: string): void {
-  // Un adjoint accepté devient responsable : ses écrans se chargent d'abord.
-  const devenu = classes().find((c) => c.code === code);
-  if (!responsables && devenu && estResponsable(devenu) && devenu.fil) {
-    chargerLesEcransDesResponsables().then(() => relancer(code));
-    return;
-  }
   suivis.get(code)?.arreter();
   suivis.delete(code);
   const classe = classes().find((c) => c.code === code);
@@ -243,7 +246,7 @@ function ecranMesCours(): void {
       choisir: (c) => ouvrirLesClasses(ctx!, c.dataset.code),
       creer: () => {
         aLEcran = 'ailleurs';
-        chargerLesEcransDesResponsables().then((r) => r.creer(ctx!, undefined, {}, ouvrirMesCours));
+        chargerLesEcransDesResponsables(ctx!).then((r) => r.creer(r.ctx, undefined, {}, ouvrirMesCours));
       },
       retour: () => ouvrirLesClasses(ctx!, affichee),
     },

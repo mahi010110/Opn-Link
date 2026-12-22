@@ -7,18 +7,20 @@ import { type AnnonceDeLaClasse, enVigueur, garderLaVersion, lireAnnonce, noteHt
 import { couper, poser, viser } from './camera';
 import type { Moment, Navigation, Suivi } from './classes';
 import type { Appel } from './coeur';
-import { type Contexte, faits, nomDe } from './contexte';
+import { type ContexteEntier, faits, nomDe } from './contexte';
 import { type Creneau, type Demi, arrivee, bornes, enJour, enTexte, lireCreneau, lundiDe, ouvre, pareil, plusJours, proposerLeProchain, rang, suivant } from './creneaux';
 import { ceQueDisentLesFeuilles, dejaGardee, garderLaFeuille, lireFeuille } from './feuilles';
 import { type ClasseGardee, appelGarde, classes, ecrire, garderAppel, garderClasse } from './etat';
 import { attendreLeFichier, balayer, garderLeFichier, lireLeFichier } from './fichiers';
 import { type Horaires, champsDesHoraires, lireLesHoraires } from './horaires';
 import { type Erreurs, nomTape } from './entree';
-import { type Lettre, annoncerLAppel, annoncerLeProchain, boiteLue, ecouterLaPorte, ecouterLeFil, envoyer, envoyerPourUnMois, envoyerUnMessage, lienDAdjoint, lienDeLaClasse, nouveauJeton, publierPorte, publierSurLeFil, quiAttend, recevoir } from './lettres';
+import { type Lettre, boiteLue, ecouterLaPorte, ecouterLeFil, envoyer, envoyerPourUnMois, envoyerUnMessage, quiAttend, recevoir } from './lettres';
 import { type Correspondant, afficherConversation, avec, bullesHtml, dejaGarde, lignesDesNonLus, lireMessage, marquerLus, phraseDuMessage } from './messages';
 import { type PourQui, afficherMoi, afficherNom } from './moi';
 import type { Page } from './pages';
-import { type EtatPartage, aDeQuoiRepondre, chefActuel, ecrireAuxResponsables, etatChange, fusionner, nomCorrige, nomsAJour, nomsDesResponsables, ouvrirLaLettre, suivreLaClasse } from './responsables';
+import { type EtatPartage, aDeQuoiRepondre, chefActuel, ecrireAuxResponsables, etatChange, fusionner, ouvrirLaLettre } from './partage';
+import { annoncerLAppel, annoncerLeProchain, lienDAdjoint, lienDeLaClasse, nouveauJeton, publierPorte, publierSurLeFil } from './publier';
+import { nomCorrige, nomsAJour, nomsDesResponsables, suivreLaClasse } from './responsables';
 import { absences, dixHtml } from './semaine';
 import { sesPresences } from './ses-presences';
 import { codeDe, phrase } from './textes';
@@ -89,7 +91,7 @@ function retenir<T>(selon: () => unknown[], faire: () => T): () => T {
   };
 }
 
-export function formateur(ctx: Contexte, code: string, nav: Navigation): Suivi {
+export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): Suivi {
   const { coeur, relais, moi } = ctx;
   let classe = classes().find((c) => c.code === code)!;
   let porte = coeur.lire_porte(classe.code, classe.porte);

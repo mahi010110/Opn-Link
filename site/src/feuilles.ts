@@ -2,7 +2,7 @@
 // journal aux autres quand sa clôture ne s'annule plus. Chacun le vérifie, et garde huit semaines
 // ce qu'il dit de chaque inscrit : présent, à quelle heure, ou absent.
 
-import type { Coeur } from './coeur';
+import type { CoeurEntier } from './coeur';
 import type { Creneau, Demi } from './creneaux';
 import type { CeQueSaitLeTelephone } from './semaine';
 
@@ -21,7 +21,7 @@ export interface FeuilleGardee extends Creneau {
 }
 
 /// Relit le journal d'une feuille close de la classe, ou rien s'il ne se vérifie pas.
-export function lireFeuille(coeur: Coeur, code: string, journal: string): FeuilleGardee | undefined {
+export function lireFeuille(coeur: CoeurEntier, code: string, journal: string): FeuilleGardee | undefined {
   try {
     const f = coeur.lire_feuille(code, journal);
     const lignes = f.lignes;

@@ -123,33 +123,6 @@ quand la caméra ne marche pas, le QR quand il n'y a pas de réseau.
   l'écran d'accueil ou non.
 - La vitesse de lecture d'un QR sur un vieux téléphone.
 
-### Le poids du site de l'apprenant
-
-Le site de l'apprenant pèse au plus 300 Ko compressés au premier chargement
-([regles.md](regles.md), partie 4). Mesuré par le scénario : 265 Ko le
-17 novembre 2026 avec la caméra, 291 Ko avec les annonces, 297 Ko avec les
-messages, le 24 novembre 2026. Les polices en font 88. L'apprenant charge
-aujourd'hui tout le site, les écrans et le cœur des responsables compris.
-L'étape 5 ajoute le travail sur les PDF, qui pèse 300 Ko de plus
-([mesures.md](mesures.md)).
-
-Recommandation : avant l'étape 5, séparer ce que charge l'apprenant de ce
-que chargent les responsables. Les écrans des responsables et la partie du
-cœur qui ne sert qu'à eux se chargeraient à part, la première fois qu'on
-crée une classe ou qu'on devient responsable. C'était prévu dans
-[mesures.md](mesures.md), qui pèse déjà le téléphone d'un apprenant à part.
-Le plafond reste à 300 Ko.
-
-Le 25 novembre 2026, les feuilles closes allaient le faire passer à 300 Ko.
-Les écrans des responsables se chargent donc déjà à part : 12,7 Ko de moins
-pour l'apprenant, qui revient à 289 Ko. Reste le cœur, 154 Ko, le plus
-gros morceau, qui demande deux versions compilées.
-
-Le 22 décembre 2026, avec le justificatif : 287 Ko. Le JavaScript du cœur et
-les styles sont mieux tassés, 13 Ko de moins, et le cœur monte à 160 Ko. Avec
-le tuteur, 292 Ko, dont 164 pour le cœur. Il reste 8 Ko sous le plafond : la
-question se tranche avant l'étape 5.
-
 ## À fixer au prototype
 
 - Le nombre maximum de classes. Les relais acceptent de 20 à 200 abonnements
@@ -158,7 +131,8 @@ question se tranche avant l'étape 5.
   24 novembre 2026, à valider. Avec leurs secrets gardés, dix classes
   s'ouvrent en 73 ms dans Chromium ([prototype.md](prototype.md)).
 - Le plafond de poids du site de l'apprenant : 300 Ko compressés au premier
-  chargement sont retenus. Le cœur seul en pèse 186 ([mesures.md](mesures.md)).
+  chargement sont retenus. Mesuré le 22 décembre 2026 : 266 Ko, dont 146 pour
+  le cœur et 88 pour les polices ([mesures.md](mesures.md)).
 - Les largeurs où l'écran passe à deux puis à trois fenêtres : 600 et 901 px
   sont retenus.
 

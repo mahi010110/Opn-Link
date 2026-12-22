@@ -33,7 +33,6 @@ const ET = new Intl.ListFormat('fr', { type: 'conjunction' });
 
 const BARRE = (centre = '') => `<header class="barre"><h1 class="barre-titre" tabindex="-1">Opn-Link</h1><span class="mono">${esc(centre)}</span></header>`;
 const majuscule = (t: string) => t[0].toUpperCase() + t.slice(1);
-const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? 's' : ''}`;
 
 /// Chaque responsable publie ce que disent les feuilles qu'il a. Un partage arrêté le reste, même si
 /// le texte d'un autre arrive ensuite.

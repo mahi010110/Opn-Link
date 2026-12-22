@@ -32,6 +32,11 @@ Le cœur sert à deux endroits :
 - sur le site, le même code est compilé en WebAssembly, que tous les
   navigateurs savent exécuter depuis 2017.
 
+Sur le site, il se compile en deux versions. Celle d'un apprenant ou d'un
+tuteur laisse de côté ce que seuls les responsables et l'écran de la salle
+appellent : 26 Ko de moins à télécharger ([mesures.md](mesures.md)). Les règles
+et les formats restent les mêmes : seul change ce que la page peut demander.
+
 L'écran est une page web (HTML, CSS et TypeScript), la même dans le
 navigateur et dans la fenêtre de l'app.
 

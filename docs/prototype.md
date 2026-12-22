@@ -770,9 +770,30 @@ d'avant quand un tuteur suit deux apprentis.
 Le banc d'essai avance les horloges au lieu d'attendre les trente secondes
 d'« Annuler » : le scénario de la classe passe de cinq minutes et demie à
 moins de trois. Le premier chargement de l'apprenant pèse 292 Ko, pour un
-plafond de 300 : la moitié qui reste de la recommandation de
-[questions-ouvertes.md](questions-ouvertes.md), partie « Le poids du site de
-l'apprenant », est à trancher avant l'étape 5.
+plafond de 300.
+
+## Étape 5 : les documents à signer, en cours
+
+Avant d'ajouter les PDF, le site se sépare en deux, comme le recommandait
+`questions-ouvertes.md` depuis le 24 novembre 2026. Fait le 22 décembre 2026 :
+
+- le cœur se compile en deux versions. Celle d'un apprenant ou d'un tuteur n'a
+  pas ce que seuls les responsables et l'écran de la salle appellent. Leur
+  premier chargement passe de 292 à 266 Ko ;
+- les types de l'interface suivent : un écran d'apprenant qui appelle une
+  fonction de responsable ne se compile pas ;
+- chaque appareil ne garde hors ligne que les écrans qu'il emploie : 359 Ko
+  chez un apprenant, 196 de plus chez un responsable ;
+- la première visite suffit : un formateur qui vient de créer sa classe lance
+  son appel sans réseau ;
+- quand le premier écran ne se charge pas, la page dit « Pas de réseau », et
+  s'ouvre à son retour. Elle restait avant sur « Chargement… ».
+
+Un cinquième scénario, `site/tests/hors-ligne.mjs`, le joue en sept secondes :
+8 vérifications. Il a montré un défaut du site en ligne : pendant dix minutes
+après une visite, une mise à jour pouvait garder l'ancien `app.js` avec les
+nouveaux morceaux, et la page ne s'ouvrait plus. 14 défauts posés exprès sont
+tous vus.
 
 ## La suite : la première version complète
 
@@ -856,10 +877,11 @@ npm run classe                                  # le scénario et ses captures
 npm run justificatifs                           # celui du justificatif, à trois téléphones
 npm run tuteur                                  # celui du tuteur, à sept téléphones
 npm run ouvertures                              # rouvrir l'app : rien ne se redit, rien ne se perd
+npm run hors-ligne                              # sans réseau, puis avec une nouvelle version
 node outils/planches.mjs                        # les captures en planches
 ```
 
-Les quatre scénarios ont chacun leurs relais, et se jouent en même temps sur
+Les cinq scénarios ont chacun leurs relais. Quatre se jouent en même temps sur
 une machine à quatre cœurs.
 
 ## Le plan de départ : l'appel, de bout en bout
@@ -926,8 +948,9 @@ Pour rejoindre une classe (17 novembre 2026) :
   d'heure du téléphone, dont l'affichage change d'un appareil à l'autre ;
 - l'icône de l'app est le pictogramme « lien » du matériel, clair sur
   l'accent ;
-- le service worker ne garde d'avance que les polices des premiers écrans.
-  Les autres se gardent la première fois qu'un écran s'en sert ;
+- le service worker garde d'avance les polices que les écrans emploient, 167 Ko
+  en tout (corrigé le 22 décembre 2026 : seules celles des premiers écrans
+  l'étaient) ;
 - en attendant « relier un appareil », le téléphone et l'ordinateur du
   formateur ont les mêmes clés. C'est ainsi que l'ordinateur reçoit l'état de
   la classe et montre la salle.

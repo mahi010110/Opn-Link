@@ -26,12 +26,12 @@ export type Lettre =
   | { v: 1; t: 'arrive'; code: string; etiquette: string; empreinte: string }
   | { v: 1; t: 'suivi'; code: string; lettre: string };
 
-const UN_JOUR = 24 * 3600;
+export const UN_JOUR = 24 * 3600;
 const SEPT_JOURS = 7 * UN_JOUR;
 // Le prochain cours peut être à plusieurs semaines, en alternance : le fil se relit sur huit.
 const HUIT_SEMAINES = 56 * UN_JOUR;
-const TRENTE_JOURS = 30 * 24 * 3600;
-const secondes = () => Math.floor(Date.now() / 1000);
+export const TRENTE_JOURS = 30 * UN_JOUR;
+export const secondes = () => Math.floor(Date.now() / 1000);
 
 /// Scelle une lettre pour une boîte et la confie aux relais, qui la gardent sept jours, ou jusqu'à
 /// l'heure donnée, en secondes.
@@ -132,29 +132,6 @@ let fils: ReturnType<typeof abonnementPartage> | undefined;
 let portes: ReturnType<typeof abonnementPartage> | undefined;
 let fichiers: ReturnType<typeof abonnementPartage> | undefined;
 
-/// Un responsable dit à la classe, sur le fil, que l'appel est ouvert ou clos. Les relais gardent
-/// l'annonce trente jours : un apprenant qui rouvre l'app plus tard apprend encore son absence.
-export function annoncerLAppel(coeur: Coeur, relais: Relais, fil: string, annonce: string): void {
-  const maintenant = secondes();
-  relais.publier(coeur.evenement_nostr(coeur.etiquette_du_fil(fil), maintenant + TRENTE_JOURS, coeur.chiffrer_pour_le_fil(fil, annonce), maintenant));
-}
-
-/// Un responsable dit le prochain cours. Les relais le gardent jusqu'au lendemain de ce cours.
-export function annoncerLeProchain(coeur: Coeur, relais: Relais, fil: string, prochain: string, date: string): void {
-  const maintenant = secondes();
-  const [a, m, j] = date.split('-').map(Number);
-  const lendemain = Math.floor(new Date(a, m - 1, j + 2).getTime() / 1000);
-  relais.publier(coeur.evenement_nostr(coeur.etiquette_du_fil(fil), Math.max(lendemain, maintenant + UN_JOUR), coeur.chiffrer_pour_le_fil(fil, prochain), maintenant));
-}
-
-/// Un responsable publie une annonce à la classe, ou une nouvelle version, sur le fil. Les relais
-/// la gardent trente jours après son arrivée, ou après sa republication.
-export function publierSurLeFil(coeur: Coeur, relais: Relais, fil: string, annonce: string, arrivee: number): void {
-  const maintenant = secondes();
-  const expiration = Math.max(Math.floor(arrivee / 1000), maintenant) + TRENTE_JOURS;
-  relais.publier(coeur.evenement_nostr(coeur.etiquette_du_fil(fil), expiration, coeur.chiffrer_pour_le_fil(fil, annonce), maintenant));
-}
-
 /// Ce qui arrive sur le fil de la classe, déchiffré. Celui qui le lit vérifie qui l'a signé.
 /// Rend de quoi arrêter d'écouter.
 export function ecouterLeFil(coeur: Coeur, relais: Relais, fil: string, rappel: (texte: string) => void): () => void {
@@ -195,14 +172,6 @@ export function ecouterLaPorte(coeur: Coeur, relais: Relais, code: string, rappe
   });
 }
 
-/// Un responsable publie la porte de la classe, une passation ou son nom corrigé, sous l'étiquette
-/// du code. Les relais les gardent trente jours.
-export function publierPorte(coeur: Coeur, relais: Relais, code: string, porte: string): void {
-  const maintenant = secondes();
-  const chiffree = coeur.chiffrer_pour_la_classe(code, porte);
-  relais.publier(coeur.evenement_nostr(coeur.etiquette_de_classe(code), maintenant + TRENTE_JOURS, chiffree, maintenant));
-}
-
 /// Cherche la porte d'une classe sur les relais. Rend la porte, avec tout ce qui voyage sous son
 /// étiquette, déchiffré. Rend le code d'erreur du cœur si rien ne va.
 export async function chercherPorte(coeur: Coeur, relais: Relais, code: string, chef?: string): Promise<{ porte: ReturnType<Coeur['choisir_porte']>; textes: string[] }> {
@@ -222,31 +191,12 @@ export async function chercherPorte(coeur: Coeur, relais: Relais, code: string, 
 /// Le code d'une classe sous la seule forme qu'on garde et qu'on compare : en minuscules, sans espaces.
 export const codeNormal = (code: string): string => code.replace(/[\s-]/g, '').toLowerCase();
 
-/// Le lien du QR de la classe : le code, et la clé du chef, qui seule signe la vraie porte.
-/// Il passe après #, que le navigateur n'envoie jamais au serveur du site.
-export function lienDeLaClasse(coeur: Coeur, code: string, cleDuChef: string): string {
-  return `${location.origin}${location.pathname}#r=${codeNormal(code)}.${coeur.cle_courte(cleDuChef)}`;
-}
-
 export function lireLien(hash: string): { code: string; chef: string } | undefined {
   const m = /^#r=([a-z0-9]{15})\.([A-Za-z0-9_-]{44})$/.exec(hash);
   return m ? { code: m[1], chef: m[2] } : undefined;
 }
 
-/// L'invitation d'un adjoint : le lien de la classe, un jeton que le chef a tiré pour elle, et le
-/// rôle proposé, f pour formateur ou c pour centre. Sans un jeton qu'il a donné, le chef ne voit
-/// pas la demande.
-export function lienDAdjoint(coeur: Coeur, code: string, cleDuChef: string, jeton: string, role: string): string {
-  return `${location.origin}${location.pathname}#a=${codeNormal(code)}.${coeur.cle_courte(cleDuChef)}.${jeton}.${role === 'centre' ? 'c' : 'f'}`;
-}
-
 export function lireLienDAdjoint(hash: string): { code: string; chef: string; jeton: string; role: 'formateur' | 'centre' } | undefined {
   const m = /^#a=([a-z0-9]{15})\.([A-Za-z0-9_-]{44})\.([A-Za-z0-9_-]{22})\.([fc])$/.exec(hash);
   return m ? { code: m[1], chef: m[2], jeton: m[3], role: m[4] === 'c' ? 'centre' : 'formateur' } : undefined;
-}
-
-/// Un jeton tiré au hasard, 16 octets en base64url.
-export function nouveauJeton(): string {
-  const octets = crypto.getRandomValues(new Uint8Array(16));
-  return btoa(String.fromCharCode(...octets)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }

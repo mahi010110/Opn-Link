@@ -698,3 +698,11 @@ refusés.
   auteur. Une admission inventée passait aussi. Les cinq sont corrigés, et
   l'app remet le focus à sa place à chaque écran.
 - Le premier chargement de l'apprenant pèse 292 Ko.
+- L'étape 5 commence par le poids du site, comme recommandé le 24 novembre
+  2026. Le cœur se compile en deux versions : un apprenant charge la sienne, 26
+  Ko de moins, et son premier chargement pèse 266 Ko. La question sort de
+  [questions-ouvertes.md](questions-ouvertes.md).
+- Chaque appareil garde hors ligne les écrans qu'il emploie, dès la première
+  visite. Un cinquième scénario coupe le réseau et publie une nouvelle version.
+  Il a montré qu'une mise à jour, dans les dix minutes après une visite,
+  pouvait casser le site en ligne : corrigé.

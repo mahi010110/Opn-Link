@@ -1,4 +1,4 @@
-import type { Appareil, Coeur } from './coeur';
+import type { Appareil, AppareilEntier, Coeur, CoeurEntier } from './coeur';
 import type { Relais } from './relais';
 
 /// Ce que chaque écran reçoit : le cœur, le relais, et les clés de l'appareil.
@@ -7,6 +7,14 @@ export interface Contexte {
   relais: Relais;
   moi: Appareil;
 }
+
+/// Le même, chez un responsable et sur l'écran de la salle.
+export interface ContexteEntier extends Contexte {
+  coeur: CoeurEntier;
+  moi: AppareilEntier;
+}
+
+export const aLeCoeurEntier = (ctx: Contexte): ctx is ContexteEntier => 'Appel' in ctx.coeur;
 
 /// La ligne de faits, en bas de l'écran : ce qui est parti, et ce qui attend.
 export function faits(relais: Relais, texte = 'Tout est parti'): string {

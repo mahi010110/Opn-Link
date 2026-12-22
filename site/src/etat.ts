@@ -182,6 +182,9 @@ export function clesDeLAppareil(coeur: Coeur): Appareil {
 
 export const classes = (): ClasseGardee[] => lire<ClasseGardee[]>('classes') ?? [];
 
+/// Ce téléphone suit une classe autrement qu'en apprenant : il lui faut les écrans des responsables.
+export const pourUnResponsable = (): boolean => classes().some((c) => c.role !== 'apprenant');
+
 /// Garde une classe à sa place dans la liste, ou à la fin si elle est neuve.
 export function garderClasse(classe: ClasseGardee): void {
   const liste = classes();

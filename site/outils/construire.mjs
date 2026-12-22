@@ -1,7 +1,7 @@
 // Construit le site dans dist/ : le cœur compilé en WebAssembly, le matériel des maquettes,
 // et l'interface en TypeScript. Puis mesure ce que pèse le premier chargement.
 
-import { execFileSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -25,15 +25,24 @@ if (!existsSync(join(MAQUETTES, 'kit'))) {
 rmSync(DIST, { recursive: true, force: true });
 mkdirSync(DIST, { recursive: true });
 
-execFileSync('cargo', ['build', '--release', '--target', 'wasm32-unknown-unknown'], { cwd: COEUR, stdio: 'inherit' });
-execFileSync('wasm-bindgen', [
-  '--target', 'web', '--remove-name-section', '--remove-producers-section',
-  '--out-dir', join(DIST, 'coeur'),
-  join(COEUR, 'target', 'wasm32-unknown-unknown', 'release', 'opn_core.wasm'),
-], { stdio: 'inherit' });
-
-// wasm-bindgen écrit son JavaScript avec ses commentaires : 6 Ko compressés de trop.
-await build({ entryPoints: [join(DIST, 'coeur', 'opn_core.js')], outfile: join(DIST, 'coeur', 'opn_core.js'), allowOverwrite: true, format: 'esm', target: 'es2020', minify: true, logLevel: 'warning' });
+const lancer = (commande, options) => new Promise((ok, ko) => {
+  const fini = (code) => (code === 0 ? ok() : ko(new Error(`${commande} s'est arrêté avec le code ${code}`)));
+  spawn(commande, options, { cwd: COEUR, stdio: 'inherit' }).on('error', ko).on('close', fini);
+});
+// Le cœur entier sert aux responsables et à l'écran de la salle, le léger aux apprenants et aux
+// tuteurs. Chacun a son dossier de construction : cargo donne le même nom aux deux fichiers.
+await Promise.all([['entier', []], ['leger', ['--no-default-features']]].map(async ([version, options]) => {
+  const cible = join(COEUR, 'target', version);
+  const sortie = join(DIST, 'coeur', version);
+  await lancer('cargo', ['build', '--release', '--target', 'wasm32-unknown-unknown', '--target-dir', cible, ...options]);
+  await lancer('wasm-bindgen', [
+    '--target', 'web', '--remove-name-section', '--remove-producers-section',
+    '--out-dir', sortie,
+    join(cible, 'wasm32-unknown-unknown', 'release', 'opn_core.wasm'),
+  ]);
+  // wasm-bindgen écrit son JavaScript avec ses commentaires : 6 Ko compressés de trop.
+  await build({ entryPoints: [join(sortie, 'opn_core.js')], outfile: join(sortie, 'opn_core.js'), allowOverwrite: true, format: 'esm', target: 'es2020', minify: true, logLevel: 'warning' });
+}));
 
 cpSync(join(MAQUETTES, 'kit'), join(DIST, 'kit'), { recursive: true });
 cpSync(join(SITE, 'index.html'), join(DIST, 'index.html'));
@@ -50,27 +59,34 @@ await build({
 
 // Les écrans des responsables et de la salle partent en morceaux à part, chargés quand il le faut :
 // un apprenant ne les télécharge pas (docs/regles.md, partie 4).
-await build({
+const { metafile } = await build({
   entryPoints: [join(SITE, 'src', 'main.ts')],
+  absWorkingDir: SITE,
   bundle: true,
   splitting: true,
   format: 'esm',
   target: 'es2020',
   minify: true,
+  metafile: true,
   outdir: DIST,
   entryNames: 'app',
   chunkNames: 'morceaux/[name]-[hash]',
-  external: ['./coeur/opn_core.js'],
   logLevel: 'warning',
 });
-const morceaux = readdirSync(join(DIST, 'morceaux')).map((f) => `morceaux/${f}`);
-// Ce que charge app.js d'emblée : lui, et les morceaux qu'il importe sans attendre.
-const importesDEmblee = (fichier, vus = new Set()) => {
-  for (const [, chemin] of readFileSync(join(DIST, fichier), 'utf8').matchAll(/(?:from|import)\s*"\.\/(?:\.\.\/)?(morceaux\/[^"]+)"/g)) {
-    if (!vus.has(chemin)) importesDEmblee(chemin, vus.add(chemin));
-  }
-  return vus;
+const morceauDe = (ecran) => Object.keys(metafile.outputs).find((f) => metafile.outputs[f].entryPoint === `src/${ecran}.ts`);
+/// Les fichiers que demandent des morceaux du site, en suivant leurs imports.
+const demandesPar = (depart, { sauf = [], sortes = ['import-statement', 'dynamic-import'] } = {}) => {
+  const vus = new Set();
+  const suivre = (f) => {
+    if (vus.has(f) || sauf.includes(f)) return;
+    vus.add(f);
+    metafile.outputs[f].imports.filter((i) => sortes.includes(i.kind)).forEach((i) => suivre(i.path));
+  };
+  depart.forEach(suivre);
+  return [...vus].map((f) => relative('dist', f));
 };
+const APP = 'dist/app.js';
+const ECRANS_DES_RESPONSABLES = ['formateur', 'creer', 'adjoint', 'salle'].map(morceauDe);
 
 // Les couleurs du manifeste et de l'icône viennent des jetons du matériel, jamais écrites à la main.
 const jetons = readFileSync(join(DIST, 'kit', 'styles', 'tokens', 'colors.css'), 'utf8');
@@ -105,37 +121,43 @@ writeFileSync(join(DIST, 'manifest.webmanifest'), JSON.stringify({
   ],
 }, null, 2));
 
-// Ce que le service worker garde d'avance : de quoi ouvrir chaque écran sans réseau. Les polices
-// des premiers écrans seulement, et les icônes que l'interface emploie : le reste se garde en passant.
+// Ce que le service worker garde d'avance : de quoi ouvrir chaque écran sans réseau, avec les
+// polices et les icônes que l'interface emploie. Le reste se garde en passant.
 const source = readdirSync(join(SITE, 'src')).filter((f) => f.endsWith('.ts')).map((f) => readFileSync(join(SITE, 'src', f), 'utf8')).join('\n');
 // Tout nom d'icône cité dans le code, même posé par une condition.
 const icones = [...new Set([...source.matchAll(/'([a-z0-9-]+)'/g)].map((m) => m[1]))].filter((n) => existsSync(join(DIST, 'kit', 'assets', 'icons', `${n}.svg`)));
 const encoder = (chemin) => chemin.split('/').map(encodeURIComponent).join('/');
-const gardes = [
-  'index.html', 'app.js', ...morceaux, 'style.css', 'manifest.webmanifest', 'icone-180.png', 'icone-192.png',
-  'coeur/opn_core.js', 'coeur/opn_core_bg.wasm',
-  ...['IBMPlexMono-Regular.woff2', 'PublicSans[wght].woff2', 'Silkscreen-Regular.woff2'].map((f) => `kit/assets/fonts/${f}`),
+// La page du tuteur ne se garde pas : elle s'ouvre depuis un mail, et ne pose rien sur son appareil.
+const pourTous = [
+  'index.html', ...demandesPar([APP], { sauf: [...ECRANS_DES_RESPONSABLES, morceauDe('tuteur')] }), 'style.css', 'manifest.webmanifest', 'icone-180.png', 'icone-192.png',
+  'coeur/leger/opn_core.js', 'coeur/leger/opn_core_bg.wasm',
+  ...['IBMPlexMono-Regular', 'IBMPlexMono-Medium', 'IBMPlexMono-SemiBold', 'PublicSans[wght]', 'Silkscreen-Regular'].map((f) => `kit/assets/fonts/${f}.woff2`),
   ...icones.map((n) => `kit/assets/icons/${n}.svg`),
 ];
+const pourLesResponsables = ['coeur/entier/opn_core.js', 'coeur/entier/opn_core_bg.wasm', ...demandesPar(ECRANS_DES_RESPONSABLES)].filter((f) => !pourTous.includes(f));
 const version = createHash('sha256');
-for (const f of gardes) version.update(f).update(readFileSync(join(DIST, f)));
+for (const f of [...pourTous, ...pourLesResponsables]) version.update(f).update(readFileSync(join(DIST, f)));
 writeFileSync(join(DIST, 'sw.js'), readFileSync(join(SITE, 'src', 'sw.js'), 'utf8')
   .replace('__VERSION__', version.digest('hex').slice(0, 12))
-  .replace('__FICHIERS__', JSON.stringify(gardes.map(encoder))));
+  .replace('__POUR_TOUS__', JSON.stringify(pourTous.map(encoder)))
+  .replace('__POUR_LES_RESPONSABLES__', JSON.stringify(pourLesResponsables.map(encoder))));
 
-const poids = (chemin) => gzipSync(readFileSync(chemin), { level: 9 }).length;
+const poids = (f) => (/\.(woff2|png)$/.test(f) ? statSync(join(DIST, f)).size : gzipSync(readFileSync(join(DIST, f)), { level: 9 }).length);
+const somme = (fichiers) => fichiers.reduce((o, f) => o + poids(f), 0);
 const ko = (o) => `${(o / 1024).toFixed(1)} Ko`;
-const premier = {
-  'le cœur (WebAssembly)': poids(join(DIST, 'coeur', 'opn_core_bg.wasm')),
-  'le JavaScript du cœur': poids(join(DIST, 'coeur', 'opn_core.js')),
-  "l'interface": [...importesDEmblee('app.js')].reduce((o, f) => o + poids(join(DIST, f)), poids(join(DIST, 'app.js'))),
-  'les styles': poids(join(DIST, 'style.css')),
-  'la page': poids(join(DIST, 'index.html')),
+const dEmblee = { sortes: ['import-statement'] };
+const chargements = {
+  'un apprenant': ['leger', [APP]],
+  'un responsable': ['entier', [APP, ...['formateur', 'creer', 'adjoint'].map(morceauDe)]],
 };
-const polices = readdirSync(join(DIST, 'kit', 'assets', 'fonts')).map((f) => statSync(join(DIST, 'kit', 'assets', 'fonts', f)).size).reduce((a, b) => a + b, 0);
-const reserve = gardes.filter((f) => !f.endsWith('.woff2') && !f.endsWith('.png')).map((f) => poids(join(DIST, f))).reduce((a, b) => a + b, 0)
-  + gardes.filter((f) => f.endsWith('.woff2') || f.endsWith('.png')).map((f) => statSync(join(DIST, f)).size).reduce((a, b) => a + b, 0);
-for (const [nom, o] of Object.entries(premier)) console.log(`  ${nom.padEnd(24)} ${ko(o)}`);
-console.log(`  ${'gardé hors ligne'.padEnd(24)} ${ko(reserve)}, ${gardes.length} fichiers, dont les polices et ${icones.length} icônes`);
-const total = Object.values(premier).reduce((a, b) => a + b, 0);
-console.log(`  ${'premier chargement'.padEnd(24)} ${ko(total)} compressés, sans les polices (${ko(polices)}, déjà compressées)`);
+const lignes = Object.entries(chargements).map(([qui, [version, depart]]) => {
+  const parts = {
+    'le cœur': somme([`coeur/${version}/opn_core_bg.wasm`, `coeur/${version}/opn_core.js`]),
+    "l'interface": somme(demandesPar(depart, dEmblee)),
+    'les styles et la page': somme(['style.css', 'index.html']),
+  };
+  const total = Object.values(parts).reduce((a, b) => a + b, 0);
+  return `  ${`chez ${qui}`.padEnd(20)} ${ko(total)} au premier chargement, sans les polices (${Object.entries(parts).map(([nom, o]) => `${nom} ${ko(o)}`).join(', ')})`;
+});
+console.log(lignes.join('\n'));
+console.log(`  ${'gardé hors ligne'.padEnd(20)} ${ko(somme(pourTous))}, dont les polices et ${icones.length} icônes, et ${ko(somme(pourLesResponsables))} de plus chez un responsable`);

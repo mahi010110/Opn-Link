@@ -2,14 +2,14 @@
 // clé. Celui qui clôt l'appel y publie ce que disent ses feuilles, et chacun y publie l'absence
 // qu'on vient de justifier. L'apprenant sait qu'un tuteur le suit.
 
-import type { Contexte } from './contexte';
+import type { ContexteEntier } from './contexte';
 import { nomDe } from './contexte';
 import { type Creneau, enTexte, pareil } from './creneaux';
 import { type ClasseGardee, type MailPrepare, type TuteurGarde, classes, estResponsable } from './etat';
 import { ceQuiCompte } from './feuilles';
 import { boiteLue, envoyerPourUnMois } from './lettres';
 import * as mails from './mail';
-import { direLeMailPrepare, direLeTuteur } from './responsables';
+import { direLeMailPrepare, direLeTuteur } from './partage';
 import { dateIso } from './vue';
 
 const ANNULER_MS = 30_000;
@@ -35,7 +35,7 @@ export interface Apprenant {
 }
 
 export interface PourLesTuteurs {
-  ctx: Contexte;
+  ctx: ContexteEntier;
   classe: () => ClasseGardee;
   porte: () => { nom: string; centre: string };
   apprenants: () => Apprenant[];
