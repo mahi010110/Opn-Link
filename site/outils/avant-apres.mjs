@@ -3,6 +3,7 @@
 // téléphone et à l'ordinateur, en clair et en sombre.
 //
 // npm run construire, puis :
+//   node outils/avant-apres.mjs sans-classe  le premier écran, viser le QR de sa classe, « Créer une classe »
 //   node outils/avant-apres.mjs jour      l'écran du jour de l'apprenant : avant l'appel, ouvert, clos
 //   node outils/avant-apres.mjs signer    l'écran « Signer » : avec la caméra, sans caméra
 //   node outils/avant-apres.mjs semaine   l'écran du jour de l'apprenant : en règle, puis en entreprise
@@ -26,6 +27,10 @@
 //   node outils/avant-apres.mjs tuteurs   le formateur : « Membres », inviter un tuteur, son partage, prévenir l'entreprise
 //   node outils/avant-apres.mjs tuteur    la page d'un tuteur : une absence, deux apprentis, un partage arrêté
 //   node outils/avant-apres.mjs suivi     l'apprenant qu'un tuteur suit : « Mes présences », « Absence »
+//   node outils/avant-apres.mjs documents l'apprenant : deux documents à signer, lire, signer, « Mes documents »
+//   node outils/avant-apres.mjs suivi-des-documents  le formateur : « À suivre », « Suivi », envoyer, un document et ses réponses
+//   node outils/avant-apres.mjs joindre   un PDF joint à une annonce : le fil du formateur, « À lire », le PDF ouvert
+//   node outils/avant-apres.mjs reserver  les documents réservés au centre : « Réglages », « Suivi » du chef, puis du centre
 //   node outils/avant-apres.mjs mes-cours « Mes cours » chez le formateur, trois classes, puis « Créer une classe »
 //   node outils/avant-apres.mjs deux-classes  Léa dans deux classes : la barre, « Mes classes », l'appel de l'autre classe
 //   node outils/avant-apres.mjs signer bc08a5f   comparer à un autre commit que celui de GitHub
@@ -133,9 +138,11 @@ async function deposer(relais, etiquette, contenu) {
   ws.close();
 }
 const surLeFil = (relais, fil, annonce) => deposer(relais, coeur.etiquette_du_fil(fil), coeur.chiffrer_pour_le_fil(fil, annonce));
+const lesRelais = [];
 async function relaisAvec(...annonces) {
   // Les écrans vivent en novembre 2026 : pour un relais à l'heure d'aujourd'hui, leurs envois ont expiré.
   const relais = await lancerRelais(0, { horloge: () => 0 });
+  lesRelais.push(relais);
   for (const annonce of annonces) await surLeFil(relais, fil, annonce);
   return relais;
 }
@@ -281,7 +288,172 @@ const signer = async (page) => {
   await page.locator('[data-geste="signer"]').click({ timeout: 15_000 });
   await page.waitForFunction(() => !document.querySelector('.viseur video') || document.querySelector('.viseur video').readyState >= 2, null, { timeout: 15_000 });
 };
+
+// La classe a quatre apprenants. Lundi, Awa leur envoie deux documents à signer et un à garder. Noah et
+// Yanis signent le premier.
+const ARTICLE = '<p>L’apprenant suit tous les cours prévus à son emploi du temps. Sa présence est signée à chaque demi-journée. Une absence se justifie dans les 48 heures.</p>';
+const REGLEMENT = `<section><h1>Règlement intérieur</h1><h2>Article 1. Objet</h2>${ARTICLE.repeat(5)}</section><h2>Article 2. Assiduité</h2>${ARTICLE.repeat(4)}`;
+const CHARTE = `<h1>Charte informatique</h1><h2>Article 1. Les ordinateurs du centre</h2>${ARTICLE.repeat(3)}`;
+const PLANNING = '<h1>Planning du 23 novembre</h1><p>Lundi 23, le cours a lieu en salle B12.</p><p>Mardi 24, pas de cours.</p>';
+async function enPdf(html) {
+  const page = await navigateur.newPage();
+  await page.setContent(`<style>body { font: 12pt/1.5 sans-serif; } section { break-after: page; }</style>${html}`);
+  return Buffer.from(await page.pdf({ format: 'A4', margin: { top: '20mm', right: '20mm', bottom: '20mm', left: '20mm' } }).finally(() => page.close()));
+}
+async function laClasseSigne({ usage = 'a-signer', reglages = [] } = {}) {
+  const camarades = [['Noah', 'Petit'], ['Yanis', 'Haddad'], ['Inès', 'Roux']].map(([prenom, nom]) => ({ prenom, nom, a: new coeur.Appareil() }));
+  const sandrine = new coeur.Appareil();
+  const responsables = [['Awa', 'Diallo', 'formateur', awa], ['Sandrine', 'Robert', 'centre', sandrine]];
+  const laPorte = (reglages) => coeur.signer_porte(code, 'BTS SIO 2', 'Centre Exemple', '9:00-12:30', '13:30-17:00', reglages, responsables.map(([prenom, nom, role, a]) => [prenom, nom, role, a.cle(), a.boite()].join('\t')).join('\n'), awa, OUVERTURE - 1000_000);
+  const commun = { code, porte: laPorte(reglages), fil, portePubliee: JEUDI };
+  const membres = [acceptation, ...camarades.map(({ prenom, nom, a }) => awa.accepter(code, a.demander_entree(code, prenom, nom, OUVERTURE - 3000_000), OUVERTURE - 2000_000))];
+  const relais = await relaisAvec();
+  const envoyer = async (titre, html, sort, avant) => {
+    const octets = await enPdf(html);
+    const fichier = coeur.nouveau_fichier(`${titre}.pdf`, 'application/pdf', octets);
+    const texte = awa.envoyer_document(code, coeur.nouvel_identifiant(), coeur.nouvel_identifiant(), 'classe', sort, avant, titre, fichier, LUNDI, LUNDI);
+    await surLeFil(relais, fil, texte);
+    for (const morceau of coeur.morceaux_du_fichier(fichier, octets)) await deposer(relais, coeur.lire_fichier(fichier).etiquette, morceau);
+    return texte;
+  };
+  const reglement = await envoyer('Règlement intérieur', REGLEMENT, usage, '2026-11-20');
+  await envoyer('Charte informatique', CHARTE, usage, '2026-11-20');
+  await envoyer('Plan des salles', PLANNING, 'a-garder');
+  for (const { prenom, nom, a } of camarades.slice(0, 2)) {
+    const signature = a.signer_document(code, reglement, [awa.cle(), sandrine.cle()], prenom, nom, 'nom', `${prenom} ${nom}`, LUNDI + 3600_000);
+    for (const boite of usage === 'a-signer' ? [awa.boite(), sandrine.boite()] : [sandrine.boite()]) {
+      await deposer(relais, coeur.etiquette_de_boite(boite), coeur.sceller(boite, JSON.stringify({ v: 1, t: 'signature', code, signature, quand: LUNDI + 3600_000 })));
+    }
+  }
+  const chez = (qui, a, prenom, nom, role) => {
+    const stockage = (porte) => ({ cles: a.secrets(), moi: { prenom, nom }, classes: [{ ...commun, porte, role, membres }] });
+    // Une version qui ne connaît pas ce réglage ne lit pas une porte qui l'a.
+    return { qui, relais, heure: JEUDI, stockage: stockage(commun.porte), avant: { stockage: stockage(laPorte([])) } };
+  };
+  return {
+    lea: { relais, heure: JEUDI, stockage: { classes: [{ ...commun, role: 'apprenant', acceptation }] } },
+    awa: chez('awa', awa, 'Awa', 'Diallo', 'chef'),
+    sandrine: chez('sandrine', sandrine, 'Sandrine', 'Robert', 'adjoint'),
+  };
+}
+const lire = async (page) => {
+  await page.locator('.touche[data-geste="lireEtSigner"]').click({ timeout: 5000 });
+  await page.locator('#feuilles > *').first().waitFor();
+};
+const dessiner = async (page) => {
+  await lire(page);
+  await page.evaluate(() => document.querySelector('main').scrollTo(0, 1e9));
+  await page.locator('.touche[data-geste="dessiner"]:not(.attend)').click({ timeout: 5000 });
+  const { x, y, width, height } = await page.locator('.dessin').boundingBox();
+  await page.mouse.move(x + width * 0.2, y + height * 0.6);
+  await page.mouse.down();
+  for (let i = 1; i <= 12; i++) await page.mouse.move(x + width * (0.2 + i * 0.05), y + height * (0.5 + 0.25 * Math.sin(i)));
+  await page.mouse.up();
+};
+const choisirUnFichier = async (page, geste, name, buffer) => {
+  const [choix] = await Promise.all([page.waitForEvent('filechooser', { timeout: 5000 }), page.locator(geste).click({ timeout: 5000 })]);
+  await choix.setFiles({ name, mimeType: 'application/pdf', buffer });
+};
+const auSuivi = async (page) => {
+  await page.locator('[data-geste="classe"]').click({ timeout: 5000 });
+  await page.locator('[data-onglet="suivi"]').click({ timeout: 2000 });
+};
+
+// Un cas qui fabrique des PDF est une fonction : les autres n'ont pas à les attendre.
 const CAS = {
+  documents: async () => {
+    const { lea: chezLea } = await laClasseSigne();
+    return {
+      titre: 'Les documents à signer, chez l’apprenant',
+      etats: [
+        { nom: 'L’écran du jour, deux documents à signer' },
+        { nom: 'Lire', geste: lire },
+        { nom: 'Signer', geste: dessiner },
+        { nom: '« Mes documents »', geste: (page) => page.locator('[data-geste="documents"]').click({ timeout: 5000 }) },
+      ].map((etat) => ({ ...chezLea, ...etat })),
+    };
+  },
+  'suivi-des-documents': async () => {
+    const { awa: chezAwa } = await laClasseSigne();
+    const convention = await enPdf(CHARTE.replace('Charte informatique', 'Convention de formation'));
+    return {
+      titre: 'Les documents, chez le formateur',
+      etats: [
+        { nom: '« À suivre »' },
+        { nom: '« Suivi »', geste: auSuivi },
+        {
+          nom: 'Envoyer un document à signer',
+          geste: async (page) => {
+            await auSuivi(page);
+            await choisirUnFichier(page, '[data-geste="documentASigner"]', 'convention-de-formation.pdf', convention);
+            await page.locator('.touche[data-geste="partir"]:not(.attend)').waitFor({ timeout: 10_000 });
+          },
+        },
+        {
+          nom: 'Un document, et ceux qui n’ont pas répondu',
+          geste: async (page) => {
+            await auSuivi(page);
+            await page.locator('[data-geste="document"]', { hasText: 'Règlement intérieur' }).click({ timeout: 5000 });
+          },
+        },
+      ].map((etat) => ({ ...chezAwa, ...etat })),
+    };
+  },
+  joindre: async () => {
+    const planning = await enPdf(PLANNING);
+    const fichier = coeur.nouveau_fichier('planning.pdf', 'application/pdf', planning);
+    const texte = 'La semaine prochaine change : le planning est joint. Les salles sont sur https://centre.exemple.fr/salles.';
+    const relais = await relaisAvec(awa.publier_annonce(fil, coeur.nouvel_identifiant(), LUNDI, texte, LUNDI, LUNDI, fichier));
+    for (const morceau of coeur.morceaux_du_fichier(fichier, planning)) await deposer(relais, coeur.lire_fichier(fichier).etiquette, morceau);
+    return {
+      titre: 'Un fichier ou un lien dans une annonce',
+      etats: [
+        {
+          nom: 'Le fil, chez le formateur',
+          qui: 'awa',
+          stockage: awaTientLaClasse(JEUDI),
+          geste: async (page) => {
+            await page.locator('[data-geste="classe"]').click({ timeout: 5000 });
+            await page.fill('#annonce', 'Vendredi, réunion avec les tuteurs : le programme est joint.');
+            await choisirUnFichier(page, '[data-geste="joindre"]', 'programme.pdf', planning);
+          },
+        },
+        { nom: '« À lire », chez l’apprenant' },
+        {
+          nom: 'Le PDF, ouvert dans l’app',
+          geste: async (page) => {
+            await page.locator('[data-geste="ouvrirLeJoint"]').click({ timeout: 5000 });
+            await page.locator('#feuilles > *').first().waitFor();
+          },
+        },
+      ].map((etat) => ({ relais, heure: JEUDI, ...etat })),
+    };
+  },
+  reserver: async () => {
+    const reserves = await laClasseSigne({ usage: 'a-signer-pour-le-centre', reglages: ['documents-au-centre'] });
+    return {
+      titre: 'Les documents à signer, réservés au centre',
+      etats: [
+        { nom: '« Réglages », chez le chef', ...reserves.awa, geste: puis('reglages') },
+        { nom: '« Suivi » chez Awa, formateur et chef', ...reserves.awa, geste: auSuivi },
+        { nom: '« Suivi » chez Sandrine, du centre', ...reserves.sandrine, geste: auSuivi },
+      ],
+    };
+  },
+  'sans-classe': {
+    titre: 'Le premier écran, sans classe',
+    etats: [
+      { nom: 'Le site ouvert sans lien' },
+      { nom: 'Viser le QR (la caméra filme un mur gris)', camera: true, geste: (page) => page.locator('[data-geste="viser"]').click({ timeout: 2000 }) },
+      {
+        nom: '« Créer une classe »',
+        geste: async (page) => {
+          await page.locator('[data-geste="creer"]').click({ timeout: 2000 });
+          await page.locator('#classe').waitFor({ timeout: 5000 });
+        },
+      },
+    ].map((etat) => ({ qui: 'nadia', relais: relaisVide, heure: OUVERTURE - 6 * 60_000, stockage: {}, ...etat })),
+  },
   jour: {
     titre: 'L’écran du jour de l’apprenant',
     etats: [
@@ -600,6 +772,7 @@ const CAS = {
   },
 };
 if (!CAS[cas]) throw new Error(`Cas inconnu : ${cas}. Cas connus : ${Object.keys(CAS).join(', ')}`);
+const { titre: TITRE, etats: ETATS } = typeof CAS[cas] === 'function' ? await CAS[cas]() : CAS[cas];
 
 const ECRANS = [
   ['tel', 'Téléphone', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }],
@@ -610,50 +783,55 @@ const THEMES = [
   ['dark', 'sombre'],
 ];
 const classe = { code, role: 'apprenant', porte, fil, acceptation };
+async function photographier(etat, site, options, theme, fichier) {
+  const nav = etat.camera ? navigateurCamera : navigateur;
+  const contexte = await nav.newContext({
+    ...options,
+    colorScheme: theme,
+    locale: 'fr-FR',
+    timezoneId: 'Europe/Paris',
+    ...(etat.camera ? { permissions: ['camera'] } : {}),
+    ...(etat.iphone ? { userAgent: IPHONE } : {}),
+  });
+  await contexte.clock.setSystemTime(new Date(etat.heure));
+  // Une voix française de l'appareil, simulée : Chromium sans écran n'en a pas.
+  if (etat.voix) {
+    await contexte.addInitScript(() => {
+      const voix = [{ name: 'Voix française', lang: 'fr-FR', localService: true, default: true, voiceURI: 'fr' }];
+      Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: { getVoices: () => voix, speak: () => {}, cancel: () => {}, addEventListener: () => {}, removeEventListener: () => {} } });
+    });
+  }
+  const qui = etat.qui ?? 'lea';
+  const stockage = qui === 'lea' ? { cles: lea.secrets(), classes: [classe], 'accueil-propose': 1, ...etat.stockage } : etat.stockage;
+  await contexte.addInitScript(
+    ([qui, stockage, liste]) => {
+      for (const [cle, valeur] of Object.entries(stockage)) if (valeur !== undefined) localStorage.setItem(`opl_proto_${qui}_${cle}`, JSON.stringify(valeur));
+      localStorage.setItem(`opl_proto_${qui}_relais`, JSON.stringify(liste));
+    },
+    [qui, stockage, { principaux: [etat.relais.url], secours: [] }],
+  );
+  const page = await contexte.newPage();
+  await page.goto(`${site.url}/index.html?appareil=${qui}${etat.ancre ?? ''}`);
+  await page.waitForLoadState('networkidle');
+  await page.waitForTimeout(1500);
+  await etat.geste?.(page).catch(() => {});
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: fichier });
+  await contexte.close();
+}
+
 const rangs = [];
-for (const [n, etat] of CAS[cas].etats.entries()) {
+for (const [n, etat] of ETATS.entries()) {
   for (const [version, libelle, site] of VERSIONS) {
-    const images = [];
-    for (const [ecran, nomEcran, options] of ECRANS) {
-      for (const [theme, nomTheme] of THEMES) {
-        const nav = etat.camera ? navigateurCamera : navigateur;
-        const contexte = await nav.newContext({
-          ...options,
-          colorScheme: theme,
-          locale: 'fr-FR',
-          timezoneId: 'Europe/Paris',
-          ...(etat.camera ? { permissions: ['camera'] } : {}),
-          ...(etat.iphone ? { userAgent: IPHONE } : {}),
-        });
-        await contexte.clock.setSystemTime(new Date(etat.heure));
-        // Une voix française de l'appareil, simulée : Chromium sans écran n'en a pas.
-        if (etat.voix) {
-          await contexte.addInitScript(() => {
-            const voix = [{ name: 'Voix française', lang: 'fr-FR', localService: true, default: true, voiceURI: 'fr' }];
-            Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: { getVoices: () => voix, speak: () => {}, cancel: () => {}, addEventListener: () => {}, removeEventListener: () => {} } });
-          });
-        }
-        const qui = etat.qui ?? 'lea';
-        const stockage = qui === 'lea' ? { cles: lea.secrets(), classes: [classe], 'accueil-propose': 1, ...etat.stockage } : etat.stockage;
-        await contexte.addInitScript(
-          ([qui, stockage, liste]) => {
-            for (const [cle, valeur] of Object.entries(stockage)) if (valeur !== undefined) localStorage.setItem(`opl_proto_${qui}_${cle}`, JSON.stringify(valeur));
-            localStorage.setItem(`opl_proto_${qui}_relais`, JSON.stringify(liste));
-          },
-          [qui, stockage, { principaux: [etat.relais.url], secours: [] }],
-        );
-        const page = await contexte.newPage();
-        await page.goto(`${site.url}/index.html?appareil=${qui}${etat.ancre ?? ''}`);
-        await page.waitForLoadState('networkidle');
-        await page.waitForTimeout(1500);
-        await etat.geste?.(page).catch(() => {});
-        await page.waitForTimeout(500);
-        const fichier = join(SORTIE, `${n}-${version}-${ecran}-${theme}.png`);
-        await page.screenshot({ path: fichier });
-        images.push([fichier, `${nomEcran}, ${nomTheme}`]);
-        await contexte.close();
-      }
-    }
+    const images = await Promise.all(
+      ECRANS.flatMap(([ecran, nomEcran, options]) =>
+        THEMES.map(async ([theme, nomTheme]) => {
+          const fichier = join(SORTIE, `${n}-${version}-${ecran}-${theme}.png`);
+          await photographier(version === 'avant' ? { ...etat, ...etat.avant } : etat, site, options, theme, fichier);
+          return [fichier, `${nomEcran}, ${nomTheme}`];
+        }),
+      ),
+    );
     rangs.push([`${etat.nom} · ${libelle}`, images]);
   }
 }
@@ -664,7 +842,7 @@ const html = `<!doctype html><html lang="fr"><meta charset="utf-8"><style>
   h1 { font-size: 26px; margin: 0 0 8px; } h2 { font-size: 18px; margin: 24px 0 10px; }
   .rang { display: grid; grid-template-columns: 195px 195px 1fr 1fr; gap: 16px; align-items: start; }
   img { display: block; width: 100%; border: 1px solid #1d242c; } figure { margin: 0; } figcaption { font-size: 13px; margin-top: 6px; }
-</style><h1>${echappe(CAS[cas].titre)}, avant et après</h1>${rangs
+</style><h1>${echappe(TITRE)}, avant et après</h1>${rangs
   .map(([titre, images]) => `<h2>${echappe(titre)}</h2><div class="rang">${images.map(([f, l]) => `<figure><img src="${pathToFileURL(f)}"><figcaption>${l}</figcaption></figure>`).join('')}</div>`)
   .join('')}`;
 const brouillon = join(SORTIE, 'planche.html');
@@ -675,6 +853,6 @@ const planche = join(CAPTURES, `avant-apres-${cas}.png`);
 await page.screenshot({ path: planche, fullPage: true });
 await navigateur.close();
 await navigateurCamera.close();
-for (const r of [relaisVide, relaisOuvert, relaisClos, relaisProchain, relaisLoin, relaisAutreClasse, relaisJustificatif, relaisTuteur]) await r.fermer();
+for (const relais of lesRelais) await relais.fermer();
 for (const [, , site] of VERSIONS) site.fermer();
 console.log(`✓ captures/avant-apres-${cas}.png`);
