@@ -32,8 +32,10 @@ def heure(millisecondes):
 
 
 pdf = open(sys.argv[1], "rb").read()
-porte, _ = lire("porte.txt", 10)
-responsables = {porte[i + 3]: f"{porte[i]} {porte[i + 1]}" for i in range(7, len(porte), 5)}
+# La version 2 de la porte a une ligne de plus, les réglages, avant ses responsables.
+premier = 8 if b"porte\xc2\xb7v2" in open("porte.txt", "rb").readline() else 7
+porte, _ = lire("porte.txt", premier + 3)
+responsables = {porte[i + 3]: f"{porte[i]} {porte[i + 1]}" for i in range(premier, len(porte), 5)}
 acceptation, _ = lire("acceptation.txt", 6)
 document, _ = lire("document.txt", 4)
 signature, texte_signe = lire("signature.txt", 4)

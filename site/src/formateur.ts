@@ -235,7 +235,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
   const heureSuivante = () =>
     Math.max(Date.now(), porte.quand + 1, ...(classe.passations ?? []).map((t) => coeur.lire_passation(classe.code, t).quand + 1));
   const signerLaPorte = (lignes: string[], matin = porte.matin, apresMidi = porte.apres_midi) =>
-    coeur.signer_porte(classe.code, porte.nom, porte.centre, matin, apresMidi, lignes.join('\n'), moi, heureSuivante());
+    coeur.signer_porte(classe.code, porte.nom, porte.centre, matin, apresMidi, porte.reglages, lignes.join('\n'), moi, heureSuivante());
   // Le nouveau chef publie aussitôt une porte où il est en premier : l'ancien y reste, comme adjoint.
   const prendreLaMain = () => {
     if (!estChef() || porte.responsables[0].cle === moi.cle()) return;

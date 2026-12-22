@@ -91,11 +91,12 @@ const CLOTURE = new Date('2026-11-17T09:12:00+01:00').getTime();
 const awa = new coeur.Appareil();
 const lea = new coeur.Appareil();
 const code = coeur.nouveau_code_de_classe().replace(/\s/g, '').toLowerCase();
-const porte = coeur.signer_porte(code, 'BTS SIO 2', 'Centre Exemple', '9:00-12:30', '13:30-17:00', ['Awa', 'Diallo', 'formateur', awa.cle(), awa.boite()].join('\t'), awa, OUVERTURE - 3600_000);
+const porte = coeur.signer_porte(code, 'BTS SIO 2', 'Centre Exemple', '9:00-12:30', '13:30-17:00', [], ['Awa', 'Diallo', 'formateur', awa.cle(), awa.boite()].join('\t'), awa, OUVERTURE - 3600_000);
 const acceptation = awa.accepter(code, lea.demander_entree(code, 'Léa', 'Martin', OUVERTURE - 3000_000), OUVERTURE - 2000_000);
 const julien = new coeur.Appareil();
 const porteAvecJulien = coeur.signer_porte(
   code, 'BTS SIO 2', 'Centre Exemple', '9:00-12:30', '13:30-17:00',
+  [],
   [['Awa', 'Diallo', 'formateur', awa.cle(), awa.boite()], ['Julien', 'Morel', 'formateur', julien.cle(), julien.boite()]].map((r) => r.join('\t')).join('\n'),
   awa, OUVERTURE - 1000_000,
 );
@@ -136,11 +137,11 @@ async function relaisAvec(...annonces) {
 // Une deuxième classe au même centre, et une troisième ailleurs : Awa les tient, Léa est aussi en BTS SIO 1.
 const ligneDAwa = ['Awa', 'Diallo', 'formateur', awa.cle(), awa.boite()].join('\t');
 const code1 = coeur.nouveau_code_de_classe().replace(/\s/g, '').toLowerCase();
-const porte1 = coeur.signer_porte(code1, 'BTS SIO 1', 'Centre Exemple', '9:00-12:30', '13:30-17:00', ligneDAwa, awa, OUVERTURE - 3600_000);
+const porte1 = coeur.signer_porte(code1, 'BTS SIO 1', 'Centre Exemple', '9:00-12:30', '13:30-17:00', [], ligneDAwa, awa, OUVERTURE - 3600_000);
 const fil1 = coeur.nouveau_secret_du_fil();
 const acceptation1 = awa.accepter(code1, lea.demander_entree(code1, 'Léa', 'Martin', OUVERTURE - 3000_000), OUVERTURE - 2000_000);
 const code3 = coeur.nouveau_code_de_classe().replace(/\s/g, '').toLowerCase();
-const porte3 = coeur.signer_porte(code3, 'Titre pro TSSR', 'Institut Essai', '8:30-12:00', '13:00-16:30', ligneDAwa, awa, OUVERTURE - 3600_000);
+const porte3 = coeur.signer_porte(code3, 'Titre pro TSSR', 'Institut Essai', '8:30-12:00', '13:00-16:30', [], ligneDAwa, awa, OUVERTURE - 3600_000);
 const fil3 = coeur.nouveau_secret_du_fil();
 const OUVERTURE_JEUDI = JEUDI - 10 * 60_000;
 const appel1 = coeur.Appel.ouvrir(code1, '2026-11-19', 'matin', awa, ['Léa', 'Martin', lea.cle(), lea.boite()].join('\t'), OUVERTURE_JEUDI);

@@ -5,7 +5,7 @@
 
 use crate::classe::SecretsDeClasse;
 use crate::cles::{CleAppareil, ClePublique};
-use crate::document::{Document, Usage};
+use crate::document::Document;
 use crate::encodage::{b64, champ, identifiant, lire_signe, sha256, texte_signe};
 use crate::erreur::Erreur;
 
@@ -119,7 +119,7 @@ impl SignatureDeDocument {
         trace: Trace,
         quand: u64,
     ) -> Result<String, Erreur> {
-        if document.usage != Usage::ASigner {
+        if !document.usage.a_signer() {
             return Err(Erreur::ChampInvalide);
         }
         SignatureDeDocument {
@@ -240,7 +240,7 @@ impl RecuDeSignature {
 mod tests {
     use super::*;
     use crate::classe::CodeDeClasse;
-    use crate::document::Destinataires;
+    use crate::document::{Destinataires, Usage};
     use crate::encodage::nouvel_identifiant;
     use crate::fichier::Fichier;
     #[cfg(target_arch = "wasm32")]
@@ -363,8 +363,17 @@ mod tests {
         assert_eq!(SignatureDeDocument::lire(&s.classe, &texte, &nouvel_identifiant().unwrap(), &fichier), Err(Erreur::AutreSeance));
         let autre_classe = CodeDeClasse::nouveau().unwrap().secrets();
         assert_eq!(SignatureDeDocument::lire(&autre_classe, &texte, id, &fichier), Err(Erreur::AutreSeance));
-        let a_garder = Document { usage: Usage::AGarder, ..s.reglement.clone() };
-        assert_eq!(SignatureDeDocument::signer(&s.classe, &a_garder, &s.lea, "Léa", "Martin", dessin(), 8), Err(Erreur::ChampInvalide));
+    }
+
+    #[test]
+    fn un_document_a_garder_ne_se_signe_pas() {
+        let s = Scene::nouvelle();
+        let signer = |usage| {
+            let document = Document { usage, ..s.reglement.clone() };
+            SignatureDeDocument::signer(&s.classe, &document, &s.lea, "Léa", "Martin", dessin(), 8)
+        };
+        assert!(signer(Usage::ASigner).is_ok() && signer(Usage::ASignerPourLeCentre).is_ok());
+        assert_eq!(signer(Usage::AGarder), Err(Erreur::ChampInvalide));
     }
 
     #[test]

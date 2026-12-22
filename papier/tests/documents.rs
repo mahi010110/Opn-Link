@@ -132,7 +132,8 @@ fn dossier(pdf: &[u8]) -> Dossier {
     };
     let responsables = [responsable("Awa", "Diallo", Role::Formateur, awa()), responsable("Julien", "Morel", Role::Centre, julien())];
     let porte =
-        Porte::signer(classe, "BTS SIO 2", "Centre Exemple", "9:00-12:30", "13:30-17:00", &responsables, &awa(), LE_17_NOVEMBRE).unwrap();
+        Porte::signer(classe, "BTS SIO 2", "Centre Exemple", "9:00-12:30", "13:30-17:00", &[], &responsables, &awa(), LE_17_NOVEMBRE)
+            .unwrap();
     let membre = Membre { prenom: "Léa".into(), nom: "Martin".into(), cle: lea().publique(), boite: lea().boite() };
     let acceptation = Acceptation::signer(classe, membre, &awa(), LE_17_NOVEMBRE).unwrap().texte(classe).unwrap();
     let document = Document {
@@ -591,7 +592,9 @@ fn des_preuves_qui_ne_vont_pas_ensemble_se_refusent() {
     let par_un_inconnu = contresigner(&d.textes[3], &cle(0x41));
     assert!(matches!(essai(Preuves { contreseing: Some(&par_un_inconnu), ..d.preuves() }), Some(Erreur::Preuve(_))));
 
-    let a_garder = Document { usage: Usage::AGarder, avant: None, ..d.document.clone() }.signer(&CLASSE, &awa()).unwrap();
+    let [reserve, a_garder] =
+        [Usage::ASignerPourLeCentre, Usage::AGarder].map(|usage| Document { usage, ..d.document.clone() }.signer(&CLASSE, &awa()).unwrap());
+    assert_eq!(essai(Preuves { document: &reserve, ..d.preuves() }), None);
     assert_eq!(
         essai(Preuves { document: &a_garder, ..d.preuves() }),
         refus(opn_core::Erreur::ChampInvalide),

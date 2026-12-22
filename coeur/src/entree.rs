@@ -8,6 +8,7 @@ use crate::erreur::Erreur;
 use crate::responsables::{Passation, Regne, lignee};
 
 const PORTE: &str = "opn-link·porte·v1";
+const AVEC_REGLAGES: &str = "opn-link·porte·v2";
 const ENTREE: &str = "opn-link·entree·v1";
 
 /// Ce qui s'écrit à côté du nom d'un responsable.
@@ -54,6 +55,9 @@ pub struct Porte {
     pub matin: String,
     pub apres_midi: String,
     pub quand: u64,
+    /// Les réglages que le chef a allumés, un mot chacun. Celui que l'app ne connaît pas vient d'une
+    /// version plus récente : il reste quand le chef signe de nouveau.
+    pub reglages: Vec<String>,
     pub responsables: Vec<Responsable>,
     pub texte: String,
 }
@@ -67,6 +71,7 @@ impl Porte {
         centre: &str,
         matin: &str,
         apres_midi: &str,
+        reglages: &[&str],
         responsables: &[Responsable],
         chef: &CleAppareil,
         quand: u64,
@@ -74,20 +79,32 @@ impl Porte {
         if responsables.first().map(|r| &r.cle) != Some(&chef.publique()) {
             return Err(Erreur::PasLeFormateur);
         }
+        if reglages.iter().any(|r| r.is_empty() || r.contains(' ')) {
+            return Err(Erreur::ChampInvalide);
+        }
         let quand = quand.to_string();
         let mut champs: Vec<String> = [classe.etiquette(), nom, centre, matin, apres_midi, &quand].map(String::from).to_vec();
+        let mut reglages = reglages.to_vec();
+        reglages.sort_unstable();
+        reglages.dedup();
+        if !reglages.is_empty() {
+            champs.push(reglages.join(" "));
+        }
         for r in responsables {
             champs.extend([r.prenom.clone(), r.nom.clone(), r.role.texte().into(), r.cle.texte(), r.boite.texte()]);
         }
-        texte_signe(PORTE, &champs.iter().map(String::as_str).collect::<Vec<_>>(), chef)
+        let format = if reglages.is_empty() { PORTE } else { AVEC_REGLAGES };
+        texte_signe(format, &champs.iter().map(String::as_str).collect::<Vec<_>>(), chef)
     }
 
     /// Relit une porte, et vérifie qu'elle est signée par son chef et faite pour cette classe.
     pub fn lire(classe: &SecretsDeClasse, texte: &str) -> Result<Self, Erreur> {
-        let (champs, signature, signe) = lire_signe(texte, PORTE).map_err(|_| Erreur::PorteInconnue)?;
+        let format = if texte.starts_with(AVEC_REGLAGES) { AVEC_REGLAGES } else { PORTE };
+        let (champs, signature, signe) = lire_signe(texte, format).map_err(|_| Erreur::PorteInconnue)?;
         let [etiquette, nom, centre, matin, apres_midi, quand, reste @ ..] = &champs[..] else {
             return Err(Erreur::PorteInconnue);
         };
+        let (reglages, reste) = if format == AVEC_REGLAGES { reste.split_at(reste.len().min(1)) } else { (&[][..], reste) };
         if *etiquette != classe.etiquette() || reste.is_empty() || reste.len() % 5 != 0 {
             return Err(Erreur::PorteInconnue);
         }
@@ -111,6 +128,7 @@ impl Porte {
             matin: (*matin).into(),
             apres_midi: (*apres_midi).into(),
             quand: quand.parse().map_err(|_| Erreur::PorteInconnue)?,
+            reglages: reglages.iter().flat_map(|l| l.split_ascii_whitespace()).map(String::from).collect(),
             responsables,
             texte: texte.trim_end_matches('\n').into(),
         })
@@ -202,7 +220,8 @@ mod tests {
         let sandrine = CleAppareil::nouvelle().unwrap();
         let responsables =
             [responsable("Awa", "Diallo", Role::Formateur, &awa), responsable("Sandrine", "Robert", Role::Centre, &sandrine)];
-        let texte = Porte::signer(&classe, "BTS SIO 2", "Centre Exemple", "9:00-12:30", "13:30-17:00", &responsables, &awa, 1).unwrap();
+        let texte =
+            Porte::signer(&classe, "BTS SIO 2", "Centre Exemple", "9:00-12:30", "13:30-17:00", &[], &responsables, &awa, 1).unwrap();
         let porte = Porte::lire(&classe, &texte).unwrap();
         assert_eq!(porte.nom, "BTS SIO 2");
         assert_eq!(porte.chef().prenom, "Awa");
@@ -213,16 +232,48 @@ mod tests {
     }
 
     #[test]
+    fn la_porte_dit_les_reglages_allumes() {
+        let classe = CodeDeClasse::nouveau().unwrap().secrets();
+        let awa = CleAppareil::nouvelle().unwrap();
+        let sandrine = CleAppareil::nouvelle().unwrap();
+        let responsables =
+            [responsable("Awa", "Diallo", Role::Formateur, &awa), responsable("Sandrine", "Robert", Role::Centre, &sandrine)];
+        let signer = |reglages: &[&str]| {
+            Porte::signer(&classe, "BTS SIO 2", "Centre", "9:00-12:30", "13:30-17:00", reglages, &responsables, &awa, 1)
+        };
+        let allumes = signer(&["un-reglage-a-venir", "documents-au-centre", "un-reglage-a-venir"]).unwrap();
+        assert!(allumes.starts_with("opn-link·porte·v2\n"));
+        let porte = Porte::lire(&classe, &allumes).unwrap();
+        assert_eq!(porte.reglages, ["documents-au-centre", "un-reglage-a-venir"]);
+        assert_eq!((porte.apres_midi.as_str(), porte.quand, &porte.responsables[..]), ("13:30-17:00", 1, &responsables[..]));
+
+        // Tout éteint, elle s'écrit en version 1 : une app plus ancienne la lit encore.
+        let eteints = signer(&[]).unwrap();
+        assert!(eteints.starts_with("opn-link·porte·v1\n"));
+        assert!(Porte::lire(&classe, &eteints).unwrap().reglages.is_empty());
+
+        for faux in ["", "deux mots", "deux\nlignes"] {
+            assert_eq!(signer(&["documents-au-centre", faux]), Err(Erreur::ChampInvalide), "{faux:?}");
+        }
+        for change in
+            [allumes.replacen("·v2\n", "·v1\n", 1), eteints.replacen("·v1\n", "·v2\n", 1), allumes.replacen("documents-au-centre ", "", 1)]
+        {
+            assert!(change != allumes && change != eteints);
+            assert_eq!(Porte::lire(&classe, &change), Err(Erreur::PorteInconnue));
+        }
+    }
+
+    #[test]
     fn seul_le_premier_responsable_signe_la_porte() {
         let classe = CodeDeClasse::nouveau().unwrap().secrets();
         let awa = CleAppareil::nouvelle().unwrap();
         let intrus = CleAppareil::nouvelle().unwrap();
         let responsables = [responsable("Awa", "Diallo", Role::Formateur, &awa)];
         assert_eq!(
-            Porte::signer(&classe, "BTS", "Centre", "9:00-12:30", "13:30-17:00", &responsables, &intrus, 1),
+            Porte::signer(&classe, "BTS", "Centre", "9:00-12:30", "13:30-17:00", &[], &responsables, &intrus, 1),
             Err(Erreur::PasLeFormateur)
         );
-        let texte = Porte::signer(&classe, "BTS", "Centre", "9:00-12:30", "13:30-17:00", &responsables, &awa, 1).unwrap();
+        let texte = Porte::signer(&classe, "BTS", "Centre", "9:00-12:30", "13:30-17:00", &[], &responsables, &awa, 1).unwrap();
         let change = texte.replacen("BTS", "CAP", 1);
         assert_eq!(Porte::lire(&classe, &change), Err(Erreur::PorteInconnue));
     }
@@ -238,6 +289,7 @@ mod tests {
             "Centre",
             "9:00-12:30",
             "13:30-17:00",
+            &[],
             &[responsable("Awa", "Diallo", Role::Formateur, &awa)],
             &awa,
             1,
@@ -249,6 +301,7 @@ mod tests {
             "Centre",
             "9:00-12:30",
             "13:30-17:00",
+            &[],
             &[responsable("Awa", "Diallo", Role::Formateur, &awa)],
             &awa,
             5,
@@ -260,6 +313,7 @@ mod tests {
             "Centre",
             "9:00-12:30",
             "13:30-17:00",
+            &[],
             &[responsable("Awa", "Diallo", Role::Formateur, &intrus)],
             &intrus,
             9,
@@ -279,7 +333,7 @@ mod tests {
         let (r_awa, r_julien) =
             (responsable("Awa", "Diallo", Role::Formateur, &awa), responsable("Julien", "Morel", Role::Formateur, &julien));
         let porte = |responsables: &[Responsable], chef: &CleAppareil, quand: u64| {
-            Porte::signer(&classe, "BTS SIO 2", "Centre", "9:00-12:30", "13:30-17:00", responsables, chef, quand).unwrap()
+            Porte::signer(&classe, "BTS SIO 2", "Centre", "9:00-12:30", "13:30-17:00", &[], responsables, chef, quand).unwrap()
         };
         let d_awa = porte(&[r_awa.clone(), r_julien.clone()], &awa, 5);
         let passation = Passation::signer(&classe, &awa, &julien.publique(), 6).unwrap();

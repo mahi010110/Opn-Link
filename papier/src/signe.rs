@@ -2,9 +2,7 @@
 //! signature, le dessin dans la case du document s'il y en a une, les textes signés qui prouvent tout
 //! ça, et le sceau de l'appareil qui fabrique le fichier.
 
-use opn_core::{
-    Acceptation, CleAppareil, ClePublique, Document, Porte, RecuDeSignature, SecretsDeClasse, SignatureDeDocument, Trace, Usage,
-};
+use opn_core::{Acceptation, CleAppareil, ClePublique, Document, Porte, RecuDeSignature, SecretsDeClasse, SignatureDeDocument, Trace};
 use sha2::{Digest, Sha256};
 
 use crate::brut::{Dictionnaire, Reference, chaine, ecrire_le_tableau};
@@ -75,7 +73,7 @@ impl<'a> Preuves<'a> {
         let porte = Porte::lire(classe, self.porte)?;
         let responsables: Vec<ClePublique> = porte.responsables.iter().map(|r| r.cle.clone()).collect();
         let document = Document::lire(classe, self.document, &responsables)?;
-        if document.usage != Usage::ASigner {
+        if !document.usage.a_signer() {
             return Err(opn_core::Erreur::ChampInvalide.into());
         }
         let signature = SignatureDeDocument::lire(classe, self.signature, &document.id, &document.fichier.empreinte())?;

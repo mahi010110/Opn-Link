@@ -62,7 +62,7 @@ export function creer(ctx: ContexteEntier, saisie?: Saisie, erreurs: Erreurs = {
         const { coeur, relais } = ctx;
         const code = codeNormal(coeur.nouveau_code_de_classe());
         const chef = [lue.prenom, lue.nom, 'formateur', ctx.moi.cle(), ctx.moi.boite()].join('\t');
-        const porte = coeur.signer_porte(code, lue.classe, lue.centre, lue.matin.join('-'), lue.apresMidi.join('-'), chef, ctx.moi, Date.now());
+        const porte = coeur.signer_porte(code, lue.classe, lue.centre, lue.matin.join('-'), lue.apresMidi.join('-'), [], chef, ctx.moi, Date.now());
         const classe: ClasseGardee = { code, role: 'chef', porte, fil: coeur.nouveau_secret_du_fil(), membres: [], demandes: [], dehors: [], portePubliee: Date.now() };
         ecrire('moi', { prenom: lue.prenom, nom: lue.nom });
         garderClasse(classe);

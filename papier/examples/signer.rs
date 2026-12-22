@@ -1,6 +1,8 @@
 //! Signe un PDF au nom de personnes inventées, pour voir le résultat dans un lecteur de PDF :
 //!
-//!     cargo run --example signer -- reglement.pdf signe.pdf [contresigne]
+//!     cargo run --example signer -- reglement.pdf signe.pdf [contresigne] [reserve]
+//!
+//! Réservé au centre, le document vient de lui, et lui seul reçoit la signature.
 
 use opn_core::*;
 use opn_papier::{Original, Preuves, document_signe};
@@ -10,7 +12,8 @@ const CELUI_DU_CENTRE: &str = "220,360;260,250;330,120;350,170;370,280;390,360 2
 
 fn main() {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
-    let [entree, sortie, suite @ ..] = &arguments[..] else { panic!("signer <entrée.pdf> <sortie.pdf> [contresigne]") };
+    let [entree, sortie, suite @ ..] = &arguments[..] else { panic!("signer <entrée.pdf> <sortie.pdf> [contresigne] [reserve]") };
+    let demande = |mot: &str| suite.iter().any(|s| s == mot);
     let pdf = std::fs::read(entree).expect("le PDF à signer");
     match Original::lire(&pdf) {
         Ok(o) => {
@@ -21,33 +24,54 @@ fn main() {
     }
 
     let cle = |n: u8| CleAppareil::depuis_octets(&[n; 32], &[n + 1; 32]).unwrap();
-    let (awa, lea) = (cle(0x11), cle(0x21));
+    let (awa, lea, sandrine) = (cle(0x11), cle(0x21), cle(0x41));
     let classe = CodeDeClasse::lire("RJ4KP 7MX2D W8QHN").unwrap().secrets();
     let le_17_novembre = 1_794_903_000_000;
-    let chef = Responsable { prenom: "Awa".into(), nom: "Diallo".into(), role: Role::Formateur, cle: awa.publique(), boite: awa.boite() };
-    let porte =
-        Porte::signer(&classe, "BTS SIO 2", "Centre Exemple", "9:00-12:30", "13:30-17:00", &[chef], &awa, le_17_novembre - 9).unwrap();
+    let responsable = |prenom: &str, nom: &str, role, cle: &CleAppareil| Responsable {
+        prenom: prenom.into(),
+        nom: nom.into(),
+        role,
+        cle: cle.publique(),
+        boite: cle.boite(),
+    };
+    let responsables = [responsable("Awa", "Diallo", Role::Formateur, &awa), responsable("Sandrine", "Robert", Role::Centre, &sandrine)];
+    let reserve = demande("reserve");
+    let (reglages, usage, suit) =
+        if reserve { (&["documents-au-centre"][..], Usage::ASignerPourLeCentre, &sandrine) } else { (&[][..], Usage::ASigner, &awa) };
+    let porte = Porte::signer(
+        &classe,
+        "BTS SIO 2",
+        "Centre Exemple",
+        "9:00-12:30",
+        "13:30-17:00",
+        reglages,
+        &responsables,
+        &awa,
+        le_17_novembre - 9,
+    )
+    .unwrap();
     let membre = Membre { prenom: "Léa".into(), nom: "Martin".into(), cle: lea.publique(), boite: lea.boite() };
     let acceptation = Acceptation::signer(&classe, membre, &awa, le_17_novembre - 86_400_000).unwrap().texte(&classe).unwrap();
     let document = Document {
         id: nouvel_identifiant().unwrap(),
         envoi: nouvel_identifiant().unwrap(),
-        par: awa.publique(),
+        par: suit.publique(),
         quand: le_17_novembre,
         arrivee: le_17_novembre,
         pour: Destinataires::Classe,
-        usage: Usage::ASigner,
+        usage,
         avant: Some("2026-11-20".into()),
         titre: "Convention de formation".into(),
         fichier: Fichier::nouveau("convention.pdf", "application/pdf", &pdf).unwrap(),
     };
-    let texte = document.signer(&classe, &awa).unwrap();
+    let texte = document.signer(&classe, suit).unwrap();
     let trace = Trace::lire("dessin", DESSIN).unwrap();
     let signature = SignatureDeDocument::signer(&classe, &document, &lea, "Léa", "Martin", trace, le_17_novembre + 240_000).unwrap();
-    let recu = RecuDeSignature::signer(&classe, &signature, &awa, le_17_novembre + 241_000).unwrap();
-    let contreseing = suite.first().map(|_| {
+    let recu = RecuDeSignature::signer(&classe, &signature, suit, le_17_novembre + 241_000).unwrap();
+    let contreseing = demande("contresigne").then(|| {
         let trace = Trace::lire("dessin", CELUI_DU_CENTRE).unwrap();
-        SignatureDeDocument::contresigner(&classe, &signature, &awa, "Awa", "Diallo", trace, le_17_novembre + 600_000).unwrap()
+        let (prenom, nom) = if reserve { ("Sandrine", "Robert") } else { ("Awa", "Diallo") };
+        SignatureDeDocument::contresigner(&classe, &signature, suit, prenom, nom, trace, le_17_novembre + 600_000).unwrap()
     });
     let preuves = Preuves {
         porte: &porte,

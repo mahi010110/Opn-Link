@@ -26,7 +26,7 @@ const ligne = (prenom, nom, a) => [prenom, nom, 'formateur', a.cle(), a.boite()]
 const nouveauCode = () => coeur.nouveau_code_de_classe().replace(/\s/g, '').toLowerCase();
 const suivieParLea = (nom, absence) => {
   const code = nouveauCode();
-  const porte = coeur.signer_porte(code, nom, 'Centre Exemple', '9:00-12:30', '13:30-17:00', ligne('Julien', 'Morel', julien), julien, LUNDI_9);
+  const porte = coeur.signer_porte(code, nom, 'Centre Exemple', '9:00-12:30', '13:30-17:00', [], ligne('Julien', 'Morel', julien), julien, LUNDI_9);
   const cloture = new Date(`${absence}T09:15:00+01:00`).getTime();
   return {
     code,
@@ -41,7 +41,7 @@ const suivieParLea = (nom, absence) => {
 // La classe qu'ouvre Léa.
 const classeDeLea = () => {
   const code = nouveauCode();
-  const porte = coeur.signer_porte(code, 'Atelier du soir', 'Centre Exemple', '9:00-12:30', '13:30-17:00', ligne('Léa', 'Martin', lea), lea, horloge());
+  const porte = coeur.signer_porte(code, 'Atelier du soir', 'Centre Exemple', '9:00-12:30', '13:30-17:00', [], ligne('Léa', 'Martin', lea), lea, horloge());
   return { code, porte, fil: coeur.nouveau_secret_du_fil(), role: 'chef', membres: [], demandes: [], dehors: [], portePubliee: horloge() };
 };
 

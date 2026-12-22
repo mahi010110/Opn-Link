@@ -37,6 +37,10 @@ fn julien() -> CleAppareil {
     CleAppareil::depuis_octets(&[0x31; 32], &[0x32; 32]).unwrap()
 }
 
+fn sandrine() -> CleAppareil {
+    CleAppareil::depuis_octets(&[0x41; 32], &[0x42; 32]).unwrap()
+}
+
 #[test]
 fn la_classe_et_ses_seances() {
     let secrets = CodeDeClasse::lire(CODE).unwrap().secrets();
@@ -95,6 +99,9 @@ fn la_feuille() {
 
 const PORTE: &str = include_str!("vecteurs/porte-v1.txt");
 const PORTE_CHIFFREE: &str = include_str!("vecteurs/porte-chiffree-v1.txt");
+const PORTE_REGLEE: &str = include_str!("vecteurs/porte-v2.txt");
+// Le mercredi 18 novembre 2026 à 10 h, heure de Paris : le centre est dans la classe.
+const REGLEE: u64 = 1_794_992_400_000;
 const DEMANDE: &str = include_str!("vecteurs/demande-v1.txt");
 const ACCEPTATION: &str = include_str!("vecteurs/acceptation-v1.txt");
 const FIL_CHIFFRE: &str = include_str!("vecteurs/fil-chiffre-v1.txt");
@@ -132,6 +139,7 @@ const POUR_LE_TUTEUR_CHIFFRE: &str = include_str!("vecteurs/tuteur-chiffre-v1.tx
 const LIEN_DU_TUTEUR: &str = "oIrWXfnX9bZ6h4ATdHZSZA";
 const ETIQUETTE_DU_TUTEUR: &str = "opl-tuteur-82d8816ee6e371085439fd4d2c0e0281";
 const DOCUMENT: &str = include_str!("vecteurs/document-v1.txt");
+const DOCUMENT_RESERVE: &str = include_str!("vecteurs/document-reserve-v1.txt");
 const RETRAIT: &str = include_str!("vecteurs/retrait-v1.txt");
 const SIGNATURE_DE_LEA: &str = include_str!("vecteurs/signature-v1.txt");
 const CONTRESEING: &str = include_str!("vecteurs/contreseing-v1.txt");
@@ -157,9 +165,33 @@ fn la_porte() {
     let chef =
         Responsable { prenom: "Awa".into(), nom: "Diallo".into(), role: Role::Formateur, cle: awa().publique(), boite: awa().boite() };
     assert_eq!(
-        Porte::signer(&classe, "BTS SIO 2", "Centre Exemple", "9:00-12:30", "13:30-17:00", &[chef], &awa(), 1_763_366_000_000).unwrap(),
+        Porte::signer(&classe, "BTS SIO 2", "Centre Exemple", "9:00-12:30", "13:30-17:00", &[], &[chef], &awa(), 1_763_366_000_000)
+            .unwrap(),
         PORTE
     );
+}
+
+#[test]
+fn la_porte_et_ses_reglages() {
+    let classe = CodeDeClasse::lire(CODE).unwrap().secrets();
+    let porte = Porte::lire(&classe, PORTE_REGLEE).unwrap();
+    assert_eq!((porte.nom.as_str(), porte.apres_midi.as_str(), porte.quand), ("BTS SIO 2", "13:30-17:00", REGLEE));
+    assert_eq!(porte.reglages, ["documents-au-centre"]);
+    let [chef, centre] = &porte.responsables[..] else { panic!("deux responsables") };
+    assert_eq!((&chef.cle, chef.role), (&awa().publique(), Role::Formateur));
+    assert_eq!((&centre.cle, centre.role, centre.nom.as_str()), (&sandrine().publique(), Role::Centre, "Robert"));
+    let signee = Porte::signer(
+        &classe,
+        &porte.nom,
+        &porte.centre,
+        &porte.matin,
+        &porte.apres_midi,
+        &["documents-au-centre"],
+        &porte.responsables,
+        &awa(),
+        REGLEE,
+    );
+    assert_eq!(signee.unwrap(), PORTE_REGLEE);
 }
 
 #[test]
@@ -372,6 +404,15 @@ fn le_document_a_signer_et_son_retrait() {
     let retrait = Retrait::lire(&classe, RETRAIT, &responsables).unwrap();
     assert_eq!(retrait, Retrait { document: d.id.clone(), par: julien().publique(), quand: RETIRE });
     assert_eq!(Retrait::signer(&classe, &julien(), &d.id, RETIRE).unwrap(), RETRAIT);
+}
+
+#[test]
+fn le_document_reserve_au_centre() {
+    let classe = CodeDeClasse::lire(CODE).unwrap().secrets();
+    let d = Document::lire(&classe, DOCUMENT_RESERVE, &[awa().publique(), sandrine().publique()]).unwrap();
+    assert_eq!((&d.par, d.quand, d.usage, &d.avant), (&sandrine().publique(), REGLEE + 300_000, Usage::ASignerPourLeCentre, &None));
+    assert_eq!(d.fichier.empreinte(), EMPREINTE_DU_REGLEMENT);
+    assert_eq!(d.signer(&classe, &sandrine()).unwrap(), DOCUMENT_RESERVE);
 }
 
 #[test]

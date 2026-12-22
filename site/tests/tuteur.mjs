@@ -31,6 +31,7 @@ const porte = coeur.signer_porte(
   'Centre Exemple',
   '9:00-12:30',
   '13:30-17:00',
+  [],
   [ligne('Awa', 'Diallo', 'formateur', awa), ligne('Sandrine', 'Robert', 'centre', sandrine), ligne('Julien', 'Morel', 'formateur', julien), ligne('Nadia', 'Essai', 'formateur', nadia)].join('\n'),
   awa,
   ENTREE,

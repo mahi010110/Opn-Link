@@ -125,12 +125,13 @@ export async function ouvrirUnAppareil(navigateur, nom, options, { quand, url = 
 }
 
 /// Une classe déjà faite : `classe.mjs` joue la création, l'entrée et l'acceptation. Chaque personne
-/// est `[prénom, nom, ses clés]`, et le premier responsable est le chef.
+/// est `[prénom, nom, ses clés]`, et le premier responsable est le chef. Un responsable du centre
+/// l'écrit après ses clés.
 export function uneClasse(nom, responsables, apprenants, quand) {
   const code = coeur.nouveau_code_de_classe().replace(/\s/g, '').toLowerCase();
   const chef = responsables[0][2];
-  const signerLaPorte = (qui, date) =>
-    coeur.signer_porte(code, nom, 'Centre Exemple', '9:00-12:30', '13:30-17:00', qui.map(([prenom, nom, a]) => [prenom, nom, 'formateur', a.cle(), a.boite()].join('\t')).join('\n'), chef, date);
+  const signerLaPorte = (qui, date, reglages = []) =>
+    coeur.signer_porte(code, nom, 'Centre Exemple', '9:00-12:30', '13:30-17:00', reglages, qui.map(([prenom, nom, a, role = 'formateur']) => [prenom, nom, role, a.cle(), a.boite()].join('\t')).join('\n'), chef, date);
   const accepter = ([prenom, nom, a], date = quand) => chef.accepter(code, a.demander_entree(code, prenom, nom, date), date);
   const commun = { code, porte: signerLaPorte(responsables, quand), fil: coeur.nouveau_secret_du_fil(), portePubliee: horloge() };
   const membres = apprenants.map((a) => accepter(a));

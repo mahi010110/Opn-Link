@@ -25,7 +25,7 @@ const [awa, julien, noah, lea, ...nouveaux] = Array.from({ length: 9 }, () => ne
 const code = coeur.nouveau_code_de_classe().replace(/\s/g, '').toLowerCase();
 const ENTREE = MERCREDI.getTime() - 9 * JOUR;
 const ligne = (prenom, nom, x) => [prenom, nom, 'formateur', x.cle(), x.boite()].join('\t');
-const porte = coeur.signer_porte(code, 'BTS SIO 2', 'Centre Exemple', '9:00-12:30', '13:30-17:00', [ligne('Awa', 'Diallo', awa), ligne('Julien', 'Morel', julien)].join('\n'), awa, ENTREE);
+const porte = coeur.signer_porte(code, 'BTS SIO 2', 'Centre Exemple', '9:00-12:30', '13:30-17:00', [], [ligne('Awa', 'Diallo', awa), ligne('Julien', 'Morel', julien)].join('\n'), awa, ENTREE);
 const accepter = (x, prenom, nom) => awa.accepter(code, x.demander_entree(code, prenom, nom, ENTREE), ENTREE);
 const membres = [accepter(noah, 'Noah', 'Petit'), accepter(lea, 'Léa', 'Martin')];
 const commun = { code, porte, fil: coeur.nouveau_secret_du_fil(), portePubliee: MERCREDI.getTime(), partageLe: MERCREDI.getTime() };
@@ -124,7 +124,7 @@ try {
   // Inès. Kevin, qui a le code, se fait une porte où il est chef, et accepte Inès aussi.
   const [sandrine, yanis, ines, kevin] = Array.from({ length: 4 }, () => new coeur.Appareil());
   const autre = coeur.nouveau_code_de_classe().replace(/\s/g, '').toLowerCase();
-  const laPorte = (chef, quand, ...lignes) => coeur.signer_porte(autre, 'BTS SIO 1', 'Centre Exemple', '9:00-12:30', '13:30-17:00', lignes.join('\n'), chef, quand);
+  const laPorte = (chef, quand, ...lignes) => coeur.signer_porte(autre, 'BTS SIO 1', 'Centre Exemple', '9:00-12:30', '13:30-17:00', [], lignes.join('\n'), chef, quand);
   const [ligneAwa, ligneJulien] = [ligne('Awa', 'Diallo', awa), ligne('Julien', 'Morel', julien)];
   const dAvant = laPorte(awa, ENTREE, ligneAwa);
   const fil = coeur.nouveau_secret_du_fil();

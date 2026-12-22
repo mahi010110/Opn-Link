@@ -280,7 +280,7 @@ try {
   // Yanis, qui a le code, signe une porte où il est chef : personne n'en tient compte.
   const clesDeYanisAvant = JSON.parse(await telYanis.evaluate(() => localStorage.getItem('opl_proto_yanis_cles')));
   const yanis = coeur.Appareil.relire(clesDeYanisAvant);
-  const porteDeYanis = coeur.signer_porte(code, 'BTS SIO 2', 'Centre Exemple', '9:00-12:30', '13:30-17:00', ['Yanis', 'Haddad', 'formateur', yanis.cle(), yanis.boite()].join('\t'), yanis, horloge() + 60_000);
+  const porteDeYanis = coeur.signer_porte(code, 'BTS SIO 2', 'Centre Exemple', '9:00-12:30', '13:30-17:00', [], ['Yanis', 'Haddad', 'formateur', yanis.cle(), yanis.boite()].join('\t'), yanis, horloge() + 60_000);
   await publierAuSecours(coeur.etiquette_de_classe(code), coeur.chiffrer_pour_la_classe(code, porteDeYanis));
   await telLea.waitForTimeout(1500);
   const porteDeLea = JSON.parse(await telLea.evaluate(() => localStorage.getItem('opl_proto_lea_classes')))[0].porte;
@@ -1141,7 +1141,7 @@ try {
   const ligneDeSandrine = ['Sandrine', 'Robert', 'centre', sandrine.cle(), sandrine.boite()].join('\t');
   const dixClasses = Array.from({ length: 10 }, (_, n) => {
     const c = coeur.nouveau_code_de_classe().replace(/\s/g, '').toLowerCase();
-    const porte = coeur.signer_porte(c, `Titre pro ${n + 1}`, 'Centre Exemple', '9:00-12:30', '13:30-17:00', ligneDeSandrine, sandrine, horloge());
+    const porte = coeur.signer_porte(c, `Titre pro ${n + 1}`, 'Centre Exemple', '9:00-12:30', '13:30-17:00', [], ligneDeSandrine, sandrine, horloge());
     return { code: c, role: 'chef', porte, fil: coeur.nouveau_secret_du_fil(), membres: [], demandes: [], dehors: [], portePubliee: horloge() };
   });
   const telSandrine = await appareil('sandrine', TEL, { cles: sandrine.secrets(), stockage: { moi: { prenom: 'Sandrine', nom: 'Robert' }, classes: dixClasses } });

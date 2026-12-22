@@ -30,7 +30,7 @@ const [awa, julien, noah, yanis] = Array.from({ length: 4 }, () => new coeur.App
 const code = coeur.nouveau_code_de_classe().replace(/\s/g, '').toLowerCase();
 const LUNDI_9 = new Date('2026-11-09T09:00:00+01:00').getTime();
 const ligne = (prenom, nom, a) => [prenom, nom, 'formateur', a.cle(), a.boite()].join('\t');
-const porte = coeur.signer_porte(code, 'BTS SIO 2', 'Centre Exemple', '9:00-12:30', '13:30-17:00', [ligne('Awa', 'Diallo', awa), ligne('Julien', 'Morel', julien)].join('\n'), awa, LUNDI_9);
+const porte = coeur.signer_porte(code, 'BTS SIO 2', 'Centre Exemple', '9:00-12:30', '13:30-17:00', [], [ligne('Awa', 'Diallo', awa), ligne('Julien', 'Morel', julien)].join('\n'), awa, LUNDI_9);
 const fil = coeur.nouveau_secret_du_fil();
 const accepter = (a, prenom, nom) => awa.accepter(code, a.demander_entree(code, prenom, nom, LUNDI_9), LUNDI_9);
 const [deNoah, deYanis] = [accepter(noah, 'Noah', 'Petit'), accepter(yanis, 'Yanis', 'Haddad')];

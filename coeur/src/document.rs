@@ -44,6 +44,8 @@ impl Destinataires {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Usage {
     ASigner,
+    /// Le chef a réservé au centre les documents à signer : la signature ne part qu'à lui.
+    ASignerPourLeCentre,
     AGarder,
 }
 
@@ -51,6 +53,7 @@ impl Usage {
     pub fn texte(self) -> &'static str {
         match self {
             Usage::ASigner => "a-signer",
+            Usage::ASignerPourLeCentre => "a-signer-pour-le-centre",
             Usage::AGarder => "a-garder",
         }
     }
@@ -58,9 +61,14 @@ impl Usage {
     pub fn lire(texte: &str) -> Result<Self, Erreur> {
         match texte {
             "a-signer" => Ok(Usage::ASigner),
+            "a-signer-pour-le-centre" => Ok(Usage::ASignerPourLeCentre),
             "a-garder" => Ok(Usage::AGarder),
             _ => Err(Erreur::ChampInvalide),
         }
+    }
+
+    pub fn a_signer(self) -> bool {
+        self != Usage::AGarder
     }
 }
 
@@ -88,9 +96,8 @@ impl Document {
         identifiant(&self.id)?;
         identifiant(&self.envoi)?;
         self.avant.as_deref().map(date).transpose()?;
-        let a_signer = self.usage == Usage::ASigner;
         let tient = champ(&self.titre)?.len() <= TITRE_AU_PLUS && self.quand <= self.arrivee;
-        let coherent = if a_signer { self.fichier.sorte == PDF } else { self.avant.is_none() };
+        let coherent = if self.usage.a_signer() { self.fichier.sorte == PDF } else { self.avant.is_none() };
         if tient && coherent { Ok(()) } else { Err(Erreur::ChampInvalide) }
     }
 
@@ -221,7 +228,9 @@ mod tests {
         let (classe, awa, julien, _) = cles();
         let responsables = [awa.publique(), julien.publique()];
         let a_signer = reglement(&awa);
-        assert_eq!(Document::lire(&classe, &a_signer.signer(&classe, &awa).unwrap(), &responsables), Ok(a_signer.clone()));
+        for d in [Document { usage: Usage::ASignerPourLeCentre, ..a_signer.clone() }, a_signer] {
+            assert_eq!(Document::lire(&classe, &d.signer(&classe, &awa).unwrap(), &responsables), Ok(d.clone()));
+        }
         let calendrier = Fichier::nouveau("calendrier.jpg", "image/jpeg", b"calendrier").unwrap();
         let a_garder =
             Document { usage: Usage::AGarder, pour: Destinataires::Personnes, avant: None, fichier: calendrier, ..reglement(&julien) };
@@ -253,6 +262,7 @@ mod tests {
             texte.replace("Règlement intérieur", "Charte informatique"),
             texte.replace("\n2026-11-20\n", "\n2026-11-27\n"),
             texte.replace("\nclasse\n", "\npersonnes\n"),
+            texte.replace("\na-signer\n", "\na-signer-pour-le-centre\n"),
             texte.replace(&document.fichier.texte(), &autre.texte()),
         ] {
             assert_ne!(change, texte);
@@ -276,6 +286,7 @@ mod tests {
             ("une date qui n'en est pas une", Document { avant: Some("vendredi".into()), ..bon() }),
             ("une arrivée avant l'envoi", Document { arrivee: 4, ..bon() }),
             ("une image à signer", Document { fichier: image.clone(), ..bon() }),
+            ("une image à signer pour le centre", Document { usage: Usage::ASignerPourLeCentre, fichier: image.clone(), ..bon() }),
             ("un document à garder avant une date", Document { usage: Usage::AGarder, ..bon() }),
         ] {
             assert_eq!(faux.signer(&classe, &awa), Err(Erreur::ChampInvalide), "{raison}");

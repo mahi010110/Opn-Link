@@ -69,7 +69,8 @@ impl Appareil {
     }
 
     /// Le responsable envoie un document à la classe (`classe`) ou à quelques personnes
-    /// (`personnes`), à signer (`a-signer`) avant un jour ou non, ou à garder (`a-garder`).
+    /// (`personnes`), à signer (`a-signer`, ou `a-signer-pour-le-centre` s'il lui est réservé) avant un
+    /// jour ou non, ou à garder (`a-garder`).
     #[allow(clippy::too_many_arguments)]
     pub fn envoyer_document(
         &self,
@@ -138,8 +139,8 @@ pub fn nouveau_code_de_classe() -> Result<String, Erreur> {
     Ok(CodeDeClasse::nouveau()?.affiche())
 }
 
-/// Le chef signe la porte. Les responsables arrivent en texte : une ligne chacun, prénom, nom,
-/// rôle, clé et boîte séparés par des tabulations, le chef en premier.
+/// Le chef signe la porte, avec les réglages allumés. Les responsables arrivent en texte : une ligne
+/// chacun, prénom, nom, rôle, clé et boîte séparés par des tabulations, le chef en premier.
 #[wasm_bindgen]
 #[allow(clippy::too_many_arguments)]
 pub fn signer_porte(
@@ -148,6 +149,7 @@ pub fn signer_porte(
     centre: &str,
     matin: &str,
     apres_midi: &str,
+    reglages: Vec<String>,
     responsables: &str,
     chef: &Appareil,
     maintenant: f64,
@@ -166,7 +168,8 @@ pub fn signer_porte(
             _ => Err(Erreur::ChampInvalide),
         })
         .collect::<Result<Vec<_>, Erreur>>()?;
-    Porte::signer(&secrets(code)?, nom, centre, matin, apres_midi, &responsables, &chef.0, heure(maintenant))
+    let reglages: Vec<&str> = reglages.iter().map(String::as_str).collect();
+    Porte::signer(&secrets(code)?, nom, centre, matin, apres_midi, &reglages, &responsables, &chef.0, heure(maintenant))
 }
 
 /// Chiffre pour qui a le code de la classe : c'est ainsi que voyage la porte.

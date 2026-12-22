@@ -225,6 +225,8 @@ pub struct PorteJs {
     pub matin: String,
     pub apres_midi: String,
     pub quand: f64,
+    /// Les réglages allumés, un mot chacun.
+    pub reglages: Vec<String>,
     pub texte: String,
     pub responsables: Vec<ResponsableJs>,
 }
@@ -248,6 +250,7 @@ impl From<Porte> for PorteJs {
             matin: p.matin,
             apres_midi: p.apres_midi,
             quand: p.quand as f64,
+            reglages: p.reglages,
             texte: p.texte,
         }
     }
@@ -515,6 +518,8 @@ pub struct DocumentJs {
     pub pour_la_classe: bool,
     /// À signer, ou à garder.
     pub a_signer: bool,
+    /// Réservé au centre : la signature ne part qu'à lui.
+    pub pour_le_centre: bool,
     pub avant: Option<String>,
     pub titre: String,
     /// Le texte de son fichier.
@@ -532,7 +537,8 @@ pub fn lire_document(code: &str, texte: &str, responsables: Vec<String>) -> Resu
         quand: d.quand as f64,
         arrivee: d.arrivee as f64,
         pour_la_classe: d.pour == Destinataires::Classe,
-        a_signer: d.usage == Usage::ASigner,
+        a_signer: d.usage.a_signer(),
+        pour_le_centre: d.usage == Usage::ASignerPourLeCentre,
         avant: d.avant,
         titre: d.titre,
         fichier: d.fichier.texte(),

@@ -178,19 +178,28 @@ Le chef la publie sur les relais, sous l'étiquette de la classe, chiffrée
 avec sa clé. Elle dit à qui a le code ce qu'il rejoint, et à qui demander.
 
 ```
-opn-link·porte·v1
+opn-link·porte·v2
 <étiquette de la classe>
 <nom de la classe>
 <nom du centre>
 <horaires du matin>
 <horaires de l'après-midi>
 <heure>
+<réglages>
 <prénom>  <nom>  <rôle>  <clé>  <boîte>   (cinq lignes par responsable, le chef en premier)
 <signature du chef>
 ```
 
 - Le rôle vaut `formateur` ou `centre`.
 - Les horaires s'écrivent `9:00-12:30`.
+- `<réglages>` porte ceux que le chef a allumés, un mot chacun, dans l'ordre
+  alphabétique, séparés par un espace. Un réglage qui n'y est pas est éteint.
+  Quand tout est éteint, la porte s'écrit en version 1, `opn-link·porte·v1`,
+  la même sans cette ligne : une app plus ancienne la lit encore.
+- `documents-au-centre` réserve au centre les documents à signer (partie « Le
+  document envoyé »).
+- Un réglage que l'app ne connaît pas vient d'une version plus récente. Il
+  reste dans la porte quand le chef la signe de nouveau.
 - Le lien du QR de la classe porte la clé du chef. L'app suit ses
   passations (partie suivante) jusqu'au chef actuel, et prend la porte la
   plus récente qu'il a signée. Tant qu'il n'en a pas publié, celle de son
@@ -201,7 +210,9 @@ opn-link·porte·v1
 - Nommer un adjoint, c'est signer une nouvelle porte qui le compte.
 
 Vecteurs : `coeur/tests/vecteurs/porte-v1.txt`, et la même chiffrée,
-`porte-chiffree-v1.txt`.
+`porte-chiffree-v1.txt`. `porte-v2.txt` : le mercredi 18 novembre 2026 à 10 h,
+Awa réserve au centre les documents à signer. Sandrine Robert y est, pour le
+centre.
 
 ## La passation
 
@@ -612,9 +623,15 @@ opn-link·document·v1
   part scellé dans la boîte de chacune. Trouvé sur le fil, il ne compte pas :
   toute la classe a la clé du fil, et un apprenant pourrait y mettre celui
   qu'il a reçu.
-- `<usage>` vaut `a-signer` ou `a-garder`. Un document à signer est un PDF
-  (`application/pdf`). Lui seul peut avoir un dernier jour pour le signer
-  (`2026-11-20`), sinon `-`.
+- `<usage>` vaut `a-signer`, `a-signer-pour-le-centre` ou `a-garder`. Un
+  document à signer est un PDF (`application/pdf`). Lui seul peut avoir un
+  dernier jour pour le signer (`2026-11-20`), sinon `-`.
+- `a-signer-pour-le-centre` : le chef a réservé au centre les documents à
+  signer. Les signatures et les contreseings ne partent alors qu'aux
+  responsables dont le rôle est `centre`. Le document, lui, passe par le fil
+  comme les autres : l'appareil d'un formateur le voit, et ne le garde pas,
+  même celui du chef. C'est écrit dans le document, et non lu dans la porte :
+  ce que l'apprenant a lu avant de signer reste vrai quand le réglage change.
 - Le titre tient sur une ligne, 200 octets au plus.
 - L'arrivée suit les heures de la classe, comme pour une annonce.
 - Le fichier part en morceaux (partie précédente).
@@ -637,7 +654,8 @@ Vecteurs : `coeur/tests/vecteurs/document-v1.txt`, le règlement intérieur
 qu'Awa envoie à la classe le mardi 17 novembre 2026 à 9 h 10, à signer avant
 le vendredi. Son fichier est un faux PDF de 46 octets, « %PDF-1.7 Règlement
 intérieur, Centre Exemple ». `retrait-v1.txt` : Julien le retire le lendemain
-à 9 h.
+à 9 h. `document-reserve-v1.txt` : Sandrine l'envoie de nouveau à 10 h 5,
+réservé au centre et sans dernier jour.
 
 ## La signature d'un document
 
@@ -908,9 +926,9 @@ destinataire. Elles ne sont pas encore figées.
 | `suivi` | un responsable, à l'apprenant | le code de la classe, et une lettre signée comme entre responsables : un tuteur voit ses présences, ou ne les voit plus |
 | `document` | un responsable, à chaque apprenant choisi | le code de la classe, et un document ou son retrait (partie « Le document envoyé »). Ceux de toute la classe passent par son fil |
 | `relance` | un responsable, à chaque apprenant qui n'a pas signé | le code de la classe, le document, et une lettre signée comme entre responsables, `{"v":1,"t":"relance","document":<identifiant>}` |
-| `signature` | l'apprenant, à chaque responsable | le code de la classe, sa signature (partie « La signature d'un document »), et l'heure de l'envoi (`quand`). Une signature renvoyée demande un nouveau reçu |
+| `signature` | l'apprenant, à chaque responsable, ou au centre seul quand le document lui est réservé | le code de la classe, sa signature (partie « La signature d'un document »), et l'heure de l'envoi (`quand`). Une signature renvoyée demande un nouveau reçu |
 | `recu-signature` | l'appareil d'un responsable, à l'apprenant | le code de la classe et le reçu |
-| `contreseing` | un responsable, à l'apprenant et aux autres responsables | le code de la classe, la clé de l'apprenant et le contreseing de sa signature |
+| `contreseing` | un responsable, à l'apprenant et aux autres responsables qui reçoivent la signature | le code de la classe, la clé de l'apprenant et le contreseing de sa signature |
 | `arrive` | un responsable, à l'apprenant | le code de la classe, l'étiquette et l'empreinte du justificatif que son appareil a reçu en entier. L'apprenant ne le croit que si les deux sont les bonnes : l'étiquette se lit sur les relais, l'empreinte seulement dans la justification. Elle ne dit pas si quelqu'un l'a ouvert (règle 3) |
 
 La lettre entre responsables porte en contenu
@@ -953,7 +971,10 @@ jours sur les relais :
   que l'appareil sait des documents. Pour chacun, son texte signé (`texte`),
   celui de son retrait (`retrait`), les clés de ceux à qui il est envoyé si
   ce n'est pas toute la classe (`pour`), et les relances, qui et quand
-  (`relances`). Au-delà de 40 000 octets, il y a plusieurs lettres.
+  (`relances`). Au-delà de 40 000 octets, il y a plusieurs lettres. Ceux qui
+  sont réservés au centre partent à part, à lui seul. Quand quelqu'un du
+  centre arrive dans la classe, un autre du centre les lui dit : le chef qui
+  l'accepte ne les a pas toujours.
 
 Les relais gardent un document trente jours. Tant que personne ne l'a retiré,
 l'appareil d'un responsable le leur redonne au bout de trois semaines, avec

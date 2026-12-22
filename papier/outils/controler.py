@@ -169,7 +169,7 @@ def lancer(*commande, **options):
     return subprocess.run([str(c) for c in commande], capture_output=True, text=True, **options)
 
 
-def defauts(origine, signe, dossier, remplies):
+def defauts(origine, signe, dossier, remplies, recu_par):
     """Tout ce qui ne va pas dans un PDF signé."""
     avant, octets = origine.read_bytes(), signe.read_bytes()
     lu, ancien = PdfReader(signe), PdfReader(origine)
@@ -179,7 +179,7 @@ def defauts(origine, signe, dossier, remplies):
     if len(lu.pages) != len(ancien.pages) + 1:
         yield f"{len(lu.pages)} pages au lieu de {len(ancien.pages) + 1}"
     texte = lancer("pdftotext", "-f", derniere, signe, "-")
-    if texte.stderr or not all(m in texte.stdout for m in ("Page de signature", "Léa Martin", "Awa Diallo", "9 h 14")):
+    if texte.stderr or not all(m in texte.stdout for m in ("Page de signature", "Léa Martin", f"Reçu par {recu_par}", "9 h 14")):
         yield f"la page de signature se lit mal : {texte.stderr or texte.stdout}"
     if lancer("pdftotext", "-l", len(ancien.pages), signe, "-").stdout != lancer("pdftotext", origine, "-").stdout:
         yield "les pages du centre se lisent autrement"
@@ -232,12 +232,14 @@ def essayer(dossier, rang, nom, octets, attendu, remplies):
     place.mkdir(exist_ok=True)
     origine, signe = place / "origine.pdf", place / "signe.pdf"
     origine.write_bytes(octets)
-    sortie = lancer(SIGNER, origine, signe, "contresigne")
+    # Un PDF sur deux est réservé au centre : la porte a une ligne de plus, que lit le programme joint.
+    reserve = ["reserve"] if rang % 2 else []
+    sortie = lancer(SIGNER, origine, signe, "contresigne", *reserve)
     if attendu != "signe":
         return nom, [] if f"refusé, {attendu}" in sortie.stdout else [f"attendu {attendu} : {sortie.stdout}{sortie.stderr}"]
     if not signe.exists():
         return nom, [f"pas signé : {sortie.stdout}{sortie.stderr}"]
-    trouves = list(defauts(origine, signe, place, remplies))
+    trouves = list(defauts(origine, signe, place, remplies, "Sandrine Robert" if reserve else "Awa Diallo"))
     # Un centre peut renvoyer un PDF déjà passé par Opn-Link, pour une autre personne.
     encore = place / "encore"
     encore.mkdir(exist_ok=True)
