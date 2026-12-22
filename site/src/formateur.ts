@@ -3,7 +3,6 @@
 // Le chef ou un adjoint : tous font l'appel. Seul le chef nomme les adjoints.
 
 import { garderLaJustification, leMotif, lireJustification } from './absences';
-import { type AnnonceDeLaClasse, enVigueur, garderLaVersion, lireAnnonce, noteHtml, relireLesAnnonces, tropLong } from './annonces';
 import { couper, poser, viser } from './camera';
 import type { Moment, Navigation, Suivi } from './classes';
 import type { Appel } from './coeur';
@@ -15,6 +14,7 @@ import { type Ensemble, ecransDesDocuments } from './ecrans-documents';
 import { ceQueDisentLesFeuilles, dejaGardee, garderLaFeuille, lireFeuille } from './feuilles';
 import { type ClasseGardee, appelGarde, classes, ecrire, garderAppel, garderClasse } from './etat';
 import { balayer, fichiersAttendus, lireLeFichier } from './fichiers';
+import { leFilDeLaClasse } from './fil';
 import { type Horaires, champsDesHoraires, lireLesHoraires } from './horaires';
 import { type Erreurs, nomTape } from './entree';
 import { type Lettre, boiteLue, ecouterLaPorte, ecouterLeFil, envoyer, envoyerPourUnMois, envoyerUnMessage, quiAttend, recevoir } from './lettres';
@@ -22,7 +22,7 @@ import { type Correspondant, afficherConversation, avec, bullesHtml, dejaGarde, 
 import { type PourQui, afficherMoi, afficherNom } from './moi';
 import type { Page } from './pages';
 import { type EtatPartage, aDeQuoiRepondre, chefActuel, ecrireAuxResponsables, etatChange, fusionner, ouvrirLaLettre } from './partage';
-import { annoncerLAppel, annoncerLeProchain, lienDAdjoint, lienDeLaClasse, nouveauJeton, publierPorte, publierSurLeFil } from './publier';
+import { annoncerLAppel, annoncerLeProchain, lienDAdjoint, lienDeLaClasse, nouveauJeton, publierPorte } from './publier';
 import { nomCorrige, nomsAJour, nomsDesResponsables, suivreLaClasse } from './responsables';
 import { absences, dixHtml } from './semaine';
 import { sesPresences } from './ses-presences';
@@ -36,7 +36,7 @@ type Vue =
   | { ecran: 'inviter'; montre: boolean; copie?: boolean }
   | { ecran: 'accepter'; dehors: Set<string> }
   | { ecran: 'membres' }
-  | { ecran: 'fil'; brouillon: string; modifie?: string; erreur?: string }
+  | { ecran: 'fil' }
   | { ecran: 'suivi' }
   | { ecran: 'nom'; cle: string }
   | { ecran: 'lire'; cle: string; erreur?: string; sansCamera?: boolean }
@@ -51,9 +51,6 @@ type Vue =
   | { ecran: 'page'; page: Page };
 
 const ANNULER_MS = 30_000;
-// Les relais gardent une annonce trente jours : passé trois semaines, chaque responsable la
-// republie, pour qu'un apprenant qui arrive plus tard la reçoive encore.
-const TROIS_SEMAINES_MS = 21 * 86_400_000;
 const HUIT_SEMAINES = 56;
 // « Changer » propose les trois semaines qui viennent : une alternance tient dedans.
 const JOURS_PROPOSES = 21;
@@ -110,7 +107,6 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
   let vue: Vue = { ecran: 'cours' };
   let arrete = false;
   const arrets: (() => void)[] = [];
-  let annoncesDeLaClasse = relireLesAnnonces(coeur, classe.fil, classe.annoncesDeLaClasse, responsables());
   let messages = classe.messages ?? [];
   const huitSemainesAvant = () => plusJours(dateIso(Date.now()), -HUIT_SEMAINES);
   let feuilles = (classe.feuilles ?? []).filter((f) => f.date >= huitSemainesAvant());
@@ -200,6 +196,19 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
       void suivreLesFichiers();
       relireCeQuiAttend();
       if (vue.ecran === 'cours' || vue.ecran === 'suivi' || vue.ecran === 'page') rendre();
+    },
+  });
+  const annonces = leFilDeLaClasse({
+    ctx,
+    classe: () => classe,
+    porte: () => porte,
+    noter,
+    auteur: (cle) => {
+      const r = porte.responsables.find((x) => x.cle === cle);
+      return { nom: r ? nomDe(nomActuel(r)) : 'Un responsable', role: r?.role ?? '' };
+    },
+    redessiner: () => {
+      if (vue.ecran === 'fil') rendre();
     },
   });
   const suiviDesDocuments = ecransDesDocuments({
@@ -295,35 +304,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     ecrire('moi', { prenom: attente.prenom, nom: attente.nom });
     changer({ ...classe, noms: nomsAJour(ctx, classe.code, [...(classe.noms ?? []), correction]), nomEnAttente: undefined });
   };
-  // Une annonce part à toute la classe : trente secondes pour annuler (règle 6), puis elle part,
-  // signée. Une nouvelle version ou un retrait date d'après la version qu'il remplace, même si
-  // l'horloge de cet appareil retarde sur celle d'un autre responsable.
-  const envoyerLAnnonceALHeure = () => {
-    const attente = classe.annonceEnAttente;
-    if (!attente || Date.now() < attente.part || !classe.fil) return;
-    const avant = annoncesDeLaClasse.find((a) => a.id === attente.id);
-    const quand = Math.max(Date.now(), (avant?.quand ?? 0) + 1);
-    const creee = attente.creee ?? quand;
-    const signee =
-      attente.texte === undefined
-        ? moi.retirer_annonce(classe.fil, attente.id, attente.auteur, creee, quand)
-        : moi.publier_annonce(classe.fil, attente.id, creee, attente.texte, quand, arrivee(porte, quand));
-    const a = lireAnnonce(coeur, classe.fil, signee, responsables())!;
-    publierSurLeFil(coeur, relais, classe.fil, signee, a.arrivee);
-    annoncesDeLaClasse = garderLaVersion(annoncesDeLaClasse, a) ?? annoncesDeLaClasse;
-    noter({ ...classe, annonceEnAttente: undefined, annoncesDeLaClasse: annoncesDeLaClasse.map((x) => x.signee) });
-  };
-  const leFil = quiAttend((texte: string): boolean => {
-    if (estUnDocument(texte)) return documents.recevoirDuFil(texte);
-    const a = lireAnnonce(coeur, classe.fil!, texte, responsables());
-    if (!a) return false;
-    const ajour = garderLaVersion(annoncesDeLaClasse, a);
-    if (!ajour) return true;
-    annoncesDeLaClasse = ajour;
-    noter({ ...classe, annoncesDeLaClasse: annoncesDeLaClasse.map((x) => x.signee) });
-    if (vue.ecran === 'fil') rendre();
-    return true;
-  });
+  const leFil = quiAttend((texte: string): boolean => (estUnDocument(texte) ? documents.recevoirDuFil(texte) : annonces.recevoir(texte)));
   // Les nouveaux horaires remplacent ceux de toute la classe : trente secondes pour annuler, puis
   // la porte qui les porte part, et les téléphones des apprenants la suivent.
   const changerLesHorairesALHeure = () => {
@@ -410,8 +391,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
   if (!classe.portePubliee || Date.now() - classe.portePubliee > UN_JOUR_MS) {
     const nomsCorriges = nomsDesResponsables(ctx, classe.code, classe.porte, classe.noms ?? []);
     for (const texte of [classe.porte, ...(classe.passations ?? []), ...nomsCorriges]) publierPorte(coeur, relais, classe.code, texte);
-    const anciennes = enVigueur(annoncesDeLaClasse).filter((a) => Date.now() - a.quand > TROIS_SEMAINES_MS);
-    if (classe.fil) for (const a of anciennes) publierSurLeFil(coeur, relais, classe.fil, a.signee, a.arrivee);
+    annonces.entretenir();
     // Les lettres entre responsables quittent les relais au bout de sept jours. Après une plus longue
     // absence, cet appareil dit ce qu'il sait, et ceux qui en savent plus lui répondent.
     if (classe.portePubliee && Date.now() - classe.portePubliee > SEPT_JOURS_MS) toutRedire();
@@ -547,40 +527,16 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
       accepter(vue.dehors);
       vers({ ecran: 'cours' });
     },
-    classe: () => vers({ ecran: 'fil', brouillon: '' }),
-    onglet: (c: HTMLElement) => vers(c.dataset.onglet === 'fil' ? { ecran: 'fil', brouillon: '' } : { ecran: c.dataset.onglet as 'suivi' | 'membres' }),
+    classe: () => {
+      annonces.ouvrir();
+      vers({ ecran: 'fil' });
+    },
+    onglet: (c: HTMLElement) => {
+      if (c.dataset.onglet === 'fil') annonces.ouvrir();
+      vers({ ecran: c.dataset.onglet as 'fil' | 'suivi' | 'membres' });
+    },
+    ...annonces.gestes,
     ...suiviDesDocuments.gestes,
-    publier: () => {
-      if (vue.ecran !== 'fil' || classe.annonceEnAttente) return;
-      const texte = vue.brouillon.trim();
-      if (!texte) return vers({ ...vue, erreur: 'Écris ton annonce.' });
-      // Le cœur refuserait de la signer au bout des trente secondes : on le dit tout de suite.
-      if (tropLong(texte)) return vers({ ...vue, erreur: 'Cette annonce est trop longue : coupe-la en deux.' });
-      const id = vue.modifie;
-      const avant = annoncesDeLaClasse.find((a) => a.id === id);
-      noter({ ...classe, annonceEnAttente: { id: avant?.id ?? coeur.nouvel_identifiant(), auteur: moi.cle(), creee: avant?.creee, texte, part: Date.now() + ANNULER_MS } });
-      vers({ ecran: 'fil', brouillon: '' });
-    },
-    modifier: (c: HTMLElement) => {
-      const a = annoncesDeLaClasse.find((x) => x.id === c.dataset.annonce);
-      if (!a || a.auteur !== moi.cle()) return;
-      vers({ ecran: 'fil', brouillon: a.texte, modifie: a.id });
-      document.querySelector<HTMLTextAreaElement>('#annonce')?.focus();
-    },
-    retirer: (c: HTMLElement) => {
-      const a = annoncesDeLaClasse.find((x) => x.id === c.dataset.annonce);
-      if (!a || classe.annonceEnAttente) return;
-      noter({ ...classe, annonceEnAttente: { id: a.id, auteur: a.auteur, creee: a.creee, part: Date.now() + ANNULER_MS } });
-      rendre();
-    },
-    // Annuler rend le texte : on corrige, puis on publie de nouveau.
-    annulerAnnonce: () => {
-      const attente = classe.annonceEnAttente;
-      noter({ ...classe, annonceEnAttente: undefined });
-      if (attente?.texte === undefined) return rendre();
-      const modifie = annoncesDeLaClasse.some((a) => a.id === attente.id) ? attente.id : undefined;
-      vers({ ecran: 'fil', brouillon: attente.texte, modifie });
-    },
     tuteurs: () => vers({ ecran: 'page', page: ecrans.tous(() => vers({ ecran: 'membres' })) }),
     prevenir: (c: HTMLElement) => ecrans.prevenir(c),
     copierLeMail: async (c: HTMLElement) => {
@@ -899,43 +855,10 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
       gestes,
     );
 
-  // Le fil : les annonces en vigueur, avec leurs gestes, puis la sienne à écrire. Une annonce
-  // écrite en dehors des heures de la classe arrive à l'ouverture suivante : la touche le dit.
-  const auteurDe = (a: AnnonceDeLaClasse) => porte.responsables.find((r) => r.cle === a.auteur);
-  const ecranFil = (v: Extract<Vue, { ecran: 'fil' }>) => {
-    const maintenant = Date.now();
-    const attente = classe.annonceEnAttente;
-    const gestesDe = (a: AnnonceDeLaClasse) =>
-      attente
-        ? ''
-        : `${a.auteur === moi.cle() ? `<button class="btn" data-geste="modifier" data-annonce="${esc(a.id)}">${ic('pencil')}Modifier</button>` : ''}<button class="btn" data-geste="retirer" data-annonce="${esc(a.id)}">${ic('trash')}Retirer</button>`;
-    const notes = enVigueur(annoncesDeLaClasse)
-      .map((a) => {
-        const r = auteurDe(a);
-        return noteHtml(a, r ? nomDe(nomActuel(r)) : 'Un responsable', r?.role ?? '', gestesDe(a), maintenant);
-      })
-      .join('');
-    const arrive = arrivee(porte, maintenant);
-    const horsDesHeures = arrive > maintenant;
-    const contenu = attente
-      ? `<div class="liste"><div class="rangee"><div><b>${attente.texte === undefined ? 'L’annonce sera retirée' : 'Ton annonce'}</b><span class="mono">part à la classe dans ${Math.max(1, Math.ceil((attente.part - maintenant) / 1000))}\u00a0s</span></div><button class="btn" data-geste="annulerAnnonce">${ic('undo')}Annuler</button></div></div>`
-      : `<div class="bloc"><label class="champ-nom" for="annonce">${v.modifie ? 'Ton annonce, à modifier' : 'Ton annonce à la classe'}</label>
-         <textarea id="annonce" class="champ${v.erreur ? ' faux' : ''}" rows="3"${v.erreur ? ' aria-describedby="erreur-annonce"' : ''}>${esc(v.brouillon)}</textarea>
-         ${v.erreur ? `<p class="erreur" id="erreur-annonce">${ic('info-box')}<span>${esc(v.erreur)}</span></p>` : ''}</div>`;
-    const touche = attente
-      ? ''
-      : `<button class="touche" data-geste="publier">${ic('megaphone', 'ic-24')}<span>${v.modifie ? 'Modifier' : 'Publier'}${horsDesHeures ? `<small>arrivera ${aQuelMoment(arrive, maintenant)}</small>` : ''}</span></button>`;
-    const ligne = horsDesHeures && !relais.attend ? `<p class="faits"><span>${jour(maintenant)}, ${heure(maintenant)} · rouvre ${aQuelMoment(arrive, maintenant)}</span></p>` : faits(relais);
-    fenetreClasse(
-      'fil',
-      `${notes || '<p class="mono">Pas encore d’annonce.</p>'}<div style="flex: 1"></div>${contenu}`,
-      `<div class="gestes">${retour}${touche}</div>${ligne}`,
-    );
-    const champ = document.querySelector<HTMLTextAreaElement>('#annonce');
-    if (!champ) return;
-    champ.oninput = () => {
-      if (vue.ecran === 'fil') vue = { ...vue, brouillon: champ.value, erreur: undefined };
-    };
+  const ecranFil = () => {
+    const { contenu, touche, bas } = annonces.ecran();
+    fenetreClasse('fil', contenu, `<div class="gestes">${retour}${touche}</div>${bas}`);
+    annonces.suivreLaSaisie();
   };
 
   const ecranSuivi = () => {
@@ -1193,8 +1116,8 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
   // La conversation avec quelqu'un de la classe. L'ouvrir marque ses messages comme lus, sur cet
   // appareil seulement : rien ne part (règle 3).
   const reponseA = (id: string) => {
-    const a = annoncesDeLaClasse.find((x) => x.id === id && !x.retiree);
-    if (!a) return 'en réponse à une annonce';
+    const a = annonces.une(id);
+    if (!a || a.retiree) return 'en réponse à une annonce';
     return `en réponse à ${a.auteur === moi.cle() ? 'ton annonce' : 'l’annonce'} du ${jour(a.arrivee)}`;
   };
   // Les présences d'un apprenant, telles que les disent les feuilles closes de la classe.
@@ -1259,7 +1182,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     if (vue.ecran === 'inviter') return inviter(vue);
     if (vue.ecran === 'accepter') return ecranAccepter(vue);
     if (vue.ecran === 'membres') return ecranMembres();
-    if (vue.ecran === 'fil') return ecranFil(vue);
+    if (vue.ecran === 'fil') return ecranFil();
     if (vue.ecran === 'suivi') return ecranSuivi();
     if (vue.ecran === 'nom' && appel && !appel.close()) return nom(appel, vue.cle);
     if (vue.ecran === 'lire' && appel && !appel.close()) return lireQr(vue);
@@ -1397,7 +1320,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     }
     partagerLaFeuille();
     const annonce = classe.annonceEnAttente;
-    envoyerLAnnonceALHeure();
+    annonces.envoyerALHeure();
     if (annonce && vue.ecran === 'fil') rendre();
     const avant = classe.prochainEnAttente;
     const passation = classe.passationEnAttente;
@@ -1424,7 +1347,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
   passerLaMainALHeure();
   changerLesHorairesALHeure();
   envoyerMonNomALHeure();
-  envoyerLAnnonceALHeure();
+  annonces.envoyerALHeure();
   partagerLaFeuille();
   tuteurs.chaqueSeconde();
   documents.chaqueSeconde();
