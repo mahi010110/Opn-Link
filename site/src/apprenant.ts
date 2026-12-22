@@ -168,6 +168,7 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
     ctx,
     classe: () => classe,
     porte: () => porte,
+    entree: () => entree(),
     garder: (gardes) => {
       classe = { ...classe, documents: gardes };
       garder();

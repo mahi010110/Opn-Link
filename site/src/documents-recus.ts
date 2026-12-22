@@ -15,6 +15,8 @@ export interface PourLesDocumentsRecus {
   ctx: Contexte;
   classe: () => ClasseGardee;
   porte: () => ReturnType<Coeur['lire_porte']>;
+  /// Le jour où l'apprenant est entré dans la classe.
+  entree: () => string;
   /// Les garde sur ce téléphone, et redessine ce qui les montre.
   garder: (documents: DocumentGarde[]) => void;
 }
@@ -39,7 +41,9 @@ export function lesDocumentsRecus(o: PourLesDocumentsRecus) {
   const recevoir = (texte: string, duFil: boolean): boolean => {
     const documents = ranger(coeur, o.classe().code, tous(), texte, responsables(), duFil);
     if (typeof documents === 'boolean') return documents;
-    garder(documents);
+    // Celui qui entre dans la classe après le dernier jour n'est pas en retard.
+    const entree = o.entree();
+    garder(documents.map((d) => (d.avant && d.avant < entree ? { ...d, avant: undefined } : d)));
     return true;
   };
   /// Un responsable redemande un document. Il est dans la lettre : ce téléphone l'a peut-être manqué.

@@ -330,9 +330,10 @@ try {
     return lApprenant('karim', karim, acceptation);
   })();
   await telKarim.locator('.touche', { hasText: 'Règlement intérieur' }).waitFor();
+  const chezKarim = await texteDe(telKarim);
   await telKarim.click('.touche[data-geste="lireEtSigner"]');
   await telKarim.locator('.feuille').waitFor();
-  verifier((await texteDe(telKarim)).includes('Règlement intérieur'), 'Karim arrive en décembre, cinq semaines après l’envoi : il le reçoit aussi');
+  verifier(chezKarim.includes('À signer Règlement intérieur') && !/en retard|avant ven/.test(chezKarim), 'Karim arrive en décembre, cinq semaines après l’envoi : il reçoit le règlement, et l’app ne lui dit pas qu’il est en retard');
 } catch (e) {
   await capturerLEchec();
   throw e;
