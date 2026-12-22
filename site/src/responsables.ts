@@ -106,6 +106,16 @@ export function porteAJour(ctx: Contexte, code: string, porte: string, textes: s
   }
 }
 
+/// Ce qui voyage sous l'étiquette de la classe : la porte du chef actuel, une passation, le nom
+/// corrigé d'un responsable. Rend la classe à jour, ou rien si ce texte n'y change rien.
+export function suivreLaClasse(ctx: Contexte, classe: ClasseGardee, texte: string): ClasseGardee | undefined {
+  const passations = union(classe.passations, passationsDe(ctx, classe.code, [texte]));
+  const porte = porteAJour(ctx, classe.code, classe.porte, [texte, ...passations]);
+  const noms = nomsAJour(ctx, classe.code, [...(classe.noms ?? []), ...nomsDesResponsables(ctx, classe.code, porte, [texte])]);
+  if (porte === classe.porte && passations.length === (classe.passations ?? []).length && noms.join() === (classe.noms ?? []).join()) return undefined;
+  return { ...classe, porte, passations, noms };
+}
+
 /// Le chef actuel, en suivant les passations connues depuis le chef de la porte.
 export const chefActuel = (ctx: Contexte, classe: ClasseGardee): string =>
   ctx.coeur.chef_actuel(classe.code, classe.passations ?? [], ctx.coeur.lire_porte(classe.code, classe.porte).responsables[0].cle);
@@ -123,24 +133,28 @@ export function ecrireAuxResponsables(ctx: Contexte, classe: ClasseGardee): void
   }
 }
 
-/// Relit la lettre d'un autre responsable et la fusionne avec ce qu'on sait. Rend la classe fusionnée,
-/// ou rien si la lettre n'est pas signée par un responsable de la porte à jour.
-export function fusionner(ctx: Contexte, classe: ClasseGardee, l: LettreDeResponsable): { classe: ClasseGardee; recu: EtatPartage } | undefined {
-  const { coeur } = ctx;
-  const connues = union(classe.passations, passationsDe(ctx, classe.code, l.passations));
-  let recu: EtatPartage;
-  let porte: string;
+/// Ouvre la lettre d'un autre responsable, ou rien si elle n'est pas signée par un responsable de la
+/// porte à jour.
+export function ouvrirLaLettre(ctx: Contexte, classe: ClasseGardee, l: LettreDeResponsable) {
+  const passations = union(classe.passations, passationsDe(ctx, classe.code, l.passations));
   try {
-    porte = porteAJour(ctx, classe.code, classe.porte, [l.porte, ...connues]);
-    const cles = coeur.lire_porte(classe.code, porte).responsables.map((r) => r.cle);
-    const contenu = JSON.parse(coeur.lire_entre_responsables(classe.code, l.lettre, cles).contenu);
-    if (contenu?.v !== 1 || contenu.t !== 'classe') return undefined;
-    recu = contenu.etat;
+    const porte = porteAJour(ctx, classe.code, classe.porte, [l.porte, ...passations]);
+    const cles = ctx.coeur.lire_porte(classe.code, porte).responsables.map((r) => r.cle);
+    const { de, quand, contenu } = ctx.coeur.lire_entre_responsables(classe.code, l.lettre, cles);
+    const lu = JSON.parse(contenu);
+    return lu?.v === 1 ? { de, quand, contenu: lu, porte, passations } : undefined;
   } catch {
     return undefined;
   }
-  const passations = union(connues, passationsDe(ctx, classe.code, recu.passations ?? []));
-  porte = porteAJour(ctx, classe.code, porte, [recu.porte, ...passations]);
+}
+
+/// Fusionne ce que sait un autre responsable, d'après sa lettre, avec ce qu'on sait.
+export function fusionner(ctx: Contexte, classe: ClasseGardee, l: ReturnType<typeof ouvrirLaLettre>): { classe: ClasseGardee; recu: EtatPartage } | undefined {
+  const { coeur } = ctx;
+  if (l?.contenu.t !== 'classe') return undefined;
+  const recu: EtatPartage = l.contenu.etat;
+  const passations = union(l.passations, passationsDe(ctx, classe.code, recu.passations ?? []));
+  const porte = porteAJour(ctx, classe.code, l.porte, [recu.porte, ...passations]);
   const cles = coeur.lire_porte(classe.code, porte).responsables.map((r) => r.cle);
 
   // Deux responsables peuvent accepter le même apprenant : la première acceptation compte.

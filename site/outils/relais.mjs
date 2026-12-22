@@ -1,10 +1,12 @@
 // Un petit relais Nostr, pour que les appareils se parlent pendant les tests, sans dépendre
 // des relais publics. Il vérifie chaque événement comme un vrai relais, garde ce qu'il reçoit
-// jusqu'à son expiration (NIP-40), et sert les filtres dont Opn-Link a besoin.
+// jusqu'à son expiration (NIP-40), et sert les filtres dont Opn-Link a besoin, le plus récent
+// d'abord, comme les vrais.
 // Avec { refuser: true }, il sert les lectures et refuse toute écriture, comme relay.froth.zone
 // le 15 novembre 2026 (docs/mesures.md). Un test qui vit à une autre date lui donne son horloge :
 // sinon une annonce qui dure un jour paraît expirée dès le lendemain du jour simulé. Avec
-// { reponseMs }, il prend son temps pour répondre, comme un relais à l'autre bout d'Internet.
+// { reponseMs }, il prend son temps pour répondre, comme un relais à l'autre bout d'Internet, et
+// « lectureMs », sur ce qu'il rend, retarde ce qu'il gardait : un test le change en cours de route.
 //
 // node outils/relais.mjs [port]  le lance seul ; sinon les tests appellent lancerRelais().
 
@@ -78,11 +80,15 @@ export async function lancerRelais(port = 0, { refuser = false, horloge = Date.n
       } else if (sorte === 'REQ') {
         const [id, ...filtres] = reste;
         siens.set(id, filtres);
-        const maintenant = horloge() / 1000;
-        for (const e of gardes) {
-          if (expiration(e) > maintenant && filtres.some((f) => correspond(f, e))) ws.send(JSON.stringify(['EVENT', id, e]));
-        }
-        ws.send(JSON.stringify(['EOSE', id]));
+        const rendre = () => {
+          const maintenant = horloge() / 1000;
+          for (const e of gardes.toReversed()) {
+            if (expiration(e) > maintenant && filtres.some((f) => correspond(f, e))) ws.send(JSON.stringify(['EVENT', id, e]));
+          }
+          ws.send(JSON.stringify(['EOSE', id]));
+        };
+        if (relais.lectureMs) setTimeout(rendre, relais.lectureMs);
+        else rendre();
       } else if (sorte === 'CLOSE') {
         siens.delete(reste[0]);
       }
@@ -90,11 +96,12 @@ export async function lancerRelais(port = 0, { refuser = false, horloge = Date.n
   });
 
   let arrete = false;
-  return {
+  const relais = {
     url: `ws://127.0.0.1:${serveur.address().port}`,
     gardes,
     refuses,
     connexions,
+    lectureMs: 0,
     fermer: () => new Promise((ok) => {
       if (arrete) return ok();
       arrete = true;
@@ -102,6 +109,7 @@ export async function lancerRelais(port = 0, { refuser = false, horloge = Date.n
       serveur.close(() => ok());
     }),
   };
+  return relais;
 }
 
 // Un relais mort : il coupe chaque connexion dès qu'elle arrive, et compte les tentatives.

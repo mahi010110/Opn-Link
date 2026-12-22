@@ -313,7 +313,9 @@ opn-link·acceptation·v1
 <signature du responsable>
 ```
 
-Seule une acceptation signée par un responsable de la porte compte.
+Seule une acceptation signée par un responsable de la porte compte. C'est la
+porte que l'apprenant connaît déjà, mise à jour avec celle qui voyage à côté :
+celle-ci ne compte que signée par le chef actuel, d'après les passations.
 
 Vecteur : `coeur/tests/vecteurs/acceptation-v1.txt`.
 
@@ -735,7 +737,19 @@ sa porte à jour avec celle qui voyage à côté, vérifie la signature avec les
 responsables de cette porte, puis fusionne : les listes s'unissent, une
 acceptation ne compte que signée par un responsable, la première acceptation
 d'un apprenant gagne, et le prochain cours le plus récent gagne. Rien ne se
-retire ainsi. S'il en sait plus que la lettre, il répond.
+retire ainsi.
+
+Les relais rendent les lettres de la semaine à chaque ouverture. Un appareil
+les lit toutes, puis répond une fois, si un autre responsable en sait moins
+que lui, et si rien n'a été écrit à tous depuis six jours. Un appareil resté
+fermé plus de sept jours, durée de vie de ces lettres, écrit en rouvrant ce
+qu'il sait.
+
+Les relais rendent le plus récent d'abord. Une porte peut donc arriver avant
+la passation qui fait de son auteur le chef, et un message, une annonce, une
+feuille ou une justification avant la lettre qui présente celui qui signe.
+L'appareil les garde en mémoire, deux cents au plus par sorte, et les relit
+quand la porte ou les membres changent. Ils ne s'affichent pas avant.
 
 La porte voyage autrement : un événement sous l'étiquette de la classe, dont
 le contenu est la porte chiffrée par la clé de la classe (`OPC1.`). Le chef
@@ -763,7 +777,9 @@ nom de l'appareil. Elles disparaîtront avec lui.
   personne ;
 - `classes` : les classes que suit l'appareil, dix au plus ;
 - `appels` : chez un responsable, l'appel qu'il tient dans chaque classe,
-  son journal et son secret, par code de classe ;
+  son journal et son secret, par code de classe, et la fin des présences qui
+  ont eu leur réponse (`repondues`) : les relais les rendent à chaque
+  ouverture ;
 - `derniere-classe` : le code de la dernière classe montrée ;
 - `classes-de-la-salle` : sur l'ordinateur de la salle, l'état de chaque
   classe, par code ;
@@ -811,7 +827,8 @@ n'a pas le secret du fil. En plus :
   vérifiées : leur demi-journée, qui a tenu l'appel, l'heure de chaque
   présence et les absents (`feuilles`). Les absences que les apprenants ont
   justifiées, avec le texte du justificatif et si l'appareil l'a reçu
-  (`arrive`), jusqu'à la fermeture de la classe (`justifications`) ;
+  (`arrive`), jusqu'à la fermeture de la classe (`justifications`). Quand
+  tout ce que sait l'appareil a été écrit aux autres (`partageLe`) ;
 - chez le chef : les invitations d'adjoint de moins de sept jours
   (`invitations`), les demandes d'adjoint qui attendent son accord
   (`candidats`), la main qu'il passe (`passationEnAttente`) et les horaires

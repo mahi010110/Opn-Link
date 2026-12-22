@@ -9,6 +9,7 @@
     "verifier": "tsc",
     "classe": "node tests/classe.mjs",
     "justificatifs": "node tests/justificatifs.mjs",
+    "ouvertures": "node tests/ouvertures.mjs",
     "avant-apres": "node outils/avant-apres.mjs"
   },
   "devDependencies": {

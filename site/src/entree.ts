@@ -5,7 +5,7 @@ import { type Navigation, type Suivi, ouvrirLesClasses, titreDesClasses } from '
 import { type Contexte, faits, nomDe } from './contexte';
 import { classes, ecrire, garderClasse, oublierClasse } from './etat';
 import { chercherPorte, codeNormal, envoyer, recevoir } from './lettres';
-import { fusionner, nomCorrige, nomsAJour, nomsDesResponsables } from './responsables';
+import { fusionner, nomCorrige, nomsAJour, nomsDesResponsables, ouvrirLaLettre } from './responsables';
 import { codeDe, phrase } from './textes';
 import { afficher, champDeTexte, codeAffiche, esc, heure, ic } from './vue';
 
@@ -219,7 +219,7 @@ export function attenteDAdjoint(ctx: Contexte, code: string, nav: Navigation): S
   };
   const finDeLEcoute = recevoir(coeur, relais, moi, (l) => {
     if (l.t !== 'responsables' || l.code !== classe.code) return;
-    const fusion = fusionner(ctx, classe, l);
+    const fusion = fusionner(ctx, classe, ouvrirLaLettre(ctx, classe, l));
     if (!fusion || !coeur.lire_porte(classe.code, fusion.classe.porte).responsables.some((r) => r.cle === moi.cle())) return;
     garderClasse({ ...fusion.classe, demande: undefined });
     nav.relancer();

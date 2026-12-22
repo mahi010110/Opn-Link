@@ -45,10 +45,12 @@ export interface JustificationGardee extends Creneau {
   arrive?: boolean;
 }
 
-/// Le formateur : l'appel qu'il tient, son journal et son secret.
+/// Le formateur : l'appel qu'il tient, son journal et son secret, et la fin des présences qui ont
+/// déjà leur réponse.
 export interface AppelGarde {
   journal: string;
   secret?: string;
+  repondues?: string[];
 }
 
 /// Un téléphone suit dix classes au plus (docs/questions-ouvertes.md, « À fixer au prototype »).
@@ -70,6 +72,9 @@ export interface ClasseGardee {
   demandes?: string[];
   dehors?: string[];
   portePubliee?: number;
+  /// Chez les responsables, quand tout ce que sait cet appareil a été écrit aux autres, par lui ou
+  /// par l'un d'eux. Rien, si une lettre reçue lui a appris quelque chose que personne n'a écrit à tous.
+  partageLe?: number;
   /// Le chef : les demi-journées où l'appel a été clos, huit semaines au plus, et le prochain cours
   /// annoncé à la classe.
   cours?: string[];

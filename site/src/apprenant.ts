@@ -11,13 +11,13 @@ import { type Moment, type Navigation, type Suivi, titreDesClasses } from './cla
 import { type Contexte, faits, nomDe } from './contexte';
 import { type Creneau, type Demi, arrivee, bornes, enJour, joursEntre, ouvre, pareil, plusJours, rang, sansCours } from './creneaux';
 import { type Erreurs, nomTape } from './entree';
-import { type AnnonceGardee, type JustificationGardee, type PresenceGardee, classes, ecrire, garderClasse, lire, oublierClasse } from './etat';
+import { type AnnonceGardee, type ClasseGardee, type JustificationGardee, type PresenceGardee, classes, ecrire, garderClasse, lire, oublierClasse } from './etat';
 import type { FichierJoint } from './joindre';
-import { ecouterLaPorte, ecouterLeFil, envoyer, envoyerPourUnMois, envoyerUnMessage, recevoir } from './lettres';
+import { type Lettre, ecouterLaPorte, ecouterLeFil, envoyer, envoyerPourUnMois, envoyerUnMessage, quiAttend, recevoir } from './lettres';
 import { afficherConversation, avec, bullesHtml, dejaGarde, lignesDesNonLus, lireMessage, marquerLus, nonLus, phraseDuMessage } from './messages';
 import { type PourQui, afficherMoi, afficherNom } from './moi';
 import { type Page, charger } from './pages';
-import { nomCorrige, nomsAJour, nomsDesResponsables, passationsDe, porteAJour } from './responsables';
+import { nomCorrige, porteAJour, suivreLaClasse } from './responsables';
 import { type CeQueSaitLeTelephone, absences, ajusterLaSemaine, lAbsenceDuJour, semaineHtml, toutesLesAbsences } from './semaine';
 import { phrase } from './textes';
 import { aQuelMoment, afficher, dateIso, demiJournee, esc, heure, horaire, ic, installable, installer, jour, surIPhone, surLEcranDAccueil } from './vue';
@@ -56,8 +56,6 @@ const POUR_LES_RESPONSABLES: PourQui = {
 };
 const ANNULER_MS = 30_000;
 const SEPT_JOURS_MS = 7 * 86_400_000;
-// Les noms corrigés qui attendent leur porte : une poignée suffit, le reste revient chaque jour.
-const NOMS_EN_SUSPENS = 20;
 
 export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
   const { coeur, relais, moi } = ctx;
@@ -151,17 +149,18 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
   };
 
   const responsables = () => porte.responsables.map((r) => r.cle);
-  const recevoirProchain = (texte: string) => {
+  const recevoirProchain = (texte: string): boolean => {
     let p;
     try {
       p = coeur.lire_prochain_cours(classe.fil!, texte, responsables());
     } catch {
-      return; // Un prochain cours qu'un responsable n'a pas signé ne compte pas.
+      return false; // Un prochain cours qu'un responsable n'a pas signé ne compte pas.
     }
-    if (prochain && prochain.quand >= p.quand) return;
+    if (prochain && prochain.quand >= p.quand) return true;
     prochain = { date: p.date, demi: p.demi as Demi, quand: p.quand, par: p.par };
     garder();
     if (vue.ecran === 'jour') rendre();
+    return true;
   };
   // Une annonce à la classe : sa version la plus récente compte, et elle se montre une fois arrivée.
   const recevoirUneAnnonce = (a: AnnonceDeLaClasse) => {
@@ -171,63 +170,48 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
     garder();
     if (vue.ecran === 'jour' || vue.ecran === 'classe') rendre();
   };
-  const recevoirDuFil = (texte: string) => {
+  const leFil = quiAttend((texte: string): boolean => {
     const deLaClasse = lireAnnonce(coeur, classe.fil!, texte, responsables());
-    if (deLaClasse) return recevoirUneAnnonce(deLaClasse);
+    if (deLaClasse) {
+      recevoirUneAnnonce(deLaClasse);
+      return true;
+    }
     let a: Annonce;
     try {
       a = coeur.lire_annonce_de_l_appel(classe.code, classe.fil!, texte, responsables());
     } catch {
       return recevoirProchain(texte); // Le fil porte aussi le prochain cours.
     }
-    if (a.date < depuis(HUIT_SEMAINES)) return;
+    if (a.date < depuis(HUIT_SEMAINES)) return true;
     const avant = annonces.find((x) => x.seance === a.seance);
-    if (avant && avant.quand >= a.quand) return;
+    if (avant && avant.quand >= a.quand) return true;
     annonces = [...annonces.filter((x) => x.seance !== a.seance), { seance: a.seance, date: a.date, demi: a.demi as Demi, etat: a.etat, quand: a.quand, par: a.par }];
     garder();
     if (vue.ecran === 'jour' || vue.ecran === 'page') rendre();
     nav.aChange();
-  };
+    return true;
+  });
   const arrets: (() => void)[] = [];
   const ecouterLAppel = () => {
-    if (classe.fil) arrets.push(ecouterLeFil(coeur, relais, classe.fil, recevoirDuFil));
-  };
-  // Le nom corrigé d'un responsable voyage avec la porte. Les relais ne rendent pas les textes dans
-  // l'ordre : celui d'un adjoint peut arriver avant la porte qui le nomme, et attend qu'elle vienne.
-  const nomsEnSuspens = new Set<string>();
-  const prendreLesNoms = (textes: string[]): boolean => {
-    const verifies = nomsDesResponsables(ctx, classe.code, classe.porte, textes);
-    for (const texte of textes) if (!verifies.includes(texte)) nomsEnSuspens.add(texte);
-    for (const texte of verifies) nomsEnSuspens.delete(texte);
-    if (nomsEnSuspens.size > NOMS_EN_SUSPENS) nomsEnSuspens.delete(nomsEnSuspens.values().next().value!);
-    const noms = nomsAJour(ctx, classe.code, [...(classe.noms ?? []), ...verifies]);
-    if (noms.join() === (classe.noms ?? []).join()) return false;
-    classe = { ...classe, noms };
-    return true;
+    if (classe.fil) arrets.push(ecouterLeFil(coeur, relais, classe.fil, leFil.lire));
   };
   // La porte change quand le chef nomme un adjoint ou passe la main : le téléphone la suit, pour
-  // envoyer sa présence à chaque responsable et reconnaître leurs annonces.
-  const estUnNom = (texte: string) => {
-    try {
-      coeur.lire_correction_de_nom(classe.code, texte);
-      return true;
-    } catch {
-      return false;
-    }
-  };
-  const suivreLaPorte = (texte: string) => {
-    if (estUnNom(texte)) {
-      if (!prendreLesNoms([texte])) return;
-    } else {
-      const passations = [...new Set([...(classe.passations ?? []), ...passationsDe(ctx, classe.code, [texte])])];
-      const nouvelle = porteAJour(ctx, classe.code, classe.porte, [texte, ...passations]);
-      if (nouvelle === classe.porte && passations.length === (classe.passations ?? []).length) return;
-      classe = { ...classe, porte: nouvelle, passations };
-      porte = coeur.lire_porte(classe.code, nouvelle);
-      prendreLesNoms([...nomsEnSuspens]);
-    }
-    garder();
+  // envoyer sa présence à chaque responsable, et reconnaître ce qu'ils signent. Leur nom corrigé
+  // voyage avec elle.
+  const laPorte = quiAttend((texte: string): boolean => {
+    const suivie = suivreLaClasse(ctx, classe, texte);
+    if (!suivie) return false;
+    prendreLaPorte(suivie);
     if (vue.ecran === 'jour') rendre();
+    return true;
+  });
+  const prendreLaPorte = (nouvelle: ClasseGardee) => {
+    classe = nouvelle;
+    porte = coeur.lire_porte(classe.code, classe.porte);
+    garder();
+    queueMicrotask(() => {
+      if (!arrete) for (const ce of [laPorte, leFil, laBoite]) ce.relire();
+    });
   };
 
   const attente = () => {
@@ -796,17 +780,15 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
     return { urgence: 0, prochain: avenir };
   };
 
-  arrets.push(recevoir(coeur, relais, moi, (l) => {
+  const laBoite = quiAttend((l: Lettre): boolean => {
     if (l.t === 'admis' && l.code === classe.code && !classe.acceptation) {
       try {
-        const nouvellePorte = coeur.lire_porte(classe.code, l.porte);
-        coeur.lire_acceptation(classe.code, l.acceptation, nouvellePorte.responsables.map((r) => r.cle));
-        classe = { code: classe.code, role: 'apprenant', secrets: classe.secrets, porte: l.porte, fil: l.fil, acceptation: l.acceptation };
-        porte = nouvellePorte;
-        garder();
+        const aJour = porteAJour(ctx, classe.code, classe.porte, [l.porte, ...(classe.passations ?? [])]);
+        coeur.lire_acceptation(classe.code, l.acceptation, coeur.lire_porte(classe.code, aJour).responsables.map((r) => r.cle));
+        prendreLaPorte({ ...classe, demande: undefined, porte: aJour, fil: l.fil, acceptation: l.acceptation });
         ecouterLAppel();
       } catch {
-        return; // Une admission qu'un responsable n'a pas signée ne compte pas.
+        return false; // Une admission qu'un responsable n'a pas signée ne compte pas.
       }
     } else if (l.t === 'recu' && presences.some((p) => p.seance === l.seance && !p.recu)) {
       // Au rechargement, les relais renvoient les lettres de la semaine : un reçu déjà noté ne
@@ -822,27 +804,31 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
         const { etiquette, empreinte } = ceQueDitLeFichier(j);
         return etiquette === l.etiquette && empreinte === l.empreinte;
       });
-      if (!recu) return;
+      if (!recu) return true;
       noterLeJustificatif(recu.justificatif!, { recu: true });
       fichiers().then((f) => f.balayer(coeur));
-      return;
+      return true;
     } else if (l.t === 'message' && l.code === classe.code) {
       // Un apprenant ne lit que les messages des responsables de la porte : jamais ceux d'un autre apprenant.
       const m = lireMessage(coeur, classe.code, l.message, moi.cle(), responsables());
-      if (!m || dejaGarde(messages, m)) return;
+      if (!m) return false;
+      if (dejaGarde(messages, m)) return true;
       messages = [...messages, m.de === moi.cle() ? m : { ...m, nouveau: true }];
       garder();
-      if (vue.ecran !== 'jour' && vue.ecran !== 'messages' && vue.ecran !== 'conversation') return;
+      if (vue.ecran !== 'jour' && vue.ecran !== 'messages' && vue.ecran !== 'conversation') return true;
     } else if (l.t === 'refus' && presences.some((p) => p.seance === l.seance && !p.recu)) {
       const refusee = presences.find((p) => p.seance === l.seance)!;
       presences = presences.filter((p) => p !== refusee);
       garder();
-      return versSigner(refusee.presence.split('.')[2] ?? '', l.raison);
+      versSigner(refusee.presence.split('.')[2] ?? '', l.raison);
+      return true;
     } else {
-      return;
+      return true;
     }
     rendre();
-  }));
+    return true;
+  });
+  arrets.push(recevoir(coeur, relais, moi, laBoite.lire));
   // Une annonce ou un message écrits en dehors des heures de la classe se montrent à leur heure d'arrivée.
   let vuJusqua = Date.now();
   const chaqueSeconde = setInterval(() => {
@@ -863,7 +849,7 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
   envoyerLesJustificatifs();
   const reseauAttendu = setTimeout(() => vue.ecran === 'jour' && rendre(), HORS_LIGNE_MS + 100);
   ecouterLAppel();
-  arrets.push(ecouterLaPorte(coeur, relais, classe.code, suivreLaPorte));
+  arrets.push(ecouterLaPorte(coeur, relais, classe.code, laPorte.lire));
 
   return {
     code,

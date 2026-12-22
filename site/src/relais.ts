@@ -69,6 +69,9 @@ class Connexion {
   ouverte = false;
   voulue = false;
   ecarteeJusqua = 0;
+  /// Les écoutes dont ce relais a rendu tout ce qu'il gardait.
+  readonly lues = new Set<string>();
+  private depuis = 0;
   private reprise?: ReturnType<typeof setTimeout>;
 
   constructor(
@@ -96,6 +99,8 @@ class Connexion {
     ws.onopen = () => {
       clearTimeout(pendue);
       this.ouverte = true;
+      this.depuis = Date.now();
+      this.lues.clear();
       this.relais.ouverte(this);
     };
     ws.onmessage = (m) => {
@@ -129,6 +134,11 @@ class Connexion {
   ecarter(): void {
     this.ecarteeJusqua = Date.now() + ECARTE_MS;
     this.ws?.close();
+  }
+
+  /// Un relais qui ne dit jamais qu'il a fini ne fait pas attendre les autres.
+  aLu(ecoute: string): boolean {
+    return this.lues.has(ecoute) || Date.now() - this.depuis > RECHERCHE_AU_PLUS_MS;
   }
 
   private plusTard(): void {
@@ -231,6 +241,8 @@ export class Relais {
     } else if (recherche && (sorte === 'EOSE' || sorte === 'CLOSED')) {
       if (sorte === 'EOSE') recherche.repondu = true;
       this.plusAttendu(recherche, c);
+    } else if (sorte === 'EOSE') {
+      c.lues.add(a);
     } else if (sorte === 'OK') {
       // Un relais qui a déjà l'événement répond « duplicate: », parfois avec false.
       if (b === true || String(raison).startsWith('duplicate:')) this.accepte(a, c);
@@ -352,6 +364,14 @@ export class Relais {
 
   ecouter(id: string, filtre: Record<string, unknown>, rappel: (e: EvenementNostr) => void): void {
     this.ecoutes.set(id, { filtre, rappel });
-    for (const c of this.toutes) c.envoyer(JSON.stringify(['REQ', id, filtre]));
+    for (const c of this.toutes) {
+      c.lues.delete(id);
+      c.envoyer(JSON.stringify(['REQ', id, filtre]));
+    }
+  }
+
+  /// Tout ce que les relais gardaient pour une écoute est arrivé.
+  aLu(ecoute: string): boolean {
+    return this.ouvert && this.toutes.every((c) => !c.ouverte || c.aLu(ecoute));
   }
 }

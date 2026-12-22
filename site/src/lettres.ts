@@ -52,6 +52,30 @@ export function envoyerUnMessage(coeur: Coeur, relais: Relais, boite: string, co
   envoyerPourUnMois(coeur, relais, boite, { v: 1, t: 'message', code, message }, arrivee);
 }
 
+// Bien plus que ce que les responsables et les apprenants d'une classe s'écrivent en un mois sans se
+// connaître : de quoi borner ce que quelqu'un enverrait pour remplir la mémoire.
+const EN_SUSPENS = 200;
+
+/// Les relais rendent le plus récent d'abord : une lettre peut arriver avant celle qui présente son
+/// auteur, et la porte d'un nouveau chef avant la passation. Ce que `lire` ne peut pas juger, en
+/// rendant `false`, attend, et se relit à chaque `relire`, quand l'appareil en sait plus.
+export function quiAttend<T>(lire: (x: T) => boolean): { lire: (x: T) => void; relire: () => void } {
+  let attente = new Set<T>();
+  const recevoir = (x: T) => {
+    if (lire(x)) return;
+    attente.add(x);
+    if (attente.size > EN_SUSPENS) attente.delete(attente.values().next().value!);
+  };
+  return {
+    lire: recevoir,
+    relire: () => {
+      const avant = attente;
+      attente = new Set();
+      for (const x of avant) recevoir(x);
+    },
+  };
+}
+
 // Un seul abonnement par sorte, pour toutes les classes de l'appareil : la boîte, les fils, les
 // portes. Les relais en acceptent de 20 à 200 par connexion (docs/questions-ouvertes.md), et un
 // appareil suit jusqu'à dix classes. Chaque classe s'y inscrit, et chacune ne garde que ce qui est pour elle.
@@ -76,6 +100,10 @@ export function recevoir(coeur: Coeur, relais: Relais, appareil: Appareil, rappe
   }
   return () => lecteursDeLettres.delete(rappel);
 }
+
+/// Les lettres que les relais gardaient pour cet appareil sont toutes lues : il sait ce que les
+/// autres ont décidé pendant qu'il était fermé.
+export const boiteLue = (relais: Relais): boolean => relais.aLu('boite');
 
 const etiquetteDe = (e: { tags?: string[][] }) => e.tags?.find((t) => t[0] === 'x')?.[1] ?? '';
 
