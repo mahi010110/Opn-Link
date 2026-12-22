@@ -290,6 +290,8 @@ export async function choisirUnFichier(page, geste, name, buffer, mimeType = 'ap
   const [choix] = await Promise.all([page.waitForEvent('filechooser'), page.click(geste)]);
   await choix.setFiles({ name, mimeType, buffer });
 }
+/// La réserve du site a de quoi lire un PDF et en faire un, sans réseau.
+export const deQuoiLire = (page) => page.evaluate(async () => (await Promise.all(['pdf/pdf.js', 'pdf/pdf.worker.js', 'papier/opn_papier_bg.wasm'].map((f) => caches.match(f)))).every(Boolean));
 /// Le fichier que l'app enregistre : son nom, et ses octets.
 export async function enregistre(page, geste) {
   const [t] = await Promise.all([page.waitForEvent('download'), page.click(geste)]);
