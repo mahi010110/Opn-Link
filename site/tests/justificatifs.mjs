@@ -13,7 +13,7 @@
 import { lancerRelais } from '../outils/relais.mjs';
 import { TEL, adresses, chromium, coeur, horloge, pages, regler, serveur } from './banc.mjs';
 import { agrandir, capturer, capturerLEchec, conclure, deQuoiLire, enregistre, eteindre, gardesDe, jusqua, ouvrirUnAppareil } from './banc.mjs';
-import { choisirUnFichier, pdfEcrit, publierSur, rallumer, reseau, stocke, tropPetits, verifier } from './banc.mjs';
+import { choisirUnFichier, pdfEcrit, publierSur, rallumer, reseau, stocke, texteDe, tropPetits, verifier } from './banc.mjs';
 
 const MERCREDI = new Date('2026-11-18T10:00:00+01:00');
 regler(MERCREDI);
@@ -292,6 +292,11 @@ try {
   });
   await capturer(telAwa, '51-formateur-justificatif');
   verifier(vue.taille === '1200 × 1600' && vue.aDroite && !vue.aGauche, `Awa voit la photo droite, comme Noah l’a prise (${vue.taille})`);
+  const autour = await texteDe(telAwa);
+  verifier(
+    autour.includes('Noah Petit Absence mardi 17, matin') && autour.includes('Seuls les responsables de la classe le voient. L’app l’efface quand la classe ferme.'),
+    'l’écran dit de qui elle est, pour quelle absence, qui d’autre la voit et quand elle s’efface',
+  );
   const laPhoto = await enregistre(telAwa, '.touche[data-geste="enregistrer"]');
   verifier(
     laPhoto.nom === 'justificatif-noah-petit-2026-11-17-matin.jpg' && laPhoto.octets.equals(recue),

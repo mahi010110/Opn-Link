@@ -2,7 +2,8 @@
 // que l'app refuse. Noah les lit jusqu'au bout et les signe d'un seul dessin, pendant que son réseau
 // tombe. Yanis signe de son nom, pendant qu'Awa montre le règlement à la salle. Chacun fait le PDF
 // signé sur son appareil. Awa envoie ensuite à Léa seule un certificat à garder, et à tous une photo.
-// Le soir, elle envoie un dernier document, qui n'arrive que le lendemain.
+// Le soir, elle envoie un dernier document, qui n'arrive que le lendemain. Ce qui attend une autre heure
+// se montre à la sienne.
 //
 // Les classes se posent dans le stockage, déjà faites. Ce qui se passe les jours d'après, relancer,
 // contresigner, retirer, est dans suivi.mjs.
@@ -14,7 +15,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { lancerRelais } from '../outils/relais.mjs';
 import { DIST, ORDI, TEL, adresses, choisirUnFichier, coeur, deQuoiLire, enregistre, horloge, lancerLeNavigateur, lireJusquAuBout, pages, regler, serveur, uneClasse } from './banc.mjs';
-import { agrandir, avancer, capturer, capturerLEchec, conclure, enPdf, gardesDe, jusqua, ouvrirUnAppareil, pagesDuPdf, pdfEcrit, reseau, stocke, texteDe, tropPetits, verifier } from './banc.mjs';
+import { agrandir, avancer, boiteDe, capturer, capturerLEchec, classeDe, conclure, enPdf, gardesDe, jusqua, ouvrirUnAppareil, pagesDuPdf, pdfEcrit, publierSur, reseau, stocke, texteDe, tropPetits, verifier } from './banc.mjs';
 
 const papier = await import(pathToFileURL(join(DIST, 'papier', 'opn_papier.js')).href);
 await papier.default({ module_or_path: readFileSync(join(DIST, 'papier', 'opn_papier_bg.wasm')) });
@@ -366,7 +367,52 @@ try {
   await jusqua(async () => (await laTouche(ordiJulien)) === 'Publier', 'la touche de Julien, une fois la classe ouverte');
   verifier(!(await texteDe(telAwa)).includes('arrivera'), 'chez Awa et Julien aussi, l’écran suit l’ouverture : plus rien n’« arrivera demain »');
 
-  // Awa le montre à la salle, puis son téléphone s'éteint : le jour d'après, la salle n'en montre plus rien.
+  // Les horaires ont changé depuis l'envoi : un document, une annonce et deux messages attendent des
+  // heures qui ne sont plus celle de l'ouverture. Chacun se montre à la sienne, sur un écran resté ouvert.
+  const DIX_MINUTES = HEURE / 6;
+  const dans = (n) => horloge() + n * DIX_MINUTES;
+  const surLeFil = (texte) => publierSur(relais[0], coeur.etiquette_du_fil(classe.fil), coeur.chiffrer_pour_le_fil(classe.fil, texte));
+  const ecrireA = (cles, message) => publierSur(relais[0], boiteDe(cles), coeur.sceller(cles.boite(), JSON.stringify({ v: 1, t: 'message', code: classe.code, message })));
+  const PLAN = 'Plan des salles';
+  const STADE = 'Rendez-vous au stade à 14 h.';
+  await surLeFil(julien.envoyer_document(classe.code, coeur.nouvel_identifiant(), coeur.nouvel_identifiant(), 'classe', 'a-garder', undefined, PLAN, coeur.nouveau_fichier('plan.pdf', 'application/pdf', charte), horloge(), dans(1)));
+  await surLeFil(julien.publier_annonce(classe.fil, coeur.nouvel_identifiant(), horloge(), STADE, horloge(), dans(2)));
+  await ecrireA(lea, julien.ecrire_message(classe.code, lea.cle(), undefined, 'Ta convention est arrivée.', horloge(), dans(3)));
+  await ecrireA(awa, lea.ecrire_message(classe.code, awa.cle(), undefined, 'Mon train est en retard.', horloge(), dans(4)));
+  await telLea.click('[data-geste="retour"]');
+  await telAwa.click('[data-geste="retour"]');
+  await jusqua(async () => (await classeDe('lea')).messages?.length && (await classeDe('awa')).messages?.length, 'les messages chez Léa et chez Awa');
+  await telAwa.locator('.rangee', { hasText: PLAN }).getByText('arrivera').waitFor();
+  verifier(!/Plan des salles|stade|Julien Morel t’a écrit/.test(await texteDe(telLea)), 'avant l’heure, Léa n’en voit rien');
+  // L'écran d'entrée se redessine à chaque minute : l'arrivée se guette sur les autres.
+  await telLea.click('[data-geste="documents"]');
+  await telLea.getByText('Reçus').waitFor();
+  await avancer(DIX_MINUTES);
+  await telLea.locator('.rangee', { hasText: PLAN }).waitFor();
+  await telAwa.locator('.rangee', { hasText: PLAN }).getByText('arrivera').waitFor({ state: 'detached' });
+  await telLea.click('[data-geste="retour"]');
+  await telLea.click('[data-geste="classe"]');
+  await telAwa.click('[data-onglet="fil"]');
+  await telAwa.locator('.note', { hasText: STADE }).getByText('arrivera').waitFor();
+  await avancer(DIX_MINUTES);
+  await telLea.locator('.note', { hasText: STADE }).waitFor();
+  await telAwa.locator('.note', { hasText: STADE }).getByText('arrivera').waitFor({ state: 'detached' });
+  for (const page of [telLea, telAwa]) {
+    await page.click('[data-geste="retour"]');
+    await page.click('[data-geste="messages"]');
+  }
+  await avancer(DIX_MINUTES);
+  await telLea.locator('.rangee', { hasText: 'Julien Morel' }).getByText('nouveau message').waitFor();
+  verifier(!(await texteDe(telAwa)).includes('Léa Martin'), 'chacun se montre à son heure chez Léa : le document dans « Mes documents », l’annonce dans « Classe », le message dans « Messages »');
+  await avancer(DIX_MINUTES);
+  await telAwa.locator('.rangee', { hasText: 'Léa Martin' }).waitFor();
+  verifier(true, 'chez Awa aussi, jusqu’au message de Léa');
+  await telAwa.click('[data-geste="retour"]');
+
+  // Awa montre l'autorisation à la salle, puis son téléphone s'éteint sans dire d'arrêter.
+  await telAwa.click('[data-geste="classe"]');
+  await telAwa.click('[data-onglet="suivi"]');
+  await telAwa.locator('[data-geste="document"]', { hasText: SORTIE }).click();
   await telAwa.click('[data-geste="montrer"]');
   await salle.getByText(SORTIE).waitFor();
   await telAwa.goto('about:blank');

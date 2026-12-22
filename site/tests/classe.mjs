@@ -110,6 +110,17 @@ const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebK
 
 const appareil = (nom, options, { liste = LISTE, camera = false, ...reste } = {}) =>
   ouvrirUnAppareil(camera ? navigateurCamera : navigateur, nom, options, { quand: MARDI_MATIN, liste, camera, ...reste });
+/// Retient ce que filme la caméra, pour voir si elle s'éteint.
+const suivreLaCamera = () => {
+  const media = navigator.mediaDevices;
+  const ouvrir = media.getUserMedia.bind(media);
+  window.filme = [];
+  media.getUserMedia = async (quoi) => {
+    const flux = await ouvrir(quoi);
+    window.filme.push(...flux.getTracks());
+    return flux;
+  };
+};
 const taper = async (page, code) => {
   for (const c of code) await page.click(`[data-geste="chiffre"][data-n="${c}"]`);
 };
@@ -209,15 +220,20 @@ try {
 
   // Kevin vise le QR depuis l'app : un autre d'abord, puis celui de la classe.
   await filmerLeQr('https://exemple.fr/le-menu-de-la-cantine');
-  const telKevin = await appareil('kevin', TEL, { camera: true });
+  const telKevin = await appareil('kevin', TEL, { camera: true, avant: suivreLaCamera });
   await telKevin.click('[data-geste="viser"]');
   await telKevin.getByText('Ce QR n’est pas celui d’une classe.').waitFor({ timeout: 15_000 });
   await capturer(telKevin, '07c-apprenant-autre-qr');
+  const filmeEncore = await telKevin.evaluate(() => document.querySelector('.viseur video')?.paused === false);
   await telKevin.click('[data-geste="retour"]');
+  verifier(
+    filmeEncore && (await telKevin.evaluate(() => window.filme.length === 1 && window.filme[0].readyState === 'ended')),
+    'un autre QR que celui d’une classe : l’écran le dit, la caméra filme encore, et « Retour » l’éteint',
+  );
   await filmerLeQr(lien);
   await telKevin.click('[data-geste="viser"]');
   await telKevin.locator('#prenom').waitFor({ timeout: 15_000 });
-  verifier((await telKevin.getByText('Centre Exemple · Awa Diallo, formateur').count()) === 1, 'viser le QR de la salle depuis l’app ouvre la classe. Un autre QR ne fait que le dire');
+  verifier((await telKevin.getByText('Centre Exemple · Awa Diallo, formateur').count()) === 1, 'viser le QR de la salle depuis l’app ouvre la classe');
   await rejoindre(telKevin, 'Kevin', 'Intrus');
 
   await salle.getByText('5 ont rejoint').waitFor({ timeout: 15_000 });
@@ -261,7 +277,9 @@ try {
   await capturer(tel, '12b-formateur-adjoint');
   await tel.click('[data-geste="montrerInvitation"]');
   const invitation = await tel.locator('[data-lien]').getAttribute('data-lien');
-  const telJulien = await appareil('julien', TEL, { url: `/index.html#${invitation.split('#')[1]}`, liste: reseauDeJulien.liste });
+  await filmerLeQr(invitation);
+  const telJulien = await appareil('julien', TEL, { camera: true, liste: reseauDeJulien.liste });
+  await telJulien.click('[data-geste="viser"]');
   await telJulien.getByText('Awa Diallo t’invite comme adjoint').waitFor({ timeout: 15_000 });
   await capturer(telJulien, '12c-adjoint-invitation');
   await telJulien.fill('#prenom', 'Julien');

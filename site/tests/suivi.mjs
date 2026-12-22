@@ -1,7 +1,7 @@
-// Les documents, les jours d'après. Awa envoie mardi le règlement à la classe, et une attestation à
-// Léa. Noah signe le jour même. Jeudi, Awa relance les autres, et des textes falsifiés arrivent.
-// Julien contresigne, une adjointe arrive, un document se retire pendant qu'on le lit. Trois
-// semaines après, les relais allaient tout effacer.
+// Les documents, les jours d'après. Awa envoie mardi une attestation à Léa, et le règlement à la
+// classe. Noah signe le jour même. Jeudi, Awa relance les autres, et des textes falsifiés arrivent.
+// Julien contresigne, une adjointe arrive, un document se retire pendant qu'on le lit. Les relais
+// perdent des signatures, que les téléphones renvoient. Trois semaines après, ils allaient tout effacer.
 //
 // documents.mjs vérifie l'envoi, la lecture et le PDF signé.
 //
@@ -9,7 +9,7 @@
 
 import { lancerRelais } from '../outils/relais.mjs';
 import { ORDI, TEL, coeur, dessiner, enregistre, horloge, lancerLeNavigateur, lireJusquAuBout, regler, serveur, uneClasse } from './banc.mjs';
-import { auSuivi, avancer, boiteDe, capturer, capturerLEchec, classeDe, conclure, enPdf, envoyerASigner, eteindre, gardesDe, jusqua, lireEtSigner, ouvrirUnAppareil, pagesDuPdf, publierSur, rallumer, rendreAuRelais, reseau, texteDe, verifier } from './banc.mjs';
+import { auSuivi, avancer, boiteDe, capturer, capturerLEchec, choisirUnFichier, classeDe, conclure, enPdf, envoyerASigner, eteindre, gardesDe, jusqua, lireEtSigner, ouvrirUnAppareil, pagesDuPdf, publierSur, rallumer, rendreAuRelais, reseau, texteDe, verifier } from './banc.mjs';
 
 const HEURE = 3_600_000;
 const JOUR = 24 * HEURE;
@@ -50,13 +50,13 @@ const laLigne = (page, titre) => page.locator('.rangee', { hasText: titre }).fir
 
 try {
   const unPdf = (titre) => enPdf(navigateur, `<h1>${titre}</h1><p>L’apprenant suit tous les cours prévus à son emploi du temps.</p>`);
-  const [reglement, attestation, sortie] = await Promise.all(['Règlement intérieur', 'Attestation de stage', 'Autorisation de sortie'].map(unPdf));
+  const [reglement, attestation, sortie, convention, avenant] = await Promise.all(['Règlement intérieur', 'Attestation de stage', 'Autorisation de sortie', 'Convention de stage', 'Avenant au contrat'].map(unPdf));
 
   // Mardi. Awa envoie, Noah signe, Julien n'ouvre pas l'app.
   const telAwa = await ouvrir('awa', awa, { classes: [{ ...classe.chezUnResponsable('chef'), invitations: [{ jeton: JETON, role: 'formateur', quand: horloge() }] }], moi: { prenom: 'Awa', nom: 'Diallo' } });
   await auSuivi(telAwa);
-  await envoyerASigner(telAwa, 'Règlement intérieur', reglement);
   await envoyerASigner(telAwa, 'Attestation de stage', attestation, 'Léa Martin');
+  await envoyerASigner(telAwa, 'Règlement intérieur', reglement);
   verifier((await laLigne(telAwa, 'Attestation de stage').innerText()).includes('Léa Martin · pas encore signé'), 'un document à signer pour Léa seule : « Suivi » dit si elle a signé, sans compte');
   const telNoah = await lApprenant('noah', noah, deNoah, { liste: { principaux: reseauDeNoah.urls, secours: [] } });
   await lireEtSigner(telNoah);
@@ -167,9 +167,10 @@ try {
   await telAwa.locator('[data-geste="relancer"]').nth(1).waitFor();
   const vendredi = (await telAwa.locator('.rangee', { has: telAwa.locator('[data-geste="relancer"]') }).allInnerTexts()).map((t) => t.replace(/\s+/g, ' '));
   verifier(vendredi[0].startsWith('Règlement intérieur 1 sans réponse · avant ven. 20 nov.') && vendredi[1].startsWith('Attestation de stage 1 sans réponse'), 'vendredi, le plus pressé d’abord : le règlement, puis l’attestation, trois jours après');
-  await telAwa.locator('[data-geste="relancer"]').nth(1).click();
-  await telAwa.locator('[data-geste="relancer"]').nth(0).click();
-  await jusqua(async () => (await telAwa.locator('[data-geste="relancer"]').count()) === 0, 'les deux relances');
+  for (const reste of [1, 0]) {
+    await telAwa.locator('[data-geste="relancer"]').first().click();
+    await jusqua(async () => (await telAwa.locator('[data-geste="relancer"]').count()) === reste, 'une relance de plus');
+  }
   const telLea = await lApprenant('lea', lea, deLea);
   await telLea.locator('.touche', { hasText: 'Règlement intérieur' }).waitFor();
   await jusqua(async () => (await documentsDe('lea')).filter((d) => d.arrive).length === 2, 'les deux documents chez Léa');
@@ -181,6 +182,8 @@ try {
   await lireEtSigner(telLea);
   await telLea.getByText('Tout est parti').waitFor();
   await eteindre('lea');
+  // Le téléphone de Julien est fermé : il ne saura rien de cette signature.
+  perdre(boiteDe(julien));
 
   // Sandrine devient adjointe pendant que son téléphone est fermé. En rouvrant, il reçoit les
   // documents et les signatures avant la lettre qui l'accepte.
@@ -206,6 +209,9 @@ try {
   await auSuivi(telAwa);
   await laLigne(telAwa, 'Règlement intérieur').getByText('4 sur 4').waitFor();
   verifier((await laLigne(telAwa, 'Attestation de stage').innerText()).includes('Léa Martin · signé'), 'Awa rouvre l’app : les signatures de Léa l’attendaient');
+  const recusDe = (cles) => sous(boiteDe(cles)).map((e) => JSON.parse(cles.ouvrir(e.content))).filter((l) => l.t === 'recu-signature').map((l) => l.recu.split('\n'));
+  const deNoahPar = recusDe(noah).map((lignes) => `${lignes[2]} ${lignes[4]}`);
+  verifier(deNoahPar.length === 3 && new Set(deNoahPar).size === 3, `rouvrir l’app ne renvoie pas les reçus : Noah en a un d’Awa, un de Julien et un de Sandrine (${deNoahPar.length})`);
   await envoyerASigner(telAwa, 'Autorisation de sortie', sortie);
   await rallumer('julien');
   await auSuivi(ordiJulien);
@@ -225,6 +231,7 @@ try {
   verifier(!(await leDocument('julien', 'Autorisation de sortie')).retrait, 'retirer attend trente secondes, et s’annule');
   await ordiJulien.click('[data-geste="retirer"]');
   await avancer(15_000);
+  await ordiJulien.getByText(/Le document sera retiré dans 1\d\s/).waitFor();
   await laLigne(telAwa, 'Autorisation de sortie').click();
   await telAwa.click('[data-geste="retirer"]');
   await capturer(telAwa, '107-formateur-retirer');
@@ -260,8 +267,33 @@ try {
   await jusqua(async () => !(await gardesDe('ines', 'fichiers')).has(retiree), 'le fichier retiré, effacé chez Inès');
   verifier((await gardesDe('ines', 'fichiers')).has(duReglement.empreinte), 'chez Inès, le fichier du document retiré s’efface, et celui qu’elle a signé reste');
 
+  // Inès signe sa convention pendant que les responsables n'ont pas l'app ouverte, et les relais
+  // perdent ses lettres. Lundi, Awa la relance.
+  await envoyerASigner(telAwa, 'Convention de stage', convention, 'Inès Roux');
+  await choisirUnFichier(telAwa, '[data-geste="documentASigner"]', 'Avenant au contrat.pdf', avenant);
+  await telAwa.click('[data-geste="choisir"]');
+  await telAwa.locator('[data-geste="cocher"]', { hasText: 'Yanis Haddad' }).click();
+  await telAwa.click('.touche[data-geste="partir"]:not(.attend)');
+  await telAwa.locator('[data-geste="annulerEnvoi"]').waitFor();
+  await avancer(31_000);
+  await telAwa.locator('[data-geste="document"]', { hasText: 'Avenant au contrat' }).waitFor();
+  await telAwa.getByText('Tout est parti').waitFor();
+  const lAvenant = coeur.lire_fichier((await leDocument('awa', 'Avenant au contrat')).fichier).etiquette;
+  await Promise.all(['awa', 'julien', 'sandrine', 'yanis'].map(eteindre));
+  await lireEtSigner(telInes);
+  await telInes.getByText('Tout est parti').waitFor();
+  for (const r of [awa, julien, sandrine]) perdre(boiteDe(r));
+  await avancer(3 * JOUR);
+  await rallumer('awa');
+  await auSuivi(telAwa);
+  const avantLaRelance = await laLigne(telAwa, 'Convention de stage').innerText();
+  await laLigne(telAwa, 'Convention de stage').click();
+  await telAwa.click('[data-geste="relancer"]');
+  await telAwa.getByText('1 sur 1 a signé').waitFor();
+  verifier(avantLaRelance.includes('Inès Roux · pas encore signé'), 'la signature d’Inès s’est perdue : Awa la relance, et son téléphone la renvoie tout seul');
+
   // Trois semaines après, les relais vont effacer le règlement. Awa rouvre l'app, puis Julien.
-  await Promise.all(['awa', 'julien', 'sandrine', 'noah', 'yanis', 'ines'].map(eteindre));
+  await Promise.all(['awa', 'noah', 'ines'].map(eteindre));
   await avancer(22 * JOUR);
   const recents = (etiquette) => sous(etiquette).filter((e) => e.created_at > horloge() / 1000 - HEURE / 1000);
   await rallumer('awa');
@@ -272,6 +304,26 @@ try {
   await rallumer('julien');
   await jusqua(async () => (await leDocument('julien', 'Règlement intérieur')).publie > horloge() - HEURE, 'Julien voit que c’est fait');
   verifier(redonnes[0] === morceaux.length && [recents(duReglement.etiquette).length, recents(LE_FIL).length].join() === redonnes.join(), 'trois semaines après, Awa redonne le règlement et son fichier aux relais, et Julien voit que c’est fait');
+  await auSuivi(ordiJulien);
+  await laLigne(ordiJulien, 'Attestation de stage').getByText('Léa Martin · pas encore signé').waitFor();
+  await rallumer('lea');
+  await laLigne(ordiJulien, 'Attestation de stage').getByText('Léa Martin · signé').waitFor();
+  const renvoyees = (cles) => recents(boiteDe(cles)).filter((e) => JSON.parse(cles.ouvrir(e.content)).t === 'signature').length;
+  verifier(renvoyees(julien) === 1, 'Julien n’a jamais eu la signature de l’attestation : trois semaines après, le téléphone de Léa la lui renvoie');
+
+  // Un document pour une seule personne ne se redonne pas tout seul : c'est la relance qui le fait.
+  verifier(recents(lAvenant).length === 0, 'personne n’a redonné aux relais l’avenant de Yanis');
+  await auSuivi(telAwa);
+  await laLigne(telAwa, 'Avenant au contrat').click();
+  await telAwa.click('[data-geste="relancer"]');
+  await jusqua(() => recents(lAvenant).length > 0, 'le fichier de l’avenant, redonné');
+  await rallumer('yanis');
+  await telYanis.getByText('redemandé par Awa Diallo').waitFor();
+  const enRetard = await texteDe(telYanis);
+  await telYanis.click('.touche[data-geste="lireEtSigner"]');
+  await telYanis.locator('.feuille').waitFor();
+  verifier(/Avenant au contrat à signer · en retard · avant ven\. 27 nov\. · redemandé par Awa Diallo/.test(enRetard), 'Awa relance Yanis : l’avenant repart avec son fichier, et Yanis lit qu’il est en retard');
+
   const telKarim = await (async () => {
     await avancer(12 * JOUR);
     const acceptation = classe.accepter(['Karim', 'Benali', karim], horloge());

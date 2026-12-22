@@ -122,6 +122,7 @@ try {
   const [duPlanning] = await jointsDe('awa');
   await jusqua(() => sous(duPlanning.etiquette).length === 1, 'le planning sur le relais');
   await jusqua(async () => (await classeDe('awa')).jointsPartis?.[duPlanning.etiquette], 'le planning, noté comme parti');
+  await jusqua(() => deQuoiLire(telAwa), 'de quoi relire son planning sans réseau, gardé chez Awa');
 
   // Léa le lit, avec son lien et son fichier. Julien aussi, sans pouvoir le modifier.
   await laNote(telLea, 'le planning est joint').waitFor();
