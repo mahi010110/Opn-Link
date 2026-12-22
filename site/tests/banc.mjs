@@ -11,7 +11,10 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { WebSocket } from 'ws';
 import { lancerPasserelle } from '../outils/relais.mjs';
 
-export const { chromium } = createRequire(import.meta.url)('playwright');
+const { chromium } = createRequire(import.meta.url)('playwright');
+/// Un navigateur. Sans l'UTF-8, celui d'un conteneur nomme « download » un fichier qui a un accent.
+export const lancerLeNavigateur = () => chromium.launch({ env: { ...process.env, LC_ALL: 'C.UTF-8' } });
+export { chromium };
 const SITE = fileURLToPath(new URL('..', import.meta.url));
 export const DIST = join(SITE, 'dist');
 export const CAPTURES = join(SITE, 'captures');
@@ -118,6 +121,26 @@ export async function ouvrirUnAppareil(navigateur, nom, options, { quand, url = 
   return page;
 }
 
+/// Une classe déjà faite : `classe.mjs` joue la création, l'entrée et l'acceptation. Chaque personne
+/// est `[prénom, nom, ses clés]`, et le premier responsable est le chef.
+export function uneClasse(nom, responsables, apprenants, quand) {
+  const code = coeur.nouveau_code_de_classe().replace(/\s/g, '').toLowerCase();
+  const chef = responsables[0][2];
+  const signerLaPorte = (qui, date) =>
+    coeur.signer_porte(code, nom, 'Centre Exemple', '9:00-12:30', '13:30-17:00', qui.map(([prenom, nom, a]) => [prenom, nom, 'formateur', a.cle(), a.boite()].join('\t')).join('\n'), chef, date);
+  const accepter = ([prenom, nom, a], date = quand) => chef.accepter(code, a.demander_entree(code, prenom, nom, date), date);
+  const commun = { code, porte: signerLaPorte(responsables, quand), fil: coeur.nouveau_secret_du_fil(), portePubliee: horloge() };
+  const membres = apprenants.map((a) => accepter(a));
+  return {
+    ...commun,
+    membres,
+    signerLaPorte,
+    accepter,
+    chezUnApprenant: (acceptation) => ({ ...commun, role: 'apprenant', acceptation }),
+    chezUnResponsable: (role) => ({ ...commun, role, membres, demandes: [], dehors: [] }),
+  };
+}
+
 /// Avance l'heure des relais et de chaque appareil ouvert, chacun depuis la sienne. L'app compare des
 /// heures : trente secondes pour annuler se jouent sans les attendre.
 export async function avancer(ms) {
@@ -135,17 +158,103 @@ export const tientEnLargeur = (page) =>
   page.evaluate(() =>
     [document.documentElement, ...document.querySelectorAll('header, nav, main, footer, section, div')].every((e) => (e !== document.documentElement && getComputedStyle(e).overflowX === 'visible') || e.scrollWidth <= e.clientWidth),
   );
+/// Les gestes trop petits pour un doigt : moins de 44 pixels (docs/regles.md).
+export const tropPetits = (page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll('button, a, .choix label')]
+      .map((e) => [e.textContent.trim(), e.getBoundingClientRect()])
+      .filter(([, r]) => r.width > 0 && (r.width < 43.5 || r.height < 43.5))
+      .map(([t, r]) => `${t} ${Math.round(r.width)} × ${Math.round(r.height)}`),
+  );
+/// L'écran à 360 pixels, le texte agrandi à 200 % : tient-il en largeur ?
+export async function agrandir(page, nom) {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
+  await capturer(page, nom);
+  const tient = await tientEnLargeur(page);
+  await page.evaluate(() => (document.documentElement.style.fontSize = ''));
+  await page.setViewportSize(TEL.viewport);
+  return tient;
+}
+/// Attend que ce soit vrai, vingt secondes au plus.
+export async function jusqua(vrai, quoi) {
+  for (let essai = 0; essai < 400; essai++) {
+    if (await vrai()) return;
+    await new Promise((ok) => setTimeout(ok, 50));
+  }
+  throw new Error(`Jamais arrivé : ${quoi}`);
+}
+/// Ferme l'app d'un appareil, qui garde son stockage. `rallumer` la rouvre à l'heure du scénario.
+export async function eteindre(nom) {
+  pages[nom].adresse ??= pages[nom].page.url();
+  await pages[nom].page.goto('about:blank');
+}
+export async function rallumer(nom) {
+  await pages[nom].contexte.clock.setSystemTime(new Date(horloge()));
+  await pages[nom].page.goto(pages[nom].adresse);
+}
 /// Ce que garde un appareil, sous une clé.
 export const stocke = async (page, nom, cle) => JSON.parse(await page.evaluate((c) => localStorage.getItem(c), `opl_proto_${nom}_${cle}`));
 
+/// Ce que garde un appareil dans IndexedDB, sous une base : la clé de chaque chose, et la chose.
+export async function gardesDe(nom, base) {
+  const gardes = await pages[nom].page.evaluate(async (base) => {
+    if (!(await indexedDB.databases()).some((b) => b.name === base)) return [];
+    return new Promise((ok, refus) => {
+      const demande = indexedDB.open(base);
+      demande.onerror = () => refus(demande.error);
+      demande.onsuccess = () => {
+        const magasin = demande.result.transaction('fichiers').objectStore('fichiers');
+        const cles = magasin.getAllKeys();
+        // En base64 : une liste de nombres occupe Playwright une seconde par fichier.
+        magasin.getAll().onsuccess = (e) => {
+          ok(cles.result.map((c, n) => [c, typeof e.target.result[n] === 'string' ? e.target.result[n] : { octets: e.target.result[n].toBase64() }]));
+          demande.result.close();
+        };
+      };
+    });
+  }, `opl_proto_${nom}_${base}`);
+  return new Map(gardes.map(([cle, chose]) => [cle, typeof chose === 'string' ? chose : Buffer.from(chose.octets, 'base64')]));
+}
+
 /// Ce que quelqu'un publie lui-même sur un relais, sans passer par l'app : un événement sous une étiquette.
-export async function publierSur(relais, etiquette, contenu) {
+export async function publierSur(relais, etiquette, contenu, jours = 1) {
   const seconde = Math.floor(horloge() / 1000);
   const ws = new WebSocket(relais.url);
   await new Promise((ok) => ws.on('open', ok));
-  ws.send(`["EVENT",${coeur.evenement_nostr(etiquette, seconde + 86_400, contenu, seconde)}]`);
+  ws.send(`["EVENT",${coeur.evenement_nostr(etiquette, seconde + jours * 86_400, contenu, seconde)}]`);
   await new Promise((ok) => ws.on('message', ok));
   ws.close();
+}
+
+/// Un vrai PDF, fait par Chromium. Chaque `<section>` finit sa page.
+export async function enPdf(navigateur, html) {
+  const page = await navigateur.newPage();
+  await page.setContent(`<style>body { font: 12pt/1.5 sans-serif; } section { break-after: page; }</style>${html}`);
+  const pdf = await page.pdf({ format: 'A4', margin: { top: '2cm', bottom: '2cm', left: '2cm', right: '2cm' } });
+  await page.close();
+  return pdf;
+}
+/// Un PDF écrit à la main, objet par objet : de quoi en faire un que l'app refuse.
+export function pdfEcrit(objets, fin = '') {
+  let texte = '%PDF-1.4\n';
+  const places = objets.map((objet, n) => {
+    const ici = texte.length;
+    texte += `${n + 1} 0 obj\n${objet}\nendobj\n`;
+    return `${String(ici).padStart(10, '0')} 00000 n \n`;
+  });
+  const table = texte.length;
+  return Buffer.from(`${texte}xref\n0 ${objets.length + 1}\n0000000000 65535 f \n${places.join('')}trailer\n<< /Size ${objets.length + 1} /Root 1 0 R ${fin} >>\nstartxref\n${table}\n%%EOF\n`, 'latin1');
+}
+/// Le texte de chaque page d'un PDF, lu sans l'app.
+export async function pagesDuPdf(octets) {
+  const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const lecture = getDocument({ data: new Uint8Array(octets), verbosity: 0 });
+  const pdf = await lecture.promise;
+  const pages = [];
+  for (let n = 1; n <= pdf.numPages; n++) pages.push((await (await pdf.getPage(n)).getTextContent()).items.map((i) => i.str).join(' ').replace(/\s+/g, ' '));
+  await lecture.destroy();
+  return pages;
 }
 
 /// Le réseau d'un téléphone : une passerelle par relais, que le test coupe et rétablit.

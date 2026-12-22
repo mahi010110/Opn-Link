@@ -10,6 +10,7 @@
     "classe": "node tests/classe.mjs",
     "justificatifs": "node tests/justificatifs.mjs",
     "tuteur": "node tests/tuteur.mjs",
+    "documents": "node tests/documents.mjs",
     "ouvertures": "node tests/ouvertures.mjs",
     "hors-ligne": "node tests/hors-ligne.mjs",
     "avant-apres": "node outils/avant-apres.mjs"
