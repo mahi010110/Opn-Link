@@ -13,6 +13,8 @@ export interface PourMesPresences {
   /// Le jour où un responsable l'a fait entrer dans la classe.
   entree: string;
   sait: () => CeQueSaitLeTelephone;
+  /// Un tuteur voit ses présences.
+  tuteur: () => boolean;
   justification: (absence: Creneau) => JustificationGardee | undefined;
   faits: () => string;
   retour: () => void;
@@ -43,7 +45,7 @@ export function mesPresences(o: PourMesPresences): Page {
         'tel',
         'Mes présences',
         `<header class="barre"><h1 class="barre-titre" tabindex="-1">Mes présences</h1><span class="mono">${esc(o.classe)}</span></header>
-         <main class="page">${semainesHtml(o.sait(), o.entree, ligne)}</main>
+         <main class="page">${o.tuteur() ? '<p class="mono">Ton tuteur voit ces cases et rien d’autre.</p>' : ''}${semainesHtml(o.sait(), o.entree, ligne)}</main>
          <footer class="bas"><div class="gestes"><button class="btn retour" data-geste="retour">${ic('arrow-left', 'ic-20')}Retour</button></div>${o.faits()}</footer>`,
         { retour: o.retour, ouvrir: (c) => o.ouvrir(absence(c)), contester: (c) => o.contester(absence(c)) },
       ),

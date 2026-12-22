@@ -59,6 +59,13 @@ export function garderLaFeuille(feuilles: FeuilleGardee[], f: FeuilleGardee, dep
   return [...feuilles.filter((x) => !meme(x) && x.date >= depuis), f];
 }
 
+/// Un appel tenu en deux groupes a deux feuilles pour la même demi-journée. La première présence
+/// compte, sinon l'absence justifiée, sinon l'absence. Une présence s'écrit par son heure.
+export function ceQuiCompte(a: string | undefined, b: string): string {
+  const rang = (etat: string) => (etat === 'absent' ? Infinity : etat === 'justifiee' ? Number.MAX_SAFE_INTEGER : Number(etat));
+  return a === undefined || rang(b) < rang(a) ? b : a;
+}
+
 /// Ce que disent les feuilles d'un apprenant : de quoi dessiner sa semaine comme sur son téléphone.
 export function ceQueDisentLesFeuilles(
   feuilles: FeuilleGardee[],

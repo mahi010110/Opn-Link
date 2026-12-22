@@ -182,8 +182,8 @@ test les gardent.
     premier appel. La liste montre les apprenants pas encore vérifiés, et le
     formateur les vérifie un par un.
 16. Le tuteur ne voit que ses apprentis : leurs présences et leurs absences.
-    Ni les annonces, ni les messages, ni les autres apprenants. Il n'a que
-    deux onglets, Aujourd'hui et Moi.
+    Ni les annonces, ni les messages, ni les autres apprenants. Il n'a
+    qu'une page, ouverte depuis un e-mail.
 17. Un justificatif médical est annoncé comme tel avant l'envoi : l'apprenant
     sait qu'il ira seulement aux responsables.
 18. Au premier passage, le site propose une seule fois de s'ajouter à l'écran
@@ -227,8 +227,8 @@ Dans une classe :
 
 Chez un tuteur :
 
-- Aujourd'hui : les présences et les absences de ses apprentis.
-- Moi : son nom, ses appareils, le thème.
+- Une page, sans onglet : les présences et les absences de ses apprentis, et
+  de quoi écrire au centre.
 
 Les feuilles, qui s'ouvrent par-dessus un écran :
 

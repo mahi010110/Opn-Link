@@ -183,9 +183,11 @@ app pour ordinateur, pour les formateurs et le centre. C'est le même code. Les
    - Pour un apprenti, un responsable peut prévenir son entreprise. Un geste
      ouvre un mail déjà écrit à son tuteur : la date, la demi-journée,
      justifiée ou non, jamais le motif médical.
-   - Le tuteur peut aussi suivre son apprenti dans l'app, invité par un
-     responsable avec un lien à lui. Il ne voit que les présences et les
-     absences de son ou ses apprentis, rien d'autre de la classe.
+   - Le tuteur peut aussi suivre son apprenti : un responsable lui envoie un
+     lien à lui, qui ouvre une page, sans compte ni app. Il n'y voit que les
+     présences et les absences de son ou ses apprentis, rien d'autre de la
+     classe. L'apprenant le sait, et un responsable arrête le partage quand
+     il veut.
 7. **Les documents**
    - Le centre ou un formateur envoie un document à un apprenant, à plusieurs
      ou à toute la classe.

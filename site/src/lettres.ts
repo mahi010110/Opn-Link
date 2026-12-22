@@ -23,7 +23,8 @@ export type Lettre =
   | { v: 1; t: 'message'; code: string; message: string }
   | { v: 1; t: 'feuille'; code: string; journal: string }
   | { v: 1; t: 'justification'; code: string; justification: string }
-  | { v: 1; t: 'arrive'; code: string; etiquette: string; empreinte: string };
+  | { v: 1; t: 'arrive'; code: string; etiquette: string; empreinte: string }
+  | { v: 1; t: 'suivi'; code: string; lettre: string };
 
 const UN_JOUR = 24 * 3600;
 const SEPT_JOURS = 7 * UN_JOUR;
@@ -105,7 +106,7 @@ export function recevoir(coeur: Coeur, relais: Relais, appareil: Appareil, rappe
 /// autres ont décidé pendant qu'il était fermé.
 export const boiteLue = (relais: Relais): boolean => relais.aLu('boite');
 
-const etiquetteDe = (e: { tags?: string[][] }) => e.tags?.find((t) => t[0] === 'x')?.[1] ?? '';
+export const etiquetteDe = (e: { tags?: string[][] }) => e.tags?.find((t) => t[0] === 'x')?.[1] ?? '';
 
 /// Un abonnement qui suit plusieurs étiquettes. Les inscriptions d'un même instant partent en une
 /// seule demande aux relais, qui remplace la précédente.

@@ -24,8 +24,9 @@ interface Case {
 /// Les feuilles et les présences se gardent huit semaines.
 export const SEMAINES_AU_PLUS = 8;
 const NOMS = ['lun', 'mar', 'mer', 'jeu', 'ven'];
-const quand = (date: string, demi: Demi) =>
-  `${new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric' }).format(enJour(date))}, ${demi === 'matin' ? 'matin' : 'après-midi'}`;
+/// « mardi 17, matin »
+export const laDemiJournee = (c: Creneau): string =>
+  `${new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric' }).format(enJour(c.date))}, ${c.demi === 'matin' ? 'matin' : 'après-midi'}`;
 
 export function caseDe(c: Creneau, sait: CeQueSaitLeTelephone): Case {
   const presence = sait.presences.find((p) => pareil(p, c));
@@ -39,7 +40,7 @@ export function caseDe(c: Creneau, sait: CeQueSaitLeTelephone): Case {
 }
 
 /// « Absence mardi 17, matin »
-export const lAbsenceDuJour = (c: Creneau): string => `Absence ${quand(c.date, c.demi)}`;
+export const lAbsenceDuJour = (c: Creneau): string => `Absence ${laDemiJournee(c)}`;
 
 /// Toutes les absences que le téléphone connaît, la plus récente d'abord : celles à justifier, ou
 /// avec celles déjà justifiées.
@@ -63,7 +64,7 @@ export function semaineHtml(sait: CeQueSaitLeTelephone, enRangs = false): string
     const c = { date, demi };
     const { etat, texte, dit } = caseDe(c, sait);
     const ici = pareil(c, sait.maintenant) && etat === 'ailleurs' ? ' ici' : '';
-    return `<span class="case ${etat}${ici}" role="img" aria-label="${esc(`${quand(date, demi)} : ${dit}`)}">${esc(texte)}</span>`;
+    return `<span class="case ${etat}${ici}" role="img" aria-label="${esc(`${laDemiJournee(c)} : ${dit}`)}">${esc(texte)}</span>`;
   };
   const jour = (j: (typeof jours)[number], coupe: boolean) =>
     `<span class="jour${j.date === sait.maintenant.date ? ' ici' : ''}" aria-hidden="true">${j.nom}${coupe ? '<br>' : ' '}${enJour(j.date).getDate()}</span>`;
@@ -80,27 +81,35 @@ export function semaineHtml(sait: CeQueSaitLeTelephone, enRangs = false): string
 /// de « Mes présences ».
 export function dixHtml(sait: CeQueSaitLeTelephone, lundi = lundiDe(sait.maintenant.date)): string {
   const uneCase = (date: string, demi: Demi) => {
-    const { etat, dit } = caseDe({ date, demi }, sait);
-    return `<span class="case ${etat}" role="img" aria-label="${esc(`${quand(date, demi)} : ${dit}`)}"></span>`;
+    const c = { date, demi };
+    const { etat, dit } = caseDe(c, sait);
+    return `<span class="case ${etat}" role="img" aria-label="${esc(`${laDemiJournee(c)} : ${dit}`)}"></span>`;
   };
   return `<div class="dix">${NOMS.map((_, n) => plusJours(lundi, n))
     .map((date) => `<span>${uneCase(date, 'matin')}${uneCase(date, 'apres-midi')}</span>`)
     .join('')}</div>`;
 }
 
+/// « 16 au 20 nov. »
+export function nomDeLaSemaine(lundi: string): string {
+  const court = (date: string) => new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short' }).format(enJour(date));
+  const vendredi = plusJours(lundi, 4);
+  return `${enJour(lundi).getMonth() === enJour(vendredi).getMonth() ? enJour(lundi).getDate() : court(lundi)} au ${court(vendredi)}`;
+}
+
+/// Il y a eu un appel cette semaine-là.
+export const auCentre = (sait: CeQueSaitLeTelephone, lundi: string): boolean =>
+  [...sait.appels, ...sait.presences].some((c) => c.date >= lundi && c.date < plusJours(lundi, 7));
+
 /// Les semaines d'une personne depuis son entrée dans la classe, la plus récente d'abord. Sous
 /// chacune, ses absences, dans l'ordre, avec la ligne que l'écran en fait.
 export function semainesHtml(sait: CeQueSaitLeTelephone, entree: string, ligne: (absence: Creneau) => string): string {
   const cetteSemaine = lundiDe(sait.maintenant.date);
-  const court = (date: string) => new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short' }).format(enJour(date));
   return Array.from({ length: SEMAINES_AU_PLUS }, (_, n) => plusJours(cetteSemaine, -7 * n))
     .filter((lundi, n) => !n || lundi >= lundiDe(entree))
     .map((lundi) => {
-      const vendredi = plusJours(lundi, 4);
-      const debut = enJour(lundi).getMonth() === enJour(vendredi).getMonth() ? String(enJour(lundi).getDate()) : court(lundi);
-      const auCentre = [...sait.appels, ...sait.presences].some((c) => c.date >= lundi && c.date <= vendredi);
       // « pas de cours » ne vaut que pour une semaine finie : celle-ci peut encore en avoir.
-      const titre = `${lundi === cetteSemaine ? 'Cette semaine · ' : ''}${debut} au ${court(vendredi)}${lundi < cetteSemaine && !auCentre ? ' · pas de cours' : ''}`;
+      const titre = `${lundi === cetteSemaine ? 'Cette semaine · ' : ''}${nomDeLaSemaine(lundi)}${lundi < cetteSemaine && !auCentre(sait, lundi) ? ' · pas de cours' : ''}`;
       const lignes = absences(sait, true, lundi).reverse().map(ligne);
       return `<section class="bloc"><p class="etiquette">${esc(titre)}</p>${dixHtml(sait, lundi)}${lignes.length ? `<div class="liste">${lignes.join('')}</div>` : ''}</section>`;
     })
@@ -108,9 +117,8 @@ export function semainesHtml(sait: CeQueSaitLeTelephone, entree: string, ligne: 
 }
 
 /// Quand une heure ne tient plus dans sa case, avec le texte agrandi, la semaine passe en rangs.
-export function ajusterLaSemaine(sait: CeQueSaitLeTelephone): void {
-  const semaine = document.querySelector('.semaine:not(.en-rangs)');
-  if (!semaine) return;
+export function ajusterLaSemaine(sait: CeQueSaitLeTelephone, semaine = document.querySelector('.semaine')): void {
+  if (!semaine || semaine.matches('.en-rangs')) return;
   const deborde = [...semaine.querySelectorAll<HTMLElement>('.case, .jour')].some((c) => c.scrollWidth > c.clientWidth + 1);
   if (deborde) semaine.outerHTML = semaineHtml(sait, true);
 }

@@ -5,6 +5,7 @@ import { type Navigation, type Suivi, ouvrirLesClasses, titreDesClasses } from '
 import { type Contexte, faits, nomDe } from './contexte';
 import { classes, ecrire, garderClasse, oublierClasse } from './etat';
 import { chercherPorte, codeNormal, envoyer, recevoir } from './lettres';
+import type { Relais } from './relais';
 import { fusionner, nomCorrige, nomsAJour, nomsDesResponsables, ouvrirLaLettre } from './responsables';
 import { codeDe, phrase } from './textes';
 import { afficher, champDeTexte, codeAffiche, esc, heure, ic } from './vue';
@@ -34,10 +35,10 @@ export function sansClasse(ctx: Contexte): void {
 }
 
 // Sans réseau, la recherche reprend d'elle-même dès qu'un relais répond.
-function auRetourDuReseau(ctx: Contexte, reprendre: () => void): void {
-  ctx.relais.changement = () => {
-    if (!ctx.relais.ouvert) return;
-    ctx.relais.changement = () => {};
+export function auRetourDuReseau(relais: Relais, reprendre: () => void): void {
+  relais.changement = () => {
+    if (!relais.ouvert) return;
+    relais.changement = () => {};
     reprendre();
   };
 }
@@ -74,7 +75,7 @@ function taperLeCode(ctx: Contexte, texte = '', erreur?: string): void {
     }
   };
   champ.oninput = chercher;
-  if (attente) auRetourDuReseau(ctx, chercher);
+  if (attente) auRetourDuReseau(ctx.relais, chercher);
 }
 
 /// Le lien du QR mène ici : la classe s'affiche tout de suite, sans rien taper.
@@ -106,7 +107,7 @@ async function chercherLaClasse(ctx: Contexte, code: string, chef: string, suite
       ecran(
         `<section class="reponse">${ic('reload', 'ic-32')}<div><h2 class="tres-gros" tabindex="-1">Pas de réseau</h2><p class="mono">Je cherche la classe dès qu’il revient</p></div></section>`,
       );
-      auRetourDuReseau(ctx, chercher);
+      auRetourDuReseau(ctx.relais, chercher);
     }
   };
   ecran('<p class="mono" role="status">Je cherche la classe…</p>', ' tabindex="-1"');

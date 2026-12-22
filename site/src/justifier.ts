@@ -13,6 +13,8 @@ export interface PourUneAbsence {
   absence: Creneau;
   /// Ceux qui la recevront : « Awa Diallo et Sandrine Robert ».
   aQui: string;
+  /// Un tuteur voit ses présences.
+  tuteur: () => boolean;
   /// Ce qui est déjà parti, quand l'absence est justifiée.
   deja: () => { motif: string; joint?: { nom: string; sorte: string; taille: number; etat: EtatDuJustificatif } } | undefined;
   /// Les autres absences à justifier : un même justificatif en couvre souvent plusieurs.
@@ -131,6 +133,7 @@ export function justifier(o: PourUneAbsence): Page {
            ${erreur ? `<p class="erreur" id="erreur-motif" role="alert">${ic('info-box')}<span>${esc(erreur)}</span></p>` : ''}
          </section>
          ${leFichier(deja?.joint)}
+         ${o.tuteur() ? '<p class="mono">Ton tuteur verra « justifiée », jamais le motif ni le justificatif.</p>' : ''}
          ${autres.length ? `<section class="bloc"><p class="etiquette">Aussi pour</p><div class="liste">${autres.join('')}</div></section>` : ''}
        </main>
        <footer class="bas"><div class="gestes"><button class="btn retour" data-geste="retour">${ic('arrow-left', 'ic-20')}Retour</button>${touche(deja)}</div>${o.faits()}</footer>`,

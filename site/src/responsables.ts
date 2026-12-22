@@ -1,11 +1,13 @@
 // Ce que les responsables d'une classe partagent : la porte et ses passations, le secret du fil,
-// les membres, les demandes, les cours et le prochain cours. Ils se l'écrivent par une lettre
-// signée, que chacun vérifie avec la porte qu'il connaît, puis fusionne avec ce qu'il sait.
-// Une fusion ne retire rien : les listes s'unissent, et le prochain cours le plus récent gagne.
+// les membres, les demandes, les cours, le prochain cours et les tuteurs. Ils se l'écrivent par une
+// lettre signée, que chacun vérifie avec la porte qu'il connaît, puis fusionne avec ce qu'il sait.
+// Une fusion ne retire rien : les listes s'unissent, et ce qui ne peut être qu'un, le prochain
+// cours ou le tuteur d'un apprenant, suit le plus récent.
 
+import type { Coeur } from './coeur';
 import type { Contexte } from './contexte';
-import type { ClasseGardee } from './etat';
-import { envoyer } from './lettres';
+import type { ClasseGardee, MailPrepare, TuteurGarde } from './etat';
+import { envoyer, envoyerPourUnMois } from './lettres';
 
 export interface EtatPartage {
   porte: string;
@@ -17,6 +19,8 @@ export interface EtatPartage {
   cours: string[];
   prochain?: { date: string; demi: string; quand: number };
   noms?: string[];
+  tuteurs?: TuteurGarde[];
+  mailDuCentre?: { mail: string; quand: number };
 }
 
 export interface LettreDeResponsable {
@@ -37,11 +41,47 @@ export const partage = (c: ClasseGardee): EtatPartage => ({
   cours: union(c.cours),
   prochain: c.prochain,
   noms: union(c.noms),
+  tuteurs: c.tuteurs,
+  mailDuCentre: c.mailDuCentre,
 });
 
 // La même forme des deux côtés, pour comparer ce qu'on sait à ce qu'on a reçu.
 const canon = (e: EtatPartage): string =>
-  JSON.stringify([e.porte, union(e.passations), e.fil, union(e.membres), union(e.demandes), union(e.dehors), union(e.cours), e.prochain, union(e.noms)]);
+  JSON.stringify([
+    e.porte,
+    union(e.passations),
+    e.fil,
+    union(e.membres),
+    union(e.demandes),
+    union(e.dehors),
+    union(e.cours),
+    e.prochain,
+    union(e.noms),
+    union(e.tuteurs?.map((t) => JSON.stringify(t))),
+    e.mailDuCentre,
+  ]);
+
+/// Le plus récent. À la même heure, deux appareils choisissent le même.
+function dernier<T extends { quand: number }>(a: T | undefined, b: T | undefined): T | undefined {
+  if (!a || !b) return a ?? b;
+  if (a.quand !== b.quand) return a.quand > b.quand ? a : b;
+  return JSON.stringify(a) >= JSON.stringify(b) ? a : b;
+}
+
+/// Le tuteur de chaque apprenant : le dernier mot compte, une invitation comme un arrêt.
+function tuteursAJour(coeur: Coeur, connus: TuteurGarde[] = [], recus: TuteurGarde[] = []): TuteurGarde[] {
+  const parCle = new Map(connus.map((t) => [t.cle, t]));
+  for (const t of recus) {
+    if (dernier(parCle.get(t.cle), t) !== t) continue;
+    try {
+      if (t.secret) coeur.lien_du_tuteur(t.secret);
+      parCle.set(t.cle, t);
+    } catch {
+      // Une clé illisible n'ouvrirait aucun lien.
+    }
+  }
+  return [...parCle.values()];
+}
 
 /// Les noms corrigés, vérifiés : la correction la plus récente de chaque personne.
 export function nomsAJour(ctx: Contexte, code: string, textes: string[]): string[] {
@@ -120,18 +160,31 @@ export function suivreLaClasse(ctx: Contexte, classe: ClasseGardee, texte: strin
 export const chefActuel = (ctx: Contexte, classe: ClasseGardee): string =>
   ctx.coeur.chef_actuel(classe.code, classe.passations ?? [], ctx.coeur.lire_porte(classe.code, classe.porte).responsables[0].cle);
 
-/// Écrit l'état partagé aux autres responsables, chacun dans sa boîte. La porte et les passations
-/// voyagent aussi à côté de la lettre : celui qui la reçoit met d'abord sa porte à jour, pour
-/// reconnaître la signature d'un responsable qu'il ne connaissait pas encore.
-export function ecrireAuxResponsables(ctx: Contexte, classe: ClasseGardee): void {
+/// Écrit aux autres responsables, chacun dans sa boîte. La porte et les passations voyagent aussi à
+/// côté de la lettre : celui qui la reçoit met d'abord sa porte à jour, pour reconnaître la
+/// signature d'un responsable qu'il ne connaissait pas encore.
+function ecrireAChacun(ctx: Contexte, classe: ClasseGardee, contenu: unknown, quand: number, partir: typeof envoyerPourUnMois): void {
   const { coeur, relais, moi } = ctx;
-  const contenu = JSON.stringify({ v: 1, t: 'classe', etat: partage(classe) });
-  const lettre = moi.ecrire_aux_responsables(classe.code, contenu, Date.now());
+  const lettre = moi.ecrire_aux_responsables(classe.code, JSON.stringify(contenu), quand);
   for (const r of coeur.lire_porte(classe.code, classe.porte).responsables) {
     if (r.cle === moi.cle()) continue;
-    envoyer(coeur, relais, r.boite, { v: 1, t: 'responsables', code: classe.code, porte: classe.porte, passations: classe.passations ?? [], lettre });
+    partir(coeur, relais, r.boite, { v: 1, t: 'responsables', code: classe.code, porte: classe.porte, passations: classe.passations ?? [], lettre });
   }
 }
+
+/// Ce que cet appareil sait de la classe. La lettre est lourde : les relais la gardent sept jours.
+export const ecrireAuxResponsables = (ctx: Contexte, classe: ClasseGardee): void =>
+  ecrireAChacun(ctx, classe, { v: 1, t: 'classe', etat: partage(classe) }, Date.now(), envoyer);
+
+/// Le mail qui prévient une entreprise d'une absence est prêt : un autre responsable n'en prépare
+/// pas un second.
+export const direLeMailPrepare = (ctx: Contexte, classe: ClasseGardee, { cle, date, demi, quand }: MailPrepare): void =>
+  ecrireAChacun(ctx, classe, { v: 1, t: 'mail', cle, date, demi }, quand, envoyerPourUnMois);
+
+/// Le dernier mot sur le tuteur d'un apprenant : un appareil resté fermé trois semaines ne doit pas
+/// écrire à celui dont on a arrêté le partage.
+export const direLeTuteur = (ctx: Contexte, classe: ClasseGardee, tuteur: TuteurGarde): void =>
+  ecrireAChacun(ctx, classe, { v: 1, t: 'tuteur', tuteur }, tuteur.quand, envoyerPourUnMois);
 
 /// Ouvre la lettre d'un autre responsable, ou rien si elle n'est pas signée par un responsable de la
 /// porte à jour.
@@ -148,9 +201,11 @@ export function ouvrirLaLettre(ctx: Contexte, classe: ClasseGardee, l: LettreDeR
   }
 }
 
-/// Fusionne ce que sait un autre responsable, d'après sa lettre, avec ce qu'on sait.
-export function fusionner(ctx: Contexte, classe: ClasseGardee, l: ReturnType<typeof ouvrirLaLettre>): { classe: ClasseGardee; recu: EtatPartage } | undefined {
+/// Fusionne ce que sait un autre responsable, d'après sa lettre, avec ce qu'on sait. Une lettre qui
+/// ne porte qu'un tuteur n'attend pas de réponse : elle ne rend pas d'état reçu.
+export function fusionner(ctx: Contexte, classe: ClasseGardee, l: ReturnType<typeof ouvrirLaLettre>): { classe: ClasseGardee; recu?: EtatPartage } | undefined {
   const { coeur } = ctx;
+  if (l?.contenu.t === 'tuteur') return { classe: { ...classe, tuteurs: tuteursAJour(coeur, classe.tuteurs, [l.contenu.tuteur]) } };
   if (l?.contenu.t !== 'classe') return undefined;
   const recu: EtatPartage = l.contenu.etat;
   const passations = union(l.passations, passationsDe(ctx, classe.code, recu.passations ?? []));
@@ -180,7 +235,6 @@ export function fusionner(ctx: Contexte, classe: ClasseGardee, l: ReturnType<typ
       return false;
     }
   });
-  const prochain = [classe.prochain, recu.prochain].filter((p) => p !== undefined).sort((a, b) => b!.quand - a!.quand)[0];
   return {
     classe: {
       ...classe,
@@ -191,8 +245,10 @@ export function fusionner(ctx: Contexte, classe: ClasseGardee, l: ReturnType<typ
       demandes,
       dehors,
       cours: union(classe.cours, recu.cours),
-      prochain,
+      prochain: dernier(classe.prochain, recu.prochain),
       noms: nomsAJour(ctx, classe.code, union(classe.noms, recu.noms)),
+      tuteurs: tuteursAJour(coeur, classe.tuteurs, recu.tuteurs),
+      mailDuCentre: dernier(classe.mailDuCentre, recu.mailDuCentre),
     },
     recu,
   };

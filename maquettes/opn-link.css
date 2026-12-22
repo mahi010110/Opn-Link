@@ -1050,6 +1050,9 @@ body.salle {
   flex-wrap: wrap;
   gap: 8px;
 }
+.gestes-rangee > .btn + .btn {
+  margin-left: 0;
+}
 .tete-appel {
   display: flex;
   align-items: flex-start;

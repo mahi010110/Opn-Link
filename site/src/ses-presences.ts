@@ -17,6 +17,13 @@ export interface PourSesPresences {
   /// Ce que dit le texte d'un fichier : son type et sa taille.
   fichier: (texte: string) => { sorte: string; taille: number };
   lire: (texte: string) => Promise<Uint8Array | undefined>;
+  /// L'adresse de son tuteur, s'il en a un.
+  tuteur: () => string | undefined;
+  ouvrirLeTuteur: () => void;
+  /// Où en est le mail qui prévient son entreprise d'une absence, et le geste.
+  entreprise: (absence: Creneau, copie: string) => { prepare?: string; bouton: string } | undefined;
+  prevenir: (c: HTMLElement) => void;
+  copierLeMail: (c: HTMLElement) => Promise<string | undefined>;
   faits: () => string;
   redessiner: () => void;
   retour: () => void;
@@ -29,6 +36,7 @@ let adresse = '';
 
 export function sesPresences(o: PourSesPresences): Page {
   let ouvert: (JustificationGardee & { sorte: string; taille: number }) | undefined;
+  let copie = '';
 
   const voir = async (c: HTMLElement) => {
     const j = o.justifications().find((x) => x.date === c.dataset.date && x.demi === c.dataset.demi);
@@ -44,10 +52,17 @@ export function sesPresences(o: PourSesPresences): Page {
   const ligne = (a: Creneau) => {
     const j = o.justifications().find((x) => pareil(x, a));
     const joint = !j?.justificatif ? [] : [j.arrive ? 'justificatif' : jamaisArrive(j) ? 'justificatif pas arrivé' : 'le justificatif arrive'];
-    const etat = j ? ['justifiée', leMotif(j.motif), ...joint].join(' · ') : 'pas justifiée';
+    const mail = o.entreprise(a, copie);
+    const etat = [...(j ? ['justifiée', leMotif(j.motif), ...joint] : ['pas justifiée']), ...(mail ? [mail.prepare ?? 'entreprise pas prévenue'] : [])].join(' · ');
     const quoi = `<div><b>${esc(lAbsenceDuJour(a))}</b><span class="mono">${esc(etat)}</span></div>`;
-    if (!j?.arrive) return `<div class="rangee">${quoi}</div>`;
-    return `<button class="rangee" data-geste="voir" data-date="${a.date}" data-demi="${a.demi}">${quoi}${ic('chevron-right')}</button>`;
+    const gestes = mail ? `<div class="rangee gestes-rangee">${mail.bouton}</div>` : '';
+    if (!j?.arrive) return `<div class="rangee">${quoi}</div>${gestes}`;
+    return `<button class="rangee" data-geste="voir" data-date="${a.date}" data-demi="${a.demi}">${quoi}${ic('chevron-right')}</button>${gestes}`;
+  };
+  const sonTuteur = () => {
+    const mail = o.tuteur();
+    if (!mail) return `<div class="note-gestes"><button class="btn" id="tuteur" data-geste="tuteur">${ic('mail')}Inviter son tuteur</button></div>`;
+    return `<section class="bloc"><p class="etiquette">Son tuteur</p><div class="liste"><button class="rangee" id="tuteur" data-geste="tuteur"><div><b>${esc(mail)}</b><span class="mono">voit ses présences et ses absences</span></div>${ic('chevron-right')}</button></div></section>`;
   };
   // Les feuilles se gardent huit semaines, les justifications jusqu'à la fermeture de la classe.
   const avant = () => {
@@ -84,9 +99,18 @@ export function sesPresences(o: PourSesPresences): Page {
         'tel',
         'Ses présences',
         `<header class="barre"><h1 class="barre-titre" tabindex="-1">Ses présences</h1><span class="mono">${esc(o.qui)}</span></header>
-         <main class="page">${semainesHtml(o.sait(), o.entree, ligne)}${avant()}</main>
+         <main class="page">${semainesHtml(o.sait(), o.entree, ligne)}${avant()}${sonTuteur()}</main>
          <footer class="bas"><div class="gestes">${retour}</div>${o.faits()}</footer>`,
-        { retour: o.retour, voir },
+        {
+          retour: o.retour,
+          voir,
+          tuteur: o.ouvrirLeTuteur,
+          prevenir: o.prevenir,
+          copierLeMail: async (c) => {
+            copie = (await o.copierLeMail(c)) ?? '';
+            o.redessiner();
+          },
+        },
       );
     },
   };

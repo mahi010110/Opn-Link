@@ -174,6 +174,30 @@ const PLANCHES = [
       ['56-apprenant-justificatif-perdu', 'Le fichier n’est plus là', 'Le navigateur l’a effacé avant l’envoi : l’écran demande de le joindre de nouveau.'],
     ],
   },
+  {
+    nom: 'planche-10-tuteur',
+    titre: 'Le tuteur',
+    sous: 'Joué par tuteur.mjs. Awa invite le tuteur de Karim, Michel Garnier : un mail part de sa messagerie, avec un lien. Michel l’ouvre, sans compte. Mercredi, Karim est absent : la page de Michel le dit, et Awa prépare le mail pour l’entreprise. Karim justifie : Michel lit « justifiée », jamais le motif. Puis Awa arrête le partage.',
+    colonnes: 5,
+    largeur: 1760,
+    images: [
+      ['60-formateur-tuteurs', 'Inviter un tuteur', 'Depuis « Membres » : une ligne par apprenant, et l’e-mail du centre.'],
+      ['61-formateur-tuteur-erreur', 'Avant l’envoi', 'Ce que verra le tuteur, et que Karim le saura. Une adresse incomplète est refusée sous son champ.'],
+      ['62-formateur-tuteur', 'Le partage', 'Le mail s’est ouvert dans la messagerie d’Awa. Le lien se renvoie, et le partage s’arrête d’ici.'],
+      ['63-tuteur-absence', 'Chez Michel', 'La réponse d’abord : une absence, mercredi matin. Dessous, la semaine, puis celles d’avant.'],
+      ['64-formateur-entreprise-prevenue', 'Prévenir l’entreprise', 'À côté de l’absent, une fois la feuille close pour de bon. « Copier le mail » sert si la messagerie ne s’ouvre pas.'],
+      ['65-centre-ses-presences-tuteur', 'Chez Sandrine, au centre', 'Elle voit qu’Awa a préparé ce mail : elle n’en écrit pas un second.'],
+      ['66-apprenant-presences-tuteur', 'Chez Karim', 'Son téléphone lui dit que son tuteur voit ces cases, et rien d’autre.'],
+      ['67-apprenant-absence-tuteur', 'Karim justifie', 'Son tuteur verra « justifiée », jamais le motif ni le justificatif.'],
+      ['68-tuteur-deux-apprentis', 'Deux apprentis', 'Michel suit aussi Léa : une seule page, les réponses d’abord, les semaines d’avant ensuite.'],
+      ['69-tuteur-texte-200', 'Le texte agrandi à 200 %', 'À 360 pixels, avec un lien coupé par la messagerie : la page le dit, et montre ce qu’elle peut.'],
+      ['70-formateur-tuteur-arret', 'Arrêter le partage', 'Trente secondes pour annuler.'],
+      ['71-tuteur-partage-arrete', 'Le partage arrêté', 'La page le dit pour Karim, et garde Léa. Plus rien ne part ensuite.'],
+      ['72-tuteur-rien', 'Rien depuis trente jours', 'Les relais ont tout effacé : la page dit vers qui se tourner.'],
+      ['73-tuteur-sans-reseau', 'Sans réseau', 'La page le dit, et se remplit seule quand il revient.'],
+      ['74-tuteur-lien-incomplet', 'Un lien incomplet', 'Coupé par la messagerie : l’ouvrir depuis le mail, ou le copier en entier.'],
+    ],
+  },
 ];
 
 const echappe = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/« /g, '« ').replace(/ »/g, ' »').replace(/ :/g, ' :');

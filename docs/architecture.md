@@ -267,6 +267,7 @@ Ce que les mesures ont montré :
   partagent. Le lien du mail vient de cette clé : il ouvre les présences et
   les absences de cet apprenti, et rien d'autre. Il permet de lire, pas
   d'écrire ([contrat.md](contrat.md), partie « Ce que lit un tuteur »).
+  Un tuteur qui suit plusieurs apprentis a leurs liens dans la même adresse.
   Avec une boîte aux lettres à la place, comme prévu d'abord, la page aurait
   dû savoir qui est responsable de la classe pour croire ce qu'elle reçoit.
 - Le mail préparé pour l'entreprise est un lien `mailto:`. Il s'ouvre dans la
@@ -326,7 +327,7 @@ vie, écrite dans le contrat.
 | Un message privé, une demande, le suivi, la documentation | jusqu'à la fermeture de la classe |
 | Une feuille de présence, un document signé | chez le centre (ou le chef), de 5 à 10 ans ; chez les autres, jusqu'à la fermeture de la classe |
 | Un justificatif médical | au plus 7 jours sur les relais, effacé du téléphone de l'apprenant une fois reçu ; chez les responsables, jusqu'à la fermeture de la classe |
-| L'adresse du tuteur | jusqu'à la fermeture de la classe |
+| L'adresse du tuteur, la clé de son lien | jusqu'à l'arrêt du partage, au plus jusqu'à la fermeture de la classe |
 | Un fichier en morceaux sur les relais | 30 jours au plus sur les relais ; sur les appareils, jusqu'à la fermeture de la classe |
 | Une classe | fermée par le chef, ou toute seule après 6 mois sans activité ; ensuite, 30 jours pour télécharger ses documents, puis tout s'efface |
 
@@ -372,6 +373,10 @@ d'un vrai centre se découvriront à la première vraie utilisation.
 - Un message sur un relais fait au plus 64 Ko environ, et reste 30 jours au
   maximum. Seuls les petits fichiers passent, et l'historique est gardé sur
   les appareils.
+- Ce que les responsables d'une classe se disent tient dans une seule lettre,
+  qui grandit avec la classe : 42 Ko pour 35 apprenants ayant chacun un
+  tuteur, 57 Ko pour 50 (mesuré le 22 décembre 2026). Au-delà, elle ne
+  passerait plus, et serait à couper en deux.
 - Avant 15 ans, il faut l'accord des parents. Ce qui part sur des relais
   publics est presque impossible à effacer.
 - Le poids du site : 186 Ko compressés de WebAssembly pour un apprenant, 486

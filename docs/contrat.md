@@ -233,7 +233,8 @@ clé tirée des octets `31` et `32`, le 17 novembre 2026 à midi.
 
 Les responsables s'écrivent pour partager l'état de la classe. Leurs boîtes
 sont dans la porte, que tout apprenant peut lire : la lettre est donc signée
-par celui qui l'écrit.
+par celui qui l'écrit. La même lettre dit à un apprenant qu'un tuteur voit
+ses présences.
 
 ```
 opn-link·responsables·v1
@@ -602,9 +603,9 @@ La page vérifie que la clé publique donne bien le lien, puis la signature.
 Chaque responsable publie ce que disent les feuilles qu'il a : la page
 rassemble les textes des trente derniers jours, durée de vie de l'événement
 qui les porte. Pour une même demi-journée, une présence l'emporte sur une
-absence, et une absence justifiée sur une absence qui ne l'est pas. Les noms
-et le mail du centre sont ceux du texte le plus récent. Un partage arrêté le
-reste.
+absence, et une absence justifiée sur une absence qui ne l'est pas. Entre
+deux présences, la première heure compte. Les noms et le mail du centre sont
+ceux du texte le plus récent. Un partage arrêté le reste.
 
 Vecteurs : la clé secrète de 32 octets valant `51` donne le lien
 `oIrWXfnX9bZ6h4ATdHZSZA` et l'étiquette
@@ -692,6 +693,16 @@ données possible ». Pour l'appel :
   elle ;
 - un message privé reste trente jours après son arrivée sur les relais. Sur
   les appareils, il vit jusqu'à la fermeture de la classe ;
+- le tuteur d'un apprenant, son adresse et la clé de son lien vivent chez les
+  responsables jusqu'à la fermeture de la classe, ou jusqu'à l'arrêt du
+  partage. Ils en gardent ensuite la date, pour qu'un appareil longtemps
+  fermé ne le reprenne pas ;
+- ce que lit un tuteur reste trente jours sur les relais, et repart toutes
+  les trois semaines tant que le partage dure. Sa page ne garde rien sur son
+  appareil ;
+- le mail du centre vit jusqu'à la fermeture de la classe, ou jusqu'à ce qu'un
+  responsable le retire. Qui a préparé un mail pour une entreprise, et quand,
+  se garde huit semaines, comme la feuille ;
 - la lettre qui porte une feuille close aux autres responsables reste trente
   jours sur les relais. Chacun garde huit semaines ce que dit la feuille. Le
   journal entier, gardé des années chez le chef ou le centre, viendra avec
@@ -727,17 +738,19 @@ destinataire. Elles ne sont pas encore figées.
 | `message` | l'apprenant ou un responsable, à celui à qui il écrit | le code de la classe, et le message privé signé (partie « Le message privé ») |
 | `feuille` | le responsable qui a tenu l'appel, à chacun des autres | le code de la classe, et le journal de la feuille close, quand la clôture ne s'annule plus |
 | `justification` | l'apprenant, à chaque responsable | le code de la classe, et la justification signée (partie « La justification d'une absence ») |
+| `suivi` | un responsable, à l'apprenant | le code de la classe, et une lettre signée comme entre responsables : un tuteur voit ses présences, ou ne les voit plus |
 | `arrive` | un responsable, à l'apprenant | le code de la classe, l'étiquette et l'empreinte du justificatif que son appareil a reçu en entier. L'apprenant ne le croit que si les deux sont les bonnes : l'étiquette se lit sur les relais, l'empreinte seulement dans la justification. Elle ne dit pas si quelqu'un l'a ouvert (règle 3) |
 
 La lettre entre responsables porte en contenu
 `{"v":1,"t":"classe","etat":{...}}` : la porte, les passations, le secret du
 fil, les acceptations, les demandes, les clés laissées dehors, les
-demi-journées de cours et le prochain cours. Celui qui la reçoit met d'abord
-sa porte à jour avec celle qui voyage à côté, vérifie la signature avec les
-responsables de cette porte, puis fusionne : les listes s'unissent, une
-acceptation ne compte que signée par un responsable, la première acceptation
-d'un apprenant gagne, et le prochain cours le plus récent gagne. Rien ne se
-retire ainsi.
+demi-journées de cours, le prochain cours, le tuteur de chaque apprenant et
+le mail du centre. Celui qui la reçoit met d'abord sa porte à jour avec celle
+qui voyage à côté, vérifie la signature avec les responsables de cette porte,
+puis fusionne : les listes s'unissent, une acceptation ne compte que signée
+par un responsable, la première acceptation d'un apprenant gagne, et ce qui
+ne peut être qu'un, le prochain cours ou le tuteur d'un apprenant, suit le
+plus récent. Rien ne se retire ainsi.
 
 Les relais rendent les lettres de la semaine à chaque ouverture. Un appareil
 les lit toutes, puis répond une fois, si un autre responsable en sait moins
@@ -750,6 +763,20 @@ la passation qui fait de son auteur le chef, et un message, une annonce, une
 feuille ou une justification avant la lettre qui présente celui qui signe.
 L'appareil les garde en mémoire, deux cents au plus par sorte, et les relit
 quand la porte ou les membres changent. Ils ne s'affichent pas avant.
+
+Trois autres contenus voyagent dans la même lettre signée, et restent trente
+jours sur les relais :
+
+- `{"v":1,"t":"tuteur","tuteur":{...}}`, aux autres responsables : le dernier
+  mot sur le tuteur d'un apprenant, la clé de l'apprenant (`cle`), la date
+  (`quand`), et, tant que le partage dure, la clé du lien (`secret`) et
+  l'adresse (`mail`). Un arrêt se redit toutes les trois semaines ;
+- `{"v":1,"t":"mail","cle":...,"date":...,"demi":...}`, aux autres
+  responsables : le mail qui prévient l'entreprise de cette absence est
+  préparé ;
+- `{"v":1,"t":"suivi","cle":...,"suit":true}`, à l'apprenant. Il ne dit pas
+  `tuteur` : renvoyé par l'apprenant à un responsable, il passerait pour un
+  arrêt du partage.
 
 La porte voyage autrement : un événement sous l'étiquette de la classe, dont
 le contenu est la porte chiffrée par la clé de la classe (`OPC1.`). Le chef
@@ -769,6 +796,10 @@ octets tirés au hasard en base64url, ne sert qu'à elle. Le chef ne voit une
 demande d'adjoint que si elle porte le jeton d'une invitation qu'il a
 montrée ou envoyée il y a moins de sept jours. La dernière lettre dit le
 rôle proposé, formateur ou centre ; le chef garde le rôle de son côté.
+
+Le lien d'un tuteur : l'adresse du site, puis `#t=<lien>`, le lien de la
+partie « Ce que lit un tuteur ». Un tuteur qui suit plusieurs apprentis a
+leurs liens à la suite, séparés par des points, dix au plus.
 
 Les clés de stockage du prototype commencent par `opl_proto_`, suivies du
 nom de l'appareil. Elles disparaîtront avec lui.
@@ -816,7 +847,8 @@ n'a pas le secret du fil. En plus :
   par séance, déjà vérifiées (`annoncesAppel`), ses absences justifiées, avec
   le texte du justificatif, quand il est parti en entier (`parti`) et si un
   responsable l'a reçu (`recu`) (`justifications`), le dernier prochain cours
-  vérifié (`prochain`), et son dernier nom corrigé (`nom`) ;
+  vérifié (`prochain`), si un tuteur voit ses présences (`tuteur`), et son
+  dernier nom corrigé (`nom`) ;
 - chez les responsables : les acceptations, les demandes et les clés
   laissées dehors, les demi-journées où l'appel a été clos (`cours`), le
   dernier prochain cours annoncé (`prochain`) et celui qui attend la fin des
@@ -828,7 +860,12 @@ n'a pas le secret du fil. En plus :
   présence et les absents (`feuilles`). Les absences que les apprenants ont
   justifiées, avec le texte du justificatif et si l'appareil l'a reçu
   (`arrive`), jusqu'à la fermeture de la classe (`justifications`). Quand
-  tout ce que sait l'appareil a été écrit aux autres (`partageLe`) ;
+  tout ce que sait l'appareil a été écrit aux autres (`partageLe`). Le tuteur
+  de chaque apprenant (`tuteurs`), le mail du centre (`mailDuCentre`), les
+  mails préparés pour une entreprise (`mailsPrepares`), les partages qui
+  s'arrêtent dans trente secondes (`arretsEnAttente`), et quand redire à
+  chaque tuteur ce que disent les feuilles, ou aux responsables qu'un partage
+  est arrêté (`tuteursADire`) ;
 - chez le chef : les invitations d'adjoint de moins de sept jours
   (`invitations`), les demandes d'adjoint qui attendent son accord
   (`candidats`), la main qu'il passe (`passationEnAttente`) et les horaires
@@ -840,6 +877,9 @@ dans la classe de l'apprenant, et `classe-de-la-salle` devient
 `classes-de-la-salle`. L'app relit une fois les anciennes clés, puis les
 efface. `presence`, qui gardait la seule présence du moment, avait été
 remplacée par `presences` le 23 novembre 2026.
+
+La page d'un tuteur n'écrit aucune de ces clés, et n'installe pas le service
+worker.
 
 Le service worker garde le site dans une réserve nommée `opn-link-` suivi de
 l'empreinte des fichiers gardés. Une nouvelle version efface l'ancienne.

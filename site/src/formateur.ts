@@ -8,7 +8,7 @@ import { couper, poser, viser } from './camera';
 import type { Moment, Navigation, Suivi } from './classes';
 import type { Appel } from './coeur';
 import { type Contexte, faits, nomDe } from './contexte';
-import { type Creneau, type Demi, arrivee, bornes, enJour, enTexte, lireCreneau, lundiDe, ouvre, plusJours, proposerLeProchain, rang, suivant } from './creneaux';
+import { type Creneau, type Demi, arrivee, bornes, enJour, enTexte, lireCreneau, lundiDe, ouvre, pareil, plusJours, proposerLeProchain, rang, suivant } from './creneaux';
 import { ceQueDisentLesFeuilles, dejaGardee, garderLaFeuille, lireFeuille } from './feuilles';
 import { type ClasseGardee, appelGarde, classes, ecrire, garderAppel, garderClasse } from './etat';
 import { attendreLeFichier, balayer, garderLeFichier, lireLeFichier } from './fichiers';
@@ -22,10 +22,12 @@ import { type EtatPartage, aDeQuoiRepondre, chefActuel, ecrireAuxResponsables, e
 import { absences, dixHtml } from './semaine';
 import { sesPresences } from './ses-presences';
 import { codeDe, phrase } from './textes';
+import { ecransDesTuteurs } from './ecrans-tuteurs';
+import { type Apprenant, lesTuteurs } from './tuteurs';
 import { aQuelMoment, afficher, codeAffiche, dateIso, demiJournee, esc, heure, heureCourte, horaire, ic, jour, paves } from './vue';
 
 type Vue =
-  | { ecran: 'cours' }
+  | { ecran: 'cours'; copie?: string }
   | { ecran: 'inviter'; montre: boolean; copie?: boolean }
   | { ecran: 'accepter'; dehors: Set<string> }
   | { ecran: 'membres' }
@@ -75,6 +77,18 @@ const POUR_LA_CLASSE: PourQui = {
   verront: 'Toute la classe verra ton nouveau nom. Les autres responsables verront l’ancien à côté.',
 };
 
+/// Un calcul qui ne se refait que si ce dont il dépend a changé.
+function retenir<T>(selon: () => unknown[], faire: () => T): () => T {
+  let vu: unknown[] | undefined;
+  let valeur: T;
+  return () => {
+    const la = selon();
+    if (!vu || la.some((x, n) => x !== vu![n])) valeur = faire();
+    vu = la;
+    return valeur;
+  };
+}
+
 export function formateur(ctx: Contexte, code: string, nav: Navigation): Suivi {
   const { coeur, relais, moi } = ctx;
   let classe = classes().find((c) => c.code === code)!;
@@ -97,13 +111,20 @@ export function formateur(ctx: Contexte, code: string, nav: Navigation): Suivi {
   let justifications = classe.justifications ?? [];
   // Ce qui ne regarde que cet appareil, sans lettre aux autres responsables ni à la salle.
   const noter = (nouvelle: ClasseGardee) => {
+    if (arrete) return; // Un envoi fini après coup n'écrase pas la classe reprise par un autre suivi.
     classe = nouvelle;
     garderClasse(classe);
   };
-  // Une feuille qui a passé huit semaines s'efface à l'ouverture, même sans nouvelle feuille (règle 9).
-  if (feuilles.length < (classe.feuilles?.length ?? 0)) noter({ ...classe, feuilles });
+  // Une feuille qui a passé huit semaines s'efface à l'ouverture, même sans nouvelle feuille (règle 9),
+  // et les mails préparés pour ses absences avec elle.
+  const mailsPrepares = classe.mailsPrepares?.filter((m) => m.date >= huitSemainesAvant());
+  if (feuilles.length < (classe.feuilles?.length ?? 0) || mailsPrepares?.length !== classe.mailsPrepares?.length) noter({ ...classe, feuilles, mailsPrepares });
 
-  const membres = () => (classe.membres ?? []).map((a) => coeur.lire_acceptation(classe.code, a, responsables()));
+  // Relire une acceptation vérifie sa signature : pour une classe entière, 50 ms sur un ordinateur.
+  const membres = retenir(
+    () => [classe.membres, classe.porte],
+    () => (classe.membres ?? []).map((a) => coeur.lire_acceptation(classe.code, a, responsables())),
+  );
   const demandes = () => (classe.demandes ?? []).map((d) => coeur.lire_demande(classe.code, d));
   // Ceux à qui écrire dans la classe : les autres responsables, puis les apprenants acceptés.
   const correspondants = (): (Correspondant & { boite: string })[] => [
@@ -112,6 +133,11 @@ export function formateur(ctx: Contexte, code: string, nav: Navigation): Suivi {
   ];
   const nomDeLaCle = (cle: string) => correspondants().find((c) => c.cle === cle)?.nom ?? 'Quelqu’un';
   const lien = () => lienDeLaClasse(coeur, classe.code, porte.responsables[0].cle);
+
+  const apprenants = retenir(
+    () => [membres(), classe.noms],
+    (): Apprenant[] => membres().map((m) => ({ cle: m.cle, boite: m.boite, ...nomActuel(m), entree: dateIso(m.quand) })),
+  );
 
   const estChef = () => chefActuel(ctx, classe) === moi.cle();
   const candidats = () => (classe.candidats ?? []).map((c) => ({ ...c, qui: coeur.lire_demande(classe.code, c.demande) }));
@@ -144,6 +170,16 @@ export function formateur(ctx: Contexte, code: string, nav: Navigation): Suivi {
     ecrireAuxResponsables(ctx, classe);
     noter({ ...classe, partageLe: Date.now() });
   };
+  const tuteurs = lesTuteurs({ ctx, classe: () => classe, porte: () => porte, apprenants, monNom: nomFormateur, noter, changer });
+  const ecrans = ecransDesTuteurs({
+    tuteurs,
+    classe: () => porte.nom,
+    mailDuCentre: () => classe.mailDuCentre?.mail || undefined,
+    responsable: (cle) => (cle === moi.cle() ? undefined : nomDeLaCle(cle)),
+    faits: () => faits(relais),
+    vers: (page) => vers({ ecran: 'page', page }),
+    redessiner: () => rendre(),
+  });
   // Une nouvelle porte ou une passation date d'après la porte et la passation d'avant, même si
   // l'horloge de cet appareil retarde sur celle d'un autre responsable : sinon, elle ne compterait pas.
   const heureSuivante = () =>
@@ -262,11 +298,12 @@ export function formateur(ctx: Contexte, code: string, nav: Navigation): Suivi {
     if (!appel?.definitive(Date.now())) return;
     const journal = appel.journal();
     if (dejaGardee(feuilles, journal)) return;
-    const gardees = garderLaFeuille(feuilles, lireFeuille(coeur, classe.code, journal)!, huitSemainesAvant());
+    const f = lireFeuille(coeur, classe.code, journal)!;
+    const gardees = garderLaFeuille(feuilles, f, huitSemainesAvant());
     if (!gardees) return;
     for (const r of porte.responsables) if (r.cle !== moi.cle()) envoyerPourUnMois(coeur, relais, r.boite, { v: 1, t: 'feuille', code: classe.code, journal });
     feuilles = gardees;
-    noter({ ...classe, feuilles });
+    noter({ ...classe, feuilles, tuteursADire: tuteurs.aDire([...Object.keys(f.presents), ...f.absents]) });
   };
 
   // Un justificatif arrive en morceaux, à côté de la justification qui porte sa clé. Une fois entier,
@@ -511,6 +548,12 @@ export function formateur(ctx: Contexte, code: string, nav: Navigation): Suivi {
       const modifie = annoncesDeLaClasse.some((a) => a.id === attente.id) ? attente.id : undefined;
       vers({ ecran: 'fil', brouillon: attente.texte, modifie });
     },
+    tuteurs: () => vers({ ecran: 'page', page: ecrans.tous(() => vers({ ecran: 'membres' })) }),
+    prevenir: (c: HTMLElement) => ecrans.prevenir(c),
+    copierLeMail: async (c: HTMLElement) => {
+      const copie = await ecrans.copierLeMail(c);
+      if (copie && vue.ecran === 'cours') vers({ ecran: 'cours', copie });
+    },
     nommer: () => vers({ ecran: 'adjoint', jeton: nouveauJeton(), role: 'formateur', montre: false }),
     montrerInvitation: () => {
       if (vue.ecran !== 'adjoint') return;
@@ -659,6 +702,11 @@ export function formateur(ctx: Contexte, code: string, nav: Navigation): Suivi {
           if (!octets) await suivreLesJustificatifs();
           return octets;
         },
+        tuteur: () => tuteurs.de(qui.cle)?.mail,
+        ouvrirLeTuteur: () => vers({ ecran: 'page', page: ecrans.un(qui.cle, () => vers({ ecran: 'page', page })) }),
+        entreprise: (a, copie) => ecrans.entreprise(qui.cle, a, copie),
+        prevenir: ecrans.prevenir,
+        copierLeMail: ecrans.copierLeMail,
         faits: () => faits(relais),
         redessiner: () => rendre(),
         retour: () => vers(depart),
@@ -773,6 +821,7 @@ export function formateur(ctx: Contexte, code: string, nav: Navigation): Suivi {
       .sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
     const chef = chefActuel(ctx, classe);
     const attente = classe.passationEnAttente;
+    const suivis = tuteurs.tous().length;
     fenetreClasse(
       'membres',
       `<section class="bloc"><p class="etiquette">Responsables</p><div class="liste">${porte.responsables
@@ -786,8 +835,10 @@ export function formateur(ctx: Contexte, code: string, nav: Navigation): Suivi {
          ${liste.length ? `<section class="bloc"><p class="etiquette">${pluriel(liste.length, 'apprenant')}</p><div class="liste">${liste
            .map((m) => `<div class="rangee"><div><b>${esc(nomDe(m))}</b><span class="mono">${m.corrige ? `avant : ${esc(m.avant)} · ` : ''}depuis le ${jour(m.quand)}</span></div></div>`)
            .join('')}</div></section>` : ''}
+         ${suivis ? `<div class="liste"><button class="rangee" id="tuteurs" data-geste="tuteurs"><div><b>${pluriel(suivis, 'tuteur')}</b></div>${ic('chevron-right')}</button></div>` : ''}
          <div class="note-gestes">
            <button class="btn" data-geste="inviter">${ic('qr-code')}Inviter des apprenants</button>
+           ${liste.length ? `<button class="btn" data-geste="tuteurs">${ic('mail')}Inviter un tuteur</button>` : ''}
            ${estChef() ? `<button class="btn" data-geste="nommer">${ic('plus')}Nommer un adjoint</button>` : ''}
            ${estChef() ? `<button class="btn" data-geste="reglages">${ic('settings-2')}Réglages</button>` : ''}
          </div>
@@ -1028,7 +1079,7 @@ export function formateur(ctx: Contexte, code: string, nav: Navigation): Suivi {
     return `<div class="liste"><div class="rangee">${ic('calendar', 'ic-20')}<div><b>Prochain cours : ${esc(leCours({ date: affiche.date, demi: affiche.demi as Demi }))}</b><span class="mono">${etat}</span></div>${geste}</div></div>`;
   };
 
-  const apres = (a: Appel, maintenant: number) => {
+  const apres = (a: Appel, maintenant: number, copie = '') => {
     const lignes = a.lignes();
     const [presents, inscrits] = a.compte();
     const cloture = a.cloture_a() ?? maintenant;
@@ -1049,8 +1100,12 @@ export function formateur(ctx: Contexte, code: string, nav: Navigation): Suivi {
            ...lignesDesCandidats(),
            ...lignesDesNonLus(messages, nomDeLaCle),
            ...absents.map((l) => {
-             const j = justifications.find((x) => x.cle === l.cle && x.date === a.date() && x.demi === a.demi());
-             return `<div class="rangee"><div><b>${esc(l.prenom)} ${esc(l.nom)}</b><span class="mono">une absence ce ${a.demi() === 'matin' ? 'matin' : 'après-midi'}${j ? ` · justifiée : ${esc(leMotif(j.motif))}` : ''}</span></div></div>`;
+             const c: Creneau = { date: a.date(), demi: a.demi() as Demi };
+             const j = justifications.find((x) => x.cle === l.cle && pareil(x, c));
+             // Une clôture qui s'annule encore n'a prévenu personne : ni les tuteurs, ni leur entreprise.
+             const mail = reste > 0 ? undefined : ecrans.entreprise(l.cle, c, copie);
+             const etats = [`une absence ce ${c.demi === 'matin' ? 'matin' : 'après-midi'}`, ...(j ? [`justifiée : ${leMotif(j.motif)}`] : []), ...(mail?.prepare ? [mail.prepare] : [])];
+             return `<div class="rangee"><div><b>${esc(l.prenom)} ${esc(l.nom)}</b><span class="mono">${esc(etats.join(' · '))}</span></div>${mail?.bouton ?? ''}</div>`;
            }),
          ])}
        </main>
@@ -1171,7 +1226,7 @@ export function formateur(ctx: Contexte, code: string, nav: Navigation): Suivi {
     if (vue.ecran === 'lire' && appel && !appel.close()) return lireQr(vue);
     const autreDemi = appel && (appel.date() !== dateIso(maintenant) || appel.demi() !== demiJournee(maintenant, porte.apres_midi));
     if (!appel || (appel.close() && autreDemi)) return avant(maintenant);
-    if (appel.close()) return apres(appel, maintenant);
+    if (appel.close()) return apres(appel, maintenant, vue.ecran === 'cours' ? vue.copie : undefined);
     return liste(appel, maintenant);
   };
 
@@ -1213,7 +1268,7 @@ export function formateur(ctx: Contexte, code: string, nav: Navigation): Suivi {
       if (!membres().some((m) => m.cle === cle)) return false;
       const noms = nomsAJour(ctx, classe.code, [...(classe.noms ?? []), l.correction]);
       if (noms.join() === (classe.noms ?? []).join()) return true;
-      changer({ ...classe, noms });
+      changer({ ...classe, noms, tuteursADire: tuteurs.aDire([cle]) });
     } else if (l.t === 'adjoint' && l.code === classe.code) {
       // Sans un jeton que le chef a donné, il y a sept jours au plus, la demande ne s'affiche pas.
       const invitation = (classe.invitations ?? []).find((i) => i.jeton === l.jeton && Date.now() - i.quand < SEPT_JOURS_MS);
@@ -1243,7 +1298,7 @@ export function formateur(ctx: Contexte, code: string, nav: Navigation): Suivi {
       const gardees = garderLaJustification(justifications, j);
       if (!gardees) return true;
       justifications = gardees;
-      noter({ ...classe, justifications });
+      noter({ ...classe, justifications, tuteursADire: tuteurs.aDire([j.cle]) });
       suivreLesJustificatifs();
       if (vue.ecran === 'conversation') rendre();
     } else if (l.t === 'message' && l.code === classe.code) {
@@ -1257,14 +1312,22 @@ export function formateur(ctx: Contexte, code: string, nav: Navigation): Suivi {
     } else if (l.t === 'responsables' && l.code === classe.code) {
       const lettre = ouvrirLaLettre(ctx, classe, l);
       if (!lettre) return false;
+      if (lettre.contenu.t === 'mail') {
+        const { cle, date, demi } = lettre.contenu;
+        tuteurs.garderLeMail({ cle, date, demi, par: lettre.de, quand: lettre.quand });
+        rendre();
+        return true;
+      }
       const fusion = fusionner(ctx, classe, lettre);
       if (!fusion) return true;
       const { de, quand } = lettre;
+      const tuteursDAvant = classe.tuteurs;
       if (etatChange(classe, fusion.classe)) changer(fusion.classe, false);
-      if (quand > (derniersEtats.get(de)?.quand ?? 0)) derniersEtats.set(de, { quand, etat: fusion.recu });
+      tuteurs.finir(tuteursDAvant);
+      if (fusion.recu && quand > (derniersEtats.get(de)?.quand ?? 0)) derniersEtats.set(de, { quand, etat: fusion.recu });
       // Il vient d'écrire à tous exactement ce que sait cet appareil.
       const partageLe = Math.min(quand, Date.now());
-      if (!aDeQuoiRepondre(classe, fusion.recu) && partageLe > (classe.partageLe ?? 0)) noter({ ...classe, partageLe });
+      if (fusion.recu && !aDeQuoiRepondre(classe, fusion.recu) && partageLe > (classe.partageLe ?? 0)) noter({ ...classe, partageLe });
       prendreLaMain();
     } else {
       return true;
@@ -1293,7 +1356,9 @@ export function formateur(ctx: Contexte, code: string, nav: Navigation): Suivi {
     const passation = classe.passationEnAttente;
     const horaires = classe.horairesEnAttente;
     const monNom = classe.nomEnAttente;
+    const arretDUnPartage = classe.arretsEnAttente?.length;
     repondreAuxResponsables();
+    tuteurs.chaqueSeconde();
     envoyerLeProchainALHeure();
     passerLaMainALHeure();
     changerLesHorairesALHeure();
@@ -1303,6 +1368,7 @@ export function formateur(ctx: Contexte, code: string, nav: Navigation): Suivi {
     const decompte = (appel?.close() && !appel.definitive(Date.now() - 2000)) || avant;
     if (decompte && vue.ecran === 'cours') rendre();
     if (passation && vue.ecran === 'membres') rendre();
+    if (arretDUnPartage && vue.ecran === 'page') rendre();
   }, 1000);
   envoyerLeProchainALHeure();
   passerLaMainALHeure();
@@ -1310,6 +1376,7 @@ export function formateur(ctx: Contexte, code: string, nav: Navigation): Suivi {
   envoyerMonNomALHeure();
   envoyerLAnnonceALHeure();
   partagerLaFeuille();
+  tuteurs.chaqueSeconde();
 
   return {
     code,

@@ -23,6 +23,9 @@
 //   node outils/avant-apres.mjs absences  l'apprenant : une absence, « Mes présences », « Justifier »
 //   node outils/avant-apres.mjs justificatif  l'apprenant : une photo jointe, « Mes présences », un justificatif pas arrivé
 //   node outils/avant-apres.mjs ses-presences  le formateur : la conversation, « Ses présences », « Justificatif »
+//   node outils/avant-apres.mjs tuteurs   le formateur : « Membres », inviter un tuteur, son partage, prévenir l'entreprise
+//   node outils/avant-apres.mjs tuteur    la page d'un tuteur : une absence, deux apprentis, un partage arrêté
+//   node outils/avant-apres.mjs suivi     l'apprenant qu'un tuteur suit : « Mes présences », « Absence »
 //   node outils/avant-apres.mjs mes-cours « Mes cours » chez le formateur, trois classes, puis « Créer une classe »
 //   node outils/avant-apres.mjs deux-classes  Léa dans deux classes : la barre, « Mes classes », l'appel de l'autre classe
 //   node outils/avant-apres.mjs signer bc08a5f   comparer à un autre commit que celui de GitHub
@@ -222,13 +225,33 @@ const joindreLaPhoto = async (page) => {
   await page.locator('[data-geste="presences"]').click({ timeout: 5000 });
   await page.locator('[data-date="2026-11-17"]').first().click({ timeout: 5000 });
   await page.check('input[value="maladie"]');
-  const [choix] = await Promise.all([page.waitForEvent('filechooser', { timeout: 5000 }), page.click('#joindre', { timeout: 5000 })]);
+  const [choix] = await Promise.all([page.waitForEvent('filechooser', { timeout: 5000 }), page.click('[data-geste=joindre]', { timeout: 5000 })]);
   await choix.setFiles({ name: 'certificat.jpg', mimeType: 'image/jpeg', buffer: photo });
   await page.locator('[data-geste="aussi"]').first().click({ timeout: 5000 });
 };
 const ouvrirLaConversation = async (page) => {
   await page.locator('[data-geste="messages"]').click({ timeout: 5000 });
   await page.locator('[data-geste="ecrire"]').first().click({ timeout: 5000 });
+};
+
+// Michel est le tuteur de Léa, et de Karim, d'une autre classe. Awa a publié leurs semaines.
+const clesDeTuteur = { lea: coeur.nouvelle_cle_de_tuteur(), karim: coeur.nouvelle_cle_de_tuteur(), arrete: coeur.nouvelle_cle_de_tuteur() };
+const lienDe = (qui) => coeur.lien_du_tuteur(clesDeTuteur[qui]);
+const relaisTuteur = await relaisAvec();
+for (const [qui, prenom, nom, classe, depuis, cases] of [
+  ['lea', 'Léa', 'Martin', 'BTS SIO 2', '2026-11-02', ['2026-11-05 matin 1762329780000', '2026-11-10 matin absent', '2026-11-12 matin justifiee', `2026-11-17 matin ${signee}`, '2026-11-17 apres-midi absent']],
+  ['karim', 'Karim', 'Benali', 'CAP Mécanique 1', '2026-11-02', [`2026-11-16 matin ${signee - 86_400_000}`, `2026-11-17 matin ${signee}`]],
+  ['arrete', 'Karim', 'Benali', 'CAP Mécanique 1', undefined, []],
+]) {
+  const texte = coeur.ecrire_au_tuteur(clesDeTuteur[qui], prenom, nom, classe, 'Centre Exemple', 'scolarite@centre-exemple.fr', depuis, cases, JEUDI - 3600_000);
+  await deposer(relaisTuteur, coeur.etiquette_du_tuteur(lienDe(qui)), texte);
+}
+const tuteurDeLea = { tuteurs: [{ cle: lea.cle(), quand: LUNDI, secret: clesDeTuteur.lea, mail: 'm.garnier@garage-exemple.fr' }], mailDuCentre: { mail: 'scolarite@centre-exemple.fr', quand: LUNDI } };
+const leTuteurDe = (geste) => async (page) => {
+  await ouvrirMembres(page);
+  await page.locator('[data-geste="tuteurs"]').first().click({ timeout: 5000 });
+  await page.locator('[data-geste="ouvrir"]').first().click({ timeout: 5000 });
+  await geste?.(page);
 };
 
 const lireSonQr = async (page) => {
@@ -516,6 +539,45 @@ const CAS = {
       },
     ].map((etat) => ({ qui: 'awa', relais: relaisJustificatif, heure: JEUDI, stockage: awaTientLaClasse(JEUDI, undefined, { messages: [messageDeLea], feuilles: feuillesDeMardi }), ...etat })),
   },
+  tuteurs: {
+    titre: 'Les tuteurs, chez le formateur',
+    etats: [
+      { nom: '« Membres »', stockage: awaTientLaClasse(OUVERTURE, undefined, tuteurDeLea), geste: ouvrirMembres },
+      { nom: 'Inviter un tuteur', stockage: awaTientLaClasse(OUVERTURE), geste: leTuteurDe((page) => page.fill('#mail', 'm.garnier@garage-exemple.fr')) },
+      { nom: 'Un tuteur, et son partage', stockage: awaTientLaClasse(OUVERTURE, undefined, tuteurDeLea), geste: leTuteurDe() },
+      { nom: 'L’appel clos, « Prévenir l’entreprise »', heure: CLOTURE + 40_000, stockage: awaTientLaClasse(CLOTURE, appelClos, { ...tuteurDeLea, cours: ['2026-11-17 matin'], prochain: { date: '2026-11-23', demi: 'matin', quand: CLOTURE } }) },
+      {
+        nom: '« Ses présences »',
+        heure: JEUDI,
+        stockage: awaTientLaClasse(JEUDI, undefined, { ...tuteurDeLea, messages: [messageDeLea], feuilles: feuillesDeMardi, mailsPrepares: [{ cle: lea.cle(), date: '2026-11-17', demi: 'apres-midi', par: awa.cle(), quand: JEUDI - 600_000 }] }),
+        geste: async (page) => {
+          await ouvrirLaConversation(page);
+          await page.locator('[data-geste="sesPresences"]').click({ timeout: 5000 });
+        },
+      },
+    ].map((etat) => ({ qui: 'awa', relais: relaisVide, heure: OUVERTURE - 6 * 60_000, ...etat })),
+  },
+  tuteur: {
+    titre: 'La page du tuteur',
+    etats: [
+      { nom: 'Une absence cette semaine', ancre: `#t=${lienDe('lea')}` },
+      { nom: 'Deux apprentis', ancre: `#t=${lienDe('karim')}.${lienDe('lea')}` },
+      { nom: 'Le partage est arrêté', ancre: `#t=${lienDe('arrete')}` },
+    ].map((etat) => ({ qui: 'tuteur', relais: relaisTuteur, heure: JEUDI, stockage: {}, ...etat })),
+  },
+  suivi: {
+    titre: 'L’apprenant qu’un tuteur suit',
+    etats: [
+      { nom: '« Mes présences »', geste: (page) => page.locator('[data-geste="presences"]').click({ timeout: 5000 }) },
+      {
+        nom: '« Absence »',
+        geste: async (page) => {
+          await page.locator('[data-geste="presences"]').click({ timeout: 5000 });
+          await page.locator('[data-date="2026-11-17"]').first().click({ timeout: 5000 });
+        },
+      },
+    ].map((etat) => ({ relais: relaisVide, heure: JEUDI, stockage: leaEstAbsente({ tuteur: { suit: true, quand: LUNDI } }), ...etat })),
+  },
   lire: {
     titre: '« Lire son QR », chez le formateur',
     etats: [
@@ -574,7 +636,7 @@ for (const [n, etat] of CAS[cas].etats.entries()) {
           [qui, stockage, { principaux: [etat.relais.url], secours: [] }],
         );
         const page = await contexte.newPage();
-        await page.goto(`${site.url}/index.html?appareil=${qui}`);
+        await page.goto(`${site.url}/index.html?appareil=${qui}${etat.ancre ?? ''}`);
         await page.waitForLoadState('networkidle');
         await page.waitForTimeout(1500);
         await etat.geste?.(page).catch(() => {});
@@ -606,7 +668,7 @@ const planche = join(CAPTURES, `avant-apres-${cas}.png`);
 await page.screenshot({ path: planche, fullPage: true });
 await navigateur.close();
 await navigateurCamera.close();
-for (const r of [relaisVide, relaisOuvert, relaisClos, relaisProchain, relaisLoin, relaisAutreClasse, relaisJustificatif]) await r.fermer();
+for (const r of [relaisVide, relaisOuvert, relaisClos, relaisProchain, relaisLoin, relaisAutreClasse, relaisJustificatif, relaisTuteur]) await r.fermer();
 for (const [, , site] of VERSIONS) site.fermer();
 rmSync(AVANT, { recursive: true, force: true });
 console.log(`✓ captures/avant-apres-${cas}.png`);

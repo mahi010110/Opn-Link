@@ -366,7 +366,7 @@ qu'elle commande.
 Il entre par un e-mail du centre ou du formateur, et revient en fermant
 l'onglet.
 
-- L'objet du mail porte la réponse : « Karim Benali : absent mardi 17
+- L'objet du mail porte la réponse : « Karim Benali : absence mardi 17
   novembre, matin ». Michel le sait sans rien ouvrir.
 - Le lien du mail ouvre une page. Le même lien montre toujours la semaine
   en cours : un vieux mail mène à l'état d'aujourd'hui.

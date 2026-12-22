@@ -114,3 +114,16 @@ a.touche {
 .rangee > .dix {
   flex: 0 0 9rem;
 }
+
+.note-gestes > .mono {
+  align-self: center;
+}
+
+/* La page du tuteur : la réponse, puis la semaine. Avec plusieurs apprentis, un trait entre eux. */
+.apprenti > div:first-child {
+  margin-bottom: 8px;
+}
+.apprenti + .apprenti {
+  padding-top: 16px;
+  border-top: 1px solid var(--border-strong);
+}

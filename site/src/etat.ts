@@ -45,6 +45,23 @@ export interface JustificationGardee extends Creneau {
   arrive?: boolean;
 }
 
+/// Chez les responsables, celui qui suit un apprenant dans son entreprise : son adresse, et la clé du
+/// lien qu'il a reçu. Un partage arrêté n'a plus ni l'une ni l'autre.
+export interface TuteurGarde {
+  /// La clé de l'apprenant.
+  cle: string;
+  quand: number;
+  secret?: string;
+  mail?: string;
+}
+
+/// Le mail qui prévient l'entreprise d'une absence : qui l'a préparé, et quand.
+export interface MailPrepare extends Creneau {
+  cle: string;
+  par: string;
+  quand: number;
+}
+
 /// Le formateur : l'appel qu'il tient, son journal et son secret, et la fin des présences qui ont
 /// déjà leur réponse.
 export interface AppelGarde {
@@ -115,6 +132,18 @@ export interface ClasseGardee {
   /// Les absences justifiées : huit semaines chez l'apprenant, jusqu'à la fermeture de la classe
   /// chez les responsables.
   justifications?: JustificationGardee[];
+  /// Chez les responsables, les tuteurs des apprenants, et le mail du centre, où ils écrivent.
+  tuteurs?: TuteurGarde[];
+  mailDuCentre?: { mail: string; quand: number };
+  /// Les mails préparés pour prévenir une entreprise, huit semaines.
+  mailsPrepares?: MailPrepare[];
+  /// Cet appareil seulement, par la clé de l'apprenant et la date de son dernier mot : quand redire
+  /// à son tuteur ce que disent les feuilles, ou aux responsables que le partage est arrêté.
+  tuteursADire?: Record<string, number>;
+  /// Les partages qui s'arrêtent dans trente secondes, et la date de l'invitation que ça vise.
+  arretsEnAttente?: { cle: string; quand: number; part: number }[];
+  /// L'apprenant : si un tuteur voit ses présences.
+  tuteur?: { suit: boolean; quand: number };
 }
 
 export const estResponsable = (c: ClasseGardee): boolean => c.role === 'chef' || c.role === 'adjoint';

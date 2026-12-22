@@ -395,6 +395,7 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
         classe: porte.nom,
         entree: entree(),
         sait,
+        tuteur: () => !!classe.tuteur?.suit,
         justification,
         faits: () => faits(relais),
         retour: () => vers({ ecran: 'jour' }),
@@ -420,6 +421,7 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
           const etat = j && etatDuJustificatif(j);
           return j && { motif: j.motif, ...(etat ? { joint: { ...ceQueDitLeFichier(j), etat } } : {}) };
         },
+        tuteur: () => !!classe.tuteur?.suit,
         autres: justification(c) ? [] : toutesLesAbsences(sait()).filter((x) => !pareil(x, c)),
         faits: () => faits(relais),
         redessiner: () => rendre(),
@@ -808,6 +810,18 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
       noterLeJustificatif(recu.justificatif!, { recu: true });
       fichiers().then((f) => f.balayer(coeur));
       return true;
+    } else if (l.t === 'suivi' && l.code === classe.code) {
+      // Un responsable dit qu'un tuteur voit ses présences, ou ne les voit plus. Le dernier mot compte.
+      try {
+        const { quand, contenu } = coeur.lire_entre_responsables(classe.code, l.lettre, responsables());
+        const { t, cle, suit } = JSON.parse(contenu);
+        if (t !== 'suivi' || cle !== moi.cle() || quand <= (classe.tuteur?.quand ?? 0)) return true;
+        classe = { ...classe, tuteur: { suit, quand } };
+      } catch {
+        return false; // Une lettre qu'un responsable n'a pas signée ne compte pas.
+      }
+      garder();
+      if (vue.ecran !== 'page') return true;
     } else if (l.t === 'message' && l.code === classe.code) {
       // Un apprenant ne lit que les messages des responsables de la porte : jamais ceux d'un autre apprenant.
       const m = lireMessage(coeur, classe.code, l.message, moi.cle(), responsables());
