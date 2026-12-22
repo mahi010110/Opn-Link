@@ -9,7 +9,7 @@ import { type AnnonceDeLaClasse, enVigueur, garderLaVersion, lireAnnonce, noteHt
 import { couper, poser, viser } from './camera';
 import { type Moment, type Navigation, type Suivi, titreDesClasses } from './classes';
 import { type Contexte, faits, nomDe } from './contexte';
-import { type Creneau, type Demi, arrivee, bornes, enJour, joursEntre, ouvre, pareil, plusJours, rang, sansCours } from './creneaux';
+import { type Creneau, type Demi, arrivee, bornes, enJour, guetterLesArrivees, joursEntre, ouvre, pareil, plusJours, rang, sansCours } from './creneaux';
 import { avantLe, enRetard, estUnDocument, garderDeQuoiLire, leSuit, lireLeTexte, sorteEtPoids } from './documents';
 import { lesDocumentsRecus } from './documents-recus';
 import { type Erreurs, nomTape } from './entree';
@@ -874,6 +874,11 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
     return ecranDuJour();
   };
 
+  // Un redessin pendant qu'on tape remettrait le nom d'avant dans les champs.
+  const redessiner = () => {
+    if (vue.ecran !== 'signer' && vue.ecran !== 'nom') rendre();
+  };
+
   // Ce que la classe dit de maintenant : un appel ouvert sans ta présence, puis un cours connu
   // aujourd'hui qui n'est pas fini, puis le prochain cours.
   const moment = (): Moment => {
@@ -951,20 +956,12 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
     return true;
   });
   arrets.push(recevoir(coeur, relais, moi, laBoite.lire));
-  // Une annonce ou un message écrits en dehors des heures de la classe se montrent à leur heure d'arrivée.
-  let vuJusqua = Date.now();
+  const quelqueChoseArrive = guetterLesArrivees(() => porte);
   const chaqueSeconde = setInterval(() => {
     const avant = classe.nomEnAttente;
     envoyerLeNomALHeure();
     if (avant && vue.ecran === 'moi') rendre();
-    const vient = (t: number) => t > vuJusqua && t <= Date.now();
-    const annonceArrivee = annoncesDeLaClasse.some((a) => vient(a.arrivee));
-    const messageArrive = messages.some((m) => vient(m.arrivee));
-    const documentArrive = documents.vient(vient);
-    vuJusqua = Date.now();
-    if (documentArrive && (vue.ecran === 'jour' || vue.ecran === 'page')) rendre();
-    else if (annonceArrivee && (vue.ecran === 'jour' || vue.ecran === 'classe')) rendre();
-    else if (messageArrive && (vue.ecran === 'jour' || vue.ecran === 'messages' || vue.ecran === 'conversation')) rendre();
+    if (quelqueChoseArrive([...messages, ...annoncesDeLaClasse, ...documents.tous()])) redessiner();
   }, 1000);
   // Les voix de l'appareil se chargent après la page : « Écouter » apparaît quand elles sont là.
   const voixChargees = () => (vue.ecran === 'jour' || vue.ecran === 'classe' || vue.ecran === 'page') && rendre();
@@ -983,10 +980,7 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
     revenir: () => quitter({ ecran: 'jour' }),
     aLEntree: () => vue.ecran === 'jour',
     moment,
-    // Un redessin pendant qu'on tape remettrait le nom d'avant dans les champs.
-    reseau: () => {
-      if (vue.ecran !== 'signer' && vue.ecran !== 'nom') rendre();
-    },
+    reseau: redessiner,
     arreter: () => {
       arrete = true;
       if (vue.ecran === 'signer' && nav.affichee()) couper();

@@ -86,3 +86,17 @@ export function arrivee(horaires: { matin: string; apres_midi: string }, mainten
   while (!ouvre(date)) date = plusJours(date, 1);
   return ouvertureDu(date);
 }
+
+/// Ce qui s'écrit en dehors des heures de la classe se montre à son heure d'arrivée, et la touche qui
+/// envoie dit cette heure tant que la classe est fermée. Appelée chaque seconde, elle dit si l'une de
+/// ces heures vient de passer, ou si la classe vient d'ouvrir ou de fermer.
+export function guetterLesArrivees(horaires: () => { matin: string; apres_midi: string }): (attendus: { arrivee: number }[]) => boolean {
+  const fermee = (maintenant: number) => arrivee(horaires(), maintenant) > maintenant;
+  let avant = Date.now();
+  return (attendus) => {
+    const maintenant = Date.now();
+    const change = fermee(avant) !== fermee(maintenant) || attendus.some((a) => a.arrivee > avant && a.arrivee <= maintenant);
+    avant = maintenant;
+    return change;
+  };
+}

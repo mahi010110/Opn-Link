@@ -41,6 +41,7 @@ const reseauDe = async () => {
   return { ...r, liste: { principaux: [p, f], secours: [s, mort.url] } };
 };
 const reseauDInes = await reseauDe();
+const reseauDeJulien = await reseauDe();
 const reseauDeNoah = await reseauDe();
 const reseauDeNadia = await reseauDe();
 
@@ -241,7 +242,7 @@ try {
   await capturer(tel, '12b-formateur-adjoint');
   await tel.click('[data-geste="montrerInvitation"]');
   const invitation = await tel.locator('[data-lien]').getAttribute('data-lien');
-  const telJulien = await appareil('julien', TEL, { url: `/index.html#${invitation.split('#')[1]}` });
+  const telJulien = await appareil('julien', TEL, { url: `/index.html#${invitation.split('#')[1]}`, liste: reseauDeJulien.liste });
   await telJulien.getByText('Awa Diallo t’invite comme adjoint').waitFor({ timeout: 15_000 });
   await capturer(telJulien, '12c-adjoint-invitation');
   await telJulien.fill('#prenom', 'Julien');
@@ -603,9 +604,18 @@ try {
   const delaiDesHoraires = Number((await telJulien.getByText(/8\sh\s30 à 12\sh\s30 · 13\sh\s30 à 17\sh · dans \d+\ss/).textContent()).match(/dans (\d+)/)[1]);
   verifier(delaiDesHoraires >= 25 && (await telJulien.locator('[data-geste="annulerHoraires"]').count()) === 1, `les horaires attendent trente secondes, avec « Annuler » (${delaiDesHoraires} s)`);
   await capturer(telJulien, '20d-julien-reglages');
+  // Son réseau tombe, et revient pendant qu'il retouche les horaires.
+  reseauDeJulien.couper();
   await avancer(31_000);
+  await telJulien.getByText(/attend/).waitFor();
+  await telJulien.click('[data-geste="horaires"]');
+  await telJulien.fill('#matin-fin', '12h');
+  reseauDeJulien.retablir();
   await telLea.getByText('Retour au centre : lun. 30 nov., 8 h 30').waitFor({ timeout: 15_000 });
   verifier(true, 'le téléphone de Léa suit les nouveaux horaires : « Retour au centre : lun. 30 nov., 8 h 30 »');
+  await telJulien.waitForTimeout(1000);
+  verifier((await telJulien.inputValue('#matin-fin')) === '12h', 'le réseau revient, l’envoi part, et ce que Julien tape reste');
+  await telJulien.click('[data-geste="retour"]');
 
   // Léa corrige son nom depuis « Moi » : trente secondes pour annuler, puis la correction signée part.
   await telLea.click('[data-geste="moi"]');
@@ -1254,6 +1264,7 @@ try {
   await navigateur.close();
   await navigateurCamera.close();
   await reseauDInes.fermer();
+  await reseauDeJulien.fermer();
   await reseauDeNoah.fermer();
   await reseauDeNadia.fermer();
   for (const r of [principal, ferme, secours, mort]) await r.fermer();

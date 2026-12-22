@@ -7,7 +7,7 @@ import { couper, poser, viser } from './camera';
 import type { Moment, Navigation, Suivi } from './classes';
 import type { Appel } from './coeur';
 import { type ContexteEntier, faits, nomDe } from './contexte';
-import { type Creneau, type Demi, arrivee, bornes, enJour, enTexte, lireCreneau, lundiDe, nomDeLaSemaine, ouvre, pareil, plusJours, proposerLeProchain, rang, suivant } from './creneaux';
+import { type Creneau, type Demi, arrivee, bornes, enJour, enTexte, guetterLesArrivees, lireCreneau, lundiDe, nomDeLaSemaine, ouvre, pareil, plusJours, proposerLeProchain, rang, suivant } from './creneaux';
 import { estUnDocument } from './documents';
 import { DOCUMENTS_AU_CENTRE, lesDocumentsEnvoyes } from './documents-envoyes';
 import { type Ensemble, ecransDesDocuments } from './ecrans-documents';
@@ -1221,6 +1221,11 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     return liste(appel, maintenant);
   };
 
+  // Un redessin pendant qu'on tape son nom ou les horaires remettrait ceux d'avant dans les champs.
+  const redessiner = () => {
+    if (!['lire', 'monNom', 'horaires'].includes(vue.ecran)) rendre();
+  };
+
   // Ce que la classe dit de maintenant : l'appel ouvert, puis le cours de maintenant, connu par son
   // appel clos, par le prochain cours annoncé, ou par l'habitude (le mardi matin, c'est BTS SIO 2).
   const moment = (): Moment => {
@@ -1338,14 +1343,11 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
   void suivreLesFichiers();
   arrets.push(ecouterLaPorte(coeur, relais, classe.code, laPorte.lire));
   if (classe.fil) arrets.push(ecouterLeFil(coeur, relais, classe.fil, leFil.lire));
-  let vuJusqua = Date.now();
+  const quelqueChoseArrive = guetterLesArrivees(() => porte);
   const chaqueSeconde = setInterval(() => {
-    // Un message écrit en dehors des heures de la classe se montre à son heure d'arrivée.
-    const arrive = messages.some((m) => m.arrivee > vuJusqua && m.arrivee <= Date.now());
-    vuJusqua = Date.now();
-    if (arrive) {
+    if (quelqueChoseArrive([...messages, ...documents.enVigueur(), ...annonces.enVigueur()])) {
       nav.messagesChangent();
-      if (vue.ecran === 'cours' || vue.ecran === 'conversation') rendre();
+      redessiner();
     }
     partagerLaFeuille();
     const annonce = classe.annonceEnAttente;
@@ -1389,10 +1391,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     revenir: () => quitter({ ecran: 'cours' }),
     aLEntree: () => vue.ecran === 'cours',
     moment,
-    // Un redessin pendant qu'on tape son nom remettrait celui d'avant dans les champs.
-    reseau: () => {
-      if (vue.ecran !== 'lire' && vue.ecran !== 'monNom') rendre();
-    },
+    reseau: redessiner,
     correspondances: () => correspondants().map(({ boite: _, ...correspondant }) => ({ correspondant, fil: avec(messages, correspondant.cle) })),
     conversation: (cle: string) => vers({ ecran: 'conversation', cle, brouillon: '', retour: 'messages' }),
     arreter: () => {

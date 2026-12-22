@@ -2,6 +2,7 @@
 // que l'app refuse. Noah les lit jusqu'au bout et les signe d'un seul dessin, pendant que son réseau
 // tombe. Yanis signe de son nom, pendant qu'Awa montre le règlement à la salle. Chacun fait le PDF
 // signé sur son appareil. Awa envoie ensuite à Léa seule un certificat à garder, et à tous une photo.
+// Le soir, elle envoie un dernier document, qui n'arrive que le lendemain.
 //
 // Les classes se posent dans le stockage, déjà faites. Ce qui se passe les jours d'après, relancer,
 // contresigner, retirer, est dans suivi.mjs.
@@ -18,6 +19,7 @@ import { agrandir, avancer, capturer, capturerLEchec, conclure, enPdf, gardesDe,
 const papier = await import(pathToFileURL(join(DIST, 'papier', 'opn_papier.js')).href);
 await papier.default({ module_or_path: readFileSync(join(DIST, 'papier', 'opn_papier_bg.wasm')) });
 
+const HEURE = 3_600_000;
 const MARDI = new Date('2026-11-17T10:00:00+01:00');
 regler(MARDI);
 const relais = [await lancerRelais(0, { horloge, reponseMs: 100 }), await lancerRelais(0, { horloge, reponseMs: 100 })];
@@ -333,6 +335,35 @@ try {
   await capturer(telLea, '97-apprenant-documents-recus');
   verifier(/À signer Règlement intérieur avant ven\. 20 nov\. Charte informatique avant ven\. 20 nov\. Reçus Plan du centre Awa Diallo · image · \d+ Ko Certificat de scolarité Awa Diallo · PDF · \d+ Ko/i.test(await texteDe(telLea)), '« Mes documents » les range : à signer, puis reçus');
   verifier((await agrandir(telLea, '97b-apprenant-documents-200')) && !(await tropPetits(telLea)).length, '« Mes documents » : le texte agrandi à 200 % tient, et chaque geste fait au moins 44 pixels');
+
+  // Le soir, un document part, et attend l'ouverture de la classe pour se montrer.
+  const SORTIE = 'Autorisation de sortie';
+  const laTouche = async (page) => (await page.locator('.touche').innerText()).replace(/\s+/g, ' ');
+  await ordiJulien.click('[data-onglet="fil"]');
+  const avantLeSoir = await laTouche(ordiJulien);
+  await avancer(9 * HEURE);
+  await jusqua(async () => (await laTouche(ordiJulien)) === 'Publier arrivera demain à 8 h', 'la touche de Julien, une fois la classe fermée');
+  verifier(avantLeSoir === 'Publier', 'la classe ferme : sur le fil resté ouvert chez Julien, la touche dit maintenant « arrivera demain à 8 h »');
+  await choisirUnFichier(telAwa, '[data-geste="documentASigner"]', `${SORTIE}.pdf`, charte);
+  await telAwa.locator('.touche[data-geste="partir"]:not(.attend)').waitFor();
+  const leSoir = await laTouche(telAwa);
+  await telAwa.click('.touche[data-geste="partir"]');
+  await telAwa.getByText('part à la classe dans').waitFor();
+  await avancer(31_000);
+  await telAwa.locator('.rangee', { hasText: SORTIE }).getByText('0 sur 4 · arrivera demain à 8 h').waitFor();
+  await capturer(telAwa, '98-formateur-arrivera-demain');
+  verifier(leSoir === 'Envoyer aux 4 arrivera demain à 8 h', 'le soir, la touche dit que le document arrivera demain à 8 h, puis « Suivi » aussi');
+  await telAwa.locator('[data-geste="document"]', { hasText: SORTIE }).click();
+  await telAwa.locator('[data-geste="retirer"]').waitFor();
+  verifier((await telAwa.locator('[data-geste="montrer"], [data-geste="relancer"]').count()) === 0, 'pas encore arrivé, il ne se montre pas à la salle et ne se relance pas');
+  await jusqua(async () => (await documentsDe('lea')).some((d) => d.titre === SORTIE && d.arrive), 'le document du soir chez Léa');
+  verifier(!(await texteDe(telLea)).includes(SORTIE), 'le téléphone de Léa l’a déjà, et ne le montre pas');
+  await avancer(13 * HEURE);
+  await telLea.locator('[data-geste="signer"]', { hasText: SORTIE }).waitFor();
+  verifier(true, 'le lendemain à 8 h, il apparaît tout seul sous « À signer »');
+  await telAwa.locator('[data-geste="montrer"]').waitFor();
+  await jusqua(async () => (await laTouche(ordiJulien)) === 'Publier', 'la touche de Julien, une fois la classe ouverte');
+  verifier(!(await texteDe(telAwa)).includes('arrivera'), 'chez Awa et Julien aussi, l’écran suit l’ouverture : plus rien n’« arrivera demain »');
 
   const attendues = [new URL(relais[0].url).host, new URL(relais[1].url).host, ...reseauDeNoah.urls.map((u) => new URL(u).host), `127.0.0.1:${serveur.address().port}`];
   verifier([...adresses].every((a) => attendues.includes(a)), `l’app ne parle qu’à son site et aux relais (${adresses.size} adresses)`);

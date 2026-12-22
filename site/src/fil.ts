@@ -200,6 +200,7 @@ export function leFilDeLaClasse(o: PourLeFil) {
       o.redessiner();
       return true;
     },
+    enVigueur: () => enVigueur(annonces),
     /// Les fichiers joints aux annonces en vigueur.
     joints: () => enVigueur(annonces).flatMap((a) => a.joint ?? []),
     /// À l'ouverture : le fichier qui n'était pas parti en entier.

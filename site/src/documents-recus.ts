@@ -110,6 +110,7 @@ export function lesDocumentsRecus(o: PourLesDocumentsRecus) {
 
   return {
     un,
+    tous,
     /// Ce qu'il reste à signer, le plus pressé d'abord.
     aSigner: () => tous().filter((d) => d.aSigner && enCours(d) && !d.signature).sort(parUrgence),
     /// À garder, et pas encore ouverts sur ce téléphone.
@@ -130,7 +131,6 @@ export function lesDocumentsRecus(o: PourLesDocumentsRecus) {
       if (l.t === 'contreseing') return recevoirUnContreseing(l);
       return undefined;
     },
-    vient: (t: (arrivee: number) => boolean) => tous().some((d) => t(d.arrivee)),
     manquants: () => tous().filter((d) => garde(d) && !d.arrive).map((d) => d.fichier),
     fichiersLa: (la: (fichier: string) => boolean) => {
       if (tous().some((d) => !!d.arrive !== la(d.fichier))) garder(tous().map((d) => ({ ...d, arrive: la(d.fichier) || undefined })));
