@@ -68,7 +68,8 @@ export const horloge = (ms: number): string => `<span class="mono" id="horloge">
 let affiche = '';
 
 const TITRE = ':is(h1, h2)[tabindex]';
-const prenables = () => [...document.querySelectorAll<HTMLInputElement>('a[href], button:not([disabled]), input, textarea')];
+// Le champ caché de joindre.ts vit à côté de l'écran : il ne prend pas le focus.
+const prenables = () => [...document.body.querySelectorAll<HTMLInputElement>('a[href], button:not([disabled]), input, textarea')];
 
 // De quoi retrouver, dans l'écran redessiné, l'élément qui avait le focus.
 function repereDuFocus(): string | undefined {

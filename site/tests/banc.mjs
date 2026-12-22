@@ -76,13 +76,14 @@ const surveillerLeFocus = () => {
     configurable: true,
     get,
     set(html) {
-      const [titre, avait] = [document.title, document.activeElement !== document.body];
+      const [titre, avant] = [document.title, document.activeElement];
       set.call(this, html);
       if (this !== document.body) return;
       queueMicrotask(() => {
         const ouvre = document.title !== titre;
         const ou = document.activeElement;
-        if (ouvre ? !ou.matches(':is(h1, h2)[tabindex], input') : avait && ou === document.body) console.error(`« ${document.title} » ${ouvre ? 's’ouvre' : 'se redessine'}, et le focus est sur ${ou.localName}`);
+        const perdu = ouvre ? !ou.matches(':is(h1, h2)[tabindex], input') : avant !== document.body && ou === document.body;
+        if (perdu) console.error(`« ${document.title} » ${ouvre ? 's’ouvre' : 'se redessine'}, et le focus passe de « ${avant.textContent.trim().slice(0, 40)} » (${avant.localName}) à ${ou.localName}`);
       });
     },
   });
