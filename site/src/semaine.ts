@@ -2,7 +2,7 @@
 // les présences signées, les appels clos sans elles, l'appel ouvert, et les jours sans cours que le
 // formateur a dits en annonçant le prochain cours. Ce qu'il ne sait pas reste une case vide.
 
-import { type Creneau, type Demi, enJour, lundiDe, plusJours, rang, sansCours } from './creneaux';
+import { type Creneau, type Demi, enJour, lundiDe, pareil, plusJours, rang, sansCours } from './creneaux';
 import { esc, heure, heureCourte } from './vue';
 
 export interface CeQueSaitLeTelephone {
@@ -21,8 +21,9 @@ interface Case {
   dit: string;
 }
 
+/// Les feuilles et les présences se gardent huit semaines.
+export const SEMAINES_AU_PLUS = 8;
 const NOMS = ['lun', 'mar', 'mer', 'jeu', 'ven'];
-const pareil = (a: Creneau, b: Creneau) => a.date === b.date && a.demi === b.demi;
 const quand = (date: string, demi: Demi) =>
   `${new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric' }).format(enJour(date))}, ${demi === 'matin' ? 'matin' : 'après-midi'}`;
 
@@ -37,13 +38,21 @@ export function caseDe(c: Creneau, sait: CeQueSaitLeTelephone): Case {
   return { etat: '', texte: '', dit: rang(c) < rang(sait.maintenant) ? 'rien de connu' : 'à venir' };
 }
 
-/// Les absences d'une semaine que le téléphone connaît, la plus récente d'abord : celles à
-/// justifier, ou avec celles déjà justifiées.
-export function absences(sait: CeQueSaitLeTelephone, avecLesJustifiees = false, lundi = lundiDe(sait.maintenant.date)): Creneau[] {
+/// « Absence mardi 17, matin »
+export const lAbsenceDuJour = (c: Creneau): string => `Absence ${quand(c.date, c.demi)}`;
+
+/// Toutes les absences que le téléphone connaît, la plus récente d'abord : celles à justifier, ou
+/// avec celles déjà justifiées.
+export function toutesLesAbsences(sait: CeQueSaitLeTelephone, avecLesJustifiees = false): Creneau[] {
   const etats = avecLesJustifiees ? ['absent', 'justifiee'] : ['absent'];
   return sait.appels
-    .filter((a) => a.date >= lundi && a.date < plusJours(lundi, 7) && rang(a) <= rang(sait.maintenant) && etats.includes(caseDe(a, sait).etat))
+    .filter((a) => rang(a) <= rang(sait.maintenant) && etats.includes(caseDe(a, sait).etat))
     .sort((a, b) => rang(b).localeCompare(rang(a)));
+}
+
+/// Celles d'une semaine, la semaine en cours sinon.
+export function absences(sait: CeQueSaitLeTelephone, avecLesJustifiees = false, lundi = lundiDe(sait.maintenant.date)): Creneau[] {
+  return toutesLesAbsences(sait, avecLesJustifiees).filter((a) => a.date >= lundi && a.date < plusJours(lundi, 7));
 }
 
 /// La semaine en HTML, comme dans les maquettes. En rangs, un jour par rang : pour le texte agrandi.
@@ -77,6 +86,25 @@ export function dixHtml(sait: CeQueSaitLeTelephone, lundi = lundiDe(sait.mainten
   return `<div class="dix">${NOMS.map((_, n) => plusJours(lundi, n))
     .map((date) => `<span>${uneCase(date, 'matin')}${uneCase(date, 'apres-midi')}</span>`)
     .join('')}</div>`;
+}
+
+/// Les semaines d'une personne depuis son entrée dans la classe, la plus récente d'abord. Sous
+/// chacune, ses absences, dans l'ordre, avec la ligne que l'écran en fait.
+export function semainesHtml(sait: CeQueSaitLeTelephone, entree: string, ligne: (absence: Creneau) => string): string {
+  const cetteSemaine = lundiDe(sait.maintenant.date);
+  const court = (date: string) => new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short' }).format(enJour(date));
+  return Array.from({ length: SEMAINES_AU_PLUS }, (_, n) => plusJours(cetteSemaine, -7 * n))
+    .filter((lundi, n) => !n || lundi >= lundiDe(entree))
+    .map((lundi) => {
+      const vendredi = plusJours(lundi, 4);
+      const debut = enJour(lundi).getMonth() === enJour(vendredi).getMonth() ? String(enJour(lundi).getDate()) : court(lundi);
+      const auCentre = [...sait.appels, ...sait.presences].some((c) => c.date >= lundi && c.date <= vendredi);
+      // « pas de cours » ne vaut que pour une semaine finie : celle-ci peut encore en avoir.
+      const titre = `${lundi === cetteSemaine ? 'Cette semaine · ' : ''}${debut} au ${court(vendredi)}${lundi < cetteSemaine && !auCentre ? ' · pas de cours' : ''}`;
+      const lignes = absences(sait, true, lundi).reverse().map(ligne);
+      return `<section class="bloc"><p class="etiquette">${esc(titre)}</p>${dixHtml(sait, lundi)}${lignes.length ? `<div class="liste">${lignes.join('')}</div>` : ''}</section>`;
+    })
+    .join('');
 }
 
 /// Quand une heure ne tient plus dans sa case, avec le texte agrandi, la semaine passe en rangs.

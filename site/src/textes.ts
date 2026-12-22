@@ -23,6 +23,12 @@ export function phrase(code: string, formateur = 'ton formateur'): string {
       return 'Ce code mène à deux classes. Demande à ton formateur le lien de la classe.';
     case 'champ-invalide':
       return 'Écris-le en toutes lettres.';
+    case 'fichier-trop-lourd':
+      return 'Trop lourd pour partir d’ici : 1 Mo au plus. Prends-le plutôt en photo.';
+    case 'fichier-illisible':
+      return 'Ce fichier ne s’ouvre pas. Joins une photo ou un PDF.';
+    case 'fichier-perdu':
+      return 'Ce fichier n’est plus sur ton téléphone. Joins-le de nouveau.';
     case 'sans-reseau':
       return 'Pas de réseau. Je cherche la classe dès qu’il revient.';
     default:

@@ -35,6 +35,14 @@ export interface JustificationGardee extends Creneau {
   /// `maladie`, `transport`, `entreprise` ou `autre`.
   motif: string;
   quand: number;
+  /// Le texte du fichier joint, qui porte sa clé. Le fichier est à part (fichiers.ts).
+  justificatif?: string;
+  /// L'apprenant : quand le fichier est parti en entier, 0 si le téléphone ne l'a plus, et si un
+  /// responsable l'a reçu.
+  parti?: number;
+  recu?: boolean;
+  /// Le responsable : le fichier est sur cet appareil.
+  arrive?: boolean;
 }
 
 /// Le formateur : l'appel qu'il tient, son journal et son secret.
@@ -86,7 +94,7 @@ export interface ClasseGardee {
   /// Les noms corrigés, le plus récent de chacun : ceux des responsables chez tout le monde, et
   /// ceux des membres chez les responsables.
   noms?: string[];
-  /// L'apprenant : ses présences, huit semaines, et les annonces de l'appel, sept jours.
+  /// L'apprenant : ses présences et les annonces de l'appel, huit semaines.
   presences?: PresenceGardee[];
   annoncesAppel?: AnnonceGardee[];
   /// Chez chacun, les annonces à la classe, signées : la dernière version de chacune, jusqu'à son
@@ -99,7 +107,8 @@ export interface ClasseGardee {
   messages?: MessageGarde[];
   /// Chez les responsables, les feuilles closes de la classe, huit semaines, déjà vérifiées.
   feuilles?: FeuilleGardee[];
-  /// Les absences justifiées, huit semaines.
+  /// Les absences justifiées : huit semaines chez l'apprenant, jusqu'à la fermeture de la classe
+  /// chez les responsables.
   justifications?: JustificationGardee[];
 }
 

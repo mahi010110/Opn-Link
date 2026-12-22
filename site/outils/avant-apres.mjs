@@ -21,10 +21,13 @@
 //   node outils/avant-apres.mjs messages-formateur  le formateur : « À suivre », « Messages », la conversation
 //   node outils/avant-apres.mjs sa-semaine  le formateur : la conversation avec Léa, et sa semaine d'après les feuilles closes
 //   node outils/avant-apres.mjs absences  l'apprenant : une absence, « Mes présences », « Justifier »
+//   node outils/avant-apres.mjs justificatif  l'apprenant : une photo jointe, « Mes présences », un justificatif pas arrivé
+//   node outils/avant-apres.mjs ses-presences  le formateur : la conversation, « Ses présences », « Justificatif »
 //   node outils/avant-apres.mjs mes-cours « Mes cours » chez le formateur, trois classes, puis « Créer une classe »
 //   node outils/avant-apres.mjs deux-classes  Léa dans deux classes : la barre, « Mes classes », l'appel de l'autre classe
-//   node outils/avant-apres.mjs signer bc08a5f   comparer à un autre commit que main
+//   node outils/avant-apres.mjs signer bc08a5f   comparer à un autre commit que celui de GitHub
 //
+// « Avant », c'est origin/main : la branche main d'un clone neuf peut dater de plusieurs jours.
 // Léa et Awa sont posées dans le stockage, Léa déjà acceptée. Les annonces partent d'un relais local.
 // Un geste qui n'existe pas dans une version laisse l'écran tel quel.
 // Un cas neuf s'ajoute à CAS : ses états, et le geste qui mène à l'écran.
@@ -39,7 +42,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { WebSocket } from 'ws';
 import { lancerRelais } from './relais.mjs';
 
-const [cas = 'jour', reference = 'main'] = process.argv.slice(2);
+const [cas = 'jour', reference = 'origin/main'] = process.argv.slice(2);
 const SITE = fileURLToPath(new URL('..', import.meta.url));
 const RACINE = join(SITE, '..');
 const CAPTURES = join(SITE, 'captures');
@@ -111,16 +114,19 @@ const LUNDI_SOIR = new Date('2026-11-16T17:22:00+01:00').getTime();
 const messageDAwa = { de: awa.cle(), pour: lea.cle(), quand: MARDI_MIDI, arrivee: MARDI_MIDI, texte: 'Pense à ton attestation avant vendredi.', nouveau: true };
 const messageDeLea = { de: lea.cle(), pour: awa.cle(), quand: LUNDI_SOIR, arrivee: LUNDI_SOIR, texte: 'Bonjour, l’entreprise n’a pas encore signé ma convention. Je peux l’envoyer lundi ?', nouveau: true };
 
+async function deposer(relais, etiquette, contenu) {
+  const s = Math.floor(Date.now() / 1000);
+  const ws = new WebSocket(relais.url);
+  await new Promise((ok) => ws.on('open', ok));
+  ws.send(`["EVENT",${coeur.evenement_nostr(etiquette, s + 3600, contenu, s)}]`);
+  await new Promise((ok) => ws.on('message', ok));
+  ws.close();
+}
+const surLeFil = (relais, fil, annonce) => deposer(relais, coeur.etiquette_du_fil(fil), coeur.chiffrer_pour_le_fil(fil, annonce));
 async function relaisAvec(...annonces) {
-  const relais = await lancerRelais();
-  for (const annonce of annonces) {
-    const s = Math.floor(Date.now() / 1000);
-    const ws = new WebSocket(relais.url);
-    await new Promise((ok) => ws.on('open', ok));
-    ws.send(`["EVENT",${coeur.evenement_nostr(coeur.etiquette_du_fil(fil), s + 3600, coeur.chiffrer_pour_le_fil(fil, annonce), s)}]`);
-    await new Promise((ok) => ws.on('message', ok));
-    ws.close();
-  }
+  // Les écrans vivent en novembre 2026 : pour un relais à l'heure d'aujourd'hui, leurs envois ont expiré.
+  const relais = await lancerRelais(0, { horloge: () => 0 });
+  for (const annonce of annonces) await surLeFil(relais, fil, annonce);
   return relais;
 }
 // Une deuxième classe au même centre, et une troisième ailleurs : Awa les tient, Léa est aussi en BTS SIO 1.
@@ -142,14 +148,7 @@ const relaisClos = await relaisAvec(appel.annonce(fil, CLOTURE));
 const relaisProchain = await relaisAvec(appel.annonce(fil, CLOTURE), awa.prochain_cours(fil, '2026-11-23', 'matin', CLOTURE));
 const relaisLoin = await relaisAvec(appel.annonce(fil, CLOTURE), awa.prochain_cours(fil, '2026-11-30', 'matin', CLOTURE));
 const relaisAutreClasse = await relaisAvec(appel.annonce(fil, CLOTURE), awa.prochain_cours(fil, '2026-11-23', 'matin', CLOTURE));
-{
-  const s = Math.floor(Date.now() / 1000);
-  const ws = new WebSocket(relaisAutreClasse.url);
-  await new Promise((ok) => ws.on('open', ok));
-  ws.send(`["EVENT",${coeur.evenement_nostr(coeur.etiquette_du_fil(fil1), s + 3600, coeur.chiffrer_pour_le_fil(fil1, appel1.annonce(fil1, OUVERTURE_JEUDI)), s)}]`);
-  await new Promise((ok) => ws.on('message', ok));
-  ws.close();
-}
+await surLeFil(relaisAutreClasse, fil1, appel1.annonce(fil1, OUVERTURE_JEUDI));
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1';
 const appelClos = { journal: appel.journal(), secret: appel.secret() };
 
@@ -189,6 +188,48 @@ const MUR = join(SORTIE, 'mur.y4m');
 writeFileSync(MUR, Buffer.concat([Buffer.from('YUV4MPEG2 W640 H480 F10:1 Ip A1:1 C420jpeg\nFRAME\n'), Buffer.alloc(640 * 480, 140), Buffer.alloc(640 * 240, 128)]));
 const navigateur = await chromium.launch();
 const navigateurCamera = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-video-capture=${MUR}`] });
+
+// Léa a deux absences. Elle justifie celle de mardi après-midi avec la photo d'un certificat.
+const absencesDeLea = [['2026-11-16', 'matin'], ['2026-11-17', 'apres-midi']].map(([date, demi]) => ({ seance: coeur.seance(code, date, demi), date, demi, etat: 'clos', quand: CLOTURE, par: awa.cle() }));
+const photo = Buffer.from(
+  await (async () => {
+    const page = await navigateur.newPage();
+    return page
+      .evaluate(() => {
+        const toile = Object.assign(document.createElement('canvas'), { width: 900, height: 1200 });
+        const ctx = toile.getContext('2d');
+        ctx.fillStyle = '#eceae3';
+        ctx.fillRect(0, 0, 900, 1200);
+        ctx.fillStyle = '#222';
+        ctx.font = '56px serif';
+        ctx.fillText('Certificat médical', 90, 180);
+        ctx.font = '32px serif';
+        ['Je soussigné, docteur Exemple, certifie que', 'l’état de santé de Léa Martin demande un', 'repos le 17 novembre 2026.'].forEach((t, n) => ctx.fillText(t, 90, 320 + n * 60));
+        return toile.toDataURL('image/jpeg', 0.8).split(',')[1];
+      })
+      .finally(() => page.close());
+  })(),
+  'base64',
+);
+const fichier = coeur.nouveau_fichier('certificat.jpg', 'image/jpeg', photo);
+const justifiee = lea.justifier(code, '2026-11-17', 'apres-midi', 'maladie', fichier, JEUDI - 3600_000);
+const relaisJustificatif = await relaisAvec();
+await deposer(relaisJustificatif, coeur.etiquette_de_boite(awa.boite()), coeur.sceller(awa.boite(), JSON.stringify({ v: 1, t: 'justification', code, justification: justifiee })));
+for (const morceau of coeur.morceaux_du_fichier(fichier, photo)) await deposer(relaisJustificatif, coeur.lire_fichier(fichier).etiquette, morceau);
+const leaEstAbsente = (enPlus = {}) => ({ classes: [{ code, role: 'apprenant', porte: porteAvecJulien, fil, acceptation, annoncesAppel: absencesDeLea, ...enPlus }] });
+const leaAJustifie = (etat) => leaEstAbsente({ justifications: [{ cle: lea.cle(), ...absencesDeLea[1], motif: 'maladie', quand: JEUDI - 3600_000, justificatif: fichier, ...etat }] });
+const joindreLaPhoto = async (page) => {
+  await page.locator('[data-geste="presences"]').click({ timeout: 5000 });
+  await page.locator('[data-date="2026-11-17"]').first().click({ timeout: 5000 });
+  await page.check('input[value="maladie"]');
+  const [choix] = await Promise.all([page.waitForEvent('filechooser', { timeout: 5000 }), page.click('#joindre', { timeout: 5000 })]);
+  await choix.setFiles({ name: 'certificat.jpg', mimeType: 'image/jpeg', buffer: photo });
+  await page.locator('[data-geste="aussi"]').first().click({ timeout: 5000 });
+};
+const ouvrirLaConversation = async (page) => {
+  await page.locator('[data-geste="messages"]').click({ timeout: 5000 });
+  await page.locator('[data-geste="ecrire"]').first().click({ timeout: 5000 });
+};
 
 const lireSonQr = async (page) => {
   await page.locator('[data-geste="nom"]').first().click({ timeout: 5000 });
@@ -442,12 +483,38 @@ const CAS = {
         relais: relaisVide,
         heure: JEUDI,
         stockage: awaTientLaClasse(JEUDI, undefined, { messages: [messageDeLea], feuilles: feuillesDeMardi }),
-        geste: async (page) => {
-          await page.locator('[data-geste="messages"]').click({ timeout: 5000 });
-          await page.locator('[data-geste="ecrire"]').first().click({ timeout: 5000 });
-        },
+        geste: ouvrirLaConversation,
       },
     ],
+  },
+  justificatif: {
+    titre: 'Le justificatif, chez l’apprenant',
+    etats: [
+      { nom: '« Absence », la photo jointe, pour les deux absences', relais: relaisVide, heure: JEUDI, stockage: leaEstAbsente(), geste: joindreLaPhoto },
+      { nom: '« Mes présences », le justificatif reçu', relais: relaisVide, heure: JEUDI, stockage: leaAJustifie({ parti: JEUDI - 3500_000, recu: true }), geste: (page) => page.locator('[data-geste="presences"]').click({ timeout: 5000 }) },
+      { nom: 'Huit jours plus tard, personne ne l’a reçu', relais: relaisVide, heure: JEUDI + 8 * 86_400_000, stockage: leaAJustifie({ parti: JEUDI - 3500_000 }) },
+    ],
+  },
+  'ses-presences': {
+    titre: '« Ses présences » et « Justificatif », chez le formateur',
+    etats: [
+      { nom: 'La conversation avec Léa', geste: ouvrirLaConversation },
+      {
+        nom: '« Ses présences »',
+        geste: async (page) => {
+          await ouvrirLaConversation(page);
+          await page.locator('[data-geste="sesPresences"]').click({ timeout: 5000 });
+        },
+      },
+      {
+        nom: '« Justificatif »',
+        geste: async (page) => {
+          await ouvrirLaConversation(page);
+          await page.locator('[data-geste="sesPresences"]').click({ timeout: 5000 });
+          await page.locator('[data-geste="voir"]').first().click({ timeout: 5000 });
+        },
+      },
+    ].map((etat) => ({ qui: 'awa', relais: relaisJustificatif, heure: JEUDI, stockage: awaTientLaClasse(JEUDI, undefined, { messages: [messageDeLea], feuilles: feuillesDeMardi }), ...etat })),
   },
   lire: {
     titre: '« Lire son QR », chez le formateur',
@@ -539,7 +606,7 @@ const planche = join(CAPTURES, `avant-apres-${cas}.png`);
 await page.screenshot({ path: planche, fullPage: true });
 await navigateur.close();
 await navigateurCamera.close();
-for (const r of [relaisVide, relaisOuvert, relaisClos, relaisProchain, relaisLoin, relaisAutreClasse]) await r.fermer();
+for (const r of [relaisVide, relaisOuvert, relaisClos, relaisProchain, relaisLoin, relaisAutreClasse, relaisJustificatif]) await r.fermer();
 for (const [, , site] of VERSIONS) site.fermer();
 rmSync(AVANT, { recursive: true, force: true });
 console.log(`✓ captures/avant-apres-${cas}.png`);

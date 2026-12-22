@@ -24,6 +24,7 @@ export const joursEntre = (de: string, a: string): number => Math.round((enJour(
 
 /// Pour comparer deux créneaux comme des textes : le matin passe avant l'après-midi.
 export const rang = (c: Creneau): string => `${c.date}${c.demi === 'matin' ? 0 : 1}`;
+export const pareil = (a: Creneau, b: Creneau): boolean => a.date === b.date && a.demi === b.demi;
 export const enTexte = (c: Creneau): string => `${c.date} ${c.demi}`;
 export const lireCreneau = (t: string): Creneau => {
   const [date, demi] = t.split(' ');

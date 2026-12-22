@@ -12,82 +12,37 @@
 //
 // npm run construire, puis npm run classe.
 
-import { createServer } from 'node:http';
-import { createRequire } from 'node:module';
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { extname, join, normalize } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { copyFileSync, readFileSync, writeFileSync } from 'node:fs';
+import { extname, join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { WebSocket } from 'ws';
-import { lancerPasserelle, lancerRelais, lancerRelaisMort } from '../outils/relais.mjs';
-
-const { chromium } = createRequire(import.meta.url)('playwright');
-const SITE = fileURLToPath(new URL('..', import.meta.url));
-const DIST = join(SITE, 'dist');
-const CAPTURES = join(SITE, 'captures');
-mkdirSync(CAPTURES, { recursive: true });
-
-const coeur = await import(pathToFileURL(join(DIST, 'coeur', 'opn_core.js')).href);
-await coeur.default({ module_or_path: readFileSync(join(DIST, 'coeur', 'opn_core_bg.wasm')) });
-
-const echecs = [];
-const verifier = (condition, message) => {
-  if (!condition) echecs.push(message);
-  console.log(`${condition ? '✓' : '✗'} ${message}`);
-};
-
-const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.wasm': 'application/wasm', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
-const serveur = createServer((requete, reponse) => {
-  const chemin = normalize(decodeURIComponent(new URL(requete.url, 'http://x').pathname)).replace(/^(\.\.[/\\])+/, '');
-  try {
-    const contenu = readFileSync(join(DIST, chemin === '/' ? 'index.html' : chemin));
-    reponse.writeHead(200, { 'Content-Type': TYPES[extname(chemin)] ?? 'application/octet-stream' });
-    reponse.end(contenu);
-  } catch {
-    reponse.writeHead(404).end();
-  }
-});
-await new Promise((ok) => serveur.listen(0, '127.0.0.1', ok));
-const site = `http://127.0.0.1:${serveur.address().port}`;
+import { lancerRelais, lancerRelaisMort } from '../outils/relais.mjs';
+import { CAPTURES, DIST, ORDI, TEL, adresses, chromium, coeur, horloge, pages, regler, serveur, site } from './banc.mjs';
+import { capturer, capturerLEchec, conclure, ouvrirUnAppareil, publierSur, reseau, tientEnLargeur, verifier } from './banc.mjs';
 
 // Les appareils vivent le mardi 17 novembre 2026 au matin, comme dans les maquettes, et les
 // relais avec eux.
 const MARDI_MATIN = new Date('2026-11-17T08:55:00+01:00');
 const NEUF_HEURES = new Date('2026-11-17T09:01:00+01:00');
 const JEUDI = new Date('2026-11-19T10:00:00+01:00');
-let ecart = MARDI_MATIN - Date.now();
-const horloge = () => Date.now() + ecart;
+regler(MARDI_MATIN);
 
 const principal = await lancerRelais(0, { horloge });
 const ferme = await lancerRelais(0, { refuser: true, horloge });
 const secours = await lancerRelais(0, { horloge });
-// Ce qu'un intrus publie lui-même, sans passer par l'app : un événement sous une étiquette.
-async function publierAuSecours(etiquette, contenu) {
-  const seconde = Math.floor(horloge() / 1000);
-  const ws = new WebSocket(secours.url);
-  await new Promise((ok) => ws.on('open', ok));
-  ws.send(`["EVENT",${coeur.evenement_nostr(etiquette, seconde + 86_400, contenu, seconde)}]`);
-  await new Promise((ok) => ws.on('message', ok));
-  ws.close();
-}
+const publierAuSecours = (etiquette, contenu) => publierSur(secours, etiquette, contenu);
 const mort = await lancerRelaisMort();
 const LISTE = { principaux: [principal.url, ferme.url], secours: [secours.url, mort.url] };
 const debut = Date.now();
-// Le réseau d'un téléphone : une passerelle par relais, que le test coupe et rétablit.
-async function reseau() {
-  const passerelles = await Promise.all([principal, ferme, secours].map((r) => lancerPasserelle(r.url)));
-  const [p, f, s] = passerelles.map((x) => x.url);
-  return {
-    liste: { principaux: [p, f], secours: [s, mort.url] },
-    couper: () => passerelles.forEach((x) => x.couper()),
-    retablir: () => passerelles.forEach((x) => x.retablir()),
-    retarderLeSecours: (ms) => passerelles[2].retarder(ms),
-    fermer: () => Promise.all(passerelles.map((x) => x.fermer())),
-  };
-}
-const reseauDInes = await reseau();
-const reseauDeNoah = await reseau();
-const reseauDeNadia = await reseau();
+// Le réseau d'un téléphone, que le test coupe et rétablit : les mêmes relais, derrière des passerelles.
+const reseauDe = async () => {
+  const r = await reseau(principal, ferme, secours);
+  const [p, f, s] = r.urls;
+  return { ...r, liste: { principaux: [p, f], secours: [s, mort.url] } };
+};
+const reseauDInes = await reseauDe();
+const reseauDeNoah = await reseauDe();
+const reseauDeNadia = await reseauDe();
 
 const navigateur = await chromium.launch();
 // La caméra simulée de Chromium filme un fichier. On y écrit, au moment de signer, l'image du QR
@@ -147,46 +102,13 @@ async function filmerLeQr(texte) {
   await page.close();
   filmer(images);
 }
-const TEL = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 };
-const ORDI = { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 };
-const adresses = new Set();
 // Le téléphone et l'ordinateur d'Awa ont les mêmes clés : « relier un appareil » viendra plus tard.
 const clesDAwa = new coeur.Appareil().secrets();
-const pages = {};
 
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1';
 
-// Le stockage de départ ne se pose qu'une fois : ce que l'app y écrit ensuite reste au rechargement.
-async function appareil(nom, options, { url = '/index.html', cles, liste = LISTE, userAgent, camera = false, stockage = {} } = {}) {
-  const contexte = await (camera ? navigateurCamera : navigateur).newContext({
-    ...options,
-    locale: 'fr-FR',
-    timezoneId: 'Europe/Paris',
-    ...(userAgent ? { userAgent } : {}),
-    ...(camera ? { permissions: ['camera'] } : {}),
-  });
-  await contexte.clock.setSystemTime(MARDI_MATIN);
-  await contexte.addInitScript(
-    ([nom, cles, liste, stockage]) => {
-      if (location.protocol === 'about:') return;
-      localStorage.setItem(`opl_proto_${nom}_relais`, JSON.stringify(liste));
-      if (cles) localStorage.setItem(`opl_proto_${nom}_cles`, JSON.stringify(cles));
-      for (const [cle, valeur] of Object.entries(stockage)) localStorage.getItem(`opl_proto_${nom}_${cle}`) ?? localStorage.setItem(`opl_proto_${nom}_${cle}`, JSON.stringify(valeur));
-    },
-    [nom, cles, liste, stockage],
-  );
-  const page = await contexte.newPage();
-  page.on('pageerror', (e) => echecs.push(`${nom} : ${e.message}`));
-  page.on('console', (m) => m.type() === 'error' && !m.text().includes('WebSocket') && echecs.push(`${nom} : ${m.text()}`));
-  page.on('request', (r) => adresses.add(new URL(r.url()).host));
-  page.on('websocket', (ws) => adresses.add(new URL(ws.url()).host));
-  const [chemin, ancre = ''] = url.split('#');
-  await page.goto(`${site}${chemin}${chemin.includes('?') ? '&' : '?'}appareil=${nom}${ancre ? `#${ancre}` : ''}`);
-  pages[nom] = { page, contexte };
-  return page;
-}
-
-const capturer = (page, nom) => page.screenshot({ path: join(CAPTURES, `${nom}.png`) });
+const appareil = (nom, options, { liste = LISTE, camera = false, ...reste } = {}) =>
+  ouvrirUnAppareil(camera ? navigateurCamera : navigateur, nom, options, { quand: MARDI_MATIN, liste, camera, ...reste });
 const taper = async (page, code) => {
   for (const c of code) await page.click(`[data-geste="chiffre"][data-n="${c}"]`);
 };
@@ -368,7 +290,7 @@ try {
   await tel.click('[data-onglet="membres"]');
   await tel.click('[data-geste="retour"]');
 
-  ecart = NEUF_HEURES - Date.now();
+  regler(NEUF_HEURES);
   for (const { contexte } of Object.values(pages)) await contexte.clock.setSystemTime(NEUF_HEURES);
   await tel.click('[data-geste="lancer"]');
   await tel.getByText('0 sur 4').first().waitFor();
@@ -637,7 +559,7 @@ try {
   await tel.click('[data-geste="retour"]');
 
   // Jeudi, Léa est en entreprise : son téléphone le sait par le prochain cours.
-  ecart = JEUDI - Date.now();
+  regler(JEUDI);
   await pages.lea.contexte.clock.setSystemTime(JEUDI);
   await telLea.emulateMedia({ colorScheme: 'light' });
   await telLea.reload();
@@ -731,7 +653,7 @@ try {
   await telLea.reload();
   await telLea.locator('.semaine.en-rangs').waitFor({ timeout: 15_000 });
   await capturer(telLea, '21-apprenant-texte-200');
-  verifier(await telLea.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'le texte agrandi à 200 %, la semaine se lit en rangs, et rien ne sort de l’écran');
+  verifier(await tientEnLargeur(telLea), 'le texte agrandi à 200 %, la semaine se lit en rangs, et rien ne sort de l’écran');
 
   // Plusieurs classes. Jeudi, Awa crée BTS SIO 1 depuis « Mes cours », et Inès la rejoint : elle
   // suit deux classes. L'appel ouvert dans l'une montre cette classe, même si l'autre était à l'écran.
@@ -761,7 +683,7 @@ try {
 
   // Le seul relais qui a la porte répond sept secondes après l'autre, qui n'a rien : la recherche
   // l'attend, au lieu de conclure « Aucune classe n'a ce code ».
-  reseauDeNadia.retarderLeSecours(7000);
+  reseauDeNadia.retarder(2, 7000);
   const telNadia = await appareil('nadia', TEL, { url: `/index.html#${ancreSio1}`, liste: reseauDeNadia.liste });
   await telNadia.locator('#prenom').waitFor({ timeout: 25_000 });
   verifier(true, 'le seul relais qui a la porte répond sept secondes après l’autre : la recherche l’attend, et la classe s’affiche');
@@ -1136,11 +1058,11 @@ try {
   const absenceDeMardi = telNoah.locator('.rangee', { hasText: 'Absence mardi 17, matin' });
   await absenceDeMardi.waitFor({ timeout: 15_000 });
   verifier(
-    (await absenceDeMardi.innerText()).includes('pas encore justifiée') && (await telNoah.locator('[data-geste="erreur"]').count()) === 1,
+    (await absenceDeMardi.innerText()).includes('pas encore justifiée') && (await telNoah.locator('[data-geste="contester"]').count()) === 1,
     '« Mes présences » montre l’absence de mardi 17, pas encore justifiée, avec « Justifier » et « C’est une erreur »',
   );
   await capturer(telNoah, '44-apprenant-presences');
-  await telNoah.click('[data-geste="erreur"]');
+  await telNoah.click('[data-geste="contester"]');
   verifier(
     (await telNoah.locator('.barre-titre').textContent()) === 'Awa Diallo-Sow' && (await telNoah.inputValue('#message')).startsWith('Mon absence du mardi 17 novembre, matin, est une erreur'),
     '« C’est une erreur » ouvre la conversation avec Awa, qui a clos l’appel, la phrase déjà écrite',
@@ -1153,14 +1075,14 @@ try {
   verifier((await telNoah.getByText('Une absence', { exact: true }).count()) === 1, 'mercredi, l’écran du jour dit l’absence de mardi, et sa touche mène à « Justifier une absence »');
   const avantLaJustification = evenementsSurLesRelais();
   await telNoah.click('[data-geste="justifier"]');
-  await telNoah.click('[data-geste="envoyerJustification"]');
+  await telNoah.click('.touche[data-geste="envoyer"]');
   verifier(
-    (await telNoah.getByText('Choisis pourquoi tu étais absent.').count()) === 1 && evenementsSurLesRelais() === avantLaJustification,
+    (await telNoah.getByText('Choisis la raison de ton absence.').count()) === 1 && evenementsSurLesRelais() === avantLaJustification,
     'sans motif, rien ne part : l’écran le dit sous les choix',
   );
   await telNoah.check('input[value="transport"]');
   await capturer(telNoah, '46-apprenant-justifier');
-  await telNoah.click('[data-geste="envoyerJustification"]');
+  await telNoah.click('.touche[data-geste="envoyer"]');
   await telNoah.locator('[data-geste="justifier"]').waitFor({ state: 'detached', timeout: 15_000 });
   verifier(
     (await telNoah.getByText('Une absence', { exact: true }).count()) === 0 && (await telNoah.locator('.semaine .case.justifiee').count()) === 1,
@@ -1180,7 +1102,7 @@ try {
   // Quelqu'un qui n'est pas dans la classe justifie la même demi-journée : rien ne change chez Awa.
   const intrus = new coeur.Appareil();
   const boiteDAwaPourJustifier = coeur.Appareil.relire(clesDAwa).boite();
-  const justificationDeLIntrus = intrus.justifier(code, '2026-11-17', 'matin', 'maladie', horloge());
+  const justificationDeLIntrus = intrus.justifier(code, '2026-11-17', 'matin', 'maladie', undefined, horloge());
   await publierAuSecours(
     coeur.etiquette_de_boite(boiteDAwaPourJustifier),
     coeur.sceller(boiteDAwaPourJustifier, JSON.stringify({ v: 1, t: 'justification', code, justification: justificationDeLIntrus })),
@@ -1245,7 +1167,7 @@ try {
   await telSandrine.setViewportSize({ width: 360, height: 640 });
   await telSandrine.evaluate(() => (document.documentElement.style.fontSize = '200%'));
   await capturer(telSandrine, '30-centre-mes-cours-200');
-  verifier(await telSandrine.evaluate(() => document.documentElement.scrollWidth <= innerWidth), '« Mes cours », le texte agrandi à 200 %, à 360 pixels : rien ne sort de l’écran');
+  verifier(await tientEnLargeur(telSandrine), '« Mes cours », le texte agrandi à 200 %, à 360 pixels : rien ne sort de l’écran');
   await telSandrine.evaluate(() => (document.documentElement.style.fontSize = ''));
   await telSandrine.setViewportSize(TEL.viewport);
   // L'horloge de la page est simulée : le temps se mesure ici.
@@ -1326,8 +1248,7 @@ try {
   );
   verifier([...adresses].every((h) => h.startsWith('127.0.0.1')), `aucune requête ne quitte la machine (${[...adresses].join(', ')})`);
 } catch (e) {
-  // L'écran de chaque appareil au moment de l'échec, pour comprendre sans relancer.
-  for (const [nom, { page }] of Object.entries(pages)) await page.screenshot({ path: join(CAPTURES, `echec-${nom}.png`) }).catch(() => {});
+  await capturerLEchec();
   throw e;
 } finally {
   await navigateur.close();
@@ -1339,7 +1260,4 @@ try {
   serveur.close();
 }
 
-if (echecs.length) {
-  console.error(`\n${echecs.length} échec(s) :\n${echecs.join('\n')}`);
-  process.exitCode = 1;
-}
+conclure();

@@ -22,7 +22,8 @@ export type Lettre =
   | { v: 1; t: 'responsables'; code: string; porte: string; passations: string[]; lettre: string }
   | { v: 1; t: 'message'; code: string; message: string }
   | { v: 1; t: 'feuille'; code: string; journal: string }
-  | { v: 1; t: 'justification'; code: string; justification: string };
+  | { v: 1; t: 'justification'; code: string; justification: string }
+  | { v: 1; t: 'arrive'; code: string; etiquette: string; empreinte: string };
 
 const UN_JOUR = 24 * 3600;
 const SEPT_JOURS = 7 * UN_JOUR;
@@ -100,6 +101,7 @@ function abonnementPartage(relais: Relais, id: string, depuis: number) {
 }
 let fils: ReturnType<typeof abonnementPartage> | undefined;
 let portes: ReturnType<typeof abonnementPartage> | undefined;
+let fichiers: ReturnType<typeof abonnementPartage> | undefined;
 
 /// Un responsable dit à la classe, sur le fil, que l'appel est ouvert ou clos. Les relais gardent
 /// l'annonce trente jours : un apprenant qui rouvre l'app plus tard apprend encore son absence.
@@ -135,6 +137,19 @@ export function ecouterLeFil(coeur: Coeur, relais: Relais, fil: string, rappel: 
       // Ce qui ne se déchiffre pas n'est pas de ce fil.
     }
   });
+}
+
+/// Les morceaux chiffrés d'un fichier, sous son étiquette. Les relais les gardent sept jours. La
+/// promesse se tient quand ils sont tous partis.
+export function publierLesMorceaux(coeur: Coeur, relais: Relais, etiquette: string, morceaux: string[]): Promise<void> {
+  const maintenant = secondes();
+  return relais.confier(morceaux.map((m) => coeur.evenement_nostr(etiquette, maintenant + SEPT_JOURS, m, maintenant)));
+}
+
+/// Les morceaux d'un fichier qui arrivent, encore chiffrés. Rend de quoi arrêter d'écouter.
+export function ecouterLesMorceaux(relais: Relais, etiquette: string, rappel: (morceau: string) => void): () => void {
+  fichiers ??= abonnementPartage(relais, 'fichiers', SEPT_JOURS + UN_JOUR);
+  return fichiers(etiquette, rappel);
 }
 
 /// Ce qui arrive sous l'étiquette de la classe : la porte, les passations de ses chefs, et les

@@ -29,6 +29,16 @@ interface Envoi {
   acceptePar: Set<string>;
 }
 
+/// Les morceaux d'un fichier. Un relais en reçoit un à la fois, et commence par ceux que personne
+/// n'a encore : ils se répartissent, puis chaque relais finit par tous les avoir. Tout d'un coup,
+/// un relais a refusé ensuite toutes nos signatures (docs/mesures.md).
+interface Lot {
+  morceaux: Map<string, { texte: string; acceptePar: Set<string> }>;
+  enRoute: Map<Connexion, string>;
+  parti: boolean;
+  finir: () => void;
+}
+
 interface Ecoute {
   filtre: Record<string, unknown>;
   rappel: (e: EvenementNostr) => void;
@@ -137,6 +147,7 @@ export class Relais {
   private principaux: Connexion[];
   private secours: Connexion[];
   private envois = new Map<string, Envoi>();
+  private lots = new Set<Lot>();
   private ecoutes = new Map<string, Ecoute>();
   private recherches = new Map<string, Recherche>();
   private vus = new Set<string>();
@@ -162,9 +173,9 @@ export class Relais {
     return this.toutes.some((c) => c.ouverte);
   }
 
-  /// Ce qu'aucun relais n'a encore accepté.
+  /// Ce qu'aucun relais n'a encore accepté. Un fichier compte pour un, quel que soit son poids.
   get attend(): number {
-    let n = 0;
+    let n = [...this.lots].filter((l) => !l.parti).length;
     for (const e of this.envois.values()) if (!e.acceptePar.size && e.expire > Date.now() / 1000) n++;
     return n;
   }
@@ -199,11 +210,13 @@ export class Relais {
     for (const [id, r] of this.recherches) c.envoyer(JSON.stringify(['REQ', id, r.filtre]));
     const maintenant = Date.now() / 1000;
     for (const e of this.envois.values()) if (e.expire > maintenant && !e.acceptePar.has(c.url)) c.envoyer(`["EVENT",${e.texte}]`);
+    this.nourrir(c);
     this.equilibrer();
     this.changement();
   }
 
   fermee(c: Connexion): void {
+    for (const lot of this.lots) lot.enRoute.delete(c);
     // D'abord les secours, pour qu'une recherche en cours les attende avant de conclure.
     this.equilibrer();
     this.oublier(c);
@@ -220,7 +233,7 @@ export class Relais {
       this.plusAttendu(recherche, c);
     } else if (sorte === 'OK') {
       // Un relais qui a déjà l'événement répond « duplicate: », parfois avec false.
-      if (b === true || String(raison).startsWith('duplicate:')) this.accepte(a, c.url);
+      if (b === true || String(raison).startsWith('duplicate:')) this.accepte(a, c);
       else c.ecarter();
     } else if (sorte === 'EVENT') {
       const e = b as EvenementNostr;
@@ -230,11 +243,12 @@ export class Relais {
     }
   }
 
-  private accepte(id: string, url: string): void {
+  private accepte(id: string, c: Connexion): void {
+    for (const lot of this.lots) if (lot.morceaux.has(id)) return this.morceauAccepte(lot, id, c);
     const envoi = this.envois.get(id);
-    if (!envoi || envoi.acceptePar.has(url)) return;
+    if (!envoi || envoi.acceptePar.has(c.url)) return;
     const attendait = !envoi.acceptePar.size;
-    envoi.acceptePar.add(url);
+    envoi.acceptePar.add(c.url);
     if (attendait) {
       this.garder();
       this.changement();
@@ -261,6 +275,44 @@ export class Relais {
     this.retenir(evenement);
     this.garder();
     for (const c of this.toutes) c.envoyer(`["EVENT",${evenement}]`);
+    this.changement();
+  }
+
+  /// Confie les morceaux d'un fichier aux relais. La promesse se tient quand chacun est chez au
+  /// moins l'un d'eux. Sans réseau, ils attendent, le temps de la page : c'est à celui qui envoie
+  /// de garder le fichier, et de recommencer s'il n'est pas parti.
+  confier(evenements: string[]): Promise<void> {
+    return new Promise((finir) => {
+      const morceaux: Lot['morceaux'] = new Map(evenements.map((texte) => [JSON.parse(texte).id, { texte, acceptePar: new Set() }]));
+      this.lots.add({ morceaux, enRoute: new Map(), parti: false, finir });
+      for (const c of this.toutes) this.nourrir(c);
+      this.changement();
+    });
+  }
+
+  private nourrir(c: Connexion): void {
+    if (!c.ouverte) return;
+    for (const lot of this.lots) {
+      if (lot.enRoute.has(c)) continue;
+      const enRoute = new Set(lot.enRoute.values());
+      const manquants = [...lot.morceaux].filter(([, m]) => !m.acceptePar.has(c.url));
+      const suivant = manquants.find(([id, m]) => !m.acceptePar.size && !enRoute.has(id)) ?? manquants[0];
+      if (!suivant) continue;
+      lot.enRoute.set(c, suivant[0]);
+      c.envoyer(`["EVENT",${suivant[1].texte}]`);
+    }
+  }
+
+  private morceauAccepte(lot: Lot, id: string, c: Connexion): void {
+    lot.morceaux.get(id)!.acceptePar.add(c.url);
+    if (lot.enRoute.get(c) === id) lot.enRoute.delete(c);
+    const morceaux = [...lot.morceaux.values()];
+    // Un relais principal tombé reprend le lot en revenant : c'est là que les autres cherchent.
+    if (this.principaux.every((p) => morceaux.every((m) => m.acceptePar.has(p.url)))) this.lots.delete(lot);
+    this.nourrir(c);
+    if (lot.parti || !morceaux.every((m) => m.acceptePar.size)) return;
+    lot.parti = true;
+    lot.finir();
     this.changement();
   }
 

@@ -3,7 +3,8 @@
 // jusqu'à son expiration (NIP-40), et sert les filtres dont Opn-Link a besoin.
 // Avec { refuser: true }, il sert les lectures et refuse toute écriture, comme relay.froth.zone
 // le 15 novembre 2026 (docs/mesures.md). Un test qui vit à une autre date lui donne son horloge :
-// sinon une annonce qui dure un jour paraît expirée dès le lendemain du jour simulé.
+// sinon une annonce qui dure un jour paraît expirée dès le lendemain du jour simulé. Avec
+// { reponseMs }, il prend son temps pour répondre, comme un relais à l'autre bout d'Internet.
 //
 // node outils/relais.mjs [port]  le lance seul ; sinon les tests appellent lancerRelais().
 
@@ -21,18 +22,19 @@ const correspond = (filtre, e) =>
   (!filtre.since || e.created_at >= filtre.since) &&
   (!filtre['#x'] || e.tags.some((t) => t[0] === 'x' && filtre['#x'].includes(t[1])));
 
-export async function lancerRelais(port = 0, { refuser = false, horloge = Date.now } = {}) {
+export async function lancerRelais(port = 0, { refuser = false, horloge = Date.now, reponseMs = 0 } = {}) {
   const serveur = new WebSocketServer({ host: '127.0.0.1', port });
   await new Promise((ok) => serveur.on('listening', ok));
   const gardes = [];
   const abonnements = new Map();
   const refuses = [];
-  // Pour chaque connexion, le nombre d'événements reçus : on y voit qui insiste après un refus.
+  // Pour chaque connexion, le nombre d'événements reçus : on y voit qui insiste après un refus. Et
+  // pour chaque étiquette, combien sont venus, et combien ont attendu leur réponse ensemble, au plus.
   const connexions = [];
 
   serveur.on('connection', (ws) => {
     const siens = new Map();
-    const connexion = { evenements: 0 };
+    const connexion = { evenements: 0, etiquettes: new Map() };
     connexions.push(connexion);
     abonnements.set(ws, siens);
     ws.on('close', () => abonnements.delete(ws));
@@ -47,14 +49,27 @@ export async function lancerRelais(port = 0, { refuser = false, horloge = Date.n
       if (sorte === 'EVENT') {
         const [e] = reste;
         connexion.evenements++;
-        if (refuser) return ws.send(JSON.stringify(['OK', e?.id ?? '', false, 'blocked: écriture fermée']));
+        const etiquette = e?.tags?.find(([t]) => t === 'x')?.[1];
+        const suivi = connexion.etiquettes.get(etiquette) ?? { venus: 0, enCours: 0, ensemble: 0 };
+        connexion.etiquettes.set(etiquette, suivi);
+        suivi.venus++;
+        suivi.ensemble = Math.max(suivi.ensemble, ++suivi.enCours);
+        const repondre = (accepte, raison = '') => {
+          const partir = () => {
+            suivi.enCours--;
+            ws.send(JSON.stringify(['OK', e?.id ?? '', accepte, raison]));
+          };
+          if (reponseMs) setTimeout(partir, reponseMs);
+          else partir();
+        };
+        if (refuser) return repondre(false, 'blocked: écriture fermée');
         if (!verifyEvent(e)) {
           refuses.push(e);
-          return ws.send(JSON.stringify(['OK', e?.id ?? '', false, 'invalid: signature']));
+          return repondre(false, 'invalid: signature');
         }
-        if (expiration(e) * 1000 < horloge()) return ws.send(JSON.stringify(['OK', e.id, false, 'invalid: expiré']));
+        if (expiration(e) * 1000 < horloge()) return repondre(false, 'invalid: expiré');
         if (!gardes.some((g) => g.id === e.id)) gardes.push(e);
-        ws.send(JSON.stringify(['OK', e.id, true, '']));
+        repondre(true);
         for (const [client, subs] of abonnements) {
           for (const [id, filtres] of subs) {
             if (filtres.some((f) => correspond(f, e))) client.send(JSON.stringify(['EVENT', id, e]));

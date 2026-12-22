@@ -155,6 +155,25 @@ const PLANCHES = [
       ['46-apprenant-justifier', 'Justifier', 'Pourquoi, puis l’envoi. L’écran nomme les responsables, seuls à recevoir le motif.'],
     ],
   },
+  {
+    nom: 'planche-9-justificatif',
+    titre: 'Le justificatif',
+    sous: 'Joué par justificatifs.mjs. Noah justifie deux absences avec la photo d’un certificat. Son réseau tombe au milieu de l’envoi, qui reprend tout seul. Awa ouvre la photo depuis sa conversation avec Noah. Il remplace ensuite la photo par un PDF. Huit jours après l’envoi d’un autre, que personne n’a reçu, l’app le lui dit.',
+    colonnes: 5,
+    largeur: 1760,
+    images: [
+      ['47-apprenant-justificatif-trop-lourd', 'Trop lourd', 'Un PDF de plus de 1 Mo ne passe pas par les relais : une photo, si.'],
+      ['48-apprenant-justificatif', 'La photo jointe', 'Refaite plus petite, sans le lieu où elle a été prise. L’écran dit à qui elle part, et propose les autres absences.'],
+      ['49-apprenant-presences-justifiees', 'Reçu', 'Les deux absences sont justifiées. Le téléphone de Noah a effacé sa copie.'],
+      ['50-formateur-ses-presences', 'Chez Awa', '« Ses présences » s’ouvre depuis la conversation : ses absences, et le justificatif de celles qui en ont un.'],
+      ['51-formateur-justificatif', 'Justificatif', 'Ouvrir la photo n’envoie rien. « Enregistrer » la garde sur l’appareil.'],
+      ['52-apprenant-justificatif-recu', 'Une absence déjà justifiée', 'Noah peut changer de motif, ou retirer la photo : elle s’efface alors chez les responsables.'],
+      ['53-formateur-justificatif-pdf', 'Un PDF, chez Awa', 'Il s’enregistre, puis s’ouvre avec l’app de l’appareil.'],
+      ['54-apprenant-justificatif-pas-arrive', 'Personne ne l’a reçu', 'Les relais gardent un justificatif sept jours. Passé ce délai, l’écran du jour le dit.'],
+      ['55-apprenant-justificatif-renvoyer', 'Renvoyer', 'Le téléphone de Noah l’a encore : une touche, et il repart.'],
+      ['56-apprenant-justificatif-perdu', 'Le fichier n’est plus là', 'Le navigateur l’a effacé avant l’envoi : l’écran demande de le joindre de nouveau.'],
+    ],
+  },
 ];
 
 const echappe = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/« /g, '« ').replace(/ »/g, ' »').replace(/ :/g, ' :');

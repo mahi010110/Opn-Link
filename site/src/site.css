@@ -97,6 +97,19 @@ button.rangee:first-child {
   font-size: var(--text-14);
 }
 
+/* Le justificatif que regarde un responsable : l'image entière, sur la largeur de l'écran. À
+   l'ordinateur, elle garde une largeur qui se lit. */
+.piece {
+  display: block;
+  width: 100%;
+  max-width: 45rem;
+  height: auto;
+  border: 1px solid var(--border-strong);
+}
+a.touche {
+  text-decoration: none;
+}
+
 /* « Sa semaine », dans une conversation chez le formateur : la ligne de dix cases à droite du nom. */
 .rangee > .dix {
   flex: 0 0 9rem;

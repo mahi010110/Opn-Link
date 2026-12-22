@@ -23,6 +23,9 @@ export const dateIso = (ms: number): string => {
   const d = new Date(ms);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
+/// « 240 Ko »
+export const poids = (octets: number): string =>
+  octets < 1_000_000 ? `${Math.max(1, Math.round(octets / 1000))}${espace}Ko` : `${(octets / 1_000_000).toFixed(1).replace('.', ',')}${espace}Mo`;
 /// « 9:00 » devient « 9 h », « 12:30 » devient « 12 h 30 ».
 export const horaire = (h: string): string => {
   const [heures, minutes = '00'] = h.split(':');
@@ -60,17 +63,27 @@ document.addEventListener('click', (e) => {
 
 let affiche = '';
 
-/// Écrit un écran. Le titre de la page suit, et le focus va au titre de l'écran.
-/// Un écran qui n'a pas changé reste en place : un relais qui se reconnecte redessinait sinon la
-/// page sous le doigt, et un lecteur d'écran perdait sa place.
+// De quoi retrouver, dans l'écran redessiné, l'élément qui avait le focus.
+function repereDuFocus(): string | undefined {
+  const e = document.activeElement;
+  if (!e || e === document.body) return undefined;
+  if (e.id) return `#${CSS.escape(e.id)}`;
+  const reperes = [...e.attributes].filter((a) => a.name.startsWith('data-') || a.name === 'name' || a.name === 'value');
+  return reperes.length ? e.localName + reperes.map((a) => `[${a.name}="${CSS.escape(a.value)}"]`).join('') : undefined;
+}
+
+/// Écrit un écran. Le titre de la page suit, et le focus va au titre de l'écran, ou reste sur ce
+/// qu'on touchait. Un écran qui n'a pas changé reste en place : un relais qui se reconnecte
+/// redessinait sinon la page sous le doigt, et un lecteur d'écran perdait sa place.
 export function afficher(classe: string, titre: string, html: string, nouveauxGestes: Record<string, Geste>, garderFocus = false): void {
   gestes = nouveauxGestes;
   if (document.body.className === classe && affiche === html) return;
+  const repere = garderFocus ? repereDuFocus() : 'h1, h2';
   affiche = html;
   document.body.className = classe;
   document.body.innerHTML = html;
   document.title = `${titre} · Opn-Link`;
-  if (!garderFocus) document.querySelector<HTMLElement>('h1, h2')?.focus({ preventScroll: true });
+  if (repere) document.querySelector<HTMLElement>(repere)?.focus({ preventScroll: true });
 }
 
 export const paves = (fait: number, total: number): string =>

@@ -3,6 +3,7 @@ import { chargerCoeur } from './coeur';
 import { rejoindreCommeAdjoint, rejoindreParLien } from './entree';
 import { appliquerLeTheme, classes, clesDeLAppareil, ecran, ecrire, lire, listeDesRelais, rangerParClasse } from './etat';
 import { lireLien, lireLienDAdjoint } from './lettres';
+import { charger } from './pages';
 import { Relais } from './relais';
 
 appliquerLeTheme();
@@ -17,6 +18,7 @@ chargerCoeur().then((coeur) => {
     return;
   }
   rangerParClasse();
+  if (lire('fichiers')) charger(() => import('./fichiers')).then((f) => f.balayer(coeur));
   if (location.hash === '#creer') {
     if (!plein(ctx)) chargerLesEcransDesResponsables().then((r) => r.creer(ctx));
     return;

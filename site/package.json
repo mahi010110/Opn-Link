@@ -2,12 +2,13 @@
   "name": "opn-link-site",
   "private": true,
   "type": "module",
-  "description": "Le site d'Opn-Link : le prototype de l'appel",
+  "description": "Le site d'Opn-Link",
   "scripts": {
     "construire": "node outils/construire.mjs",
     "relais": "node outils/relais.mjs",
     "verifier": "tsc",
     "classe": "node tests/classe.mjs",
+    "justificatifs": "node tests/justificatifs.mjs",
     "avant-apres": "node outils/avant-apres.mjs"
   },
   "devDependencies": {

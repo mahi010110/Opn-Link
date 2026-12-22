@@ -11,13 +11,16 @@ import { type Contexte, faits, nomDe } from './contexte';
 import { type Creneau, type Demi, arrivee, bornes, enJour, enTexte, lireCreneau, lundiDe, ouvre, plusJours, proposerLeProchain, rang, suivant } from './creneaux';
 import { ceQueDisentLesFeuilles, dejaGardee, garderLaFeuille, lireFeuille } from './feuilles';
 import { type ClasseGardee, appelGarde, classes, ecrire, garderAppel, garderClasse } from './etat';
+import { attendreLeFichier, balayer, garderLeFichier, lireLeFichier } from './fichiers';
 import { type Horaires, champsDesHoraires, lireLesHoraires } from './horaires';
 import { type Erreurs, nomTape } from './entree';
 import { annoncerLAppel, annoncerLeProchain, ecouterLaPorte, ecouterLeFil, envoyer, envoyerPourUnMois, envoyerUnMessage, lienDAdjoint, lienDeLaClasse, nouveauJeton, publierPorte, publierSurLeFil, recevoir } from './lettres';
 import { type Correspondant, afficherConversation, avec, bullesHtml, dejaGarde, lignesDesNonLus, lireMessage, marquerLus, phraseDuMessage } from './messages';
 import { type PourQui, afficherMoi, afficherNom } from './moi';
+import type { Page } from './pages';
 import { aDeQuoiRepondre, chefActuel, ecrireAuxResponsables, etatChange, fusionner, nomCorrige, nomsAJour, nomsDesResponsables, passationsDe, porteAJour } from './responsables';
 import { absences, dixHtml } from './semaine';
+import { sesPresences } from './ses-presences';
 import { codeDe, phrase } from './textes';
 import { aQuelMoment, afficher, codeAffiche, dateIso, demiJournee, esc, heure, heureCourte, horaire, ic, jour, paves } from './vue';
 
@@ -36,7 +39,8 @@ type Vue =
   | { ecran: 'horaires'; saisis?: Horaires; erreur?: string; heuresFausses?: string[] }
   | { ecran: 'moi' }
   | { ecran: 'monNom'; prenom: string; nom: string; erreurs?: Erreurs }
-  | { ecran: 'conversation'; cle: string; brouillon: string; erreur?: string; retour: 'cours' | 'messages' };
+  | { ecran: 'conversation'; cle: string; brouillon: string; erreur?: string; retour: 'cours' | 'messages' }
+  | { ecran: 'page'; page: Page };
 
 const ANNULER_MS = 30_000;
 // Les relais gardent une annonce trente jours : passé trois semaines, chaque responsable la
@@ -61,6 +65,7 @@ const phraseDuQr = (code: string, formateur: string): string =>
         : phrase(code, formateur);
 const UN_JOUR_MS = 24 * 3600 * 1000;
 const SEPT_JOURS_MS = 7 * UN_JOUR_MS;
+const TRENTE_JOURS_MS = 30 * UN_JOUR_MS;
 const enLigne = (r: { prenom: string; nom: string; role: string; cle: string; boite: string }) => [r.prenom, r.nom, r.role, r.cle, r.boite].join('\t');
 const POUR_LA_CLASSE: PourQui = {
   voit: 'le nom que voit la classe',
@@ -84,14 +89,16 @@ export function formateur(ctx: Contexte, code: string, nav: Navigation): Suivi {
   const arrets: (() => void)[] = [];
   let annoncesDeLaClasse = relireLesAnnonces(coeur, classe.fil, classe.annoncesDeLaClasse, responsables());
   let messages = classe.messages ?? [];
-  let feuilles = classe.feuilles ?? [];
-  let justifications = classe.justifications ?? [];
   const huitSemainesAvant = () => plusJours(dateIso(Date.now()), -HUIT_SEMAINES);
+  let feuilles = (classe.feuilles ?? []).filter((f) => f.date >= huitSemainesAvant());
+  let justifications = classe.justifications ?? [];
   // Ce qui ne regarde que cet appareil, sans lettre aux autres responsables ni à la salle.
   const noter = (nouvelle: ClasseGardee) => {
     classe = nouvelle;
     garderClasse(classe);
   };
+  // Une feuille qui a passé huit semaines s'efface à l'ouverture, même sans nouvelle feuille (règle 9).
+  if (feuilles.length < (classe.feuilles?.length ?? 0)) noter({ ...classe, feuilles });
 
   const membres = () => (classe.membres ?? []).map((a) => coeur.lire_acceptation(classe.code, a, responsables()));
   const demandes = () => (classe.demandes ?? []).map((d) => coeur.lire_demande(classe.code, d));
@@ -243,6 +250,48 @@ export function formateur(ctx: Contexte, code: string, nav: Navigation): Suivi {
     for (const r of porte.responsables) if (r.cle !== moi.cle()) envoyerPourUnMois(coeur, relais, r.boite, { v: 1, t: 'feuille', code: classe.code, journal });
     feuilles = gardees;
     noter({ ...classe, feuilles });
+  };
+
+  // Un justificatif arrive en morceaux, à côté de la justification qui porte sa clé. Une fois entier,
+  // l'app le dit à l'apprenant, dont le téléphone efface alors sa copie. Celui qu'aucune
+  // justification ne cite plus, parce qu'il l'a retiré ou remplacé, s'efface d'ici.
+  const attendus = new Map<string, () => void>();
+  const suivreLesJustificatifs = async () => {
+    const gardes = await balayer(coeur);
+    if (arrete) return;
+    const cites = new Map(justifications.flatMap((j) => (j.justificatif ? [[j.justificatif, j]] : [])));
+    for (const [texte, arreter] of attendus) {
+      if (cites.has(texte)) continue;
+      arreter();
+      attendus.delete(texte);
+    }
+    let change = false;
+    for (const [texte, { cle, quand }] of cites) {
+      const { empreinte } = coeur.lire_fichier(texte);
+      const la = gardes.has(empreinte);
+      const nouvelles = justifications.filter((j) => j.justificatif === texte && !!j.arrive !== la);
+      if (nouvelles.length) {
+        justifications = justifications.map((j) => (j.justificatif === texte ? { ...j, arrive: la || undefined } : j));
+        change = true;
+      }
+      if (la && nouvelles.length) direQuIlEstRecu(cle, texte);
+      // Passé trente jours, la justification elle-même a quitté les relais : rien ne viendra plus.
+      if (la || attendus.has(texte) || Date.now() - quand > TRENTE_JOURS_MS) continue;
+      const arriver = async (octets: Uint8Array) => {
+        await garderLeFichier(empreinte, octets);
+        attendus.delete(texte);
+        suivreLesJustificatifs();
+      };
+      attendus.set(texte, attendreLeFichier(coeur, relais, texte, arriver));
+    }
+    if (!change) return;
+    noter({ ...classe, justifications });
+    if (vue.ecran === 'page') rendre();
+  };
+  const direQuIlEstRecu = (cle: string, texte: string) => {
+    const boite = membres().find((m) => m.cle === cle)?.boite;
+    const { etiquette, empreinte } = coeur.lire_fichier(texte);
+    if (boite) envoyerPourUnMois(coeur, relais, boite, { v: 1, t: 'arrive', code: classe.code, etiquette, empreinte });
   };
 
   // Un message part tout de suite : il ne remplace rien, et la barre dit à qui il part (règle 1).
@@ -566,6 +615,27 @@ export function formateur(ctx: Contexte, code: string, nav: Navigation): Suivi {
     mesCours: () => nav.mesCours(),
     messages: () => nav.messages(true),
     conversation: (c: HTMLElement) => vers({ ecran: 'conversation', cle: c.dataset.cle!, brouillon: '', retour: 'cours' }),
+    sesPresences: () => {
+      const depart = vue;
+      const qui = depart.ecran === 'conversation' && membres().find((m) => m.cle === depart.cle);
+      if (!qui) return;
+      const page = sesPresences({
+        qui: nomDe(nomActuel(qui)),
+        entree: dateIso(qui.quand),
+        sait: () => ceQueSaitLaClasse(qui.cle),
+        justifications: () => justifications.filter((j) => j.cle === qui.cle),
+        fichier: (texte) => coeur.lire_fichier(texte),
+        lire: async (texte) => {
+          const octets = await lireLeFichier(coeur.lire_fichier(texte).empreinte);
+          if (!octets) await suivreLesJustificatifs();
+          return octets;
+        },
+        faits: () => faits(relais),
+        redessiner: () => rendre(),
+        retour: () => vers(depart),
+      });
+      vers({ ecran: 'page', page });
+    },
     envoyerMessage: () => envoyerLeMessage(),
     moi: () => vers({ ecran: 'moi' }),
     corrigerNom: () => vers({ ecran: 'monNom', ...nomActuel(maLigne()) }),
@@ -1023,11 +1093,14 @@ export function formateur(ctx: Contexte, code: string, nav: Navigation): Suivi {
     if (!a) return 'en réponse à une annonce';
     return `en réponse à ${a.auteur === moi.cle() ? 'ton annonce' : 'l’annonce'} du ${jour(a.arrivee)}`;
   };
-  // La semaine d'un apprenant, telle que la disent les feuilles closes de la classe.
-  const saSemaine = (cle: string) => {
+  // Les présences d'un apprenant, telles que les disent les feuilles closes de la classe.
+  const ceQueSaitLaClasse = (cle: string) => {
     const creneau = (ms: number): Creneau => ({ date: dateIso(ms), demi: demiJournee(ms, porte.apres_midi) });
     const prochain = classe.prochain && { annonce: creneau(classe.prochain.quand), cours: { date: classe.prochain.date, demi: classe.prochain.demi as Demi } };
-    const sait = ceQueDisentLesFeuilles(feuilles, cle, creneau(Date.now()), prochain, justifications.filter((j) => j.cle === cle));
+    return ceQueDisentLesFeuilles(feuilles, cle, creneau(Date.now()), prochain, justifications.filter((j) => j.cle === cle));
+  };
+  const saSemaine = (cle: string) => {
+    const sait = ceQueSaitLaClasse(cle);
     const toutes = absences(sait, true).length;
     const aJustifier = absences(sait).length;
     const combien = !toutes
@@ -1037,7 +1110,7 @@ export function formateur(ctx: Contexte, code: string, nav: Navigation): Suivi {
         : aJustifier < toutes
           ? `${pluriel(toutes, 'absence')}, ${pluriel(toutes - aJustifier, 'justifiée')}`
           : pluriel(toutes, 'absence');
-    return `<div class="liste"><div class="rangee"><div><b>Sa semaine</b><span class="mono">${combien}</span></div>${dixHtml(sait)}</div></div>`;
+    return `<div class="liste"><button class="rangee" data-geste="sesPresences" aria-label="Ses présences. Cette semaine : ${combien}"><div><b>Sa semaine</b><span class="mono">${combien}</span></div>${dixHtml(sait)}${ic('chevron-right')}</button></div>`;
   };
   const ecranConversation = (v: Extract<Vue, { ecran: 'conversation' }>) => {
     const c = correspondants().find((x) => x.cle === v.cle);
@@ -1071,6 +1144,7 @@ export function formateur(ctx: Contexte, code: string, nav: Navigation): Suivi {
     if (arrete || !nav.affichee()) return;
     const maintenant = Date.now();
     if (vue.ecran === 'conversation') return ecranConversation(vue);
+    if (vue.ecran === 'page') return vue.page.rendre();
     if (vue.ecran === 'moi') return afficherMoi(porte.nom, nomActuel(maLigne()), classe.nomEnAttente, POUR_LA_CLASSE, faits(relais), gestes);
     if (vue.ecran === 'monNom') return afficherNom(porte.nom, vue, vue.erreurs ?? {}, POUR_LA_CLASSE, faits(relais), gestes);
     if (vue.ecran === 'prochain') return ecranProchain(vue);
@@ -1147,15 +1221,16 @@ export function formateur(ctx: Contexte, code: string, nav: Navigation): Suivi {
       if (!gardees) return;
       feuilles = gardees;
       noter({ ...classe, feuilles });
-      if (vue.ecran === 'conversation') return rendre();
+      if (vue.ecran === 'conversation' || vue.ecran === 'page') return rendre();
     } else if (l.t === 'justification' && l.code === classe.code) {
       const j = lireJustification(coeur, classe.code, l.justification);
       // Seul un apprenant de la classe justifie ses absences.
-      const gardees = j && membres().some((m) => m.cle === j.cle) && garderLaJustification(justifications, j, huitSemainesAvant());
+      const gardees = j && membres().some((m) => m.cle === j.cle) && garderLaJustification(justifications, j);
       if (!gardees) return;
       justifications = gardees;
       noter({ ...classe, justifications });
-      if (vue.ecran === 'conversation') return rendre();
+      suivreLesJustificatifs();
+      if (vue.ecran === 'conversation' || vue.ecran === 'page') return rendre();
     } else if (l.t === 'message' && l.code === classe.code) {
       const m = lireMessage(coeur, classe.code, l.message, moi.cle(), correspondants().map((c) => c.cle));
       if (!m || dejaGarde(messages, m)) return;
@@ -1174,6 +1249,7 @@ export function formateur(ctx: Contexte, code: string, nav: Navigation): Suivi {
     }
     if (vue.ecran === 'cours' || vue.ecran === 'accepter' || vue.ecran === 'membres') rendre();
   }));
+  suivreLesJustificatifs();
   arrets.push(ecouterLaPorte(coeur, relais, classe.code, suivreLaPorte));
   if (classe.fil) arrets.push(ecouterLeFil(coeur, relais, classe.fil, recevoirDuFil));
   let vuJusqua = Date.now();
@@ -1233,7 +1309,7 @@ export function formateur(ctx: Contexte, code: string, nav: Navigation): Suivi {
     arreter: () => {
       arrete = true;
       if (vue.ecran === 'lire' && nav.affichee()) couper();
-      for (const fin of arrets) fin();
+      for (const fin of [...arrets, ...attendus.values()]) fin();
       clearInterval(chaqueSeconde);
     },
   };
