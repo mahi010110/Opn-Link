@@ -697,7 +697,6 @@ export function formateur(ctx: Contexte, code: string, nav: Navigation): Suivi {
        </main>
        <footer class="bas"><div class="gestes">${touche}</div>${faits(relais)}</footer>`,
       gestes,
-      true,
     );
   };
 
@@ -717,7 +716,6 @@ export function formateur(ctx: Contexte, code: string, nav: Navigation): Suivi {
        </main>
        <footer class="bas"><div class="gestes">${retour}</div>${faits(relais)}</footer>`,
       gestes,
-      true,
     );
   };
 
@@ -737,7 +735,6 @@ export function formateur(ctx: Contexte, code: string, nav: Navigation): Suivi {
        </main>
        <footer class="bas"><div class="gestes">${retour}<button class="touche" data-geste="valider">${ic('check', 'ic-24')}<span>${libelle}</span></button></div>${faits(relais)}</footer>`,
       gestes,
-      true,
     );
   };
 
@@ -777,7 +774,7 @@ export function formateur(ctx: Contexte, code: string, nav: Navigation): Suivi {
     ['fil', 'Fil'],
     ['membres', 'Membres'],
   ] as const;
-  const fenetreClasse = (onglet: (typeof ONGLETS)[number][0], contenu: string, bas: string, garderFocus = false) =>
+  const fenetreClasse = (onglet: (typeof ONGLETS)[number][0], contenu: string, bas: string) =>
     afficher(
       'tel',
       ONGLETS.find(([id]) => id === onglet)![1],
@@ -786,7 +783,6 @@ export function formateur(ctx: Contexte, code: string, nav: Navigation): Suivi {
        <main class="page">${contenu}</main>
        <footer class="bas">${bas}</footer>`,
       gestes,
-      garderFocus,
     );
 
   // Le fil : les annonces en vigueur, avec leurs gestes, puis la sienne à écrire. Une annonce
@@ -816,23 +812,16 @@ export function formateur(ctx: Contexte, code: string, nav: Navigation): Suivi {
       ? ''
       : `<button class="touche" data-geste="publier">${ic('megaphone', 'ic-24')}<span>${v.modifie ? 'Modifier' : 'Publier'}${horsDesHeures ? `<small>arrivera ${aQuelMoment(arrive, maintenant)}</small>` : ''}</span></button>`;
     const ligne = horsDesHeures && !relais.attend ? `<p class="faits"><span>${jour(maintenant)}, ${heure(maintenant)} · rouvre ${aQuelMoment(arrive, maintenant)}</span></p>` : faits(relais);
-    const ecrit = document.activeElement?.id === 'annonce' ? (document.activeElement as HTMLTextAreaElement) : undefined;
-    const selection = ecrit ? [ecrit.selectionStart, ecrit.selectionEnd] : undefined;
     fenetreClasse(
       'fil',
       `${notes || '<p class="mono">Pas encore d’annonce.</p>'}<div style="flex: 1"></div>${contenu}`,
       `<div class="gestes">${retour}${touche}</div>${ligne}`,
-      !!ecrit,
     );
     const champ = document.querySelector<HTMLTextAreaElement>('#annonce');
     if (!champ) return;
     champ.oninput = () => {
       if (vue.ecran === 'fil') vue = { ...vue, brouillon: champ.value, erreur: undefined };
     };
-    if (selection) {
-      champ.focus();
-      champ.setSelectionRange(selection[0], selection[1]);
-    }
   };
 
   const ecranPasser = (v: Extract<Vue, { ecran: 'passer' }>) => {
@@ -855,7 +844,6 @@ export function formateur(ctx: Contexte, code: string, nav: Navigation): Suivi {
        </main>
        <footer class="bas"><div class="gestes">${retour}<button class="touche" data-geste="passerLaMain">${ic('switch', 'ic-24')}<span>Passer la main<small>à ${nom}</small></span></button></div>${faits(relais)}</footer>`,
       gestes,
-      true,
     );
     for (const radio of document.querySelectorAll<HTMLInputElement>('input[name="chef"]')) {
       radio.onchange = () => {
@@ -900,7 +888,6 @@ export function formateur(ctx: Contexte, code: string, nav: Navigation): Suivi {
        </main>
        <footer class="bas"><div class="gestes">${retour}<button class="touche" data-geste="enregistrerHoraires">${ic('check', 'ic-24')}<span>Enregistrer</span></button></div>${faits(relais)}</footer>`,
       gestes,
-      true,
     );
   };
 
@@ -926,7 +913,6 @@ export function formateur(ctx: Contexte, code: string, nav: Navigation): Suivi {
        </main>
        <footer class="bas"><div class="gestes">${retour}<button class="touche" data-geste="envoyerInvitation">${ic('share', 'ic-24')}<span>${v.copie ? 'Lien copié' : 'Envoyer l’invitation'}</span></button></div>${faits(relais)}</footer>`,
       gestes,
-      true,
     );
     for (const radio of document.querySelectorAll<HTMLInputElement>('input[name="role"]')) {
       radio.onchange = () => {
@@ -962,7 +948,6 @@ export function formateur(ctx: Contexte, code: string, nav: Navigation): Suivi {
        </main>
        <footer class="bas"><div class="gestes"><button class="touche" data-geste="clore">${ic('check', 'ic-24')}<span>Clore et signer<small>${pluriel(presents, 'présent')} · ${pluriel(inscrits - presents, 'absent')}</small></span></button></div>${faits(relais, 'Ton ordinateur montre le QR à la salle')}</footer>`,
       gestes,
-      true,
     );
   };
 
@@ -1000,7 +985,6 @@ export function formateur(ctx: Contexte, code: string, nav: Navigation): Suivi {
        </main>
        <footer class="bas"><div class="gestes">${retour}</div>${faits(relais)}</footer>`,
       gestes,
-      true,
     );
     poser();
   };
@@ -1043,7 +1027,6 @@ export function formateur(ctx: Contexte, code: string, nav: Navigation): Suivi {
        </main>
        <footer class="bas">${reste > 0 ? `<div class="gestes"><button class="btn retour" data-geste="annuler">${ic('undo', 'ic-20')}Annuler la clôture · ${reste} s</button></div>` : ''}${faits(relais, reste > 0 ? 'La feuille part au registre public dans 30 secondes' : `Feuille close · empreinte ${a.empreinte().slice(0, 12)}`)}</footer>`,
       gestes,
-      true,
     );
   };
 
@@ -1077,7 +1060,6 @@ export function formateur(ctx: Contexte, code: string, nav: Navigation): Suivi {
        </main>
        <footer class="bas"><div class="gestes">${retour}<button class="touche" data-geste="annoncerProchain">${ic('send', 'ic-24')}<span>Annoncer à la classe</span></button></div>${faits(relais)}</footer>`,
       gestes,
-      true,
     );
     for (const radio of document.querySelectorAll<HTMLInputElement>('input[name="prochain"]')) {
       radio.onchange = () => {

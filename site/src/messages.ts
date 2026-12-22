@@ -104,8 +104,6 @@ const retour = `<button class="btn retour" data-geste="retour">${ic('arrow-left'
 export function afficherConversation(c: Conversation): void {
   const maintenant = Date.now();
   const horsDesHeures = c.arrive > maintenant;
-  const ecrit = document.activeElement?.id === 'message' ? (document.activeElement as HTMLTextAreaElement) : undefined;
-  const selection = ecrit ? [ecrit.selectionStart, ecrit.selectionEnd] : undefined;
   const avant = document.querySelector('#message');
   afficher(
     'tel',
@@ -120,14 +118,9 @@ export function afficherConversation(c: Conversation): void {
      </main>
      <footer class="bas"><div class="gestes">${retour}<button class="touche" data-geste="envoyerMessage">${ic('send', 'ic-24')}<span>Envoyer${horsDesHeures ? `<small>arrivera ${aQuelMoment(c.arrive, maintenant)}</small>` : ''}</span></button></div>${horsDesHeures && c.horsDesHeures ? c.horsDesHeures : c.faits}</footer>`,
     c.gestes,
-    !!ecrit,
   );
   const champ = document.querySelector<HTMLTextAreaElement>('#message')!;
   champ.oninput = () => c.saisie(champ.value);
-  if (selection) {
-    champ.focus();
-    champ.setSelectionRange(selection[0], selection[1]);
-  }
   // Le dernier message est en bas, près du champ. Un écran qui n'a pas changé garde sa place :
   // on relit peut-être un message plus haut.
   const page = document.querySelector<HTMLElement>('main.page');
@@ -195,8 +188,6 @@ export function afficherLesMessages(o: { qui: string; correspondances: Correspon
     const liste = `${section('T’ont écrit, le plus ancien d’abord', attendent)}${section('Tu as répondu', repondues)}`;
     return liste || '<p class="mono">Pas encore de message. Cherche un nom pour écrire.</p>';
   };
-  const ecrit = document.activeElement?.id === 'chercher' ? (document.activeElement as HTMLInputElement) : undefined;
-  const selection = ecrit ? [ecrit.selectionStart, ecrit.selectionEnd] : undefined;
   afficher(
     'tel',
     'Messages',
@@ -208,15 +199,10 @@ export function afficherLesMessages(o: { qui: string; correspondances: Correspon
      </main>
      <footer class="bas"><div class="gestes">${retour}</div>${o.faits}</footer>`,
     o.gestes,
-    !!ecrit,
   );
   const champ = document.querySelector<HTMLInputElement>('#chercher')!;
   champ.oninput = () => {
     recherche = champ.value;
     document.querySelector('#resultats')!.innerHTML = resultats();
   };
-  if (selection) {
-    champ.focus();
-    champ.setSelectionRange(selection[0], selection[1]);
-  }
 }

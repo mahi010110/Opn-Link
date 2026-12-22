@@ -57,6 +57,26 @@ export const ORDI = { viewport: { width: 1280, height: 800 }, deviceScaleFactor:
 export const pages = {};
 export const adresses = new Set();
 
+/// Le focus ne se perd pas (docs/regles.md) : une fenêtre qui s'ouvre le donne à son titre, ou au
+/// champ qu'elle attend, et un écran redessiné le laisse à ce qu'on touchait, ou à son voisin.
+const surveillerLeFocus = () => {
+  const { get, set } = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
+  Object.defineProperty(Element.prototype, 'innerHTML', {
+    configurable: true,
+    get,
+    set(html) {
+      const [titre, avait] = [document.title, document.activeElement !== document.body];
+      set.call(this, html);
+      if (this !== document.body) return;
+      queueMicrotask(() => {
+        const ouvre = document.title !== titre;
+        const ou = document.activeElement;
+        if (ouvre ? !ou.matches(':is(h1, h2)[tabindex], input') : avait && ou === document.body) console.error(`« ${document.title} » ${ouvre ? 's’ouvre' : 'se redessine'}, et le focus est sur ${ou.localName}`);
+      });
+    },
+  });
+};
+
 /// Ouvre un appareil à l'heure donnée. Son stockage de départ ne se pose qu'une fois : ce que l'app
 /// y écrit ensuite reste au rechargement.
 export async function ouvrirUnAppareil(navigateur, nom, options, { quand, url = '/index.html', cles, liste, userAgent, camera = false, stockage = {} }) {
@@ -77,6 +97,7 @@ export async function ouvrirUnAppareil(navigateur, nom, options, { quand, url = 
     },
     [nom, cles, liste, stockage],
   );
+  await contexte.addInitScript(surveillerLeFocus);
   const page = await contexte.newPage();
   page.on('pageerror', (e) => echecs.push(`${nom} : ${e.message}`));
   page.on('console', (m) => m.type() === 'error' && !m.text().includes('WebSocket') && echecs.push(`${nom} : ${m.text()} ${m.location().url}`));

@@ -5,7 +5,7 @@ import { type Contexte } from './contexte';
 import { type ClasseGardee, type Moi, ecrire, garderClasse, lire } from './etat';
 import { champsDesHoraires, lireLesHoraires } from './horaires';
 import { codeNormal, envoyer, publierPorte } from './lettres';
-import { afficher, esc, ic } from './vue';
+import { afficher, champDeTexte, ic } from './vue';
 
 interface Saisie {
   prenom: string;
@@ -23,9 +23,7 @@ export function creer(ctx: Contexte, saisie?: Saisie, erreurs: Erreurs = {}, ret
   const moi = lire<Moi>('moi');
   const s: Saisie = saisie ?? { prenom: moi?.prenom ?? '', nom: moi?.nom ?? '', classe: '', centre: '', matin: ['9:00', '12:30'], apresMidi: ['13:30', '17:00'] };
   const champ = (id: 'prenom' | 'nom' | 'classe' | 'centre', libelle: string, valeur: string, extra = '') =>
-    `<div class="bloc"><label class="champ-nom" for="${id}">${libelle}</label>
-     <input id="${id}" class="champ${erreurs[id] ? ' faux' : ''}" value="${esc(valeur)}" autocorrect="off" spellcheck="false"${extra}${erreurs[id] ? ` aria-describedby="erreur-${id}"` : ''}>
-     ${erreurs[id] ? `<p class="erreur" id="erreur-${id}">${ic('info-box')}<span>${esc(erreurs[id]!)}</span></p>` : ''}</div>`;
+    `<div class="bloc">${champDeTexte(id, libelle, valeur, extra, erreurs[id])}</div>`;
   afficher(
     'tel',
     'Créer une classe',

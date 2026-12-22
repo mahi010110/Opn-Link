@@ -7,7 +7,7 @@ import { classes, ecrire, garderClasse, oublierClasse } from './etat';
 import { chercherPorte, codeNormal, envoyer, recevoir } from './lettres';
 import { fusionner, nomCorrige, nomsAJour, nomsDesResponsables } from './responsables';
 import { codeDe, phrase } from './textes';
-import { afficher, codeAffiche, esc, heure, ic } from './vue';
+import { afficher, champDeTexte, codeAffiche, esc, heure, ic } from './vue';
 
 type Porte = ReturnType<Contexte['coeur']['choisir_porte']>;
 // La porte trouvée, et les noms corrigés de ses responsables, qui voyagent avec elle.
@@ -57,7 +57,6 @@ function taperLeCode(ctx: Contexte, texte = '', erreur?: string): void {
      </div></main>
      <footer class="bas"><div class="gestes"><button class="btn retour" data-geste="retour">${ic('arrow-left', 'ic-20')}Retour</button></div></footer>`,
     { retour: () => sansClasse(ctx) },
-    true,
   );
   const champ = document.querySelector<HTMLInputElement>('#code')!;
   champ.focus();
@@ -97,7 +96,8 @@ interface Invitation {
 
 async function chercherLaClasse(ctx: Contexte, code: string, chef: string, suite: (trouvee: Trouvee) => void): Promise<void> {
   history.replaceState(null, '', location.pathname + location.search);
-  const ecran = (corps: string) => afficher('tel', 'Rejoindre', `<header class="barre"><h1 class="barre-titre">Rejoindre</h1></header><main class="page">${corps}</main>`, {});
+  // Le focus va au titre de la barre, puis à la réponse quand il y en a une.
+  const ecran = (corps: string, titre = '') => afficher('tel', 'Rejoindre', `<header class="barre"><h1 class="barre-titre"${titre}>Rejoindre</h1></header><main class="page">${corps}</main>`, {});
   const chercher = async () => {
     try {
       suite(await trouver(ctx, code, chef));
@@ -109,16 +109,14 @@ async function chercherLaClasse(ctx: Contexte, code: string, chef: string, suite
       auRetourDuReseau(ctx, chercher);
     }
   };
-  ecran('<p class="mono" role="status">Je cherche la classe…</p>');
+  ecran('<p class="mono" role="status">Je cherche la classe…</p>', ' tabindex="-1"');
   await chercher();
 }
 
 export type Erreurs = { prenom?: string; nom?: string };
 
 export const champDuNom = (erreurs: Erreurs, id: 'prenom' | 'nom', libelle: string, valeur: string, autocomplete: string) =>
-  `<label class="champ-nom" for="${id}">${libelle}</label>
-   <input id="${id}" class="champ${erreurs[id] ? ' faux' : ''}" value="${esc(valeur)}" autocomplete="${autocomplete}" autocapitalize="words" autocorrect="off" spellcheck="false"${erreurs[id] ? ` aria-describedby="erreur-${id}"` : ''}>
-   ${erreurs[id] ? `<p class="erreur" id="erreur-${id}">${ic('info-box')}<span>${esc(erreurs[id]!)}</span></p>` : ''}`;
+  champDeTexte(id, libelle, valeur, ` autocomplete="${autocomplete}" autocapitalize="words"`, erreurs[id]);
 
 /// Le prénom et le nom tapés, ou les erreurs à montrer sous les champs.
 export function nomTape(): { prenom: string; nom: string; erreurs?: Erreurs } {
@@ -135,7 +133,7 @@ function rejoindre(ctx: Contexte, code: string, trouvee: Trouvee, prenom = '', n
   const champ = (id: 'prenom' | 'nom', libelle: string, valeur: string, autocomplete: string) => champDuNom(erreurs, id, libelle, valeur, autocomplete);
   afficher(
     'tel',
-    'Rejoindre',
+    `Rejoindre · ${porte.nom}`,
     `<header class="barre"><h1 class="barre-titre">Rejoindre</h1></header>
      <main class="page">
        <section><h2 class="tres-gros" tabindex="-1">${esc(porte.nom)}</h2><p class="mono">${esc(porte.centre)} · ${esc(nomDuChef)}, ${esc(chef.role)}</p></section>
@@ -165,7 +163,7 @@ function demanderAuChef(ctx: Contexte, lien: Invitation, trouvee: Trouvee, preno
   const nomDuChef = nomDe(nomCorrige(ctx, lien.code, noms, chef));
   afficher(
     'tel',
-    'Rejoindre',
+    `Rejoindre · ${porte.nom}`,
     `<header class="barre"><h1 class="barre-titre">Rejoindre</h1></header>
      <main class="page">
        <section><h2 class="tres-gros" tabindex="-1">${esc(porte.nom)}</h2><p class="mono">${esc(porte.centre)} · ${esc(nomDuChef)}, ${esc(chef.role)}</p></section>

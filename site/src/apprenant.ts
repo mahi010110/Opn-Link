@@ -663,7 +663,6 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
        </main>
        <footer class="bas"><div class="gestes"><button class="btn retour" data-geste="retour">${ic('arrow-left', 'ic-20')}Retour</button></div>${faits(relais)}</footer>`,
       gestes,
-      v.chiffres.length > 0,
     );
     poser();
   };
@@ -673,7 +672,7 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
     if (!fois) return ecranDuJour();
     afficher(
       'tel',
-      'Présence',
+      'Ton QR',
       `<header class="barre maintenant"><h1 class="barre-titre">Présence</h1><span class="mono">${demi() === 'matin' ? 'matin' : 'après-midi'} · ${esc(formateur())}</span></header>
        <main class="page">
          <section><h2 class="gros" tabindex="-1">Montre ce QR à ${esc(formateur())}</h2><p class="mono">Signée à ${heure(fois.signee)} · pas encore reçue</p></section>

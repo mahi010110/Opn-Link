@@ -36,8 +36,6 @@ export function justifier(o: PourUneAbsence): Page {
   let envoie = false;
   let erreur = '';
   let aussi: Creneau[] = [];
-  let dessinee = false;
-  let surLeFichier = false;
 
   const joindre = async (fichier: File) => {
     prepare = true;
@@ -84,7 +82,7 @@ export function justifier(o: PourUneAbsence): Page {
   };
 
   const bloc = (nom: string, sorte: string, sous: string, estFaux = false) =>
-    `<div class="fichier${estFaux ? ' faux' : ''}">${ic(sorte.startsWith('image/') ? 'image' : 'file', 'ic-24')}<div><b>${esc(nom)}</b><span class="mono">${sous}</span></div><button class="btn" id="retirer" data-geste="retirer">Retirer</button></div>`;
+    `<div class="fichier${estFaux ? ' faux' : ''}">${ic(sorte.startsWith('image/') ? 'image' : 'file', 'ic-24')}<div><b>${esc(nom)}</b><span class="mono">${sous}</span></div><button class="btn" id="fichier" data-geste="retirer">Retirer</button></div>`;
   const leFichier = (parti: NonNullable<ReturnType<typeof o.deja>>['joint']) => {
     if (faux) {
       return `<div class="bloc">${bloc(faux.nom, faux.sorte, poids(faux.taille), true)}<p class="erreur" role="alert">${ic('info-box')}<span>${esc(phrase(faux.code))}</span></p></div>`;
@@ -102,8 +100,8 @@ export function justifier(o: PourUneAbsence): Page {
       return `${bloc(parti.nom, parti.sorte, `${poids(parti.taille)} · ${ETATS[parti.etat]}`)}${suite}`;
     }
     const geste = prepare
-      ? '<p class="mono" role="status">Je prépare ton justificatif…</p>'
-      : `<div class="note-gestes"><button class="btn" id="joindre" data-geste="joindre">${ic('attachment')}Joindre un justificatif</button></div>`;
+      ? '<p class="mono" id="fichier" role="status" tabindex="-1">Je prépare ton justificatif…</p>'
+      : `<div class="note-gestes"><button class="btn" id="fichier" data-geste="joindre">${ic('attachment')}Joindre un justificatif</button></div>`;
     const efface = parti ? ' Le justificatif déjà envoyé s’efface de leur app.' : '';
     return `${geste}<p class="mono">Le motif part seulement aux responsables : ${esc(o.aQui)}.${efface}</p>`;
   };
@@ -123,7 +121,6 @@ export function justifier(o: PourUneAbsence): Page {
       const coche = aussi.some((x) => pareil(x, c));
       return `<button class="rangee" role="checkbox" aria-checked="${coche}" data-geste="aussi" data-date="${c.date}" data-demi="${c.demi}">${ic(coche ? 'checkbox-on' : 'checkbox', 'ic-24')}<div><b>${esc(quand(c, ', '))}</b></div></button>`;
     });
-    surLeFichier ||= ['joindre', 'retirer'].includes(document.activeElement?.id ?? '');
     afficher(
       'tel',
       'Absence',
@@ -138,16 +135,7 @@ export function justifier(o: PourUneAbsence): Page {
        </main>
        <footer class="bas"><div class="gestes"><button class="btn retour" data-geste="retour">${ic('arrow-left', 'ic-20')}Retour</button>${touche(deja)}</div>${o.faits()}</footer>`,
       gestes,
-      dessinee,
     );
-    dessinee = true;
-    // « Joindre » et « Retirer » prennent la place l'un de l'autre, le temps de préparer la photo :
-    // le focus attend, puis passe au voisin.
-    const voisin = document.querySelector<HTMLElement>('#retirer, #joindre');
-    if (surLeFichier && voisin) {
-      if (document.activeElement === document.body) voisin.focus();
-      surLeFichier = false;
-    }
     for (const radio of document.querySelectorAll<HTMLInputElement>('input[name="motif"]')) {
       radio.onchange = () => {
         motif = radio.value;

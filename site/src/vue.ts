@@ -63,28 +63,47 @@ document.addEventListener('click', (e) => {
 
 let affiche = '';
 
+const TITRE = ':is(h1, h2)[tabindex]';
+const prenables = () => [...document.querySelectorAll<HTMLInputElement>('a[href], button:not([disabled]), input, textarea')];
+
 // De quoi retrouver, dans l'écran redessiné, l'élément qui avait le focus.
 function repereDuFocus(): string | undefined {
   const e = document.activeElement;
   if (!e || e === document.body) return undefined;
+  if (e.matches(TITRE)) return TITRE;
   if (e.id) return `#${CSS.escape(e.id)}`;
   const reperes = [...e.attributes].filter((a) => a.name.startsWith('data-') || a.name === 'name' || a.name === 'value');
   return reperes.length ? e.localName + reperes.map((a) => `[${a.name}="${CSS.escape(a.value)}"]`).join('') : undefined;
 }
 
-/// Écrit un écran. Le titre de la page suit, et le focus va au titre de l'écran, ou reste sur ce
-/// qu'on touchait. Un écran qui n'a pas changé reste en place : un relais qui se reconnecte
-/// redessinait sinon la page sous le doigt, et un lecteur d'écran perdait sa place.
-export function afficher(classe: string, titre: string, html: string, nouveauxGestes: Record<string, Geste>, garderFocus = false): void {
+/// Écrit un écran. Une fenêtre qui s'ouvre change le titre de la page, et le focus va au sien. La
+/// même fenêtre redessinée garde sa place, et le focus reste sur ce qu'on touchait, un champ avec
+/// son curseur, ou passe au voisin de ce qui a disparu. Un écran qui n'a pas changé reste tel quel :
+/// un relais qui se reconnecte redessinait sinon la page sous le doigt.
+export function afficher(classe: string, titre: string, html: string, nouveauxGestes: Record<string, Geste>): void {
   gestes = nouveauxGestes;
   if (document.body.className === classe && affiche === html) return;
-  const repere = garderFocus ? repereDuFocus() : 'h1, h2';
+  const titreDeLaPage = `${titre} · Opn-Link`;
+  const ouvre = document.title !== titreDeLaPage;
+  const repere = ouvre ? TITRE : repereDuFocus();
+  const place = ouvre ? -1 : prenables().findIndex((e) => e === document.activeElement);
+  const { selectionStart: debut, selectionEnd: fin } = prenables()[place] ?? {};
+  const defile = ouvre ? 0 : (document.querySelector('main')?.scrollTop ?? 0);
   affiche = html;
   document.body.className = classe;
   document.body.innerHTML = html;
-  document.title = `${titre} · Opn-Link`;
-  if (repere) document.querySelector<HTMLElement>(repere)?.focus({ preventScroll: true });
+  document.title = titreDeLaPage;
+  document.querySelector('main')?.scrollTo(0, defile);
+  const cible = (repere && document.querySelector<HTMLInputElement>(repere)) || prenables()[Math.min(place, prenables().length - 1)];
+  cible?.focus({ preventScroll: true });
+  if (typeof debut === 'number') cible?.setSelectionRange?.(debut, fin!);
 }
+
+/// Un champ d'une ligne : son nom au-dessus, son erreur dessous. Ce qui est tapé reste.
+export const champDeTexte = (id: string, libelle: string, valeur: string, attributs = '', erreur = ''): string =>
+  `<label class="champ-nom" for="${id}">${libelle}</label>
+   <input id="${id}" class="champ${erreur ? ' faux' : ''}" value="${esc(valeur)}" autocorrect="off" spellcheck="false"${attributs}${erreur ? ` aria-describedby="erreur-${id}"` : ''}>
+   ${erreur ? `<p class="erreur" id="erreur-${id}" role="alert">${ic('info-box')}<span>${esc(erreur)}</span></p>` : ''}`;
 
 export const paves = (fait: number, total: number): string =>
   `<div class="paves" role="img" aria-label="${fait} sur ${total}">${Array.from({ length: total }, (_, n) => `<span class="pave${n < fait ? ' fait' : ''}"></span>`).join('')}</div>`;

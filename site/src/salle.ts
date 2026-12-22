@@ -73,7 +73,6 @@ export function salle(ctx: Contexte): void {
        </main>
        <footer class="salle-bas">${paves(ont, Math.max(ont, 1))}<p class="salle-compte">${ont} ${ont > 1 ? 'ont' : 'a'} rejoint</p></footer>`,
       {},
-      true,
     );
   };
 
@@ -113,7 +112,6 @@ export function salle(ctx: Contexte): void {
        </main>
        <footer class="salle-bas">${paves(compte[0], compte[1])}<p class="salle-compte">${compte[0]} sur ${compte[1]}</p></footer>`,
       {},
-      true,
     );
   };
 

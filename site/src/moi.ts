@@ -62,6 +62,5 @@ export function afficherNom(classe: string, saisi: Nom, erreurs: Erreurs, pourQu
      </main>
      <footer class="bas"><div class="gestes">${retour}<button class="touche" data-geste="corriger">${ic('pencil', 'ic-24')}<span>Corriger</span></button></div>${faits}</footer>`,
     gestes,
-    true,
   );
 }

@@ -129,7 +129,7 @@ const pdf = (octets) => {
 };
 
 const joindre = async (page, name, mimeType, buffer) => {
-  const [choix] = await Promise.all([page.waitForEvent('filechooser'), page.click('#joindre')]);
+  const [choix] = await Promise.all([page.waitForEvent('filechooser'), page.click('[data-geste=joindre]')]);
   await choix.setFiles({ name, mimeType, buffer });
   await page.locator('.fichier').waitFor();
 };
@@ -204,7 +204,7 @@ try {
   await tel.locator('.rangee', { hasText: 'Absence mardi 17, matin' }).waitFor();
   verifier((await tel.locator('[data-geste="contester"]').count()) === 3, '« Mes présences » montre les trois absences de Noah, de deux semaines, à justifier ou à contester');
   await tel.click('[data-geste="ouvrir"][data-date="2026-11-17"][data-demi="matin"]');
-  await tel.locator('#joindre').waitFor();
+  await tel.locator('[data-geste=joindre]').waitFor();
   const avantTout = surLesRelais().length;
   await tel.click('.touche[data-geste="envoyer"]');
   verifier((await tel.getByText('Choisis la raison de ton absence.').count()) === 1, 'sans motif, rien ne part : l’écran le dit sous les choix');
@@ -216,16 +216,16 @@ try {
       (await tel.locator('.touche[data-geste="envoyer"]').count()) === 0,
     'un fichier qui n’est ni une photo ni un PDF : une phrase sous lui, et rien ne peut partir',
   );
-  verifier(await tel.evaluate(() => document.activeElement?.id === 'retirer'), 'le fichier choisi, le focus passe à « Retirer », qui prend la place de « Joindre »');
-  await tel.click('#retirer');
-  verifier(await tel.evaluate(() => document.activeElement?.id === 'joindre'), '« Retirer », et le focus revient à « Joindre »');
+  verifier(await tel.evaluate(() => document.activeElement?.dataset.geste === 'retirer'), 'le fichier choisi, le focus passe à « Retirer », qui prend la place de « Joindre »');
+  await tel.click('[data-geste=retirer]');
+  verifier(await tel.evaluate(() => document.activeElement?.dataset.geste === 'joindre'), '« Retirer », et le focus revient à « Joindre »');
   await joindre(tel, 'scan.pdf', 'application/pdf', pdf(1_200_000));
   await capturer(tel, '47-apprenant-justificatif-trop-lourd');
   verifier((await tel.getByText('Trop lourd pour partir d’ici : 1 Mo au plus. Prends-le plutôt en photo.').count()) === 1, 'un PDF de 1,2 Mo est refusé, avec ce qu’il faut faire');
-  await tel.click('#retirer');
+  await tel.click('[data-geste=retirer]');
   await joindre(tel, 'scan.pdf', 'application/pdf', Buffer.from('Ce n’est pas un PDF.'));
   verifier((await tel.locator('.fichier.faux').count()) === 1, 'un PDF qui n’en est pas un est refusé');
-  await tel.click('#retirer');
+  await tel.click('[data-geste=retirer]');
 
   // La photo : refaite plus petite, droite, sans le lieu. Elle justifie deux absences.
   await joindre(tel, 'IMG_2041.jpeg', 'image/jpeg', photo);
@@ -352,7 +352,7 @@ try {
 
   // Noah change de motif, sans réseau : son téléphone sait que la photo est reçue, et elle ne repart pas.
   await tel.click('[data-geste="ouvrir"][data-date="2026-11-17"][data-demi="matin"]');
-  await tel.locator('#retirer').waitFor();
+  await tel.locator('[data-geste=retirer]').waitFor();
   await capturer(tel, '52-apprenant-justificatif-recu');
   verifier(
     (await tel.locator('.fichier', { hasText: 'IMG_2041.jpg' }).getByText('reçu').count()) === 1 && (await tel.locator('.touche').count()) === 0,
@@ -375,7 +375,7 @@ try {
   // retire les deux.
   const remplacer = async (demi, geste) => {
     await tel.locator(`[data-geste="ouvrir"][data-date="2026-11-17"][data-demi="${demi}"]`).click();
-    await tel.click('#retirer');
+    await tel.click('[data-geste=retirer]');
     await geste?.();
     await tel.click('.touche[data-geste="envoyer"]');
     await tel.locator('[data-geste="ouvrir"]').first().waitFor();
@@ -427,7 +427,7 @@ try {
   // faux : il lit l'étiquette du fichier sur les relais, comme tout le monde, mais pas son empreinte.
   for (const nom of ['awa', 'julien']) await eteindre(nom);
   await tel.click('[data-geste="ouvrir"][data-date="2026-11-12"]');
-  await tel.locator('#joindre').waitFor();
+  await tel.locator('[data-geste=joindre]').waitFor();
   await tel.check('input[value="transport"]');
   await joindre(tel, 'billet.jpg', 'image/jpeg', photo);
   verifier((await tel.locator('.avis b').innerText()) === 'Justificatif', 'pour un autre motif que la maladie, ce n’est pas un « justificatif médical »');
@@ -469,7 +469,7 @@ try {
   // Le téléphone de Noah perd un justificatif avant qu'il parte : il le dit, et le redemande.
   await tel.click('[data-geste="presences"]');
   await tel.click('[data-geste="ouvrir"][data-date="2026-11-17"][data-demi="matin"]');
-  await tel.locator('#joindre').waitFor();
+  await tel.locator('[data-geste=joindre]').waitFor();
   await joindre(tel, 'certificat.jpg', 'image/jpeg', petitePhoto);
   reseauDeNoah.couper();
   await tel.click('.touche[data-geste="envoyer"]');
@@ -486,7 +486,7 @@ try {
     (await tel.getByText('Ce fichier n’est plus sur ton téléphone. Joins-le de nouveau.').count()) === 1 && !(await justifications('awa')).find((j) => j.demi === 'matin' && j.arrive && j.date === '2026-11-17'),
     'le téléphone de Noah a perdu le fichier avant l’envoi : « À lire » le dit, et « Renvoyer » demande de le joindre de nouveau',
   );
-  await tel.click('#retirer');
+  await tel.click('[data-geste=retirer]');
   await joindre(tel, 'certificat.jpg', 'image/jpeg', petitePhoto);
   await tel.click('.touche[data-geste="envoyer"]');
   await telAwa.locator('[data-geste="voir"][data-date="2026-11-17"][data-demi="matin"]').waitFor({ timeout: 30_000 });
