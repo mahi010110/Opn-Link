@@ -199,4 +199,4 @@ la livraison sont dans ses parties 2 à 5.
   `claude/sweet-hypatia-p4qlsl`, dossier `docs/projets/`.
 - Ce dépôt est public depuis décembre 2026. Le site est publié par GitHub
   Pages à chaque arrivée sur `main` (`.github/workflows/site.yml`), à
-  l'adresse https://mahi010110.github.io/opn-link/.
+  l'adresse https://mahi010110.github.io/Opn-Link/.

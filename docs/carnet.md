@@ -635,7 +635,7 @@ refusés.
   GitHub Pages ». Le workflow `.github/workflows/site.yml` construit le site
   et le publie à chaque arrivée sur `main`, après les tests du cœur et la
   vérification des types. Le site vit à
-  https://mahi010110.github.io/opn-link/, depuis le compte du mainteneur :
+  https://mahi010110.github.io/Opn-Link/, depuis le compte du mainteneur :
   l'organisation `opn-link`, décidée le 15 novembre 2026, n'existe pas
   encore, et le site la rejoindra quand elle sera créée.
 - Le site construit depuis zéro, comme sur GitHub, puis servi sous
@@ -647,3 +647,14 @@ refusés.
   les polices avec leurs licences, et les icônes. Le site en ligne les sert
   de toute façon. Le script reste le seul à l'écrire, quand la version
   d'OpenContact change.
+
+## 22 décembre 2026 : le site répond
+
+- Le mainteneur active GitHub Pages, et la publication passe. GitHub reprend
+  le nom du dépôt avec ses majuscules : l'adresse est
+  https://mahi010110.github.io/Opn-Link/, et la même en minuscules répond
+  404. Elle est corrigée dans le README, dans `CLAUDE.md` et ci-dessus.
+- L'essai du README, joué sur le site en ligne avec les relais publics :
+  la classe se crée, Léa entre avec le code, la salle montre le QR, Léa
+  signe avec les six chiffres et le formateur compte 1 sur 1. Aucun fichier
+  ne manque.
