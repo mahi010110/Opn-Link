@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { lancerRelais } from '../outils/relais.mjs';
 import { DIST, TEL, chromium, coeur, horloge, pages, regler, serveur, servi, site } from './banc.mjs';
-import { capturer, capturerLEchec, conclure, ouvrirUnAppareil, publierSur, stocke, verifier } from './banc.mjs';
+import { capturer, capturerLEchec, conclure, jusqua, ouvrirUnAppareil, publierSur, stocke, verifier } from './banc.mjs';
 
 const MERCREDI = new Date('2026-11-18T10:00:00+01:00');
 regler(MERCREDI);
@@ -52,13 +52,6 @@ const reserve = (page) =>
     const fichiers = await Promise.all(noms.map(async (n) => (await (await caches.open(n)).keys()).map((r) => decodeURIComponent(new URL(r.url).pathname.slice(1)))));
     return { noms, fichiers: fichiers.flat() };
   });
-const jusqua = async (vrai, quoi) => {
-  for (let essai = 0; essai < 200; essai++) {
-    if (await vrai().catch(() => false)) return;
-    await new Promise((ok) => setTimeout(ok, 50));
-  }
-  throw new Error(`Jamais arrivé : ${quoi}`);
-};
 const siteGarde = (page) => page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
 const couper = (nom) => pages[nom].contexte.setOffline(true);
 /// Le navigateur garde dix minutes ce qu'il vient de charger : sans cela, il ne reste que la réserve du site.
@@ -158,7 +151,8 @@ try {
   for (const [nom, page] of telephones) {
     await couper(nom);
     await page.reload();
-    await jusqua(() => page.evaluate(() => document.documentElement.dataset.version === 'nouvelle'), `la nouvelle version à l’écran de ${nom}`);
+    // La page se recharge d'elle-même : pendant ce temps, on ne peut rien lui demander.
+    await jusqua(() => page.evaluate(() => document.documentElement.dataset.version === 'nouvelle').catch(() => false), `la nouvelle version à l’écran de ${nom}`);
   }
   await telNoah.getByText('Rejoins ta classe').waitFor();
   await telLea.locator('[data-geste="presences"]').waitFor();

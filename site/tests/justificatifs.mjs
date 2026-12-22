@@ -10,10 +10,10 @@
 //
 // npm run construire, puis npm run justificatifs.
 
-import { readFileSync } from 'node:fs';
 import { lancerRelais } from '../outils/relais.mjs';
 import { TEL, adresses, chromium, coeur, horloge, pages, regler, serveur } from './banc.mjs';
-import { capturer, capturerLEchec, conclure, ouvrirUnAppareil, publierSur, reseau, stocke, tientEnLargeur, verifier } from './banc.mjs';
+import { agrandir, capturer, capturerLEchec, conclure, enregistre, eteindre, gardesDe, jusqua, ouvrirUnAppareil } from './banc.mjs';
+import { choisirUnFichier, publierSur, rallumer, reseau, stocke, tropPetits, verifier } from './banc.mjs';
 
 const MERCREDI = new Date('2026-11-18T10:00:00+01:00');
 regler(MERCREDI);
@@ -61,14 +61,6 @@ const chezUnResponsable = (role) => ({ ...commun, role, membres: [deNoah, deYani
 
 const ouvrir = (nom, cles, classe, liste = LISTE) =>
   ouvrirUnAppareil(navigateur, nom, TEL, { quand: new Date(horloge()), cles: cles.secrets(), liste, stockage: { classes: [classe], moi: { prenom: 'Awa', nom: 'Diallo' } } });
-const rouvrir = async (nom) => {
-  await pages[nom].contexte.clock.setSystemTime(new Date(horloge()));
-  await pages[nom].page.goto(pages[nom].adresse);
-};
-const eteindre = async (nom) => {
-  pages[nom].adresse ??= pages[nom].page.url();
-  await pages[nom].page.goto('about:blank');
-};
 
 // La photo que rend un téléphone tenu debout : l'image est couchée, et l'EXIF dit de la tourner.
 // Une croix rouge marque son coin en haut à gauche ; une fois droite, elle est en haut à droite.
@@ -129,29 +121,8 @@ const pdf = (octets) => {
 };
 
 const joindre = async (page, name, mimeType, buffer) => {
-  const [choix] = await Promise.all([page.waitForEvent('filechooser'), page.click('[data-geste=joindre]')]);
-  await choix.setFiles({ name, mimeType, buffer });
+  await choisirUnFichier(page, '[data-geste=joindre]', name, buffer, mimeType);
   await page.locator('.fichier').waitFor();
-};
-// Ce que garde l'appareil dans IndexedDB : le nom de chaque fichier, et ses octets.
-const fichiersDe = async (nom) => {
-  const gardes = await pages[nom].page.evaluate(async (base) => {
-    if (!(await indexedDB.databases()).some((b) => b.name === base)) return [];
-    return new Promise((ok, refus) => {
-      const demande = indexedDB.open(base);
-      demande.onerror = () => refus(demande.error);
-      demande.onsuccess = () => {
-        const magasin = demande.result.transaction('fichiers').objectStore('fichiers');
-        const cles = magasin.getAllKeys();
-        // En base64 : une liste de nombres occupe Playwright une seconde par fichier.
-        magasin.getAll().onsuccess = (e) => {
-          ok(cles.result.map((c, n) => [c, e.target.result[n].toBase64()]));
-          demande.result.close();
-        };
-      };
-    });
-  }, `opl_proto_${nom}_fichiers`);
-  return new Map(gardes.map(([empreinte, octets]) => [empreinte, Buffer.from(octets, 'base64')]));
 };
 // Ce que fait un navigateur à qui la place manque : les fichiers partent, le reste demeure.
 const perdreLesFichiers = (nom) =>
@@ -168,32 +139,10 @@ const perdreLesFichiers = (nom) =>
       }),
     `opl_proto_${nom}_fichiers`,
   );
+const fichiersDe = (nom) => gardesDe(nom, 'fichiers');
 const justifications = async (nom) => (await stocke(pages[nom].page, nom, 'classes'))[0].justifications ?? [];
-const jusqua = async (vrai, quoi) => {
-  for (let essai = 0; essai < 400; essai++) {
-    if (await vrai()) return;
-    await new Promise((ok) => setTimeout(ok, 50));
-  }
-  throw new Error(`Jamais arrivé : ${quoi}`);
-};
 const surLesRelais = () => [...new Map([...lent.gardes, ...secours.gardes].map((e) => [e.id, e])).values()];
 const morceauxDe = (relais, texte) => relais.gardes.filter((e) => e.tags.some(([t, v]) => t === 'x' && v === coeur.lire_fichier(texte).etiquette));
-const tropPetits = (page) =>
-  page.evaluate(() =>
-    [...document.querySelectorAll('button, a, .choix label')]
-      .map((e) => [e.textContent.trim(), e.getBoundingClientRect()])
-      .filter(([, r]) => r.width > 0 && (r.width < 43.5 || r.height < 43.5))
-      .map(([t, r]) => `${t} ${Math.round(r.width)} × ${Math.round(r.height)}`),
-  );
-const agrandir = async (page, nom) => {
-  await page.setViewportSize({ width: 360, height: 640 });
-  await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
-  await capturer(page, nom);
-  const tient = await tientEnLargeur(page);
-  await page.evaluate(() => (document.documentElement.style.fontSize = ''));
-  await page.setViewportSize(TEL.viewport);
-  return tient;
-};
 
 try {
   const [photo, petitePhoto] = [await photoDuCertificat(0.95), await photoDuCertificat(0.3)];
@@ -333,10 +282,10 @@ try {
   });
   await capturer(telAwa, '51-formateur-justificatif');
   verifier(vue.taille === '1200 × 1600' && vue.aDroite && !vue.aGauche, `Awa voit la photo droite, comme Noah l’a prise (${vue.taille})`);
-  const [telechargement] = await Promise.all([telAwa.waitForEvent('download'), telAwa.click('.touche[download]')]);
+  const laPhoto = await enregistre(telAwa, '.touche[download]');
   verifier(
-    telechargement.suggestedFilename() === 'justificatif-noah-petit-2026-11-17-matin.jpg' && readFileSync(await telechargement.path()).equals(recue),
-    `« Enregistrer » la donne avec un nom qui la retrouve (${telechargement.suggestedFilename()})`,
+    laPhoto.nom === 'justificatif-noah-petit-2026-11-17-matin.jpg' && laPhoto.octets.equals(recue),
+    `« Enregistrer » la donne avec un nom qui la retrouve (${laPhoto.nom})`,
   );
   await telAwa.waitForTimeout(800);
   verifier(surLesRelais().length === avantDOuvrir, 'ouvrir et enregistrer n’envoient rien : Noah ne sait pas qu’Awa l’a regardée (règle 3)');
@@ -388,10 +337,10 @@ try {
   await telAwa.click('[data-geste="voir"][data-demi="apres-midi"]');
   await telAwa.locator('.fichier', { hasText: '.pdf' }).waitFor();
   await capturer(telAwa, '53-formateur-justificatif-pdf');
-  const [enPdf] = await Promise.all([telAwa.waitForEvent('download'), telAwa.click('.touche[download]')]);
+  const lePdf = await enregistre(telAwa, '.touche[download]');
   verifier(
-    enPdf.suggestedFilename() === 'justificatif-noah-petit-2026-11-17-apres-midi.pdf' && readFileSync(await enPdf.path()).equals(pdf(130_000)),
-    `le PDF remplace la photo de l’après-midi, octet pour octet (${enPdf.suggestedFilename()})`,
+    lePdf.nom === 'justificatif-noah-petit-2026-11-17-apres-midi.pdf' && lePdf.octets.equals(pdf(130_000)),
+    `le PDF remplace la photo de l’après-midi, octet pour octet (${lePdf.nom})`,
   );
   await telAwa.click('[data-geste="retour"]');
   await remplacer('matin', () => joindre(tel, 'petite.jpg', 'image/jpeg', petitePhoto));
@@ -446,14 +395,14 @@ try {
   // Huit jours après, les relais ont effacé le fichier avant que quelqu'un le reçoive.
   await eteindre('noah');
   regler(new Date('2026-11-26T10:00:00+01:00'));
-  await rouvrir('awa');
+  await rallumer('awa');
   await telAwa.click('[data-geste="messages"]');
   await telAwa.fill('#chercher', 'noah');
   await telAwa.click('[data-geste="ecrire"]');
   await telAwa.click('[data-geste="sesPresences"]');
   await telAwa.locator('.rangee', { hasText: 'justifiée · transport · justificatif pas arrivé' }).waitFor({ timeout: 15_000 });
   verifier(true, 'huit jours plus tard, Awa lit la justification, et que son justificatif n’est pas arrivé');
-  await rouvrir('noah');
+  await rallumer('noah');
   await tel.locator('section', { hasText: 'À lire' }).getByText('Ton justificatif n’est pas arrivé').waitFor({ timeout: 15_000 });
   await capturer(tel, '54-apprenant-justificatif-pas-arrive');
   await tel.click('[data-geste="justifier"][data-date="2026-11-12"]');
@@ -495,7 +444,7 @@ try {
   // Neuf semaines plus tard, Noah n'a plus rien de ces absences. Awa n'a plus les feuilles, et garde
   // les justificatifs jusqu'à la fermeture de la classe.
   regler(new Date('2027-01-20T10:00:00+01:00'));
-  await rouvrir('noah');
+  await rallumer('noah');
   await tel.click('[data-geste="presences"]');
   await tel.locator('.dix').first().waitFor();
   const [resteChezNoah] = await stocke(tel, 'noah', 'classes');
@@ -503,7 +452,7 @@ try {
     (await tel.locator('.rangee').count()) === 0 && !resteChezNoah.justifications.length && !resteChezNoah.annoncesAppel.length && !(await fichiersDe('noah')).size,
     'neuf semaines plus tard, « Mes présences » n’a plus ces absences, et le téléphone de Noah non plus (règle 9)',
   );
-  await rouvrir('awa');
+  await rallumer('awa');
   await telAwa.click('[data-geste="messages"]');
   await telAwa.fill('#chercher', 'noah');
   await telAwa.click('[data-geste="ecrire"]');

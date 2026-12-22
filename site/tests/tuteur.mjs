@@ -10,7 +10,7 @@
 
 import { lancerRelais } from '../outils/relais.mjs';
 import { TEL, adresses, avancer, chromium, coeur, horloge, pages, regler, serveur } from './banc.mjs';
-import { capturer, capturerLEchec, conclure, ouvrirUnAppareil, publierSur, reseau, stocke, tientEnLargeur, verifier } from './banc.mjs';
+import { capturer, capturerLEchec, conclure, eteindre, jusqua, ouvrirUnAppareil, publierSur, rallumer, reseau, stocke, tientEnLargeur, verifier } from './banc.mjs';
 
 const MERCREDI = new Date('2026-11-18T10:00:00+01:00');
 const JOUR = 86_400_000;
@@ -87,11 +87,6 @@ const mailsDe = async (page) =>
     return { a: decodeURIComponent(url.pathname), objet: url.searchParams.get('subject'), corps: url.searchParams.get('body') };
   });
 const ouvrirLeLien = (nom, lien, liste = LISTE) => ouvrirUnAppareil(navigateur, nom, TEL, { quand: new Date(horloge()), url: `/index.html${new URL(lien).hash}`, liste });
-const eteindre = async (nom) => {
-  pages[nom].adresse ??= pages[nom].page.url();
-  await pages[nom].page.goto('about:blank');
-};
-const rouvrir = (nom) => pages[nom].page.goto(pages[nom].adresse);
 const lAccueil = async (page) => {
   while (await page.locator('[data-geste="retour"]').count()) await page.click('[data-geste="retour"]');
 };
@@ -107,13 +102,6 @@ const sesPresences = async (page, nom) => {
   await page.fill('#chercher', nom);
   await page.click('[data-geste="ecrire"]');
   await page.click('[data-geste="sesPresences"]');
-};
-const jusqua = async (vrai, quoi) => {
-  for (let essai = 0; essai < 200; essai++) {
-    if (await vrai()) return;
-    await new Promise((ok) => setTimeout(ok, 50));
-  }
-  throw new Error(`Jamais arrivé : ${quoi}`);
 };
 // Les espaces insécables comptent comme les autres.
 const lu = async (element) => (await element.innerText()).replace(/\u00a0/g, ' ');
@@ -419,7 +407,7 @@ try {
   // Trois semaines plus tard, ce qui dure se redit, avant que les relais l'effacent.
   await avancer(12 * JOUR);
   const [textesDeLea, lettresDeLea] = [publies(lienDeLea).length, lettresDe(lea, 'suivi').length];
-  await rouvrir('awa');
+  await rallumer('awa');
   await jusqua(() => publies(lienDeLea).length > textesDeLea && lettresDe(lea, 'suivi').length > lettresDeLea, 'le partage de Léa redit');
   await telAwa.waitForTimeout(1500);
   verifier(publies(lienDeLea).at(-1).quand > horloge() - JOUR, 'trois semaines plus tard, les présences de Léa repartent, et son téléphone apprend de nouveau que son tuteur les voit');
@@ -430,10 +418,10 @@ try {
   await avancer(18 * JOUR);
   await rouvrirSurRelaisLents('julien');
   // Julien ne savait pas pour Léa : l'invitation date de quand il était fermé, et les relais l'ont effacée.
-  await rouvrir('julien');
+  await rallumer('julien');
   const connaitLea = async () => (await stocke(pages.julien.page, 'julien', 'classes'))[0].tuteurs.some((t) => t.cle === lea.cle() && t.secret);
   const savait = await connaitLea();
-  await rouvrir('awa');
+  await rallumer('awa');
   await jusqua(connaitLea, 'le tuteur de Léa chez Julien');
   verifier(!savait, 'après sa longue absence, Julien a dit ce qu’il savait : Awa rouvre son téléphone, et lui répond ce qui lui manque');
   await eteindre('awa');
@@ -446,7 +434,7 @@ try {
   await capturer(telVide, '72-tuteur-rien');
 
   // Sans réseau, la page le dit et se remplit seule quand il revient. Un lien tronqué le dit aussi.
-  await rouvrir('awa');
+  await rallumer('awa');
   await jusqua(() => publies(lienDeLea).at(-1).quand > horloge() - JOUR, 'le partage de Léa, redit par Awa');
   const reseauDeMichel = await reseau(...relais);
   reseauDeMichel.couper();
@@ -490,7 +478,7 @@ conclure();
 /// Rouvre un appareil sur des relais lents à lire. Rend ce qu'il gardait à cet instant.
 async function rouvrirEtLire(nom) {
   for (const r of relais) r.lectureMs = 2000;
-  await rouvrir(nom);
+  await rallumer(nom);
   const avant = stocke(pages[nom].page, nom, 'classes');
   setTimeout(() => relais.forEach((r) => (r.lectureMs = 0)), 1500);
   return { avant };

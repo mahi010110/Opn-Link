@@ -12,7 +12,7 @@
 
 import { lancerRelais } from '../outils/relais.mjs';
 import { TEL, avancer, chromium, coeur, horloge, pages, regler, serveur } from './banc.mjs';
-import { capturerLEchec, conclure, ouvrirUnAppareil, publierSur, stocke, verifier } from './banc.mjs';
+import { capturerLEchec, conclure, eteindre, jusqua, ouvrirUnAppareil, publierSur, stocke, verifier } from './banc.mjs';
 
 const MERCREDI = new Date('2026-11-18T09:05:00+01:00');
 const JOUR = 86_400_000;
@@ -32,23 +32,12 @@ const commun = { code, porte, fil: coeur.nouveau_secret_du_fil(), portePubliee: 
 const responsable = (role) => ({ ...commun, role, membres, demandes: [], dehors: [] });
 
 const ouvrir = (nom, x, classe) => ouvrirUnAppareil(navigateur, nom, TEL, { quand: new Date(horloge()), cles: x.secrets(), liste: LISTE, stockage: { classes: [classe] } });
-const eteindre = async (nom) => {
-  pages[nom].adresse ??= pages[nom].page.url();
-  await pages[nom].page.goto('about:blank');
-};
 const rouvrir = async (nom) => {
   await eteindre(nom);
   await pages[nom].page.goto(pages[nom].adresse);
   await pages[nom].page.waitForTimeout(1800); // La boîte se lit, puis une seconde passe.
 };
 const classeDe = async (nom) => (await stocke(pages[nom].page, nom, 'classes'))[0];
-const jusqua = async (vrai, quoi) => {
-  for (let essai = 0; essai < 200; essai++) {
-    if (await vrai()) return;
-    await new Promise((ok) => setTimeout(ok, 50));
-  }
-  throw new Error(`Jamais arrivé : ${quoi}`);
-};
 const boiteDe = (x) => coeur.etiquette_de_boite(x.boite());
 const lettresDe = (x) => relais.gardes.filter((e) => e.tags.some(([t, v]) => t === 'x' && v === boiteDe(x))).map((e) => JSON.parse(x.ouvrir(e.content)));
 const combien = (x, t) => lettresDe(x).filter((l) => l.t === t).length;
