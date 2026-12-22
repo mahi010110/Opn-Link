@@ -1,6 +1,7 @@
 // Les fichiers joints. L'appareil les garde à part, sous leur empreinte (magasin.ts). Entre les
 // appareils, ils passent par les relais, en morceaux que le cœur chiffre.
 
+import { jointDe } from './annonces';
 import type { Coeur } from './coeur';
 import { garde } from './documents';
 import { type ClasseGardee, classes, ecrire } from './etat';
@@ -25,6 +26,7 @@ const cites = (c: ClasseGardee): string[] => [
   ...(c.justifications ?? []).flatMap((j) => (j.justificatif && !j.recu ? [j.justificatif] : [])),
   ...(c.documents ?? []).filter(garde).map((d) => d.fichier),
   ...(c.envoiEnAttente?.documents ?? []).map((d) => d.fichier),
+  ...[...(c.annoncesDeLaClasse ?? []).map(jointDe), c.annonceEnAttente?.joint].flatMap((texte) => texte ?? []),
 ];
 
 /// Efface les fichiers qui ne servent plus à aucune classe de l'appareil (règle 9). Rend les

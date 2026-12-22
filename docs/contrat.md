@@ -561,7 +561,8 @@ OPF1.<clé>.<empreinte>.<taille>.<type>.<nom>
 
 - La clé fait 32 octets tirés au hasard. L'empreinte est le SHA-256 du
   fichier. La taille est en octets, 1 000 000 au plus.
-- Le type MIME et le nom, 255 octets au plus, s'écrivent en base64url.
+- Le type MIME et le nom, 255 octets au plus, s'écrivent en base64url. L'app
+  joint une photo (`image/jpeg`) ou un PDF (`application/pdf`).
 - HKDF-SHA-256 sur la clé, sel `opn-link·fichier·v1`, info `fichier`, 48
   octets : les 16 premiers donnent l'étiquette `opl-fichier-` et leur
   écriture hexadécimale, les 32 suivants la clé des morceaux.
@@ -1045,9 +1046,11 @@ n'a pas le secret du fil. En plus :
   laissées dehors, les demi-journées où l'appel a été clos (`cours`), le
   dernier prochain cours annoncé (`prochain`) et celui qui attend la fin des
   trente secondes (`prochainEnAttente`), et l'annonce qui part dans trente
-  secondes, une nouvelle version ou un retrait (`annonceEnAttente`). `noms`
-  y garde aussi la correction la plus récente du nom de chaque membre, qui
-  voyage entre eux. Les feuilles closes de la classe, huit semaines, déjà
+  secondes, une nouvelle version avec le texte de son fichier, ou un retrait
+  (`annonceEnAttente`). Quand les relais ont eu en entier le fichier de
+  chaque annonce, par son étiquette (`jointsPartis`). `noms` y garde aussi
+  la correction la plus récente du nom de chaque membre, qui voyage entre
+  eux. Les feuilles closes de la classe, huit semaines, déjà
   vérifiées : leur demi-journée, qui a tenu l'appel, l'heure de chaque
   présence et les absents (`feuilles`). Les absences que les apprenants ont
   justifiées, avec le texte du justificatif et si l'appareil l'a reçu
@@ -1080,9 +1083,10 @@ Le service worker garde le site dans une réserve nommée `opn-link-` suivi de
 l'empreinte des fichiers gardés. Une nouvelle version efface l'ancienne. Chaque
 appareil y garde les écrans d'un apprenant. La page d'un responsable envoie le
 message `responsable` au service worker, qui garde alors aussi le cœur entier
-et ses écrans. Au premier document, le message `documents` lui fait garder de
-quoi lire un PDF et fabriquer celui d'un document signé. Une nouvelle version
-les garde à son tour si l'ancienne les avait.
+et ses écrans. Au premier document, ou au premier PDF joint à une annonce, le
+message `documents` lui fait garder de quoi lire un PDF et fabriquer celui
+d'un document signé. Une nouvelle version les garde à son tour si l'ancienne
+les avait.
 
 ## Ce qui n'est pas encore écrit
 

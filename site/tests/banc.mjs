@@ -91,7 +91,8 @@ const surveillerLeFocus = () => {
 
 /// Ouvre un appareil à l'heure donnée. Son stockage de départ ne se pose qu'une fois : ce que l'app
 /// y écrit ensuite reste au rechargement. Une erreur de la page est un échec, sauf celles attendues.
-export async function ouvrirUnAppareil(navigateur, nom, options, { quand, url = '/index.html', cles, liste, userAgent, camera = false, stockage = {}, attendues = /WebSocket/ }) {
+/// `avant` tourne dans la page avant l'app.
+export async function ouvrirUnAppareil(navigateur, nom, options, { quand, url = '/index.html', cles, liste, userAgent, camera = false, stockage = {}, attendues = /WebSocket/, avant }) {
   const contexte = await navigateur.newContext({
     ...options,
     locale: 'fr-FR',
@@ -110,6 +111,7 @@ export async function ouvrirUnAppareil(navigateur, nom, options, { quand, url = 
     [nom, cles, liste, stockage],
   );
   await contexte.addInitScript(surveillerLeFocus);
+  if (avant) await contexte.addInitScript(avant);
   const page = await contexte.newPage();
   page.on('pageerror', (e) => echecs.push(`${nom} : ${e.message}`));
   page.on('console', (m) => m.type() === 'error' && !attendues.test(m.text()) && echecs.push(`${nom} : ${m.text()} ${m.location().url}`));
@@ -167,6 +169,13 @@ export const tropPetits = (page) =>
       .filter(([, r]) => r.width > 0 && (r.width < 43.5 || r.height < 43.5))
       .map(([t, r]) => `${t} ${Math.round(r.width)} × ${Math.round(r.height)}`),
   );
+/// Les gestes qui se recouvrent : le doigt ouvrirait l'un pour l'autre.
+export const seRecouvrent = (page) =>
+  page.evaluate(() => {
+    const cibles = [...document.querySelectorAll('button, a')].flatMap((e) => [...e.getClientRects()].map((r) => ({ e, r })));
+    const ensemble = ({ r: a }, { r: b }) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+    return cibles.flatMap((x, n) => cibles.slice(n + 1).flatMap((y) => (x.e !== y.e && ensemble(x, y) ? [`${x.e.textContent.trim()} et ${y.e.textContent.trim()}`] : [])));
+  });
 /// L'écran à 360 pixels, le texte agrandi à 200 % : tient-il en largeur ?
 export async function agrandir(page, nom) {
   await page.setViewportSize({ width: 360, height: 640 });
@@ -217,6 +226,22 @@ export async function gardesDe(nom, base) {
   }, `opl_proto_${nom}_${base}`);
   return new Map(gardes.map(([cle, chose]) => [cle, typeof chose === 'string' ? chose : Buffer.from(chose.octets, 'base64')]));
 }
+
+/// Donne une voix française à un appareil, dès sa prochaine page : la sienne, ou une voix en ligne. Le
+/// Chromium des tests n'en a pas.
+export const simulerUneVoix = (nom, locale = true) =>
+  pages[nom].contexte.addInitScript((locale) => {
+    window.__ditsALaVoix = [];
+    const voix = [{ name: 'Voix française', lang: 'fr-FR', localService: locale, default: true, voiceURI: 'fr' }];
+    const synthese = { getVoices: () => voix, speak: (u) => window.__ditsALaVoix.push(u.text), cancel: () => {}, addEventListener: () => {}, removeEventListener: () => {} };
+    Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: synthese });
+    window.SpeechSynthesisUtterance = class {
+      constructor(texte) {
+        this.text = texte;
+      }
+    };
+  }, locale);
+export const ditsALaVoix = (page) => page.evaluate(() => window.__ditsALaVoix);
 
 /// Donne ces événements à un relais, comme le ferait un autre client.
 export async function rendreAuRelais(relais, evenements) {

@@ -4,11 +4,11 @@
 
 import type { CoeurEntier } from './coeur';
 import type { ContexteEntier } from './contexte';
+import { fichiersConfies } from './confier';
 import { arrivee, joursEntre } from './creneaux';
 import { changerLe, enCours, garde, garderDeQuoiLire, idDe, parEnvoi, parUrgence, ranger } from './documents';
 import type { ClasseGardee, DocumentGarde, EnvoiEnAttente, Relance } from './etat';
-import { confierLeFichier, lireLeFichier, surLesRelais } from './fichiers';
-import { type Lettre, TRENTE_JOURS, envoyerPourUnMois, secondes } from './lettres';
+import { type Lettre, envoyerPourUnMois } from './lettres';
 import { magasin } from './magasin';
 import { type DocumentPartage, direLesDocuments } from './partage';
 import { publierSurLeFil } from './publier';
@@ -16,9 +16,6 @@ import type { Apprenant } from './tuteurs';
 import { dateIso } from './vue';
 
 const ANNULER_MS = 30_000;
-// Les relais gardent un document et son fichier trente jours. Tant qu'il est en vigueur, un
-// responsable les leur redonne au bout de trois semaines, pour l'apprenant qui arrive plus tard.
-const TROIS_SEMAINES_MS = 21 * 86_400_000;
 // « À suivre » montre ce qui manque à trois jours du dernier jour. Sans date, trois jours après l'envoi.
 const TROIS_JOURS = 3;
 
@@ -138,40 +135,14 @@ export function lesDocumentsEnvoyes(o: PourLesDocuments) {
     diffuser(un(d.id)!, retrait);
   };
 
-  // Un fichier à la fois, et une seule fois : `faire` rend quand il est parti en entier. Un envoi
-  // interrompu repart de zéro à l'ouverture suivante.
-  const enRoute = new Set<string>();
-  const publier = async (id: string, faire: () => Promise<number | undefined>) => {
-    if (enRoute.has(id)) return;
-    enRoute.add(id);
-    try {
-      const publie = await faire();
-      if (publie) changer(id, (d) => ({ ...d, publie }));
-    } catch {
-      // Sans réseau, on ne sait pas ce que gardent les relais : on regardera à l'ouverture suivante.
-    } finally {
-      enRoute.delete(id);
-    }
-  };
-  const confier = async (d: DocumentGarde): Promise<number | undefined> => {
-    const octets = await lireLeFichier(coeur.lire_fichier(d.fichier).empreinte);
-    if (!octets) return undefined;
-    await confierLeFichier(coeur, relais, d.fichier, octets, Math.max(Math.floor(d.arrivee / 1000), secondes()) + TRENTE_JOURS);
-    return Date.now();
-  };
+  const confies = fichiersConfies(coeur, relais, (fichier, publie) => garder(tous().map((d) => (d.fichier === fichier ? { ...d, publie } : d))));
   const confierLesFichiers = () => {
-    for (const d of tous()) if (d.par === moi.cle() && !d.publie && !d.retrait) void publier(d.id, () => confier(d));
+    for (const d of tous()) if (d.par === moi.cle() && !d.publie && !d.retrait) void confies.confier(d.fichier, d.arrivee);
   };
-  /// Redonne aux relais ce qu'ils vont effacer. Un autre responsable l'a peut-être déjà fait.
   const entretenir = (d: DocumentGarde) =>
-    publier(d.id, async () => {
-      const limite = Date.now() - TROIS_SEMAINES_MS;
-      if (Math.max(d.publie ?? 0, d.arrivee) > limite) return undefined;
-      const publie = await surLesRelais(coeur, relais, d.fichier, Math.floor(limite / 1000));
-      if (publie) return publie * 1000;
+    confies.redonner(d.fichier, Math.max(d.publie ?? 0, d.arrivee), d.arrivee, () => {
       const { fil } = o.classe();
       if (!d.pour && fil) publierSurLeFil(coeur, relais, fil, d.texte, d.arrivee);
-      return confier(d);
     });
 
   /// Redemande à ceux qui n'ont pas signé. Le document repart avec, et la trace reste : qui a

@@ -8,6 +8,7 @@
     "relais": "node outils/relais.mjs",
     "verifier": "tsc",
     "classe": "node tests/classe.mjs",
+    "annonces": "node tests/annonces.mjs",
     "justificatifs": "node tests/justificatifs.mjs",
     "tuteur": "node tests/tuteur.mjs",
     "documents": "node tests/documents.mjs",

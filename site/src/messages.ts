@@ -5,6 +5,7 @@
 
 import { tropLong } from './annonces';
 import type { Coeur } from './coeur';
+import { texteHtml } from './liens';
 import { afficher, aQuelMoment, dateIso, esc, heure, ic, jour } from './vue';
 
 /// Un message privé, déjà vérifié. `nouveau` marque un message reçu qu'on n'a pas encore ouvert.
@@ -70,7 +71,7 @@ export function bullesHtml(messages: MessageGarde[], moi: string, reponseA: (ann
       jourAvant = jourDuMessage;
       const attend = m.arrivee > maintenant ? ` · arrivera ${aQuelMoment(m.arrivee, maintenant)}` : '';
       const reponse = m.annonce ? ` · ${reponseA(m.annonce)}` : '';
-      return `<p class="bulle${m.de === moi ? ' moi' : ''}">${esc(m.texte).replace(/\n/g, '<br>')}<span class="mono">${quand}${attend}${reponse}</span></p>`;
+      return `<p class="bulle${m.de === moi ? ' moi' : ''}">${texteHtml(m.texte)}<span class="mono">${quand}${attend}${reponse}</span></p>`;
     })
     .join('');
 }

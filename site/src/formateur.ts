@@ -203,6 +203,9 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     classe: () => classe,
     porte: () => porte,
     noter,
+    aChange: () => void suivreLesFichiers(),
+    vers: (page) => vers({ ecran: 'page', page }),
+    fil: () => vers({ ecran: 'fil' }),
     auteur: (cle) => {
       const r = porte.responsables.find((x) => x.cle === cle);
       return { nom: r ? nomDe(nomActuel(r)) : 'Un responsable', role: r?.role ?? '' };
@@ -332,7 +335,10 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
 
   // Un fichier arrive en morceaux, à côté de la justification ou du document qui porte sa clé. Celui
   // que plus rien ne cite, parce qu'on l'a retiré ou remplacé, s'efface d'ici.
-  const attendus = fichiersAttendus(coeur, relais, () => void suivreLesFichiers());
+  const attendus = fichiersAttendus(coeur, relais, async () => {
+    await suivreLesFichiers();
+    if (!arrete && vue.ecran === 'page') rendre();
+  });
   const suivreLesFichiers = async () => {
     const gardes = await balayer(coeur);
     if (arrete) return;
@@ -348,7 +354,8 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     documents.fichiersLa(la);
     // Passé trente jours, la justification elle-même a quitté les relais : rien ne viendra plus.
     const manquants = justifications.filter((j) => j.justificatif && !j.arrive && Date.now() - j.quand <= TRENTE_JOURS_MS);
-    attendus.suivre([...manquants.map((j) => j.justificatif!), ...documents.manquants()]);
+    const joints = annonces.joints().filter((j) => !gardes.has(j.empreinte));
+    attendus.suivre([...manquants.map((j) => j.justificatif!), ...documents.manquants(), ...joints.map((j) => j.texte)]);
   };
   const direQuIlEstRecu = (cle: string, texte: string) => {
     const boite = membres().find((m) => m.cle === cle)?.boite;
@@ -391,7 +398,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
   if (!classe.portePubliee || Date.now() - classe.portePubliee > UN_JOUR_MS) {
     const nomsCorriges = nomsDesResponsables(ctx, classe.code, classe.porte, classe.noms ?? []);
     for (const texte of [classe.porte, ...(classe.passations ?? []), ...nomsCorriges]) publierPorte(coeur, relais, classe.code, texte);
-    annonces.entretenir();
+    void annonces.entretenir();
     // Les lettres entre responsables quittent les relais au bout de sept jours. Après une plus longue
     // absence, cet appareil dit ce qu'il sait, et ceux qui en savent plus lui répondent.
     if (classe.portePubliee && Date.now() - classe.portePubliee > SEPT_JOURS_MS) toutRedire();
@@ -1348,6 +1355,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
   changerLesHorairesALHeure();
   envoyerMonNomALHeure();
   annonces.envoyerALHeure();
+  annonces.reprendre();
   partagerLaFeuille();
   tuteurs.chaqueSeconde();
   documents.chaqueSeconde();

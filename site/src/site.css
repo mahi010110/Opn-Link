@@ -132,6 +132,26 @@ a.touche {
   vertical-align: middle;
 }
 
+/* Un lien écrit dans une annonce ou un message : l'adresse entière, sur une cible de 44 px au doigt.
+   Le mot qui la porte lui fait la place, avec la ponctuation qui la suit. */
+.lien {
+  display: inline-block;
+  max-width: 100%;
+  padding: 12px 0;
+  overflow-wrap: anywhere;
+}
+.lien > a {
+  padding: 14px 0;
+}
+@media (pointer: fine) {
+  .lien {
+    padding: 4px 0;
+  }
+  .lien > a {
+    padding: 7px 0;
+  }
+}
+
 /* Un document à lire : ses pages l'une sous l'autre. Une page dessinée garde sa forme avant même
    d'être dessinée, pour que la fin du document soit à sa place. */
 #feuilles {

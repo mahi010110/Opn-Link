@@ -18,7 +18,7 @@ import { gzipSync } from 'node:zlib';
 import { WebSocket } from 'ws';
 import { lancerRelais, lancerRelaisMort } from '../outils/relais.mjs';
 import { CAPTURES, DIST, ORDI, TEL, adresses, avancer, chromium, coeur, horloge, pages, regler, serveur, site } from './banc.mjs';
-import { capturer, capturerLEchec, conclure, ouvrirUnAppareil, publierSur, reseau, tientEnLargeur, verifier } from './banc.mjs';
+import { capturer, capturerLEchec, conclure, ditsALaVoix, ouvrirUnAppareil, publierSur, reseau, simulerUneVoix, tientEnLargeur, verifier } from './banc.mjs';
 
 // Les appareils vivent le mardi 17 novembre 2026 au matin, comme dans les maquettes, et les
 // relais avec eux.
@@ -794,19 +794,8 @@ try {
   // annuler, puis toute la classe la lit. Elle la modifie, puis en écrit une le soir, qui n'arrive
   // qu'à l'ouverture suivante. Julien, le chef, retire la première. « Écouter » ne lit qu'avec une
   // voix de l'appareil : Inès en a une, Noah n'a qu'une voix en ligne.
-  const voixSimulee = (locale) => {
-    window.__ditsALaVoix = [];
-    const voix = [{ name: 'Voix française', lang: 'fr-FR', localService: locale, default: true, voiceURI: 'fr' }];
-    const synthese = { getVoices: () => voix, speak: (u) => window.__ditsALaVoix.push(u.text), cancel: () => {}, addEventListener: () => {}, removeEventListener: () => {} };
-    Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: synthese });
-    window.SpeechSynthesisUtterance = class {
-      constructor(texte) {
-        this.text = texte;
-      }
-    };
-  };
-  await pages.ines.contexte.addInitScript(voixSimulee, true);
-  await pages.noah.contexte.addInitScript(voixSimulee, false);
+  await simulerUneVoix('ines');
+  await simulerUneVoix('noah', false);
   await pages.noah.contexte.clock.setSystemTime(new Date(horloge()));
   const filDeLaClasse = JSON.parse(await telLea.evaluate(() => localStorage.getItem('opl_proto_lea_classes')))[0].fil;
   const annoncesSurLeFil = () =>
@@ -846,7 +835,7 @@ try {
     '« À lire » montre l’annonce en entier, et qui l’a écrite',
   );
   await telInes.click('[data-geste="ecouter"]');
-  verifier((await telInes.evaluate(() => window.__ditsALaVoix)).some((t) => t.startsWith('Lundi 30')), '« Écouter » lit l’annonce avec la voix française de l’appareil');
+  verifier((await ditsALaVoix(telInes)).some((t) => t.startsWith('Lundi 30')), '« Écouter » lit l’annonce avec la voix française de l’appareil');
   await telNoah.reload();
   await telNoah.getByText('Lundi 30, le cours a lieu en salle B12.').waitFor({ timeout: 30_000 });
   verifier((await telNoah.locator('[data-geste="ecouter"]').count()) === 0, 'sans voix française sur l’appareil, pas d’« Écouter » : une voix en ligne enverrait le texte sur Internet');

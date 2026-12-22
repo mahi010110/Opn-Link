@@ -33,8 +33,8 @@ export function mesDocuments(o: PourMesDocuments): Page {
     rendre: () => {
       const blocs = [
         bloc('À signer', documents.aSigner().map((d) => ligne('signer', 'pen-square', d, [enRetard(d) ? 'en retard' : '', avantLe(d), o.redemande(d)]))),
-        bloc('Signés', documents.signes().map((d) => ligne('ouvrir', 'file-text', d, [`signé le ${jour(d.signature!.quand)}`, sorteEtPoids(coeur, d.fichier)]))),
-        bloc('Reçus', documents.recus().map((d) => ligne('ouvrir', 'file-text', d, [o.responsable(d.par), sorteEtPoids(coeur, d.fichier)]))),
+        bloc('Signés', documents.signes().map((d) => ligne('ouvrir', 'file-text', d, [`signé le ${jour(d.signature!.quand)}`, sorteEtPoids(coeur.lire_fichier(d.fichier))]))),
+        bloc('Reçus', documents.recus().map((d) => ligne('ouvrir', 'file-text', d, [o.responsable(d.par), sorteEtPoids(coeur.lire_fichier(d.fichier))]))),
       ].join('');
       afficher(
         'tel',
@@ -83,7 +83,7 @@ export function ouvrirUnDocument(o: PourOuvrir): Page {
   return lecteur({
     barre: 'Document',
     titre: d.titre,
-    sous: (d.signature ? etatDeLaSignature() : [o.responsable(d.par), sorteEtPoids(coeur, d.fichier)]).filter(Boolean).join(' · '),
+    sous: (d.signature ? etatDeLaSignature() : [o.responsable(d.par), sorteEtPoids(coeur.lire_fichier(d.fichier))]).filter(Boolean).join(' · '),
     sorte,
     octets: () => lireLeFichier(empreinte),
     lu: true,

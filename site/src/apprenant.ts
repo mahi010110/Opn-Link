@@ -10,11 +10,12 @@ import { couper, poser, viser } from './camera';
 import { type Moment, type Navigation, type Suivi, titreDesClasses } from './classes';
 import { type Contexte, faits, nomDe } from './contexte';
 import { type Creneau, type Demi, arrivee, bornes, enJour, joursEntre, ouvre, pareil, plusJours, rang, sansCours } from './creneaux';
-import { avantLe, enRetard, estUnDocument, sorteEtPoids } from './documents';
+import { avantLe, enRetard, estUnDocument, garderDeQuoiLire, lireLeTexte, sorteEtPoids } from './documents';
 import { lesDocumentsRecus } from './documents-recus';
 import { type Erreurs, nomTape } from './entree';
-import { type AnnonceGardee, type ClasseGardee, type DocumentGarde, type JustificationGardee, type PresenceGardee, classes, ecrire, garderClasse, lire, oublierClasse } from './etat';
+import { type AnnonceGardee, type ClasseGardee, type DocumentGarde, type PresenceGardee, classes, ecrire, garderClasse, lire, oublierClasse } from './etat';
 import type { FichierJoint } from './joindre';
+import { texteADire } from './liens';
 import { type Lettre, ecouterLaPorte, ecouterLeFil, envoyer, envoyerPourUnMois, envoyerUnMessage, quiAttend, recevoir } from './lettres';
 import { afficherConversation, avec, bullesHtml, dejaGarde, lignesDesNonLus, lireMessage, marquerLus, nonLus, phraseDuMessage } from './messages';
 import { type PourQui, afficherMoi, afficherNom } from './moi';
@@ -175,16 +176,23 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
       if (vue.ecran === 'jour' || vue.ecran === 'page') rendre();
     },
   });
-  // Les fichiers des documents arrivent en morceaux, à côté des textes qui portent leur clé.
+  // Les fichiers des documents et des annonces arrivent en morceaux, à côté des textes qui portent
+  // leur clé. Celui d'une annonce retirée s'efface d'ici.
   let attendus: ReturnType<typeof import('./fichiers').fichiersAttendus> | undefined;
   const suivreLesFichiers = async () => {
-    if (!classe.documents?.length) return;
+    const joints = () => enVigueur(annoncesDeLaClasse).flatMap((a) => a.joint ?? []);
+    if (!classe.documents?.length && !joints().length && !lire('fichiers')) return;
     const { balayer, fichiersAttendus } = await fichiers();
     const gardes = await balayer(coeur);
     if (arrete) return;
     documents.fichiersLa((texte) => gardes.has(coeur.lire_fichier(texte).empreinte));
-    attendus ??= fichiersAttendus(coeur, relais, () => void suivreLesFichiers());
-    attendus.suivre(documents.manquants());
+    attendus ??= fichiersAttendus(coeur, relais, async () => {
+      await suivreLesFichiers();
+      if (!arrete && vue.ecran === 'page') rendre();
+    });
+    // Une annonce a pu arriver pendant ce temps : la liste se fait maintenant.
+    const manquants = joints().filter((j) => !gardes.has(j.empreinte));
+    attendus.suivre([...documents.manquants(), ...manquants.map((j) => j.texte)]);
   };
   const recevoirProchain = (texte: string): boolean => {
     let p;
@@ -205,6 +213,8 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
     if (!ajour) return;
     annoncesDeLaClasse = ajour;
     garder();
+    if (a.joint?.sorte === 'application/pdf') garderDeQuoiLire();
+    void suivreLesFichiers();
     if (vue.ecran === 'jour' || vue.ecran === 'classe') rendre();
   };
   const leFil = quiAttend((texte: string): boolean => {
@@ -458,7 +468,7 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
         deja: () => {
           const j = justification(c);
           const etat = j && etatDuJustificatif(j);
-          return j && { motif: j.motif, ...(etat ? { joint: { ...ceQueDitLeFichier(j), etat } } : {}) };
+          return j && { motif: j.motif, ...(etat ? { joint: { ...lireLeTexte(coeur, j.justificatif!), etat } } : {}) };
         },
         tuteur: () => !!classe.tuteur?.suit,
         autres: justification(c) ? [] : toutesLesAbsences(sait()).filter((x) => !pareil(x, c)),
@@ -512,9 +522,13 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
   };
 
   const fichiers = () => charger(() => import('./fichiers'));
-  const ceQueDitLeFichier = (j: JustificationGardee) => {
-    const { nom, sorte, taille, empreinte, etiquette } = coeur.lire_fichier(j.justificatif!);
-    return { nom, sorte, taille, empreinte, etiquette };
+  const ouvrirLeJoint = (id: string) => {
+    const depart = vue;
+    return ouvrirLaPage(async () => {
+      const { lireLeJoint } = await charger(() => import('./fichier-joint'));
+      const { joint, auteur } = annoncesDeLaClasse.find((a) => a.id === id)!;
+      return lireLeJoint(joint!, nomDeLaCle(auteur), () => faits(relais), () => vers(depart));
+    });
   };
   // La justification part aux seuls responsables, signée : le motif ne va nulle part ailleurs. Le
   // justificatif part à côté, en morceaux que seul le texte de la justification permet de lire. Le
@@ -525,7 +539,7 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
       const j = justification(lesquelles[0])!;
       texte = j.justificatif;
       if (etatDuJustificatif(j) === 'perdu') {
-        if (!(await (await fichiers()).lireLeFichier(ceQueDitLeFichier(j).empreinte))) return 'fichier-perdu';
+        if (!(await (await fichiers()).lireLeFichier(lireLeTexte(coeur, j.justificatif!).empreinte))) return 'fichier-perdu';
         justifications = justifications.map((x) => (x.justificatif === texte ? { ...x, parti: undefined } : x));
       }
     } else if (joint) {
@@ -598,6 +612,7 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
     documents: () => ouvrirMesDocuments(),
     lireEtSigner: (c: HTMLElement) => lireEtSigner(c.dataset.document!),
     ouvrirDocument: (c: HTMLElement) => ouvrirUnDocument(c.dataset.document!),
+    ouvrirLeJoint: (c: HTMLElement) => ouvrirLeJoint(c.dataset.annonce!),
     justifier: (c: HTMLElement) => ouvrirLAbsence({ date: c.dataset.date!, demi: c.dataset.demi as Demi }),
     moi: () => {
       vers({ ecran: 'moi' });
@@ -629,7 +644,7 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
     },
     ecouter: (c: HTMLElement) => {
       const a = annoncesDeLaClasse.find((x) => x.id === c.dataset.annonce);
-      if (a) ecouter([a.texte]);
+      if (a) ecouter([texteADire(a.texte)]);
     },
   };
 
@@ -703,7 +718,7 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
       .map((j) => `<button class="rangee" data-geste="justifier" data-date="${j.date}" data-demi="${j.demi}">${ic('attachment', 'ic-20')}<div><b>Ton justificatif n’est pas arrivé</b><span class="mono">${esc(lAbsenceDuJour(j))}</span></div>${ic('chevron-right')}</button>`);
     const aGarder = documents
       .aLire()
-      .map((d) => `<button class="rangee" data-geste="ouvrirDocument" data-document="${d.id}">${ic('file-text', 'ic-20')}<div><b>${esc(d.titre)}</b><span class="mono">${esc(`${nomDeLaCle(d.par)} · ${sorteEtPoids(coeur, d.fichier)}`)}</span></div>${ic('chevron-right')}</button>`);
+      .map((d) => `<button class="rangee" data-geste="ouvrirDocument" data-document="${d.id}">${ic('file-text', 'ic-20')}<div><b>${esc(d.titre)}</b><span class="mono">${esc(`${nomDeLaCle(d.par)} · ${sorteEtPoids(coeur.lire_fichier(d.fichier))}`)}</span></div>${ic('chevron-right')}</button>`);
     const lignes = [...perdus, ...aGarder, ...lignesDesNonLus(messages, nomDeLaCle)];
     const lire =
       aLire || lignes.length
@@ -896,7 +911,7 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
       // que dans la justification, que seul un responsable a pu ouvrir.
       const recu = justifications.find((j) => {
         if (!j.justificatif || j.recu) return false;
-        const { etiquette, empreinte } = ceQueDitLeFichier(j);
+        const { etiquette, empreinte } = lireLeTexte(coeur, j.justificatif!);
         return etiquette === l.etiquette && empreinte === l.empreinte;
       });
       if (!recu) return true;

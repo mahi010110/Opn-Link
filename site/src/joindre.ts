@@ -62,6 +62,8 @@ export async function preparer(fichier: File): Promise<FichierJoint> {
     if (!new TextDecoder().decode(octets.subarray(0, 1024)).includes('%PDF-')) throw new Error('fichier-illisible');
     return { nom: nomPropre(fichier.name, 'pdf'), sorte: 'application/pdf', octets };
   }
+  // Une vidéo ou un document Word : seule une image se refait.
+  if (fichier.type && !fichier.type.startsWith('image/')) throw new Error(fichier.size > AU_PLUS ? 'fichier-trop-lourd' : 'fichier-illisible');
   const adresse = URL.createObjectURL(fichier);
   try {
     const image = new Image();

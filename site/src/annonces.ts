@@ -2,6 +2,8 @@
 // dernière version de chacune, retraits compris, et ne montre une annonce qu'une fois arrivée.
 
 import type { Coeur } from './coeur';
+import { type Fichier, iconeDe, lireLeTexte, sorteEtPoids } from './documents';
+import { texteHtml } from './liens';
 import { peutEcouter } from './voix';
 import { aQuelMoment, esc, ic, jour } from './vue';
 
@@ -17,6 +19,7 @@ export interface AnnonceDeLaClasse {
   arrivee: number;
   retiree: boolean;
   texte: string;
+  joint?: Fichier;
   par: string;
   /// Le texte signé, tel qu'il se garde et se republie.
   signee: string;
@@ -26,11 +29,15 @@ export interface AnnonceDeLaClasse {
 export function lireAnnonce(coeur: Coeur, fil: string, texte: string, responsables: string[]): AnnonceDeLaClasse | undefined {
   try {
     const a = coeur.lire_annonce(fil, texte, responsables);
-    return { id: a.id, auteur: a.auteur, creee: a.creee, quand: a.quand, arrivee: a.arrivee, retiree: a.retiree, texte: a.texte, par: a.par, signee: texte };
+    const joint = a.joint ? lireLeTexte(coeur, a.joint) : undefined;
+    return { id: a.id, auteur: a.auteur, creee: a.creee, quand: a.quand, arrivee: a.arrivee, retiree: a.retiree, texte: a.texte, joint, par: a.par, signee: texte };
   } catch {
     return undefined;
   }
 }
+
+/// Le texte du fichier joint, dans une annonce qu'on garde : la ligne avant sa signature.
+export const jointDe = (signee: string): string | undefined => (signee.startsWith('opn-link·annonce·v2\n') ? signee.split('\n').slice(-2)[0] : undefined);
 
 /// Les annonces gardées, relues. Celles qu'un responsable de la porte n'a pas signées tombent.
 export const relireLesAnnonces = (coeur: Coeur, fil: string | undefined, textes: string[] | undefined, responsables: string[]): AnnonceDeLaClasse[] =>
@@ -49,12 +56,17 @@ export function garderLaVersion(annonces: AnnonceDeLaClasse[], a: AnnonceDeLaCla
 export const enVigueur = (annonces: AnnonceDeLaClasse[], arriveesAvant = Infinity): AnnonceDeLaClasse[] =>
   annonces.filter((a) => !a.retiree && a.arrivee <= arriveesAvant).sort((x, y) => x.creee - y.creee);
 
+const jointHtml = (a: AnnonceDeLaClasse): string =>
+  a.joint
+    ? `<div class="fichier">${ic(iconeDe(a.joint.sorte), 'ic-24')}<div><b>${esc(a.joint.nom)}</b><span class="mono">${sorteEtPoids(a.joint)}</span></div><button class="btn" data-geste="ouvrirLeJoint" data-annonce="${esc(a.id)}" aria-label="Ouvrir ${esc(a.joint.nom)}">Ouvrir</button></div>`
+    : '';
+
 /// Une annonce comme dans les maquettes : qui, son rôle, le jour où elle est arrivée, puis le
-/// texte, en entier.
+/// texte, en entier, et le fichier joint.
 export function noteHtml(a: AnnonceDeLaClasse, qui: string, role: string, gestes: string, maintenant = Date.now()): string {
   const modifiee = a.quand > a.creee ? ' · modifiée' : '';
   const attend = a.arrivee > maintenant ? ` · arrivera ${aQuelMoment(a.arrivee, maintenant)}` : '';
-  return `<article class="note" data-annonce="${esc(a.id)}"><p class="mono">${esc(qui)} · ${esc(role)} · ${jour(a.arrivee)}${modifiee}${attend}</p><p class="lu">${esc(a.texte).replace(/\n/g, '<br>')}</p>${gestes ? `<div class="note-gestes">${gestes}</div>` : ''}</article>`;
+  return `<article class="note" data-annonce="${esc(a.id)}"><p class="mono">${esc(qui)} · ${esc(role)} · ${jour(a.arrivee)}${modifiee}${attend}</p><p class="lu">${texteHtml(a.texte)}</p>${jointHtml(a)}${gestes ? `<div class="note-gestes">${gestes}</div>` : ''}</article>`;
 }
 
 /// La touche « Écouter », quand l'appareil a une voix française à lui.

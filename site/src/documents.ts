@@ -53,11 +53,23 @@ export const enRetard = (d: DocumentGarde, maintenant = Date.now()): boolean => 
 /// « avant ven. 20 nov. », ou rien.
 export const avantLe = (d: { avant?: string }): string => (d.avant ? `avant ${jour(enJour(d.avant).getTime())}` : '');
 
-/// « PDF · 96 Ko »
-export function sorteEtPoids(coeur: Coeur, fichier: string): string {
-  const { sorte, taille } = coeur.lire_fichier(fichier);
-  return `${sorte === 'application/pdf' ? 'PDF' : 'image'} · ${poids(taille)}`;
+/// Ce que dit le texte d'un fichier : son nom, son type, sa taille, et de quoi le retrouver.
+export interface Fichier {
+  texte: string;
+  nom: string;
+  sorte: string;
+  taille: number;
+  empreinte: string;
+  etiquette: string;
 }
+export const lireLeTexte = (coeur: Coeur, texte: string): Fichier => {
+  const { nom, sorte, taille, empreinte, etiquette } = coeur.lire_fichier(texte);
+  return { texte, nom, sorte, taille, empreinte, etiquette };
+};
+/// « PDF · 96 Ko »
+export const sorteEtPoids = ({ sorte, taille }: { sorte: string; taille: number }): string => `${sorte === 'application/pdf' ? 'PDF' : 'image'} · ${poids(taille)}`;
+/// L'icône d'un fichier. Celui qu'on refuse a parfois un autre type.
+export const iconeDe = (sorte: string): string => (sorte === 'application/pdf' ? 'file-text' : sorte.startsWith('image/') ? 'image' : 'file');
 
 /// Le fichier d'un document retiré ne sert plus, sauf à ceux qui l'ont signé : c'est leur preuve.
 export const garde = (d: DocumentGarde): boolean => !d.retrait || !!d.signature || Object.keys(d.signatures ?? {}).length > 0;
