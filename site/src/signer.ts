@@ -33,6 +33,7 @@ export function signer(o: PourSigner): Page {
   let ici = o.premier;
   let lecture: Page | undefined;
   let cadre: ReturnType<typeof cadreDeSignature> | undefined;
+  let chaqueSeconde: ReturnType<typeof setInterval> | undefined;
   const ensemble = () => documents.aSigner().filter((d) => d.envoi === envoi);
   // Un document de l'envoi peut arriver pendant qu'on signe les autres : il reste à lire.
   const lus = () => ensemble().filter((d) => d.lu);
@@ -97,10 +98,13 @@ export function signer(o: PourSigner): Page {
     );
     const autres = lus().filter((x) => x.id !== d.id);
     remplacer('aussi', autres.length ? `Ta signature vaut aussi pour : ${esc(autres.map((x) => x.titre).join(', '))}` : '');
-    remplacer('quand', `Signé avec la clé de ce téléphone, ${jour(Date.now())}, ${heure(Date.now())}. Ta signature part à ${esc(o.aQui())}.`);
+    direLHeure();
+    chaqueSeconde ??= setInterval(direLHeure, 1000);
     remplacer('faits', o.faits());
     leCadre.poser();
   };
+  // Dessiner prend du temps : l'heure affichée est celle qu'aura la signature.
+  const direLHeure = () => remplacer('quand', `Signé avec la clé de ce téléphone, ${jour(Date.now())}, ${heure(Date.now())}. Ta signature part à ${esc(o.aQui())}.`);
 
   const ecranRetire = (d: DocumentGarde) =>
     afficher(
@@ -116,6 +120,8 @@ export function signer(o: PourSigner): Page {
     lecture?.fermer?.();
     lecture = undefined;
     cadre = undefined;
+    clearInterval(chaqueSeconde);
+    chaqueSeconde = undefined;
   };
   return {
     rendre: () => {

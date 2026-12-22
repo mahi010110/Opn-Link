@@ -8,7 +8,7 @@ import { type ContexteEntier } from './contexte';
 import { type ClasseGardee, ecrire, lire } from './etat';
 import { type Lettre, recevoir } from './lettres';
 import { lienDeLaClasse } from './publier';
-import { afficher, codeAffiche, esc, heure, jour, paves } from './vue';
+import { afficher, codeAffiche, esc, heure, horloge, jour, paves } from './vue';
 
 const AFFICHER_CLOS_MS = 3000;
 const CLOTURE_RECENTE_MS = 60_000;
@@ -117,7 +117,7 @@ export function salle(ctx: ContexteEntier): void {
     afficher(
       'salle',
       titre,
-      `<header class="barre maintenant"><h1 class="barre-titre" tabindex="-1">${esc(titre)}</h1><span class="mono">${jour(maintenant)} · ${heure(maintenant)}</span></header>
+      `<header class="barre maintenant"><h1 class="barre-titre" tabindex="-1">${esc(titre)}</h1>${horloge(maintenant)}</header>
        <main class="salle-corps">
          <div class="salle-qr" role="img" aria-label="Le QR de l’appel" data-qr="${esc(qr.texte)}">${coeur.svg_du_qr(qr.texte)}</div>
          <div>

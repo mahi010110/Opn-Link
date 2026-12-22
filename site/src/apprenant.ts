@@ -23,7 +23,7 @@ import { nomCorrige, porteAJour, suivreLaClasse } from './responsables';
 import { type CeQueSaitLeTelephone, absences, ajusterLaSemaine, lAbsenceDuJour, semaineHtml, toutesLesAbsences } from './semaine';
 import { phrase } from './textes';
 import { ecouter } from './voix';
-import { aQuelMoment, afficher, dateIso, demiJournee, esc, heure, horaire, ic, installable, installer, jour, surIPhone, surLEcranDAccueil } from './vue';
+import { aQuelMoment, afficher, dateIso, demiJournee, esc, heure, horaire, horloge, ic, installable, installer, jour, surIPhone, surLEcranDAccueil } from './vue';
 
 type Vue =
   | { ecran: 'jour' }
@@ -154,7 +154,7 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
       const lieu = ouvre(dateIso(maintenant())) ? 'En entreprise' : 'Centre fermé';
       return `<header class="barre pas-maintenant"><h1 class="barre-titre" tabindex="-1">${lieu}</h1><span class="mono">${jour(maintenant())}</span>${classeIci}</header>`;
     }
-    return `<header class="barre${ouvert ? ' maintenant' : ''}"><h1 class="barre-titre" tabindex="-1">Au centre</h1><span class="mono">${jour(maintenant())} · ${heure(maintenant())}</span>${classeIci}</header>`;
+    return `<header class="barre${ouvert ? ' maintenant' : ''}"><h1 class="barre-titre" tabindex="-1">Au centre</h1>${horloge(maintenant())}${classeIci}</header>`;
   };
 
   const responsables = () => porte.responsables.map((r) => r.cle);

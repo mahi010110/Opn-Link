@@ -1,7 +1,8 @@
 // Rouvrir l'app ne redit rien. Les relais rendent à chaque ouverture les lettres de la semaine :
 // une présence relue ne se compte ni ne se refuse une seconde fois, et deux responsables ne se
 // répondent que si l'un en sait moins que l'autre. Et rien ne se perd à l'ouverture : les relais
-// rendent le plus récent d'abord, une lettre arrive avant celle qui présente son auteur.
+// rendent le plus récent d'abord, une lettre arrive avant celle qui présente son auteur. Une app
+// qu'on ne ferme pas suit l'heure.
 //
 // Awa tient l'appel, Julien est son adjoint. Noah signe, puis son téléphone se ferme avant d'avoir
 // son reçu. Léa signe trop tard. Trois apprenants entrent pendant que Julien est fermé. Dans une
@@ -118,6 +119,18 @@ try {
   const avant = relais.gardes.length;
   for (const nom of ['julien', 'awa', 'noah', 'julien', 'awa']) await rouvrir(nom);
   verifier(relais.gardes.length === avant, `rouvrir chaque téléphone sans rien de neuf : rien ne part (${relais.gardes.length - avant} envoi)`);
+
+  // Noah laisse l'app ouverte. L'heure avance sans réécrire l'écran, puis l'après-midi commence.
+  await telNoah.evaluate(() => (document.querySelector('.menu').dataset.la = 'oui'));
+  const laMeme = () => telNoah.evaluate(() => document.querySelector('.menu').dataset.la === 'oui');
+  await avancer(120_000);
+  const deuxMinutesApres = new Intl.DateTimeFormat('fr-FR', { minute: '2-digit', timeZone: 'Europe/Paris' }).format(horloge()).padStart(2, '0');
+  await telNoah.locator('#horloge', { hasText: `9 h ${deuxMinutesApres}` }).waitFor();
+  const rienDAutre = await laMeme();
+  await avancer(4 * 3_600_000);
+  await telNoah.getByText('Pas d’appel ouvert').waitFor();
+  verifier(rienDAutre && (await telNoah.getByText('Après-midi, 13 h 30 à 17 h').count()) === 1, 'une app qu’on ne ferme pas suit l’heure, sans réécrire l’écran, et passe d’elle-même à l’après-midi');
+  await avancer(-4 * 3_600_000);
 
   // Une autre classe. Yanis y est, Inès attend d'être acceptée. Leurs téléphones sont fermés quand
   // Awa nomme Sandrine et passe la main à Julien. Sandrine écrit à la classe et à Yanis, et accepte

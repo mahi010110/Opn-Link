@@ -78,7 +78,7 @@ export async function chargerLesEcransDesResponsables(contexte: Contexte): Promi
 // La classe à l'écran, ou la dernière, quand « Mes cours » ou « Créer une classe » la recouvre.
 let affichee: string | undefined;
 let aLEcran: 'classe' | 'mes-cours' | 'messages' | 'ailleurs' = 'classe';
-let visibiliteEcoutee = false;
+let minuteEcoulee: ReturnType<typeof setInterval> | undefined;
 
 /// « Mes cours » chez un formateur ou le centre, « Mes classes » chez un apprenant.
 export const titreDesClasses = (): string => (classes().some(estResponsable) ? 'Mes cours' : 'Mes classes');
@@ -150,9 +150,9 @@ export function ouvrirLesClasses(contexte: Contexte, code?: string): void {
     else if (aLEcran === 'messages') ecranMessages();
     else if (aLEcran === 'classe') suivis.get(affichee ?? '')?.reseau();
   };
-  if (!visibiliteEcoutee) {
-    visibiliteEcoutee = true;
+  if (!minuteEcoulee) {
     document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && reconsiderer());
+    minuteEcoulee = setInterval(suivreLHeure, 1000);
   }
   if (!suivis.size) {
     affichee = undefined;
@@ -191,6 +191,18 @@ function reconsiderer(): void {
   if (!actuelle?.aLEntree()) return;
   const meilleure = rangees()[0];
   if (meilleure.suivi.code !== affichee && meilleure.moment.urgence > actuelle.moment().urgence) montrer(meilleure.suivi.code);
+}
+
+// L'écran d'entrée et la liste des classes disent l'heure, et ce qui presse à cette heure. Une app
+// restée ouverte les redessine à chaque minute, dès qu'on la regarde.
+let minute = 0;
+function suivreLHeure(): void {
+  const ici = Math.floor(Date.now() / 60_000);
+  if (ici === minute || document.visibilityState !== 'visible') return;
+  minute = ici;
+  if (aLEcran === 'mes-cours') return ecranMesCours();
+  const suivi = aLEcran === 'classe' ? suivis.get(affichee ?? '') : undefined;
+  if (suivi?.aLEntree()) suivi.rendre();
 }
 
 function relancer(code: string): void {

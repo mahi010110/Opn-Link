@@ -61,6 +61,10 @@ document.addEventListener('click', (e) => {
   if (cible && !cible.hasAttribute('disabled')) gestes[cible.dataset.geste!]?.(cible);
 });
 
+const HORLOGE = /(id="horloge">)([^<]*)/;
+/// Le jour et l'heure, dans la barre d'un écran.
+export const horloge = (ms: number): string => `<span class="mono" id="horloge">${jour(ms)} · ${heure(ms)}</span>`;
+
 let affiche = '';
 
 const TITRE = ':is(h1, h2)[tabindex]';
@@ -78,18 +82,24 @@ function repereDuFocus(): string | undefined {
 
 /// Écrit un écran. Une fenêtre qui s'ouvre change le titre de la page, et le focus va au sien. La
 /// même fenêtre redessinée garde sa place, et le focus reste sur ce qu'on touchait, un champ avec
-/// son curseur, ou passe au voisin de ce qui a disparu. Un écran qui n'a pas changé reste tel quel :
-/// un relais qui se reconnecte redessinait sinon la page sous le doigt.
+/// son curseur, ou passe au voisin de ce qui a disparu. Un écran qui n'a pas changé reste tel quel,
+/// et l'heure y avance seule : un relais qui se reconnecte, ou une minute qui passe, redessinait
+/// sinon la page sous le doigt.
 export function afficher(classe: string, titre: string, html: string, nouveauxGestes: Record<string, Geste>): void {
   gestes = nouveauxGestes;
-  if (document.body.className === classe && affiche === html) return;
+  const sansHeure = html.replace(HORLOGE, '$1');
+  if (document.body.className === classe && affiche === sansHeure) {
+    const heureIci = document.getElementById('horloge');
+    if (heureIci) heureIci.textContent = html.match(HORLOGE)![2];
+    return;
+  }
   const titreDeLaPage = `${titre} · Opn-Link`;
   const ouvre = document.title !== titreDeLaPage;
   const repere = ouvre ? TITRE : repereDuFocus();
   const place = ouvre ? -1 : prenables().findIndex((e) => e === document.activeElement);
   const { selectionStart: debut, selectionEnd: fin } = prenables()[place] ?? {};
   const defile = ouvre ? 0 : (document.querySelector('main')?.scrollTop ?? 0);
-  affiche = html;
+  affiche = sansHeure;
   document.body.className = classe;
   document.body.innerHTML = html;
   document.title = titreDeLaPage;
