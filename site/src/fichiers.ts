@@ -89,9 +89,7 @@ export function fichiersAttendus(coeur: Coeur, relais: Relais, arriver: (texte: 
         if (attendus.has(texte)) continue;
         const garderPuisDire = async (octets: Uint8Array) => {
           await garderLeFichier(coeur.lire_fichier(texte).empreinte, octets);
-          // `suivre` a pu voir le fichier gardé, et ne plus l'attendre : il est arrivé quand même.
-          attendus.delete(texte);
-          arriver(texte);
+          if (attendus.delete(texte)) arriver(texte);
         };
         attendus.set(texte, attendreLeFichier(coeur, relais, texte, garderPuisDire));
       }

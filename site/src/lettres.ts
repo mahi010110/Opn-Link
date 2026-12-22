@@ -119,18 +119,13 @@ export const boiteLue = (relais: Relais): boolean => relais.aLu('boite');
 export const etiquetteDe = (e: { tags?: string[][] }) => e.tags?.find((t) => t[0] === 'x')?.[1] ?? '';
 
 /// Un abonnement qui suit plusieurs étiquettes. Les inscriptions d'un même instant partent en une
-/// seule demande aux relais, qui remplace la précédente. Ce que personne n'attend ici revient à la
-/// demande suivante. Avec `encore`, tout revient.
-function abonnementPartage(relais: Relais, id: string, depuis: number, encore = false) {
+/// seule demande aux relais, qui remplace la précédente.
+function abonnementPartage(relais: Relais, id: string, depuis: number) {
   const inscrits = new Map<string, (contenu: string) => void>();
   let prevu = false;
   const demander = () => {
     prevu = false;
-    relais.ecouter(id, { kinds: [8571], '#x': [...inscrits.keys()], since: secondes() - depuis }, (e) => {
-      const rappel = inscrits.get(etiquetteDe(e));
-      rappel?.(e.content);
-      return !!rappel && !encore;
-    });
+    relais.ecouter(id, { kinds: [8571], '#x': [...inscrits.keys()], since: secondes() - depuis }, (e) => inscrits.get(etiquetteDe(e))?.(e.content));
   };
   return (etiquette: string, rappel: (contenu: string) => void): (() => void) => {
     inscrits.set(etiquette, rappel);
@@ -167,10 +162,9 @@ export function publierLesMorceaux(coeur: Coeur, relais: Relais, etiquette: stri
   return relais.confier(morceaux.map((m) => coeur.evenement_nostr(etiquette, jusqua, m, maintenant)));
 }
 
-/// Les morceaux d'un fichier qui arrivent, encore chiffrés. Un fichier qu'on attend de nouveau les
-/// reçoit tous. Rend de quoi arrêter d'écouter.
+/// Les morceaux d'un fichier qui arrivent, encore chiffrés. Rend de quoi arrêter d'écouter.
 export function ecouterLesMorceaux(relais: Relais, etiquette: string, rappel: (morceau: string) => void): () => void {
-  fichiers ??= abonnementPartage(relais, 'fichiers', TRENTE_JOURS + UN_JOUR, true);
+  fichiers ??= abonnementPartage(relais, 'fichiers', TRENTE_JOURS + UN_JOUR);
   return fichiers(etiquette, rappel);
 }
 

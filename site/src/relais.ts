@@ -39,13 +39,9 @@ interface Lot {
   finir: () => void;
 }
 
-/// Un événement vient de plusieurs relais, et revient à chaque demande : il se donne une fois, sauf
-/// si le rappel rend `false`.
-type Rappel = (e: EvenementNostr) => boolean | void;
-
 interface Ecoute {
   filtre: Record<string, unknown>;
-  rappel: Rappel;
+  rappel: (e: EvenementNostr) => void;
 }
 
 interface Recherche {
@@ -253,7 +249,9 @@ export class Relais {
       else c.ecarter();
     } else if (sorte === 'EVENT') {
       const e = b as EvenementNostr;
-      if (!this.vus.has(e.id) && this.ecoutes.get(a)?.rappel(e) !== false) this.vus.add(e.id);
+      if (this.vus.has(e.id)) return;
+      this.vus.add(e.id);
+      this.ecoutes.get(a)?.rappel(e);
     }
   }
 
@@ -364,7 +362,7 @@ export class Relais {
     });
   }
 
-  ecouter(id: string, filtre: Record<string, unknown>, rappel: Rappel): void {
+  ecouter(id: string, filtre: Record<string, unknown>, rappel: (e: EvenementNostr) => void): void {
     this.ecoutes.set(id, { filtre, rappel });
     for (const c of this.toutes) {
       c.lues.delete(id);
