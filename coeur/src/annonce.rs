@@ -7,7 +7,7 @@
 use crate::appel::{Demi, IdSeance};
 use crate::classe::SecretsDeClasse;
 use crate::cles::{CleAppareil, ClePublique, Signature};
-use crate::encodage::{a_signer, lire_signe};
+use crate::encodage::{a_signer, avec_signature, date, lire_signe};
 use crate::erreur::Erreur;
 use crate::fil::SecretDuFil;
 
@@ -81,10 +81,7 @@ impl AnnonceDeLAppel {
     /// L'annonce en texte : les champs signés, une ligne chacun, puis la signature.
     pub fn texte(&self, fil: &SecretDuFil) -> Result<String, Erreur> {
         let octets = Self::octets(fil, &self.seance, &self.date, self.demi, self.etat, self.quand, &self.par)?;
-        let mut texte = String::from_utf8(octets).map_err(|_| Erreur::Encodage)?;
-        texte.push('\n');
-        texte.push_str(&self.signature.texte());
-        Ok(texte)
+        avec_signature(octets, &self.signature)
     }
 
     /// Relit une annonce venue du fil. Elle ne compte que signée par un responsable, pour ce fil,
@@ -129,13 +126,6 @@ pub struct ProchainCours {
     pub signature: Signature,
 }
 
-/// Une date `2026-11-23`, et rien d'autre.
-fn date(texte: &str) -> Result<&str, Erreur> {
-    let o = texte.as_bytes();
-    let bonne = o.len() == 10 && o.iter().enumerate().all(|(i, c)| if i == 4 || i == 7 { *c == b'-' } else { c.is_ascii_digit() });
-    if bonne { Ok(texte) } else { Err(Erreur::ChampInvalide) }
-}
-
 impl ProchainCours {
     fn octets(fil: &SecretDuFil, date_du_cours: &str, demi: Demi, quand: u64, par: &ClePublique) -> Result<Vec<u8>, Erreur> {
         a_signer(FORMAT_DU_PROCHAIN, &[&fil.etiquette(), date(date_du_cours)?, demi.texte(), &quand.to_string(), &par.texte()])
@@ -149,10 +139,7 @@ impl ProchainCours {
 
     pub fn texte(&self, fil: &SecretDuFil) -> Result<String, Erreur> {
         let octets = Self::octets(fil, &self.date, self.demi, self.quand, &self.par)?;
-        let mut texte = String::from_utf8(octets).map_err(|_| Erreur::Encodage)?;
-        texte.push('\n');
-        texte.push_str(&self.signature.texte());
-        Ok(texte)
+        avec_signature(octets, &self.signature)
     }
 
     /// Relit le prochain cours venu du fil. Il ne compte que signé par un responsable, pour ce fil.

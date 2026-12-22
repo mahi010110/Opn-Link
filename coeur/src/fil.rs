@@ -1,12 +1,9 @@
-use hkdf::Hkdf;
-use sha2::Sha256;
-
 use crate::chiffre;
 use crate::encodage::{b64, de_b64, hex};
 use crate::erreur::Erreur;
 use crate::hasard;
 
-const SEL: &[u8] = "opn-link·fil·v1".as_bytes();
+const SEL: &str = "opn-link·fil·v1";
 
 /// Le secret du fil de la classe : il ouvre les annonces et ce que la classe se dit.
 /// Il n'est jamais affiché. Un responsable le remet à l'apprenant qu'il accepte, scellé pour lui seul.
@@ -38,12 +35,7 @@ impl SecretDuFil {
     }
 
     fn derive(&self) -> ([u8; 16], [u8; 32]) {
-        let mut sortie = [0u8; 48];
-        Hkdf::<Sha256>::new(Some(SEL), &self.0).expand(b"fil", &mut sortie).expect("48 octets tiennent dans HKDF-SHA-256");
-        let (mut etiquette, mut cle) = ([0u8; 16], [0u8; 32]);
-        etiquette.copy_from_slice(&sortie[..16]);
-        cle.copy_from_slice(&sortie[16..]);
-        (etiquette, cle)
+        chiffre::deriver(&self.0, SEL, "fil")
     }
 
     /// L'étiquette du fil que voient les relais.

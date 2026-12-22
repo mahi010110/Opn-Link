@@ -2,6 +2,7 @@ use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use sha2::{Digest, Sha256};
 
+use crate::cles::{CleAppareil, Signature};
 use crate::erreur::Erreur;
 
 pub(crate) fn b64(octets: &[u8]) -> String {
@@ -51,6 +52,13 @@ pub(crate) fn champ(texte: &str) -> Result<&str, Erreur> {
     Ok(texte)
 }
 
+/// Une date `2026-11-23`, et rien d'autre.
+pub(crate) fn date(texte: &str) -> Result<&str, Erreur> {
+    let o = texte.as_bytes();
+    let bonne = o.len() == 10 && o.iter().enumerate().all(|(i, c)| if i == 4 || i == 7 { *c == b'-' } else { c.is_ascii_digit() });
+    if bonne { Ok(texte) } else { Err(Erreur::ChampInvalide) }
+}
+
 /// Les octets qu'on signe : une étiquette qui dit le format, puis un champ par ligne.
 pub(crate) fn a_signer(format: &str, champs: &[&str]) -> Result<Vec<u8>, Erreur> {
     let mut sortie = String::from(format);
@@ -63,10 +71,14 @@ pub(crate) fn a_signer(format: &str, champs: &[&str]) -> Result<Vec<u8>, Erreur>
 
 /// Un texte signé : une étiquette de format, un champ par ligne, puis la signature en dernière
 /// ligne. Ce qui est signé, c'est le texte sans sa dernière ligne.
-pub(crate) fn texte_signe(format: &str, champs: &[&str], signataire: &crate::cles::CleAppareil) -> Result<String, Erreur> {
+pub(crate) fn texte_signe(format: &str, champs: &[&str], signataire: &CleAppareil) -> Result<String, Erreur> {
     let octets = a_signer(format, champs)?;
     let signature = signataire.signer(&octets);
-    let mut texte = String::from_utf8(octets).map_err(|_| Erreur::Encodage)?;
+    avec_signature(octets, &signature)
+}
+
+pub(crate) fn avec_signature(signe: Vec<u8>, signature: &Signature) -> Result<String, Erreur> {
+    let mut texte = String::from_utf8(signe).map_err(|_| Erreur::Encodage)?;
     texte.push('\n');
     texte.push_str(&signature.texte());
     Ok(texte)
@@ -74,7 +86,7 @@ pub(crate) fn texte_signe(format: &str, champs: &[&str], signataire: &crate::cle
 
 /// Relit un texte signé : ses champs, sa signature, et la partie signée, que l'appelant vérifie
 /// avec la clé qu'il attend.
-pub(crate) fn lire_signe<'a>(texte: &'a str, format: &str) -> Result<(Vec<&'a str>, crate::cles::Signature, &'a str), Erreur> {
+pub(crate) fn lire_signe<'a>(texte: &'a str, format: &str) -> Result<(Vec<&'a str>, Signature, &'a str), Erreur> {
     let (signe, signature) = texte.trim_end_matches('\n').rsplit_once('\n').ok_or(Erreur::Encodage)?;
     let mut lignes = signe.split('\n');
     if lignes.next() != Some(format) {
@@ -84,5 +96,5 @@ pub(crate) fn lire_signe<'a>(texte: &'a str, format: &str) -> Result<(Vec<&'a st
     for c in &champs {
         champ(c)?;
     }
-    Ok((champs, crate::cles::Signature::lire(signature)?, signe))
+    Ok((champs, Signature::lire(signature)?, signe))
 }

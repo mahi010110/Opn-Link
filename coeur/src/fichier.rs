@@ -2,16 +2,13 @@
 //! morceaux, chiffrés par une clé tirée pour lui seul. Le texte `OPF1.` porte cette clé et
 //! l'empreinte du fichier. Il voyage scellé, avec ce que le fichier accompagne.
 
-use hkdf::Hkdf;
-use sha2::Sha256;
-
 use crate::chiffre;
 use crate::encodage::{b64, champ, de_b64, hex, sha256};
 use crate::erreur::Erreur;
 use crate::hasard;
 
 const PREFIXE: &str = "OPF1.";
-const SEL: &[u8] = "opn-link·fichier·v1".as_bytes();
+const SEL: &str = "opn-link·fichier·v1";
 
 /// 45 000 octets font 60 000 caractères en base64url, sous la limite des relais (docs/mesures.md).
 pub const MORCEAU_DE_FICHIER: usize = 45_000;
@@ -91,12 +88,7 @@ impl Fichier {
     }
 
     fn derive(&self) -> ([u8; 16], [u8; 32]) {
-        let mut sortie = [0u8; 48];
-        Hkdf::<Sha256>::new(Some(SEL), &self.cle).expand(b"fichier", &mut sortie).expect("48 octets tiennent dans HKDF-SHA-256");
-        let (mut etiquette, mut cle) = ([0u8; 16], [0u8; 32]);
-        etiquette.copy_from_slice(&sortie[..16]);
-        cle.copy_from_slice(&sortie[16..]);
-        (etiquette, cle)
+        chiffre::deriver(&self.cle, SEL, "fichier")
     }
 
     /// L'étiquette de ses morceaux, que voient les relais.

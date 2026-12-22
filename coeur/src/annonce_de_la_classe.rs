@@ -5,7 +5,7 @@
 //! l'ouverture suivante, et c'est l'appareil qui la reçoit qui attend.
 
 use crate::cles::{CleAppareil, ClePublique, Signature};
-use crate::encodage::{a_signer, b64, de_b64, identifiant, lire_signe, texte_ecrit};
+use crate::encodage::{a_signer, avec_signature, b64, de_b64, identifiant, lire_signe, texte_ecrit};
 use crate::erreur::Erreur;
 use crate::fil::SecretDuFil;
 use crate::hasard;
@@ -148,10 +148,7 @@ impl AnnonceDeLaClasse {
 
     pub fn texte(&self, fil: &SecretDuFil) -> Result<String, Erreur> {
         let octets = Self::octets(fil, &self.id, &self.auteur, self.creee, self.quand, self.arrivee, self.etat, &self.texte, &self.par)?;
-        let mut texte = String::from_utf8(octets).map_err(|_| Erreur::Encodage)?;
-        texte.push('\n');
-        texte.push_str(&self.signature.texte());
-        Ok(texte)
+        avec_signature(octets, &self.signature)
     }
 
     /// Relit une annonce venue du fil. Elle ne compte que signée par l'un des responsables donnés,

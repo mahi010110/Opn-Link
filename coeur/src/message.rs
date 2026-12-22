@@ -5,7 +5,7 @@
 
 use crate::classe::SecretsDeClasse;
 use crate::cles::{CleAppareil, ClePublique, Signature};
-use crate::encodage::{a_signer, b64, de_b64, identifiant, lire_signe, texte_ecrit};
+use crate::encodage::{a_signer, avec_signature, b64, de_b64, identifiant, lire_signe, texte_ecrit};
 use crate::erreur::Erreur;
 
 const FORMAT: &str = "opn-link·message·v1";
@@ -74,10 +74,7 @@ impl MessagePrive {
 
     pub fn texte(&self, classe: &SecretsDeClasse) -> Result<String, Erreur> {
         let octets = Self::octets(classe, &self.de, &self.pour, self.quand, self.arrivee, self.annonce.as_deref(), &self.texte)?;
-        let mut texte = String::from_utf8(octets).map_err(|_| Erreur::Encodage)?;
-        texte.push('\n');
-        texte.push_str(&self.signature.texte());
-        Ok(texte)
+        avec_signature(octets, &self.signature)
     }
 
     /// Relit un message de cette classe. Il ne compte qu'entre `moi` et l'une des clés données,

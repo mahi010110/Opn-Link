@@ -1,11 +1,24 @@
 use aes_gcm::aead::Aead;
 use aes_gcm::{Aes256Gcm, KeyInit};
+use hkdf::Hkdf;
+use sha2::Sha256;
 
 use crate::encodage::{b64, de_b64};
 use crate::erreur::Erreur;
 use crate::hasard;
 
 const PREFIXE: &str = "OPC1.";
+
+/// Ce qu'un secret partagé donne pour passer par les relais : l'étiquette qu'ils voient, et la clé
+/// qui chiffre. HKDF-SHA-256, 48 octets.
+pub(crate) fn deriver(secret: &[u8], sel: &str, info: &str) -> ([u8; 16], [u8; 32]) {
+    let mut sortie = [0u8; 48];
+    Hkdf::<Sha256>::new(Some(sel.as_bytes()), secret).expand(info.as_bytes(), &mut sortie).expect("48 octets tiennent dans HKDF-SHA-256");
+    let (mut etiquette, mut cle) = ([0u8; 16], [0u8; 32]);
+    etiquette.copy_from_slice(&sortie[..16]);
+    cle.copy_from_slice(&sortie[16..]);
+    (etiquette, cle)
+}
 
 /// Chiffre pour qui a la clé : AES-256-GCM, un IV neuf à chaque fois.
 pub(crate) fn chiffrer(cle: &[u8; 32], texte: &[u8]) -> Result<String, Erreur> {
