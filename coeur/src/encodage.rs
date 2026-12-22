@@ -4,6 +4,7 @@ use sha2::{Digest, Sha256};
 
 use crate::cles::{CleAppareil, Signature};
 use crate::erreur::Erreur;
+use crate::hasard;
 
 pub(crate) fn b64(octets: &[u8]) -> String {
     URL_SAFE_NO_PAD.encode(octets)
@@ -38,7 +39,12 @@ pub(crate) fn texte_ecrit(texte: &str) -> Result<&str, Erreur> {
     Ok(texte)
 }
 
-/// Un identifiant tiré au hasard : 16 octets en base64url.
+/// Un identifiant neuf, pour une annonce ou un document : 16 octets tirés au hasard, en base64url.
+pub fn nouvel_identifiant() -> Result<String, Erreur> {
+    Ok(b64(&hasard::octets::<16>()?))
+}
+
+/// Un identifiant tiré par `nouvel_identifiant`.
 pub(crate) fn identifiant(id: &str) -> Result<&str, Erreur> {
     if de_b64(id).is_ok_and(|o| o.len() == 16) { Ok(id) } else { Err(Erreur::ChampInvalide) }
 }

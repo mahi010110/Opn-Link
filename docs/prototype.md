@@ -795,6 +795,11 @@ après une visite, une mise à jour pouvait garder l'ancien `app.js` avec les
 nouveaux morceaux, et la page ne s'ouvrait plus. 14 défauts posés exprès sont
 tous vus.
 
+Le même jour, le cœur sait écrire et relire le document envoyé, son retrait, sa
+signature, le contreseing d'un responsable et le reçu
+([contrat.md](contrat.md)). Aucun écran ne s'en sert encore. 33 défauts posés
+exprès dans ce code sont tous vus par ses tests.
+
 ## La suite : la première version complète
 
 Le mainteneur ne veut ni bêta ni essai avec une classe (17 novembre 2026) :
@@ -1122,6 +1127,16 @@ Pour le justificatif (22 décembre 2026) :
   huit semaines. « Ses présences » les garde sous « Avant le … » ;
 - « Ses présences » et « Justificatif » n'ont pas de maquette au téléphone.
   Ils reprennent « Mes présences » et la fiche d'un apprenant du bureau.
+
+Pour les documents à signer (22 décembre 2026) :
+
+- un document envoyé ne change plus. Pour le corriger, un responsable le
+  retire et en envoie un autre ;
+- n'importe quel responsable retire un document, même celui d'un autre, comme
+  une annonce ;
+- l'appareil qui reçoit une signature en rend un reçu à l'apprenant, tout seul.
+  Il dit « reçu », jamais « lu » ;
+- un responsable contresigne avec son propre dessin, ou son nom tapé.
 
 Pour le tuteur (22 décembre 2026) :
 

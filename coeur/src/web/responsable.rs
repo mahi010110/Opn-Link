@@ -9,11 +9,14 @@ use crate::annonce_de_la_classe::AnnonceDeLaClasse;
 use crate::appel::{self, Presence};
 use crate::classe::{Acceptation, CodeDeClasse, Membre};
 use crate::cles::{CleAppareil, ClePublique};
+use crate::document::{Destinataires, Document, Retrait, Usage};
 use crate::entree::{Demande, Porte, Responsable, Role};
 use crate::erreur::Erreur;
 use crate::feuille::{self, EtatPresence, Feuille, Recu, Voie};
+use crate::fichier::Fichier;
 use crate::fil::SecretDuFil;
 use crate::responsables::{EntreResponsables, Passation};
+use crate::signature_de_document::{RecuDeSignature, SignatureDeDocument, Trace};
 use crate::tuteur::{Case, CleDuTuteur, Partage, PourLeTuteur};
 
 #[wasm_bindgen]
@@ -53,12 +56,69 @@ impl Appareil {
         let fil = SecretDuFil::lire(fil)?;
         AnnonceDeLaClasse::retirer(&fil, id, &ClePublique::lire(auteur)?, heure(creee), &self.0, heure(maintenant))?.texte(&fil)
     }
+
+    /// Le responsable envoie un document à la classe (`classe`) ou à quelques personnes
+    /// (`personnes`), à signer (`a-signer`) avant un jour ou non, ou à garder (`a-garder`).
+    #[allow(clippy::too_many_arguments)]
+    pub fn envoyer_document(
+        &self,
+        code: &str,
+        id: &str,
+        envoi: &str,
+        pour: &str,
+        usage: &str,
+        avant: Option<String>,
+        titre: &str,
+        fichier: &str,
+        maintenant: f64,
+        arrivee: f64,
+    ) -> Result<String, Erreur> {
+        Document {
+            id: id.into(),
+            envoi: envoi.into(),
+            par: self.0.publique(),
+            quand: heure(maintenant),
+            arrivee: heure(arrivee),
+            pour: Destinataires::lire(pour)?,
+            usage: Usage::lire(usage)?,
+            avant,
+            titre: titre.into(),
+            fichier: Fichier::lire(fichier)?,
+        }
+        .signer(&secrets(code)?, &self.0)
+    }
+
+    /// Le responsable retire un document, le sien ou celui d'un autre.
+    pub fn retirer_document(&self, code: &str, document: &str, maintenant: f64) -> Result<String, Erreur> {
+        Retrait::signer(&secrets(code)?, &self.0, document, heure(maintenant))
+    }
+
+    /// Le responsable contresigne le document qu'un apprenant a signé.
+    #[allow(clippy::too_many_arguments)]
+    pub fn contresigner(
+        &self,
+        code: &str,
+        signature: &str,
+        prenom: &str,
+        nom: &str,
+        maniere: &str,
+        trace: &str,
+        maintenant: f64,
+    ) -> Result<String, Erreur> {
+        let trace = Trace::lire(maniere, trace)?;
+        SignatureDeDocument::contresigner(&secrets(code)?, signature, &self.0, prenom, nom, trace, heure(maintenant))
+    }
+
+    /// Le reçu que cet appareil rend à l'apprenant dont il a reçu la signature.
+    pub fn recu_de_signature(&self, code: &str, signature: &str, maintenant: f64) -> Result<String, Erreur> {
+        RecuDeSignature::signer(&secrets(code)?, signature, &self.0, heure(maintenant))
+    }
 }
 
-/// Un identifiant d'annonce neuf.
+/// Un identifiant neuf, pour une annonce ou un document.
 #[wasm_bindgen]
-pub fn identifiant_d_annonce() -> Result<String, Erreur> {
-    crate::annonce_de_la_classe::identifiant_d_annonce()
+pub fn nouvel_identifiant() -> Result<String, Erreur> {
+    crate::encodage::nouvel_identifiant()
 }
 
 /// Un code de classe neuf, tel qu'on l'affiche.

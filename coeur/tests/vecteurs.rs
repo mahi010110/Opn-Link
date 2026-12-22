@@ -128,6 +128,20 @@ const POUR_LE_TUTEUR: &str = include_str!("vecteurs/tuteur-v1.txt");
 const POUR_LE_TUTEUR_CHIFFRE: &str = include_str!("vecteurs/tuteur-chiffre-v1.txt");
 const LIEN_DU_TUTEUR: &str = "oIrWXfnX9bZ6h4ATdHZSZA";
 const ETIQUETTE_DU_TUTEUR: &str = "opl-tuteur-82d8816ee6e371085439fd4d2c0e0281";
+const DOCUMENT: &str = include_str!("vecteurs/document-v1.txt");
+const RETRAIT: &str = include_str!("vecteurs/retrait-v1.txt");
+const SIGNATURE_DE_LEA: &str = include_str!("vecteurs/signature-v1.txt");
+const CONTRESEING: &str = include_str!("vecteurs/contreseing-v1.txt");
+const RECU: &str = include_str!("vecteurs/recu-v1.txt");
+const EMPREINTE_DU_REGLEMENT: &str = "OIG2ic2Vw0Zf3Qp-5SeIEtEusw5WWGDFTw8cCjK7-wk";
+const DESSIN_DE_LEA: &str = "150,325;245,150;335,170;320,370;400,290;430,350;500,280;560,350 290,390;600,350;760,350";
+// Le mardi 17 novembre 2026, heure de Paris : envoyé à 9 h 10, signé à 9 h 14, reçu une seconde après,
+// contresigné à 9 h 20. Puis retiré le lendemain à 9 h.
+const ENVOYE: u64 = 1_794_903_000_000;
+const SIGNE: u64 = 1_794_903_240_000;
+const RECU_A: u64 = 1_794_903_241_000;
+const CONTRESIGNE: u64 = 1_794_903_600_000;
+const RETIRE: u64 = 1_794_988_800_000;
 const JULIEN_CLE: &str = "BHQxsY8FWshzset9dNhxatHj3waQiwDML5ARU_jrZCgYSGfA_asznGxJCjmucE0ptbTC8SRDUKKQWWIs9JtCEVU";
 
 #[test]
@@ -325,4 +339,45 @@ fn ce_que_lit_un_tuteur() {
     };
     assert_eq!(lu, ecrit);
     assert_eq!(ecrit.signer(&cle).unwrap(), POUR_LE_TUTEUR);
+}
+
+#[test]
+fn le_document_a_signer_et_son_retrait() {
+    let classe = CodeDeClasse::lire(CODE).unwrap().secrets();
+    let responsables = [awa().publique(), julien().publique()];
+    let d = Document::lire(&classe, DOCUMENT, &responsables).unwrap();
+    assert_eq!((d.id.as_str(), d.envoi.as_str()), ("RERERERERERERERERERERA", "RUVFRUVFRUVFRUVFRUVFRQ"));
+    assert_eq!((&d.par, d.quand, d.arrivee), (&awa().publique(), ENVOYE, ENVOYE));
+    assert_eq!((d.pour, d.usage, d.avant.as_deref()), (Destinataires::Classe, Usage::ASigner, Some("2026-11-20")));
+    assert_eq!((d.titre.as_str(), d.fichier.nom.as_str()), ("Règlement intérieur", "reglement-interieur.pdf"));
+    assert_eq!(d.fichier.empreinte(), EMPREINTE_DU_REGLEMENT);
+    assert_eq!(d.signer(&classe, &awa()).unwrap(), DOCUMENT);
+
+    let retrait = Retrait::lire(&classe, RETRAIT, &responsables).unwrap();
+    assert_eq!(retrait, Retrait { document: d.id.clone(), par: julien().publique(), quand: RETIRE });
+    assert_eq!(Retrait::signer(&classe, &julien(), &d.id, RETIRE).unwrap(), RETRAIT);
+}
+
+#[test]
+fn la_signature_d_un_document_son_recu_et_son_contreseing() {
+    let classe = CodeDeClasse::lire(CODE).unwrap().secrets();
+    let responsables = [awa().publique()];
+    let document = Document::lire(&classe, DOCUMENT, &responsables).unwrap();
+    let signee = SignatureDeDocument::lire(&classe, SIGNATURE_DE_LEA, &document.id, EMPREINTE_DU_REGLEMENT).unwrap();
+    assert_eq!((&signee.cle, signee.prenom.as_str(), signee.nom.as_str(), signee.quand), (&lea().publique(), "Léa", "Martin", SIGNE));
+    assert_eq!((signee.trace.maniere(), signee.trace.texte().as_str()), ("dessin", DESSIN_DE_LEA));
+    let trace = Trace::lire("dessin", DESSIN_DE_LEA).unwrap();
+    let refaite = SignatureDeDocument::signer(&classe, &document, &lea(), "Léa", "Martin", trace, SIGNE).unwrap();
+    assert_eq!(refaite, SIGNATURE_DE_LEA);
+
+    let recu = RecuDeSignature::lire(&classe, RECU, SIGNATURE_DE_LEA, &responsables).unwrap();
+    assert_eq!(recu, RecuDeSignature { par: awa().publique(), quand: RECU_A });
+    assert_eq!(RecuDeSignature::signer(&classe, SIGNATURE_DE_LEA, &awa(), RECU_A).unwrap(), RECU);
+
+    let contreseing = SignatureDeDocument::lire_contreseing(&classe, CONTRESEING, SIGNATURE_DE_LEA, &responsables).unwrap();
+    assert_eq!((contreseing.cle, contreseing.nom.as_str(), contreseing.quand), (awa().publique(), "Diallo", CONTRESIGNE));
+    let nom = Trace::lire("nom", "Awa Diallo").unwrap();
+    assert_eq!(contreseing.trace, nom);
+    let refait = SignatureDeDocument::contresigner(&classe, SIGNATURE_DE_LEA, &awa(), "Awa", "Diallo", nom, CONTRESIGNE).unwrap();
+    assert_eq!(refait, CONTRESEING);
 }

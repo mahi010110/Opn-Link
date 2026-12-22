@@ -16,6 +16,7 @@ use crate::annonce_de_la_classe::{AnnonceDeLaClasse, EtatDeLAnnonce};
 use crate::appel::{Demi, IdSeance, Presence, Qr};
 use crate::classe::{Acceptation, CodeDeClasse, Membre, SecretsDeClasse};
 use crate::cles::{CleAppareil, ClePublique};
+use crate::document::{Destinataires, Document, Retrait, Usage};
 use crate::encodage::{b64, de_b64};
 use crate::entree::{Demande, Porte};
 use crate::erreur::Erreur;
@@ -25,6 +26,7 @@ use crate::justification::{Justification, Motif};
 use crate::lettre;
 use crate::message::MessagePrive;
 use crate::responsables::{CorrectionDeNom, EntreResponsables, Passation};
+use crate::signature_de_document::{RecuDeSignature, SignatureDeDocument, Trace};
 use crate::tuteur::{Case, LienDuTuteur, Partage, PourLeTuteur};
 
 impl From<Erreur> for JsValue {
@@ -59,6 +61,10 @@ fn heure(ms: f64) -> u64 {
 
 fn demi(texte: &str) -> Result<Demi, Erreur> {
     Demi::lire(texte)
+}
+
+fn cles(textes: &[String]) -> Result<Vec<ClePublique>, Erreur> {
+    textes.iter().map(|c| ClePublique::lire(c)).collect()
 }
 
 /// Les clés de cet appareil.
@@ -153,6 +159,25 @@ impl Appareil {
         let justificatif = justificatif.map(|t| Fichier::lire(&t)).transpose()?;
         let (demi, motif) = (demi(demi_journee)?, Motif::lire(motif)?);
         Justification::signer(&secrets(code)?, &self.0, date, demi, motif, justificatif.as_ref(), heure(maintenant))
+    }
+
+    /// Signe un document à signer, envoyé par l'un des responsables donnés. `maniere` vaut `dessin`
+    /// ou `nom`, et `trace` porte les points du dessin ou le nom tapé.
+    #[allow(clippy::too_many_arguments)]
+    pub fn signer_document(
+        &self,
+        code: &str,
+        document: &str,
+        responsables: Vec<String>,
+        prenom: &str,
+        nom: &str,
+        maniere: &str,
+        trace: &str,
+        maintenant: f64,
+    ) -> Result<String, Erreur> {
+        let classe = secrets(code)?;
+        let document = Document::lire(&classe, document, &cles(&responsables)?)?;
+        SignatureDeDocument::signer(&classe, &document, &self.0, prenom, nom, Trace::lire(maniere, trace)?, heure(maintenant))
     }
 }
 
@@ -316,7 +341,7 @@ pub struct EntreResponsablesJs {
 /// Relit une lettre entre responsables. Elle ne compte que signée par l'un des responsables donnés.
 #[wasm_bindgen]
 pub fn lire_entre_responsables(code: &str, texte: &str, responsables: Vec<String>) -> Result<EntreResponsablesJs, Erreur> {
-    let responsables = responsables.iter().map(|c| ClePublique::lire(c)).collect::<Result<Vec<_>, Erreur>>()?;
+    let responsables = cles(&responsables)?;
     let l = EntreResponsables::lire(&secrets(code)?, texte, &responsables)?;
     Ok(EntreResponsablesJs { de: l.de.texte(), quand: l.quand as f64, contenu: l.contenu })
 }
@@ -330,7 +355,7 @@ pub fn lire_demande(code: &str, demande: &str) -> Result<MembreJs, Erreur> {
 /// Relit une acceptation, et vérifie qu'un des responsables donnés l'a signée.
 #[wasm_bindgen]
 pub fn lire_acceptation(code: &str, acceptation: &str, responsables: Vec<String>) -> Result<MembreJs, Erreur> {
-    let responsables = responsables.iter().map(|c| ClePublique::lire(c)).collect::<Result<Vec<_>, Erreur>>()?;
+    let responsables = cles(&responsables)?;
     let a = Acceptation::lire(&secrets(code)?, acceptation, &responsables)?;
     Ok(membre_js(a.membre, a.quand))
 }
@@ -389,7 +414,7 @@ pub struct AnnonceDeLaClasseJs {
 /// Relit une annonce à la classe venue du fil, et vérifie qu'un des responsables donnés l'a signée.
 #[wasm_bindgen]
 pub fn lire_annonce(fil: &str, texte: &str, responsables: Vec<String>) -> Result<AnnonceDeLaClasseJs, Erreur> {
-    let responsables = responsables.iter().map(|c| ClePublique::lire(c)).collect::<Result<Vec<_>, Erreur>>()?;
+    let responsables = cles(&responsables)?;
     let a = AnnonceDeLaClasse::lire(&SecretDuFil::lire(fil)?, texte, &responsables)?;
     Ok(AnnonceDeLaClasseJs {
         id: a.id,
@@ -484,6 +509,112 @@ impl Arrivage {
     }
 }
 
+/// Un document envoyé par un responsable.
+#[wasm_bindgen(getter_with_clone)]
+pub struct DocumentJs {
+    pub id: String,
+    /// Le même pour les documents envoyés ensemble.
+    pub envoi: String,
+    pub par: String,
+    pub quand: f64,
+    pub arrivee: f64,
+    /// Pour toute la classe, ou pour quelques personnes seulement.
+    pub pour_la_classe: bool,
+    /// À signer, ou à garder.
+    pub a_signer: bool,
+    pub avant: Option<String>,
+    pub titre: String,
+    /// Le texte de son fichier.
+    pub fichier: String,
+}
+
+/// Relit un document, et vérifie qu'un des responsables donnés l'a envoyé.
+#[wasm_bindgen]
+pub fn lire_document(code: &str, texte: &str, responsables: Vec<String>) -> Result<DocumentJs, Erreur> {
+    let d = Document::lire(&secrets(code)?, texte, &cles(&responsables)?)?;
+    Ok(DocumentJs {
+        id: d.id,
+        envoi: d.envoi,
+        par: d.par.texte(),
+        quand: d.quand as f64,
+        arrivee: d.arrivee as f64,
+        pour_la_classe: d.pour == Destinataires::Classe,
+        a_signer: d.usage == Usage::ASigner,
+        avant: d.avant,
+        titre: d.titre,
+        fichier: d.fichier.texte(),
+    })
+}
+
+/// Qui a retiré un document, et quand.
+#[wasm_bindgen(getter_with_clone)]
+pub struct RetraitJs {
+    pub document: String,
+    pub par: String,
+    pub quand: f64,
+}
+
+/// Relit le retrait d'un document, et vérifie qu'un des responsables donnés l'a signé.
+#[wasm_bindgen]
+pub fn lire_retrait(code: &str, texte: &str, responsables: Vec<String>) -> Result<RetraitJs, Erreur> {
+    let r = Retrait::lire(&secrets(code)?, texte, &cles(&responsables)?)?;
+    Ok(RetraitJs { document: r.document, par: r.par.texte(), quand: r.quand as f64 })
+}
+
+/// La signature d'un document, ou son contreseing.
+#[wasm_bindgen(getter_with_clone)]
+pub struct SignatureDeDocumentJs {
+    pub document: String,
+    pub cle: String,
+    pub prenom: String,
+    pub nom: String,
+    pub quand: f64,
+    /// `dessin` ou `nom`.
+    pub maniere: String,
+    pub trace: String,
+}
+
+impl From<SignatureDeDocument> for SignatureDeDocumentJs {
+    fn from(s: SignatureDeDocument) -> Self {
+        SignatureDeDocumentJs {
+            cle: s.cle.texte(),
+            quand: s.quand as f64,
+            maniere: s.trace.maniere().into(),
+            trace: s.trace.texte(),
+            document: s.document,
+            prenom: s.prenom,
+            nom: s.nom,
+        }
+    }
+}
+
+/// Relit la signature d'un apprenant. Elle ne compte que pour ce document : son identifiant, et
+/// l'empreinte de son fichier.
+#[wasm_bindgen]
+pub fn lire_signature(code: &str, texte: &str, document: &str, fichier: &str) -> Result<SignatureDeDocumentJs, Erreur> {
+    Ok(SignatureDeDocument::lire(&secrets(code)?, texte, document, fichier)?.into())
+}
+
+/// Relit le contreseing de cette signature, et vérifie qu'un des responsables donnés l'a signé.
+#[wasm_bindgen]
+pub fn lire_contreseing(code: &str, texte: &str, signature: &str, responsables: Vec<String>) -> Result<SignatureDeDocumentJs, Erreur> {
+    Ok(SignatureDeDocument::lire_contreseing(&secrets(code)?, texte, signature, &cles(&responsables)?)?.into())
+}
+
+/// Quel responsable a reçu une signature, et quand.
+#[wasm_bindgen(getter_with_clone)]
+pub struct RecuJs {
+    pub par: String,
+    pub quand: f64,
+}
+
+/// Relit le reçu de cette signature, et vérifie qu'un des responsables donnés l'a signé.
+#[wasm_bindgen]
+pub fn lire_recu(code: &str, texte: &str, signature: &str, responsables: Vec<String>) -> Result<RecuJs, Erreur> {
+    let r = RecuDeSignature::lire(&secrets(code)?, texte, signature, &cles(&responsables)?)?;
+    Ok(RecuJs { par: r.par.texte(), quand: r.quand as f64 })
+}
+
 /// Un message privé, tel que celui qui l'a écrit l'a signé.
 #[wasm_bindgen(getter_with_clone)]
 pub struct MessageJs {
@@ -499,7 +630,7 @@ pub struct MessageJs {
 /// Relit un message privé de la classe, entre `moi` et l'une des clés données, et vérifie qui l'a signé.
 #[wasm_bindgen]
 pub fn lire_message(code: &str, texte: &str, moi: &str, autres: Vec<String>) -> Result<MessageJs, Erreur> {
-    let autres = autres.iter().map(|c| ClePublique::lire(c)).collect::<Result<Vec<_>, Erreur>>()?;
+    let autres = cles(&autres)?;
     let m = MessagePrive::lire(&secrets(code)?, texte, &ClePublique::lire(moi)?, &autres)?;
     Ok(MessageJs {
         de: m.de.texte(),
@@ -566,7 +697,7 @@ pub struct ProchainJs {
 /// Relit le prochain cours venu du fil, et vérifie qu'un des responsables donnés l'a signé.
 #[wasm_bindgen]
 pub fn lire_prochain_cours(fil: &str, texte: &str, responsables: Vec<String>) -> Result<ProchainJs, Erreur> {
-    let responsables = responsables.iter().map(|c| ClePublique::lire(c)).collect::<Result<Vec<_>, Erreur>>()?;
+    let responsables = cles(&responsables)?;
     let p = ProchainCours::lire(&SecretDuFil::lire(fil)?, texte, &responsables)?;
     Ok(ProchainJs { date: p.date, demi: p.demi.texte().into(), quand: p.quand as f64, par: p.par.texte() })
 }
@@ -574,7 +705,7 @@ pub fn lire_prochain_cours(fil: &str, texte: &str, responsables: Vec<String>) ->
 /// Relit une annonce de l'appel venue du fil, et vérifie qu'un des responsables donnés l'a signée.
 #[wasm_bindgen]
 pub fn lire_annonce_de_l_appel(code: &str, fil: &str, texte: &str, responsables: Vec<String>) -> Result<AnnonceJs, Erreur> {
-    let responsables = responsables.iter().map(|c| ClePublique::lire(c)).collect::<Result<Vec<_>, Erreur>>()?;
+    let responsables = cles(&responsables)?;
     let a = AnnonceDeLAppel::lire(&SecretDuFil::lire(fil)?, &secrets(code)?, texte, &responsables)?;
     Ok(AnnonceJs {
         seance: a.seance.texte().into(),

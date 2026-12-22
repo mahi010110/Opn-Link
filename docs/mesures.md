@@ -216,6 +216,19 @@ une case de signature vide :
   trousseau du système ou le navigateur.
 - Le document scellé est dans `mesures/resultats/convention-scellee.pdf`.
 
+Mesuré le 22 décembre 2026, pour choisir ce qui lit et ce qui écrit un PDF
+dans le navigateur, compressé (gzip) :
+
+| Bibliothèque | Ce qu'elle fait | Poids |
+|---|---|---|
+| pdf.js 6.5.438, pour les navigateurs plus anciens | montre les pages, rend le texte | 551 Ko |
+| hayro 0.10.0, en Rust, avec ses polices | montre les pages | 1 610 Ko |
+| pdf-lib 1.17.1 | écrit | 207 Ko |
+| lopdf 0.48.0, en Rust, sans ses options | lit et écrit la structure | 362 Ko |
+| hayro-syntax 0.10.0 et pdf-writer 0.16.0, en Rust | lisent et écrivent la structure | 128 Ko |
+
+pdf.js pèse trois fois moins que hayro, et rend le texte que « Écouter » lit.
+
 ## Trouvé par recherche, à vérifier sur un vrai iPhone
 
 - La caméra d'un site ajouté à l'écran d'accueil d'un iPhone a des bugs

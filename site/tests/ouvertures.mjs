@@ -133,7 +133,7 @@ try {
   const passation = awa.passer_la_main(autre, julien.cle(), horloge());
   const dApres = laPorte(julien, horloge() + 1, ligneJulien, ligneAwa, ligne('Sandrine', 'Robert', sandrine));
   for (const texte of [passation, dApres]) await publierSur(relais, coeur.etiquette_de_classe(autre), coeur.chiffrer_pour_la_classe(autre, texte));
-  const deSandrine = sandrine.publier_annonce(fil, coeur.identifiant_d_annonce(), horloge(), 'Le cours de vendredi est en salle 12.', horloge(), horloge());
+  const deSandrine = sandrine.publier_annonce(fil, coeur.nouvel_identifiant(), horloge(), 'Le cours de vendredi est en salle 12.', horloge(), horloge());
   await publierSur(relais, coeur.etiquette_du_fil(fil), coeur.chiffrer_pour_le_fil(fil, deSandrine));
   await ecrireA(yanis, { v: 1, t: 'message', code: autre, message: sandrine.ecrire_message(autre, yanis.cle(), undefined, 'Ta convention est arrivée.', horloge(), horloge()) });
   const admettre = (qui, porte) => ecrireA(ines, { v: 1, t: 'admis', code: autre, porte, fil, acceptation: qui.accepter(autre, dInes, horloge()) });

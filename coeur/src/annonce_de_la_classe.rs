@@ -8,7 +8,6 @@ use crate::cles::{CleAppareil, ClePublique, Signature};
 use crate::encodage::{a_signer, avec_signature, b64, de_b64, identifiant, lire_signe, texte_ecrit};
 use crate::erreur::Erreur;
 use crate::fil::SecretDuFil;
-use crate::hasard;
 
 const FORMAT: &str = "opn-link·annonce·v1";
 const SANS_TEXTE: &str = "-";
@@ -53,11 +52,6 @@ pub struct AnnonceDeLaClasse {
     pub texte: String,
     pub par: ClePublique,
     pub signature: Signature,
-}
-
-/// Un identifiant d'annonce neuf.
-pub fn identifiant_d_annonce() -> Result<String, Erreur> {
-    Ok(b64(&hasard::octets::<16>()?))
 }
 
 impl AnnonceDeLaClasse {
@@ -201,6 +195,7 @@ impl AnnonceDeLaClasse {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::encodage::nouvel_identifiant;
     #[cfg(target_arch = "wasm32")]
     use wasm_bindgen_test::wasm_bindgen_test as test;
 
@@ -218,7 +213,7 @@ mod tests {
     #[test]
     fn une_annonce_se_relit_avec_ses_lignes() {
         let (fil, awa, julien, _) = cles();
-        let id = identifiant_d_annonce().unwrap();
+        let id = nouvel_identifiant().unwrap();
         let texte = AnnonceDeLaClasse::publier(&fil, &id, 5, TEXTE, &awa, 5, 9).unwrap().texte(&fil).unwrap();
         let lue = AnnonceDeLaClasse::lire(&fil, &texte, &[awa.publique(), julien.publique()]).unwrap();
         assert_eq!((lue.id, lue.auteur, lue.creee, lue.quand, lue.arrivee), (id, awa.publique(), 5, 5, 9));
@@ -229,7 +224,7 @@ mod tests {
     fn seul_un_responsable_publie_et_seul_l_auteur_modifie() {
         let (fil, awa, julien, lea) = cles();
         let responsables = [awa.publique(), julien.publique()];
-        let id = identifiant_d_annonce().unwrap();
+        let id = nouvel_identifiant().unwrap();
         let par_lea = AnnonceDeLaClasse::publier(&fil, &id, 5, TEXTE, &lea, 5, 5).unwrap().texte(&fil).unwrap();
         assert_eq!(AnnonceDeLaClasse::lire(&fil, &par_lea, &responsables), Err(Erreur::PasLeFormateur));
         let d_awa = AnnonceDeLaClasse::publier(&fil, &id, 5, TEXTE, &awa, 5, 5).unwrap().texte(&fil).unwrap();
@@ -257,7 +252,7 @@ mod tests {
     fn un_responsable_retire_l_annonce_d_un_autre() {
         let (fil, awa, julien, lea) = cles();
         let responsables = [awa.publique(), julien.publique()];
-        let id = identifiant_d_annonce().unwrap();
+        let id = nouvel_identifiant().unwrap();
         let retrait = AnnonceDeLaClasse::retirer(&fil, &id, &awa.publique(), 5, &julien, 8).unwrap().texte(&fil).unwrap();
         let lu = AnnonceDeLaClasse::lire(&fil, &retrait, &responsables).unwrap();
         assert_eq!(
@@ -273,7 +268,7 @@ mod tests {
     #[test]
     fn une_annonce_vide_trop_longue_ou_qui_arrive_avant_d_etre_ecrite_ne_se_signe_pas() {
         let (fil, awa, _, _) = cles();
-        let id = identifiant_d_annonce().unwrap();
+        let id = nouvel_identifiant().unwrap();
         assert_eq!(AnnonceDeLaClasse::publier(&fil, &id, 5, "  \n ", &awa, 5, 5), Err(Erreur::ChampInvalide));
         assert_eq!(AnnonceDeLaClasse::publier(&fil, &id, 5, &"é".repeat(crate::TEXTE_AU_PLUS), &awa, 5, 5), Err(Erreur::ChampInvalide));
         assert_eq!(AnnonceDeLaClasse::publier(&fil, &id, 5, TEXTE, &awa, 5, 4), Err(Erreur::ChampInvalide));

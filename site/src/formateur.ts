@@ -527,7 +527,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
       if (tropLong(texte)) return vers({ ...vue, erreur: 'Cette annonce est trop longue : coupe-la en deux.' });
       const id = vue.modifie;
       const avant = annoncesDeLaClasse.find((a) => a.id === id);
-      noter({ ...classe, annonceEnAttente: { id: avant?.id ?? coeur.identifiant_d_annonce(), auteur: moi.cle(), creee: avant?.creee, texte, part: Date.now() + ANNULER_MS } });
+      noter({ ...classe, annonceEnAttente: { id: avant?.id ?? coeur.nouvel_identifiant(), auteur: moi.cle(), creee: avant?.creee, texte, part: Date.now() + ANNULER_MS } });
       vers({ ecran: 'fil', brouillon: '' });
     },
     modifier: (c: HTMLElement) => {

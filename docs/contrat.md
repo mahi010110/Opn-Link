@@ -561,6 +561,118 @@ morceau d'un faux certificat de 55 octets, « Certificat médical de Léa
 Martin, le 17 novembre 2026 ». Son étiquette :
 `opl-fichier-e8da3086f8a7aa7d22367079d7dc279f`.
 
+## Le document envoyé
+
+Un responsable envoie un PDF à signer, ou un fichier à garder, à toute la
+classe ou à quelques personnes.
+
+```
+opn-link·document·v1
+<étiquette de la classe>
+<identifiant>
+<envoi>
+<clé du responsable>
+<heure>
+<arrivée>
+<pour>
+<usage>
+<avant>
+<titre>
+<texte du fichier>
+<signature du responsable>
+```
+
+- L'identifiant et l'envoi font 16 octets tirés au hasard, en base64url. Les
+  documents envoyés ensemble portent le même envoi : l'apprenant les lit
+  tous, puis un seul dessin les signe.
+- Il ne compte que signé par un responsable de la porte.
+- Il ne change plus : l'apprenant signe ce qu'il a lu. Pour corriger un
+  document, on le retire et on en envoie un autre.
+- `<pour>` vaut `classe` ou `personnes`. Un document pour la classe voyage
+  sur son fil, chiffré par la clé du fil. Un document pour quelques personnes
+  part scellé dans la boîte de chacune. Trouvé sur le fil, il ne compte pas :
+  toute la classe a la clé du fil, et un apprenant pourrait y mettre celui
+  qu'il a reçu.
+- `<usage>` vaut `a-signer` ou `a-garder`. Un document à signer est un PDF
+  (`application/pdf`). Lui seul peut avoir un dernier jour pour le signer
+  (`2026-11-20`), sinon `-`.
+- Le titre tient sur une ligne, 200 octets au plus.
+- L'arrivée suit les heures de la classe, comme pour une annonce.
+- Le fichier part en morceaux (partie précédente).
+
+N'importe quel responsable de la porte retire un document :
+
+```
+opn-link·retrait·v1
+<étiquette de la classe>
+<identifiant du document>
+<clé du responsable>
+<heure>
+<signature du responsable>
+```
+
+Il n'est alors plus à signer, ni à garder. Celui qui l'avait signé garde sa
+preuve.
+
+Vecteurs : `coeur/tests/vecteurs/document-v1.txt`, le règlement intérieur
+qu'Awa envoie à la classe le mardi 17 novembre 2026 à 9 h 10, à signer avant
+le vendredi. Son fichier est un faux PDF de 46 octets, « %PDF-1.7 Règlement
+intérieur, Centre Exemple ». `retrait-v1.txt` : Julien le retire le lendemain
+à 9 h.
+
+## La signature d'un document
+
+```
+opn-link·signature·v1
+<étiquette de la classe>
+<identifiant du document>
+<empreinte du PDF>
+<clé de celui qui signe>
+<prénom>
+<nom>
+<heure>
+<signature contresignée>
+<manière>
+<trace>
+<signature>
+```
+
+- L'empreinte est celle du texte du fichier : SHA-256 du PDF, en base64url. La
+  signature ne compte que pour ce document et ce PDF.
+- L'heure est celle de l'appareil qui signe.
+- La manière vaut `dessin`, ou `nom` pour qui ne peut pas dessiner et tape son
+  nom. Un nom tapé fait 200 octets au plus.
+- Un dessin s'écrit `150,325;245,150 290,390;600,350` : un espace entre deux
+  traits, un point-virgule entre deux points. Chaque point est en nombres
+  entiers dans un cadre de 1000 sur 500, x vers la droite et y vers le bas. Un
+  nombre n'a ni signe ni zéro devant. Le tout fait 6 000 octets au plus.
+- Chez l'apprenant, la signature contresignée vaut `-`.
+- Un responsable contresigne avec le même format : sa clé, son nom et sa
+  trace, et l'empreinte de la signature de l'apprenant (SHA-256 de son texte,
+  en base64url). Le contreseing ne compte que pour elle.
+- Pour un même document et une même personne, la signature la plus ancienne
+  compte.
+
+L'appareil d'un responsable qui reçoit une signature rend un reçu à
+l'apprenant, tout seul. C'est sa preuve d'avoir rendu le document :
+
+```
+opn-link·recu·v1
+<étiquette de la classe>
+<identifiant du document>
+<empreinte de la signature>
+<clé du responsable>
+<heure>
+<signature du responsable>
+```
+
+Il ne dit pas si quelqu'un a ouvert le document signé (règle 3).
+
+Vecteurs : `coeur/tests/vecteurs/signature-v1.txt`, Léa signe le règlement
+ci-dessus à 9 h 14, d'un dessin de deux traits. `recu-v1.txt`, l'appareil
+d'Awa la reçoit une seconde après. `contreseing-v1.txt`, Awa contresigne à
+9 h 20, de son nom tapé.
+
 ## Ce que lit un tuteur
 
 Un tuteur ouvre une page depuis un mail, sans app ni compte. Il y lit les
@@ -671,6 +783,10 @@ données possible ». Pour l'appel :
 - l'annonce de l'appel reste trente jours sur les relais : un apprenant qui
   rouvre l'app plus tard apprend encore son absence. Sur son téléphone, huit
   semaines, pour sa semaine et « Mes présences » ;
+- un document envoyé, ses signatures, ses contreseings et ses reçus restent
+  trente jours sur les relais. Le document signé vit chez le centre, ou chez
+  le chef, de 5 à 10 ans. Chez les autres, jusqu'à la fermeture de la
+  classe ;
 - une justification reste trente jours sur les relais. Sur le téléphone de
   l'apprenant, huit semaines. Chez les responsables, jusqu'à la fermeture de
   la classe ;
@@ -891,4 +1007,5 @@ avait.
 ## Ce qui n'est pas encore écrit
 
 - Les clés de stockage, dans le navigateur et dans l'app pour ordinateur.
-- Les documents et les demandes.
+- Comment voyagent les documents à signer, et où l'appareil les garde.
+- Les demandes.
