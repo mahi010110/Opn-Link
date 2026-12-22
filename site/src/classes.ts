@@ -9,7 +9,7 @@ import { joursEntre } from './creneaux';
 import { sansClasse } from './entree';
 import { CLASSES_AU_PLUS, type ClasseGardee, classes, ecrire, estResponsable, garderClasse, lire, pourUnResponsable } from './etat';
 import { type Correspondance, afficherLesMessages } from './messages';
-import { attendreLeReseau, charger } from './pages';
+import { attendreLeReseau, charger, oublierLeLien } from './pages';
 import { afficher, dateIso, esc, horaire, ic, jour } from './vue';
 
 /// Ce qu'une classe dit de maintenant : de quoi choisir la classe du moment et ranger « Mes cours ».
@@ -99,7 +99,7 @@ export function plein(contexte: Contexte): boolean {
   if (classes().length < CLASSES_AU_PLUS) return false;
   ctx = contexte;
   aLEcran = 'ailleurs';
-  history.replaceState(null, '', location.pathname + location.search);
+  oublierLeLien();
   afficher(
     'tel',
     'Dix classes',
@@ -258,7 +258,7 @@ function ecranMesCours(): void {
       choisir: (c) => ouvrirLesClasses(ctx!, c.dataset.code),
       creer: () => {
         aLEcran = 'ailleurs';
-        chargerLesEcransDesResponsables(ctx!).then((r) => r.creer(r.ctx, undefined, {}, ouvrirMesCours));
+        chargerLesEcransDesResponsables(ctx!).then((r) => r.creer(r.ctx, ouvrirMesCours));
       },
       retour: () => ouvrirLesClasses(ctx!, affichee),
     },

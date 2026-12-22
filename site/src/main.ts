@@ -4,7 +4,7 @@ import { aLeCoeurEntier } from './contexte';
 import { rejoindreParLien } from './entree';
 import { appliquerLeTheme, classes, clesDeLAppareil, ecran, ecrire, lire, listeDesRelais, pourUnResponsable, rangerParClasse } from './etat';
 import { lireLien, lireLienDAdjoint } from './lettres';
-import { attendreLeReseau, charger } from './pages';
+import { attendreLeReseau, charger, oublierLeLien } from './pages';
 import { Relais } from './relais';
 
 appliquerLeTheme();
@@ -14,7 +14,7 @@ appliquerLeTheme();
 const lienDUnTuteur = location.hash.match(/^#t=(.*)/)?.[1];
 
 // Un lien collé dans un onglet où le site est déjà ouvert ne change que l'ancre : la page se relit.
-addEventListener('hashchange', () => /^#[art]=/.test(location.hash) && location.reload());
+addEventListener('hashchange', () => /^#(creer$|[art]=)/.test(location.hash) && location.reload());
 
 const lien = lireLien(location.hash);
 const invitation = lireLienDAdjoint(location.hash);
@@ -40,7 +40,11 @@ chargerCoeur(version).catch(attendreLeReseau).then((coeur) => {
   rangerParClasse();
   if (lire('fichiers')) charger(() => import('./fichiers')).then((f) => f.balayer(coeur));
   if (location.hash === '#creer') {
-    if (!plein(ctx)) chargerLesEcransDesResponsables(ctx).then((r) => r.creer(r.ctx));
+    const retour = () => {
+      oublierLeLien();
+      ouvrirLesClasses(ctx);
+    };
+    if (!plein(ctx)) chargerLesEcransDesResponsables(ctx).then((r) => r.creer(r.ctx, retour));
     return;
   }
   const code = (lien ?? invitation)?.code;
@@ -49,6 +53,6 @@ chargerCoeur(version).catch(attendreLeReseau).then((coeur) => {
   if ((lien || invitation) && !connue && plein(ctx)) return;
   if (lien && !connue) return rejoindreParLien(ctx, lien.code, lien.chef);
   if (invitation && !connue) return void chargerLesEcransDesResponsables(ctx).then((r) => r.rejoindreCommeAdjoint(r.ctx, invitation));
-  if (code) history.replaceState(null, '', location.pathname + location.search);
+  if (code) oublierLeLien();
   ouvrirLesClasses(ctx, code);
 });

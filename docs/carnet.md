@@ -718,3 +718,11 @@ refusés.
   `lopdf` et `underskrift` prévus le 15 novembre 2026. La partie des PDF passe
   de 300 à 235 Ko, et le sceau est écrit dans Opn-Link, après le défaut trouvé
   dans `underskrift` ([mesures.md](mesures.md)).
+
+## 22 décembre 2026 : le premier écran
+
+- Le mainteneur a ouvert le site en ligne et n'a trouvé qu'un champ pour un
+  code : « je vois juste, pour pouvoir mettre un code et c'est tout ». Rien n'y
+  disait comment créer une classe.
+- Le premier écran a maintenant « Créer une classe », et la touche « Viser le
+  QR de ma classe » de la maquette, qui manquait depuis que la caméra marche.

@@ -16,9 +16,9 @@ Le site est en ligne : **https://mahi010110.github.io/Opn-Link/**
 C'est un prototype : prenez des noms inventés. Chaque onglet ci-dessous joue
 un appareil différent.
 
-1. Ouvrez https://mahi010110.github.io/Opn-Link/#creer et créez une classe :
-   vous êtes le formateur. « Inviter des apprenants » montre le code de la
-   classe.
+1. Ouvrez https://mahi010110.github.io/Opn-Link/ et choisissez « Créer une
+   classe » : vous êtes le formateur. « Inviter des apprenants » montre le
+   code de la classe.
 2. Dans un deuxième onglet, ouvrez
    https://mahi010110.github.io/Opn-Link/?appareil=lea, tapez ce code et
    demandez à entrer : vous êtes Léa, une apprenante.

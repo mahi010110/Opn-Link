@@ -1,13 +1,16 @@
-// L'apprenant sans classe : taper le code, ou ouvrir le lien du QR, puis demander à entrer.
+// Sans classe : viser le QR de la sienne, ou taper son code, puis demander à entrer. Un formateur ou
+// le centre crée la sienne.
 
+import { couper, poser, viser } from './camera';
 import { ouvrirLesClasses } from './classes';
 import { type Contexte, nomDe } from './contexte';
 import { garderClasse } from './etat';
-import { chercherPorte, codeNormal, envoyer } from './lettres';
+import { chercherPorte, codeNormal, envoyer, lireLien, lireLienDAdjoint } from './lettres';
+import { oublierLeLien, ouvrirLeLien } from './pages';
 import type { Relais } from './relais';
 import { nomCorrige, nomsAJour, nomsDesResponsables } from './responsables';
 import { codeDe, phrase } from './textes';
-import { afficher, champDeTexte, codeAffiche, esc, ic } from './vue';
+import { afficher, champDeTexte, codeAffiche, esc, ic, ligneDErreur } from './vue';
 
 type Porte = ReturnType<Contexte['coeur']['choisir_porte']>;
 // La porte trouvée, et les noms corrigés de ses responsables, qui voyagent avec elle.
@@ -26,11 +29,56 @@ export function sansClasse(ctx: Contexte): void {
     'Opn-Link',
     `<header class="barre"><h1 class="barre-titre">Opn-Link</h1></header>
      <main class="page">
-       <section><h2 class="tres-gros" tabindex="-1">Rejoins ta classe</h2><p class="mono">Le formateur montre le QR de la classe à la salle. Vise-le avec l’appareil photo de ton téléphone.</p></section>
-       <div class="liste"><button class="rangee" data-geste="code">${ic('pencil', 'ic-20')}<div><b>Taper un code</b><span class="mono">celui de ta classe</span></div>${ic('chevron-right')}</button></div>
-     </main>`,
-    { code: () => taperLeCode(ctx) },
+       <section><h2 class="tres-gros" tabindex="-1">Rejoins ta classe</h2><p class="mono">Le formateur montre le QR de la classe à la salle.</p></section>
+       <div class="liste">
+         ${ligneDuCode}
+         <button class="rangee" data-geste="creer">${ic('plus', 'ic-20')}<div><b>Créer une classe</b><span class="mono">pour un formateur ou le centre</span></div>${ic('chevron-right')}</button>
+       </div>
+     </main>
+     <footer class="bas"><div class="gestes"><button class="touche" data-geste="viser">${ic('qr-code', 'ic-24')}<span>Viser le QR de ma classe</span></button></div></footer>`,
+    { code: () => taperLeCode(ctx), creer: () => ouvrirLeLien('#creer'), viser: () => viserLeQr(ctx) },
   );
+}
+
+const ligneDuCode = `<button class="rangee" data-geste="code">${ic('pencil', 'ic-20')}<div><b>Taper un code</b><span class="mono">celui de ta classe</span></div>${ic('chevron-right')}</button>`;
+
+// Le QR de la classe est un lien, et celui qui invite un adjoint aussi.
+function viserLeQr(ctx: Contexte): void {
+  let [ici, sansCamera, autreQr] = [true, false, false];
+  const quitter = (suite: () => void) => () => {
+    ici = false;
+    couper();
+    suite();
+  };
+  const ecran = () => {
+    afficher(
+      'tel',
+      'QR',
+      `<header class="barre"><h1 class="barre-titre" tabindex="-1">QR</h1></header>
+       <main class="page">
+         <div class="viseur" role="img" aria-label="La caméra">
+           <i class="viseur-coin hg"></i><i class="viseur-coin hd"></i><i class="viseur-coin bg"></i><i class="viseur-coin bd"></i>
+           <p class="viseur-mot">${sansCamera ? 'La caméra ne s’ouvre pas' : 'Vise le QR de la classe'}</p>
+         </div>
+         ${autreQr ? ligneDErreur('Ce QR n’est pas celui d’une classe.') : ''}
+         ${sansCamera ? `<div class="liste">${ligneDuCode}</div>` : ''}
+       </main>
+       <footer class="bas"><div class="gestes"><button class="btn retour" data-geste="retour">${ic('arrow-left', 'ic-20')}Retour</button></div></footer>`,
+      { code: quitter(() => taperLeCode(ctx)), retour: quitter(() => sansClasse(ctx)) },
+    );
+    poser();
+  };
+  ecran();
+  viser(ctx.coeur, (lu) => {
+    const ancre = lu.match(/#.*/)?.[0] ?? '';
+    if (lireLien(ancre) || lireLienDAdjoint(ancre)) return quitter(() => ouvrirLeLien(ancre))();
+    autreQr = true;
+    ecran();
+  }).then((ouverte) => {
+    if (ouverte || !ici) return;
+    sansCamera = true;
+    ecran();
+  });
 }
 
 // Sans réseau, la recherche reprend d'elle-même dès qu'un relais répond.
@@ -84,7 +132,7 @@ export function rejoindreParLien(ctx: Contexte, code: string, chef: string): Pro
 
 /// Cherche la classe d'un lien, et passe à la suite une fois trouvée. Sans réseau, elle attend.
 export async function chercherLaClasse(ctx: Contexte, code: string, chef: string, suite: (trouvee: Trouvee) => void): Promise<void> {
-  history.replaceState(null, '', location.pathname + location.search);
+  oublierLeLien();
   // Le focus va au titre de la barre, puis à la réponse quand il y en a une.
   const ecran = (corps: string, titre = '') => afficher('tel', 'Rejoindre', `<header class="barre"><h1 class="barre-titre"${titre}>Rejoindre</h1></header><main class="page">${corps}</main>`, {});
   const chercher = async () => {

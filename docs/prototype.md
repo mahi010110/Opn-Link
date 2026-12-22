@@ -961,10 +961,13 @@ Pour rejoindre une classe (17 novembre 2026) :
   OpenContact. L'apprenant peut dire « Ce n'est pas ma classe » ;
 - « Créer une classe » demande aussi le prénom et le nom du formateur, la
   première fois : la maquette ne les avait pas ;
-- sur le site, on crée une classe par le lien d'entrée `#creer`. Le lien
-  d'entrée fixe le rôle ;
-- tant que la caméra n'est pas là, l'écran sans classe n'a pas de touche :
-  on vise le QR avec l'appareil photo du téléphone, ou on tape le code ;
+- « Créer une classe » est une ligne du premier écran, sous « Taper un code »,
+  pour un formateur ou le centre (22 décembre 2026). La maquette de cet écran
+  est celle d'un apprenant et ne la dessine pas. Avant, il fallait connaître le
+  lien `#creer`, qui marche toujours ;
+- « Viser le QR de ma classe », la touche du premier écran, ouvre une fenêtre
+  « QR » comme celle de l'appel. Elle lit aussi l'invitation d'un adjoint. Un
+  autre QR ne fait que le dire (22 décembre 2026) ;
 - une classe sans apprenant a pour touche « Inviter des apprenants » ;
 - les heures se tapent comme du texte, « 9 h 30 », plutôt qu'avec le champ
   d'heure du téléphone, dont l'affichage change d'un appareil à l'autre ;

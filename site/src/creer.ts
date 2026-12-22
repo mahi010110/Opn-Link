@@ -1,10 +1,11 @@
-// Créer une classe : le lien d'entrée « #creer », ou « Mes cours » chez un formateur.
+// Créer une classe, depuis le premier écran, par le lien « #creer », ou depuis « Mes cours ».
 
 import { ouvrirLesClasses } from './classes';
 import { type ContexteEntier } from './contexte';
 import { type ClasseGardee, type Moi, ecrire, garderClasse, lire } from './etat';
 import { champsDesHoraires, lireLesHoraires } from './horaires';
 import { codeNormal, envoyer } from './lettres';
+import { oublierLeLien } from './pages';
 import { publierPorte } from './publier';
 import { afficher, champDeTexte, ic } from './vue';
 
@@ -19,8 +20,7 @@ interface Saisie {
 
 type Erreurs = Partial<Record<'prenom' | 'nom' | 'classe' | 'centre' | 'horaires', string>> & { heuresFausses?: string[] };
 
-/// Le formulaire de la classe. Ouvert depuis « Mes cours », il a son « Retour ».
-export function creer(ctx: ContexteEntier, saisie?: Saisie, erreurs: Erreurs = {}, retour?: () => void): void {
+export function creer(ctx: ContexteEntier, retour: () => void, saisie?: Saisie, erreurs: Erreurs = {}): void {
   const moi = lire<Moi>('moi');
   const s: Saisie = saisie ?? { prenom: moi?.prenom ?? '', nom: moi?.nom ?? '', classe: '', centre: '', matin: ['9:00', '12:30'], apresMidi: ['13:30', '17:00'] };
   const champ = (id: 'prenom' | 'nom' | 'classe' | 'centre', libelle: string, valeur: string, extra = '') =>
@@ -36,9 +36,9 @@ export function creer(ctx: ContexteEntier, saisie?: Saisie, erreurs: Erreurs = {
        ${champsDesHoraires({ matin: s.matin, apresMidi: s.apresMidi }, erreurs.horaires, erreurs.heuresFausses)}
        <p class="mono">Tu seras le chef de la classe.</p>
      </main>
-     <footer class="bas"><div class="gestes">${retour ? `<button class="btn retour" data-geste="retour">${ic('arrow-left', 'ic-20')}Retour</button>` : ''}<button class="touche" data-geste="creer">${ic('plus', 'ic-24')}<span>Créer la classe</span></button></div></footer>`,
+     <footer class="bas"><div class="gestes"><button class="btn retour" data-geste="retour">${ic('arrow-left', 'ic-20')}Retour</button><button class="touche" data-geste="creer">${ic('plus', 'ic-24')}<span>Créer la classe</span></button></div></footer>`,
     {
-      retour: () => retour?.(),
+      retour,
       creer: () => {
         const valeur = (id: string) => document.querySelector<HTMLInputElement>(`#${id}`)?.value.trim() ?? '';
         const horaires = lireLesHoraires();
@@ -57,7 +57,7 @@ export function creer(ctx: ContexteEntier, saisie?: Saisie, erreurs: Erreurs = {
         if (!lue.centre) manque.centre = 'Écris le nom du centre.';
         if (horaires.erreur) Object.assign(manque, { horaires: horaires.erreur, heuresFausses: horaires.heuresFausses });
         else [lue.matin, lue.apresMidi] = [horaires.lus!.matin, horaires.lus!.apresMidi];
-        if (Object.keys(manque).length) return creer(ctx, lue, manque, retour);
+        if (Object.keys(manque).length) return creer(ctx, retour, lue, manque);
 
         const { coeur, relais } = ctx;
         const code = codeNormal(coeur.nouveau_code_de_classe());
@@ -68,7 +68,7 @@ export function creer(ctx: ContexteEntier, saisie?: Saisie, erreurs: Erreurs = {
         garderClasse(classe);
         publierPorte(coeur, relais, code, porte);
         envoyer(coeur, relais, ctx.moi.boite(), { v: 1, t: 'classe', classe });
-        history.replaceState(null, '', location.pathname + location.search);
+        oublierLeLien();
         ouvrirLesClasses(ctx, code);
       },
     },

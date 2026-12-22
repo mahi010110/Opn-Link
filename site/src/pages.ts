@@ -11,6 +11,15 @@ export interface Page {
   fermer?(): void;
 }
 
+/// Le lien qui a ouvert la page a servi : la recharger ne le rejoue pas.
+export const oublierLeLien = (): void => history.replaceState(null, '', location.pathname + location.search);
+
+/// Comme si on ouvrait ce lien : la page se relit, et prend le cœur et les écrans qu'il lui faut.
+export function ouvrirLeLien(ancre: string): void {
+  history.replaceState(null, '', ancre);
+  location.reload();
+}
+
 const RECHARGE = 'opl_proto_recharge';
 
 /// Charge un morceau du site. Une nouvelle version a pu remplacer les morceaux pendant que la page

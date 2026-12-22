@@ -178,6 +178,14 @@ try {
   const telYanis = await appareil('yanis', TEL);
   await telYanis.getByText('Rejoins ta classe').waitFor();
   await capturer(telYanis, '06-apprenant-sans-classe');
+  await telYanis.click('[data-geste="creer"]');
+  await telYanis.locator('#classe').waitFor();
+  await telYanis.click('[data-geste="retour"]');
+  await telYanis.getByText('Rejoins ta classe').waitFor();
+  verifier(!telYanis.url().includes('#'), 'sans classe, « Créer une classe » ouvre son formulaire, et « Retour » en revient');
+  await telYanis.click('[data-geste="viser"]');
+  await telYanis.getByText('La caméra ne s’ouvre pas').waitFor();
+  await capturer(telYanis, '06b-apprenant-sans-camera');
   await telYanis.click('[data-geste="code"]');
   const faux = code.slice(0, -1) + (code.endsWith('a') ? 'b' : 'a');
   await telYanis.fill('#code', faux.toUpperCase());
@@ -198,7 +206,18 @@ try {
   reseauDeNoah.retablir();
   await rejoindre(telNoah, 'Noah', 'Petit');
   verifier(true, 'le réseau revenu, la classe s’affiche d’elle-même');
-  const telKevin = await appareil('kevin', TEL, { url: `/index.html#${ancre}` });
+
+  // Kevin vise le QR depuis l'app : un autre d'abord, puis celui de la classe.
+  await filmerLeQr('https://exemple.fr/le-menu-de-la-cantine');
+  const telKevin = await appareil('kevin', TEL, { camera: true });
+  await telKevin.click('[data-geste="viser"]');
+  await telKevin.getByText('Ce QR n’est pas celui d’une classe.').waitFor({ timeout: 15_000 });
+  await capturer(telKevin, '07c-apprenant-autre-qr');
+  await telKevin.click('[data-geste="retour"]');
+  await filmerLeQr(lien);
+  await telKevin.click('[data-geste="viser"]');
+  await telKevin.locator('#prenom').waitFor({ timeout: 15_000 });
+  verifier((await telKevin.getByText('Centre Exemple · Awa Diallo, formateur').count()) === 1, 'viser le QR de la salle depuis l’app ouvre la classe. Un autre QR ne fait que le dire');
   await rejoindre(telKevin, 'Kevin', 'Intrus');
 
   await salle.getByText('5 ont rejoint').waitFor({ timeout: 15_000 });
@@ -1221,6 +1240,10 @@ try {
     scriptsCharges.length > 0 && scriptsCharges.every((t) => !t.includes('Clore et signer')) && poids.every(([c]) => !c.startsWith('/coeur/entier/')),
     'un apprenant ne télécharge ni les écrans des responsables, ni leur cœur : « Clore et signer » n’est dans aucun script qu’il charge',
   );
+
+  await pageNeuve.evaluate(() => (location.hash = 'creer'));
+  await pageNeuve.locator('#classe').waitFor();
+  verifier(true, 'le lien « #creer », collé dans un onglet où le site est déjà ouvert, ouvre « Créer une classe »');
 
   // La liste par défaut, sans toucher au réseau : Playwright tient le rôle des relais publics.
   // nos.lol refuse les écritures, comme un relais qui bloque l'adresse d'un centre.
