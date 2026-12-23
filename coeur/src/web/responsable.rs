@@ -353,6 +353,11 @@ impl Appel {
         Ok(Appel { feuille: Feuille::relire(journal, secret)?, formateur: formateur.0.clone() })
     }
 
+    /// Reprend une feuille close que cet appareil a déjà vérifiée, et dont il a gardé l'empreinte.
+    pub fn relire_connue(journal: &str, empreinte: &str, formateur: &Appareil) -> Result<Appel, Erreur> {
+        Ok(Appel { feuille: Feuille::relire_connue(journal, empreinte)?, formateur: formateur.0.clone() })
+    }
+
     pub fn seance(&self) -> String {
         self.feuille.seance().texte().to_owned()
     }

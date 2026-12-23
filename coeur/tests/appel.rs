@@ -251,6 +251,14 @@ fn le_journal_se_relit_et_se_verifie() {
     assert_eq!(relue.etat(), feuille.etat());
     assert_eq!(relue.empreinte(), feuille.empreinte());
     assert_eq!((relue.formateur(), relue.classe()), (&c.awa.publique(), c.secrets.etiquette()));
+
+    // Celui qui l'a déjà vérifiée en garde l'empreinte.
+    let connue = Feuille::relire_connue(&journal, &feuille.empreinte()).unwrap();
+    assert_eq!((connue.etat(), connue.journal()), (feuille.etat(), journal.clone()));
+    let en_retard = journal.replace("vu en salle", "vu en Salle");
+    assert_ne!(en_retard, journal);
+    assert_eq!(Feuille::relire_connue(&en_retard, &feuille.empreinte()).unwrap_err(), Erreur::JournalAbime);
+    assert_eq!(Feuille::relire_connue(&journal, &"0".repeat(64)).unwrap_err(), Erreur::JournalAbime);
 }
 
 #[test]

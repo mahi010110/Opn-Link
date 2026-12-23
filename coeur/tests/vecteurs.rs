@@ -104,6 +104,8 @@ fn la_feuille() {
     assert_eq!(feuille.preuve_de(&etat[1].cle), None);
     let motif = "arrivé à 9 h 40, vu en salle".into();
     assert_eq!(feuille.corrections_de(&etat[1].cle), [CorrectionDePresence { ligne: 3, quand: 1_763_367_180_000, present: true, motif }]);
+    let connue = Feuille::relire_connue(FEUILLE, EMPREINTE_FEUILLE).unwrap();
+    assert_eq!(connue.etat(), etat);
 }
 
 const PORTE: &str = include_str!("vecteurs/porte-v1.txt");

@@ -646,6 +646,17 @@ impl Feuille {
     /// Relit un journal, en vérifiant chaque ligne comme à son arrivée.
     /// Le secret de l'appel, s'il est connu, permet de continuer l'appel.
     pub fn relire(journal: &str, secret: Option<SecretDeSeance>) -> Result<Self, Erreur> {
+        Self::lire(journal, secret, true)
+    }
+
+    /// Relit un journal déjà vérifié, dont on a gardé l'empreinte : si elle est la même, rien n'a
+    /// changé. Vérifier de nouveau chaque signature prendrait deux secondes pour un mois de cours.
+    pub fn relire_connue(journal: &str, empreinte: &str) -> Result<Self, Erreur> {
+        let feuille = Self::lire(journal, None, false)?;
+        if feuille.empreinte() == empreinte { Ok(feuille) } else { Err(Erreur::JournalAbime) }
+    }
+
+    fn lire(journal: &str, secret: Option<SecretDeSeance>, verifier: bool) -> Result<Self, Erreur> {
         let mut lignes = journal.split('\n');
         if lignes.next() != Some(ENTETE) {
             return Err(Erreur::JournalAbime);
@@ -676,7 +687,9 @@ impl Feuille {
         let mut feuille = Feuille { secret, lignes: Vec::new() };
         for (quand, evenement, texte) in lues {
             let precedente = feuille.lignes.last().map_or([0u8; 32], |l| l.empreinte);
-            feuille.verifier_ligne(&evenement, quand, &precedente, &texte, &formateur)?;
+            if verifier {
+                feuille.verifier_ligne(&evenement, quand, &precedente, &texte, &formateur)?;
+            }
             feuille.lignes.push(Ligne { quand, empreinte: empreinte_de(&precedente, &texte), texte, evenement });
         }
         Ok(feuille)
