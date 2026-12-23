@@ -73,6 +73,24 @@ button.rangee:first-child {
   outline-offset: -4px;
 }
 
+/* Le nombre qu'on a demandé se lit comme le reste de sa ligne. */
+.rangee > b.mono {
+  color: inherit;
+}
+
+/* Entre « moins » et « plus », le nombre se tape aussi : un champ, à la place de l'affichage des maquettes. */
+.compteur input {
+  width: 3.25rem;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: var(--text-16);
+  font-weight: var(--weight-semibold);
+  background: var(--surface-field);
+  border: 1px solid var(--border-field);
+  border-radius: 0;
+  box-shadow: var(--bevel-field);
+}
+
 /* Avec plusieurs classes, la barre porte le nom de la classe, qui ouvre « Mes classes ». Il reste
    sous le lieu, quelle que soit la longueur de la date. Sur la trame, il garde son fond et son relief. */
 .tel > .barre:has(> .btn)::after {

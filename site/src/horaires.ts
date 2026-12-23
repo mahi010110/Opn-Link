@@ -20,13 +20,15 @@ export function lireHeure(texte: string): string | undefined {
 }
 
 const enMinutes = (h: string) => Number(h.split(':')[0]) * 60 + Number(h.split(':')[1]);
-const affiche = (h: string) => (lireHeure(h) ?? h).replace(':', ' h ');
+/// Une demi-journée de la porte, « 9:00-12:30 », telle qu'on la tape : « 9 h 00 » et « 12 h 30 ».
+export const aTaper = (demi: string): [string, string] => demi.split('-').map((h) => h.replace(':', '\u00a0h\u00a0')) as [string, string];
 
-/// Les deux lignes, matin et après-midi, avec l'erreur sous elles et les champs fautifs marqués.
+/// Les deux lignes, matin et après-midi, avec l'erreur sous elles et les champs fautifs marqués. Ce qui
+/// est tapé reste tel quel.
 export function champsDesHoraires(h: Horaires, erreur?: string, heuresFausses: string[] = []): string {
   const heure = (id: string, libelle: string, valeur: string) => {
     const faux = heuresFausses.includes(id);
-    return `<input id="${id}" class="champ${faux ? ' faux' : ''}" value="${esc(affiche(valeur))}" inputmode="numeric" autocomplete="off" aria-label="${libelle}"${faux ? ' aria-describedby="erreur-horaires"' : ''}>`;
+    return `<input id="${id}" class="champ${faux ? ' faux' : ''}" value="${esc(valeur)}" inputmode="numeric" autocomplete="off" aria-label="${libelle}"${faux ? ' aria-describedby="erreur-horaires"' : ''}>`;
   };
   const ligne = (id: string, libelle: string, [debut, fin]: [string, string]) =>
     `<div class="rangee"><div><b>${libelle}</b></div><span class="horaire">${heure(`${id}-debut`, `Début, ${libelle.toLowerCase()}`, debut)}<span>à</span>${heure(`${id}-fin`, `Fin, ${libelle.toLowerCase()}`, fin)}</span></div>`;

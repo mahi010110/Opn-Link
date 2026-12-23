@@ -133,6 +133,10 @@ export const direLeMailPrepare = (ctx: ContexteEntier, classe: ClasseGardee, { c
 export const direLeTuteur = (ctx: ContexteEntier, classe: ClasseGardee, tuteur: TuteurGarde): void =>
   ecrireAChacun(ctx, classe, { v: 1, t: 'tuteur', tuteur }, tuteur.quand, envoyerPourUnMois);
 
+/// Ceux qu'on relance sur leur recherche : un autre responsable ne les relance pas le même jour.
+export const direLesRelances = (ctx: ContexteEntier, classe: ClasseGardee, cles: string[], quand: number): void =>
+  ecrireAChacun(ctx, classe, { v: 1, t: 'relance-recherche', cles }, quand, envoyerPourUnMois);
+
 /// La preuve du registre public qui date une feuille, chez celui qui a tenu l'appel.
 export const direLaPreuve = (ctx: ContexteEntier, classe: ClasseGardee, { date, demi }: Creneau, { texte, quand, longueur }: PreuveDuRegistre): void =>
   ecrireAChacun(ctx, classe, { v: 1, t: 'preuve', date, demi, longueur, preuve: texte }, quand, envoyerPourUnMois);

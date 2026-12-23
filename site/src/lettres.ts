@@ -36,7 +36,10 @@ export type Lettre =
   | { v: 1; t: 'demande-suivie'; code: string; demande: string }
   | { v: 1; t: 'relance-demande'; code: string; demande: string; lettre: string }
   | { v: 1; t: 'reponse'; code: string; reponse: string; quand: number }
-  | { v: 1; t: 'recu-reponse'; code: string; lettre: string };
+  | { v: 1; t: 'recu-reponse'; code: string; lettre: string }
+  | { v: 1; t: 'point'; code: string; point: string; quand: number }
+  | { v: 1; t: 'recu-point'; code: string; lettre: string }
+  | { v: 1; t: 'relance-recherche'; code: string; lettre: string };
 /// Une lettre d'une sorte.
 export type Recue<T extends Lettre['t']> = Extract<Lettre, { t: T }>;
 

@@ -40,6 +40,9 @@ export function phrase(code: string, formateur = 'ton formateur'): string {
 /// « é » en deux caractères : le même nom aurait deux écritures, et le PDF ne saurait pas dessiner l'accent.
 export const propre = (texte: string): string => texte.normalize('NFC').trim();
 
+/// « sans nouvelles » en tête d'une ligne : « Sans nouvelles ».
+export const enTitre = (mot: string): string => mot[0].toUpperCase() + mot.slice(1);
+
 /// Un texte tel qu'on le cherche : « Léa » se trouve en tapant « lea ».
 export const sansAccents = (texte: string): string => texte.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
 

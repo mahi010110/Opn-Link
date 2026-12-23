@@ -3,7 +3,7 @@
 import { ouvrirLesClasses } from './classes';
 import { type ContexteEntier, avisDuNavigateur } from './contexte';
 import { type ClasseGardee, type Moi, ecrire, garderClasse, lire } from './etat';
-import { champsDesHoraires, lireLesHoraires } from './horaires';
+import { aTaper, champsDesHoraires, lireLesHoraires } from './horaires';
 import { codeNormal, envoyer } from './lettres';
 import { oublierLeLien } from './pages';
 import { publierPorte } from './publier';
@@ -23,7 +23,7 @@ type Erreurs = Partial<Record<'prenom' | 'nom' | 'classe' | 'centre' | 'horaires
 
 export function creer(ctx: ContexteEntier, retour: () => void, saisie?: Saisie, erreurs: Erreurs = {}): void {
   const moi = lire<Moi>('moi');
-  const s: Saisie = saisie ?? { prenom: moi?.prenom ?? '', nom: moi?.nom ?? '', classe: '', centre: '', matin: ['9:00', '12:30'], apresMidi: ['13:30', '17:00'] };
+  const s: Saisie = saisie ?? { prenom: moi?.prenom ?? '', nom: moi?.nom ?? '', classe: '', centre: '', matin: aTaper('9:00-12:30'), apresMidi: aTaper('13:30-17:00') };
   const champ = (id: 'prenom' | 'nom' | 'classe' | 'centre', libelle: string, valeur: string, extra = '') =>
     `<div class="bloc">${champDeTexte(id, libelle, valeur, extra, erreurs[id])}</div>`;
   afficher(

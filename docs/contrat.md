@@ -920,7 +920,8 @@ opn-link·questionnaire·v1
   octets au plus, et il y en a dix au plus.
 - « Où en es-tu » n'est pas dans la liste : elle est toujours posée.
 - Un questionnaire que l'app ne sait pas lire vient d'une version plus récente.
-  Il reste dans la porte, et l'app fait comme si le suivi était éteint.
+  Il reste dans la porte, et l'app ne le montre qu'au chef, en lui disant de se
+  mettre à jour. Éteint puis rallumé, il revient tel quel.
 
 À chaque période, l'apprenant fait le point :
 
@@ -1318,6 +1319,9 @@ destinataire. Elles ne sont pas encore figées.
 | `relance-demande` | un responsable, à chaque apprenant qui n'a pas répondu, ou à qui il redemande une réponse | le code de la classe, la demande, et une lettre signée comme entre responsables, `relance` |
 | `reponse` | l'apprenant, à chaque responsable | le code de la classe, sa réponse, et l'heure de l'envoi (`quand`). Une réponse renvoyée demande un nouveau reçu |
 | `recu-reponse` | l'appareil d'un responsable, à l'apprenant | le code de la classe, et une lettre signée comme entre responsables, `recu`. Il part quand la réponse et son fichier sont là, sans dire si quelqu'un les a ouverts (règle 3) |
+| `point` | l'apprenant, à chaque responsable | le code de la classe, son point sur la recherche (partie « Le suivi de la recherche »), et l'heure de l'envoi (`quand`). Un point renvoyé demande un nouveau reçu |
+| `recu-point` | l'appareil d'un responsable, à l'apprenant | le code de la classe, et une lettre signée comme entre responsables, `recu-point`. Il part quand le point et son fichier sont là |
+| `relance-recherche` | un responsable, à chaque apprenant dont il attend des nouvelles | le code de la classe, et une lettre signée comme entre responsables, `relance-recherche` |
 | `arrive` | un responsable, à l'apprenant | le code de la classe, l'étiquette et l'empreinte du justificatif que son appareil a reçu en entier. L'apprenant ne le croit que si les deux sont les bonnes : l'étiquette se lit sur les relais, l'empreinte seulement dans la justification. Elle ne dit pas si quelqu'un l'a ouvert (règle 3) |
 
 Une feuille gardée ne laisse sa place qu'à un journal qui commence par le sien,
@@ -1399,10 +1403,22 @@ jours sur les relais :
   réponse plus récente la rend sans objet ;
 - `{"v":1,"t":"recu","demande":<identifiant>,"cle":...,"reponse":...}`, à
   l'apprenant de cette clé : l'appareil d'un responsable a reçu la réponse de
-  cette heure-là.
+  cette heure-là ;
+- `{"v":1,"t":"relance-recherche","cles":[...]}`, aux autres responsables : ceux
+  qu'il vient de relancer sur leur recherche. L'heure de la lettre est celle de
+  la relance ;
+- `{"v":1,"t":"relance-recherche","cle":...}`, à l'apprenant de cette clé : un
+  responsable attend de ses nouvelles. Un point plus récent la rend sans
+  objet ;
+- `{"v":1,"t":"recu-point","point":...,"cle":...}`, à l'apprenant de cette clé :
+  l'appareil d'un responsable a reçu le point de cette heure-là.
 
-Ce qu'un responsable écrit à un apprenant sur une demande porte sa clé : la
-même lettre, renvoyée à un autre, ne compte pas.
+Ce qu'un responsable écrit à un apprenant sur une demande ou sur sa recherche
+porte sa clé : la même lettre, renvoyée à un autre, ne compte pas.
+
+Un responsable qui arrive dans la classe reçoit de chaque apprenant ses points
+des trente derniers jours, et le dernier quel que soit son âge : celui qui a
+trouvé n'en fait plus d'autre.
 
 La porte voyage autrement : un événement sous l'étiquette de la classe, dont
 le contenu est la porte chiffrée par la clé de la classe (`OPC1.`). Le chef
@@ -1504,7 +1520,9 @@ n'a pas le secret du fil. En plus :
   signature, quand elle est partie à chaque responsable et quand chacun l'a
   reçue, et la dernière relance. Pour chaque demande, sa réponse, de même
   (`reponse`), quand les relais ont eu le fichier en entier (`publie`), la
-  dernière relance, et la réponse qu'on lui redemande (`redemande`) ;
+  dernière relance, et la réponse qu'on lui redemande (`redemande`). Ses points
+  sur la recherche, de même que ses réponses, et la dernière relance
+  (`maRecherche`) ;
 - chez les responsables : les acceptations, les demandes et les clés
   laissées dehors, les demi-journées où l'appel a été clos (`cours`), le
   dernier prochain cours annoncé (`prochain`) et celui qui attend la fin des
@@ -1541,15 +1559,19 @@ n'a pas le secret du fil. En plus :
   rendu (`partie`, `rendu`), les relances, et les réponses redemandées. Pour les
   deux, quand leur retrait est reparti chez ceux qui les avaient reçus (`redit`).
   Pour chaque support, s'il est réservé aux responsables (`pour`), et quand les
-  relais ont eu son fichier en entier (`publie`). L'envoi, la demande, le support
-  et les retraits qui partent dans trente secondes (`envoiEnAttente`,
+  relais ont eu son fichier en entier (`publie`). Les points de chaque apprenant
+  sur sa recherche, le dernier de chaque période, de même que les réponses, et sa
+  dernière relance (`recherches`). L'envoi, la demande, le support et les
+  retraits qui partent dans trente secondes (`envoiEnAttente`,
   `demandeEnAttente`, `supportEnAttente`, `retraitsEnAttente`). Quand l'appareil
   a ouvert la classe pour la dernière fois, au jour près (`portePubliee`) : après
   plus de sept jours, il redit aux autres responsables tout ce qu'il sait ;
 - chez le chef : les invitations d'adjoint de moins de sept jours
   (`invitations`), les demandes d'adjoint qui attendent son accord
-  (`candidats`), la main qu'il passe (`passationEnAttente`) et les horaires
-  qui changent (`horairesEnAttente`), dans trente secondes.
+  (`candidats`), la main qu'il passe (`passationEnAttente`), les horaires
+  (`horairesEnAttente`) et le questionnaire de suivi (`questionnaireEnAttente`)
+  qui changent, dans trente secondes, et le réglage du questionnaire qu'il a
+  éteint, tel quel (`questionnaireEteint`).
 
 Le 24 novembre 2026, ce que l'appareil gardait à part rejoint sa classe :
 `appel` devient `appels`, `presences`, `annonces-appel` et `prochain` vont

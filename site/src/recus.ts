@@ -1,5 +1,5 @@
-// Ce que partagent les documents et les demandes sur le téléphone de l'apprenant : ranger ce qui
-// arrive, et faire parvenir à chaque responsable ce qu'il a signé en retour.
+// Ce que partagent les documents, les demandes et le suivi de la recherche sur le téléphone de
+// l'apprenant : ranger ce qui arrive, et faire parvenir à chaque responsable ce qu'il a signé en retour.
 
 import type { Coeur } from './coeur';
 import type { Contexte } from './contexte';

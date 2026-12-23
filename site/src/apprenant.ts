@@ -16,13 +16,15 @@ import { avantLe, enRetard, estUnEnvoi, garderDeQuoiLire, leSuit, lireLeTexte, p
 import { lesDocumentsRecus } from './documents-recus';
 import { type Erreurs, nomTape } from './entree';
 import { IDENTITE_A_VERIFIER, garderLIdentite, lireIdentite, memeNom } from './identite';
-import { type AnnonceGardee, type ClasseGardee, type CorrectionRecue, type DemandeGardee, type DocumentGarde, type PresenceGardee, classes, ecrire, garderClasse, lire, oublierClasse } from './etat';
+import { type AnnonceGardee, type ClasseGardee, type CorrectionRecue, type PresenceGardee, type Relance, classes, ecrire, garderClasse, lire, oublierClasse } from './etat';
 import type { FichierJoint } from './joindre';
 import { texteADire } from './liens';
 import { type Lettre, ecouterLaPorte, ecouterLeFil, envoyer, envoyerPourUnMois, envoyerUnMessage, quiAttend, recevoir } from './lettres';
+import { maRecherche } from './ma-recherche';
 import { afficherConversation, avec, bullesHtml, dejaGarde, lignesDesNonLus, lireMessage, marquerLus, nonLus, phraseDuMessage } from './messages';
 import { type PourQui, afficherMoi, afficherNom } from './moi';
 import { type Page, charger } from './pages';
+import { laSemaineDu, taRecherche } from './recherche';
 import { nomCorrige, porteAJour, suivreLaClasse } from './responsables';
 import { type CeQueSaitLeTelephone, absences, ajusterLaSemaine, lAbsenceDuJour, semaineHtml, toutesLesAbsences } from './semaine';
 import { lesSupportsRecus } from './supports-recus';
@@ -44,6 +46,16 @@ type Vue =
 interface Prochain extends Creneau {
   quand: number;
   par: string;
+}
+
+/// Ce qu'on attend de lui : son titre, où il en est, et le geste qui le fait.
+interface Du {
+  titre: string;
+  etat: string[];
+  icone: string;
+  reponse: string;
+  touche: string;
+  geste: string;
 }
 
 const SANS_REPONSE_MS = 10_000;
@@ -189,7 +201,7 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
   const responsables = () => porte.responsables.map((r) => r.cle);
   /// « Awa Diallo et Sandrine Robert » : ceux qui reçoivent ce qu'il envoie.
   const lesNoms = (qui = porte.responsables) => enumerer(qui.map(nomDuResponsableDe));
-  const garderCeQuiArrive = (recus: Pick<ClasseGardee, 'documents' | 'demandesSuivies' | 'supports'>) => {
+  const garderCeQuiArrive = (recus: Pick<ClasseGardee, 'documents' | 'demandesSuivies' | 'supports' | 'maRecherche'>) => {
     if (arrete) return;
     classe = { ...classe, ...recus };
     garder();
@@ -201,6 +213,7 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
   const documents = lesDocumentsRecus({ ...pourLesRecus, garder: (gardes) => garderCeQuiArrive({ documents: gardes }) });
   const demandes = lesDemandesRecues({ ...pourLesRecus, garder: (demandesSuivies) => garderCeQuiArrive({ demandesSuivies }) });
   const supports = lesSupportsRecus({ ...pourLesRecus, garder: (gardes) => garderCeQuiArrive({ supports: gardes }) });
+  const recherche = maRecherche({ ...pourLesRecus, garder: (gardee) => garderCeQuiArrive({ maRecherche: gardee }) });
   // Les fichiers des documents et des annonces arrivent en morceaux, à côté des textes qui portent
   // leur clé. Celui d'une annonce retirée s'efface d'ici.
   let attendus: ReturnType<typeof import('./fichiers').fichiersAttendus> | undefined;
@@ -277,8 +290,7 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
     classe = nouvelle;
     porte = coeur.lire_porte(classe.code, classe.porte);
     garder();
-    documents.renvoyer();
-    demandes.renvoyer();
+    for (const x of [documents, demandes, recherche]) x.renvoyer();
     relireCeQuiAttend();
   };
   const relireCeQuiAttend = () =>
@@ -507,14 +519,24 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
   };
 
   /// « redemandé par Awa Diallo », ou rien.
-  const redemande = (d: DocumentGarde | DemandeGardee) => {
-    const r = 'aSigner' in d ? d.relance : demandes.redemandee(d);
-    return r ? `redemandé par ${nomDeLaCle(r.par)}` : '';
-  };
+  const redemande = (r?: Relance) => (r ? `redemandé par ${nomDeLaCle(r.par)}` : '');
   const ouvrirMesDocuments = () =>
     ouvrirLaPage(async () => {
       const { mesDocuments } = await charger(() => import('./mes-documents'));
-      return mesDocuments({ documents, demandes, coeur, responsable: nomDeLaCle, redemande, signer: lireEtSigner, ouvrir: ouvrirUnDocument, ouvrirLaDemande, faits: () => faits(relais), retour: () => vers({ ecran: 'jour' }) });
+      return mesDocuments({
+        documents,
+        demandes,
+        recherche,
+        coeur,
+        responsable: nomDeLaCle,
+        redemande: (d) => redemande(d.relance),
+        signer: lireEtSigner,
+        ouvrir: ouvrirUnDocument,
+        ouvrirLaDemande,
+        ouvrirLaRecherche: () => faireLePoint(false),
+        faits: () => faits(relais),
+        retour: () => vers({ ecran: 'jour' }),
+      });
     });
   const lireEtSigner = (id: string) => {
     const depart = vue;
@@ -547,6 +569,23 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
         id,
         responsable: nomDeLaCle,
         role: (cle) => porte.responsables.find((r) => r.cle === cle)?.role ?? '',
+        aQui: lesNoms,
+        faits: () => faits(relais),
+        redessiner: () => rendre(),
+        retour: () => vers(depart),
+        parti: () => vers({ ecran: 'jour' }),
+      });
+    });
+  };
+  const faireLePoint = (aRemplir: boolean) => {
+    const depart = vue;
+    return ouvrirLaPage(async () => {
+      const page = await charger(() => import('./faire-le-point'));
+      return page.faireLePoint({
+        coeur,
+        recherche,
+        aRemplir,
+        responsable: nomDeLaCle,
         aQui: lesNoms,
         faits: () => faits(relais),
         redessiner: () => rendre(),
@@ -664,6 +703,7 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
     lireEtSigner: (c: HTMLElement) => lireEtSigner(c.dataset.document!),
     ouvrirDocument: (c: HTMLElement) => ouvrirUnDocument(c.dataset.document!),
     ouvrirDemande: (c: HTMLElement) => ouvrirLaDemande(c.dataset.demande!),
+    faireLePoint: () => faireLePoint(true),
     ouvrirLeJoint: (c: HTMLElement) => ouvrirLeJoint(c.dataset.annonce!),
     justifier: (c: HTMLElement) => ouvrirLAbsence({ date: c.dataset.date!, demi: c.dataset.demi as Demi }),
     moi: () => {
@@ -709,9 +749,19 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
 
   const toucheJustifier = (c: Creneau) =>
     `<div class="gestes"><button class="touche" data-geste="justifier" data-date="${c.date}" data-demi="${c.demi}">${ic('attachment', 'ic-24')}<span>Justifier une absence</span></button></div>`;
-  /// Ce qu'on attend de lui : un document à signer, ou une demande.
-  const etatDu = (d: DocumentGarde | DemandeGardee) => [enRetard(d) ? 'en retard' : '', avantLe(d), redemande(d)].filter(Boolean);
-  const gesteDu = (d: DocumentGarde | DemandeGardee) => ('aSigner' in d ? `data-geste="lireEtSigner" data-document="${d.id}"` : `data-geste="ouvrirDemande" data-demande="${d.id}"`);
+  /// Un document à signer ou une demande, le plus pressé d'abord, puis le questionnaire sur sa recherche.
+  const lesDus = (): Du[] => {
+    const dus = [...documents.aSigner(), ...demandes.aRepondre()].sort(parUrgence).map((d): Du => {
+      const etat = (relance?: Relance) => ({ titre: d.titre, etat: [enRetard(d) ? 'en retard' : '', avantLe(d), redemande(relance)].filter(Boolean) });
+      return 'aSigner' in d
+        ? { ...etat(d.relance), icone: 'pen-square', reponse: 'À signer', touche: 'Lire et signer', geste: `data-geste="lireEtSigner" data-document="${d.id}"` }
+        : { ...etat(demandes.redemandee(d)), icone: 'message-reply', reponse: 'À faire', touche: 'Répondre à une demande', geste: `data-geste="ouvrirDemande" data-demande="${d.id}"` };
+    });
+    const lundi = recherche.aFaire();
+    if (!lundi) return dus;
+    const etat = [laSemaineDu(lundi), redemande(recherche.redemandee())].filter(Boolean);
+    return [...dus, { titre: taRecherche(recherche.questionnaire()), etat, icone: 'briefcase', reponse: 'À faire', touche: 'Répondre au questionnaire', geste: 'data-geste="faireLePoint"' }];
+  };
   const ecranDuJour = () => {
     const corrigee = correctionDuMoment();
     const fois = cetteFois();
@@ -726,7 +776,7 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
     const ouvert = !estLa && annonce?.etat === 'ouvert';
     const clos = annonce?.etat === 'clos';
     const absence = absences(sait())[0];
-    const dus = [...documents.aSigner(), ...demandes.aRepondre()].sort(parUrgence);
+    const dus = lesDus();
     let ensuite = dus;
     let reponse: string;
     let touche = '';
@@ -752,8 +802,7 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
     } else if (appelAttendu() && !estLa) {
       reponse = `${ic('clock', 'ic-32')}<div><h2 class="tres-gros">Pas d’appel ouvert</h2><p class="mono">${moment}</p></div>`;
     } else if (dus.length) {
-      const aSigner = 'aSigner' in dus[0];
-      reponse = `${ic(aSigner ? 'pen-square' : 'message-reply', 'ic-32')}<div><h2 class="tres-gros">${aSigner ? 'À signer' : 'À faire'}</h2><p class="mono">${esc([dus[0].titre, ...etatDu(dus[0])].join(' · '))}</p></div>`;
+      reponse = `${ic(dus[0].icone, 'ic-32')}<div><h2 class="tres-gros">${dus[0].reponse}</h2><p class="mono">${esc([dus[0].titre, ...dus[0].etat].join(' · '))}</p></div>`;
       ensuite = dus.slice(1);
     } else {
       const avenir = prochain && rang(prochain) > rang(creneau(maintenant())) ? prochain : undefined;
@@ -761,8 +810,7 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
       reponse = `${ic('checkbox-on', 'ic-32')}<div><h2 class="tres-gros">En règle</h2>${quand ? `<p class="mono">${quand}</p>` : ''}</div>`;
     }
     if (!touche && dus.length) {
-      const [icone, mot] = 'aSigner' in dus[0] ? ['pen-square', 'Lire et signer'] : ['message-reply', 'Répondre à une demande'];
-      touche = `<div class="gestes"><button class="touche" ${gesteDu(dus[0])}>${ic(icone, 'ic-24')}<span>${mot}<small>${esc(dus[0].titre)}</small></span></button></div>`;
+      touche = `<div class="gestes"><button class="touche" ${dus[0].geste}>${ic(dus[0].icone, 'ic-24')}<span>${dus[0].touche}<small>${esc(dus[0].titre)}</small></span></button></div>`;
     }
     const demande = demandeDAccueil();
     if (demande) {
@@ -770,7 +818,7 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
       if (!surIPhone()) touche = `<div class="gestes"><button class="touche" data-geste="installer">${ic('download', 'ic-24')}<span>Installer</span></button></div>`;
     }
     const semaine = `<a class="bloc lien-bloc" href="#" data-geste="presences" aria-label="Mes présences"><p class="etiquette">Ma semaine ${ic('chevron-right')}</p>${semaineHtml(sait())}</a>`;
-    const lignesDues = ensuite.map((d) => `<button class="rangee" ${gesteDu(d)}><div><b>${esc(d.titre)}</b><span class="mono">${esc(['aSigner' in d ? 'à signer' : 'à faire', ...etatDu(d)].join(' · '))}</span></div>${ic('chevron-right')}</button>`);
+    const lignesDues = ensuite.map((d) => `<button class="rangee" ${d.geste}><div><b>${esc(d.titre)}</b><span class="mono">${esc([d.reponse.toLowerCase(), ...d.etat].join(' · '))}</span></div>${ic('chevron-right')}</button>`);
     const aLire = derniereAnnonce();
     const perdus = justifications
       .filter((j) => etatDuJustificatif(j) === 'perdu' && !correctionDe(j)?.present)
@@ -983,7 +1031,7 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
   };
 
   const laBoite = quiAttend((l: Lettre): boolean => {
-    const envoi = 'code' in l && l.code === classe.code ? (documents.recevoirUneLettre(l) ?? demandes.recevoirUneLettre(l)) : undefined;
+    const envoi = 'code' in l && l.code === classe.code ? (documents.recevoirUneLettre(l) ?? demandes.recevoirUneLettre(l) ?? recherche.recevoirUneLettre(l)) : undefined;
     if (envoi !== undefined) return envoi;
     if (l.t === 'admis' && l.code === classe.code && !classe.acceptation) {
       try {
@@ -1079,8 +1127,7 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
       if (avant) rendre();
       else montrerMonTelephone();
     }
-    documents.chaqueSeconde();
-    demandes.chaqueSeconde();
+    for (const x of [documents, demandes, recherche]) x.chaqueSeconde();
   }, 1000);
   // Les voix de l'appareil se chargent après la page : « Écouter » apparaît quand elles sont là.
   const voixChargees = () => (vue.ecran === 'jour' || vue.ecran === 'classe' || vue.ecran === 'page') && rendre();

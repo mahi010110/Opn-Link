@@ -24,6 +24,8 @@ export interface PourLeSuivi extends Omit<PourUnDocument & PourUneDemande, 'coeu
   demandes: DemandesEnvoyees;
   classe: () => ClasseGardee;
   apprenants: () => Apprenant[];
+  /// La ligne qui ouvre le tableau de la classe.
+  ouEnEstChacun: () => string;
   /// Ouvre un autre écran à la place de celui-ci.
   vers: (page: Page) => void;
 }
@@ -121,7 +123,8 @@ export function ecransDuSuivi(o: PourLeSuivi) {
     const peutFaireSigner = documents.peutFaireSigner();
     const boutons = `${peutFaireSigner ? `<button class="btn" data-geste="documentASigner">${ic('pen-square')}Document à signer</button>` : ''}<button class="btn" data-geste="documentAGarder">${ic('file-text')}Document à garder</button>`;
     return {
-      contenu: `${partent ? `<div class="liste">${partent}</div>` : ''}
+      contenu: `${o.ouEnEstChacun()}
+        ${partent ? `<div class="liste">${partent}</div>` : ''}
         ${blocs || partent ? blocs : '<p class="mono">Rien à suivre pour l’instant. Demande quelque chose à la classe, ou envoie-lui un document.</p>'}
         ${peutFaireSigner ? '' : '<p class="mono">Les documents à signer viennent du centre.</p>'}
         ${envoiEnAttente ? '' : `<div class="note-gestes">${boutons}</div>`}`,

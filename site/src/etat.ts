@@ -5,6 +5,7 @@ import type { Appareil, Coeur } from './coeur';
 import type { Creneau } from './creneaux';
 import type { FeuilleGardee } from './feuilles';
 import type { MessageGarde } from './messages';
+import type { Questionnaire } from './recherche';
 import type { Rendu } from './rendus';
 
 export interface Moi {
@@ -200,6 +201,31 @@ export interface ReponseRecue extends Rendu {
   mot?: string;
 }
 
+/// Où un apprenant en est de sa recherche, pour une période du questionnaire de suivi.
+export interface PointGarde {
+  /// Le lundi où elle commence.
+  periode: string;
+  quand: number;
+  /// `avance`, `bloque` ou `trouve`.
+  avancee: string;
+  /// Les questions telles qu'elles étaient posées, et ses réponses, dans le même ordre.
+  questions: string[];
+  reponses: string[];
+  /// Le texte de la preuve jointe, qui porte sa clé. Le fichier est à part (fichiers.ts).
+  fichier?: string;
+}
+
+/// L'apprenant : le sien, avec les mêmes dates qu'une réponse à une demande.
+export interface PointSigne extends PointGarde {
+  texte: string;
+  publie?: number;
+  parties: Record<string, number>;
+  recues?: Record<string, number>;
+}
+
+/// Le responsable : celui d'un apprenant.
+export type PointRecu = PointGarde & Rendu;
+
 /// L'apprenant : sa signature d'un document, et ce que les responsables lui ont rendu.
 export interface SignatureGardee {
   texte: string;
@@ -334,6 +360,14 @@ export interface ClasseGardee {
   demandesSuivies?: DemandeGardee[];
   /// La documentation de la classe, et ce qui en a été retiré, jusqu'à la fermeture de la classe.
   supports?: SupportGarde[];
+  /// L'apprenant : ce qu'il a dit de sa recherche, un point par période, et la dernière relance.
+  maRecherche?: { points: PointSigne[]; relance?: Relance };
+  /// Les responsables : les points de chacun, et sa dernière relance.
+  recherches?: { points: Record<string, PointRecu[]>; relances: Record<string, Relance> };
+  /// Le chef : le réglage du questionnaire éteint, tel quel, pour le rallumer sans le refaire, et le
+  /// questionnaire qui part dans trente secondes, le temps d'annuler.
+  questionnaireEteint?: string;
+  questionnaireEnAttente?: Questionnaire & { part: number };
   /// Le responsable : ce qui part dans trente secondes, le temps d'annuler. Des documents, une
   /// demande, un support, et ce qu'il retire.
   envoiEnAttente?: EnvoiEnAttente;

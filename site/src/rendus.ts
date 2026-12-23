@@ -1,4 +1,5 @@
-// Ce qu'un apprenant rend, chez les responsables, avec une photo ou un PDF s'il en a joint un.
+// Ce qu'un apprenant rend, chez les responsables : sa réponse à une demande, ou ce qu'il dit de sa
+// recherche, avec une photo ou un PDF s'il en a joint un.
 
 import type { Coeur } from './coeur';
 import { garderDeQuoiLire, iconeDe, lireLeTexte, sorteEtPoids } from './documents';
@@ -49,7 +50,7 @@ export function fichierRendu(coeur: Coeur, r: Rendu, repere: string): string {
 export interface PourLire {
   barre: string;
   qui: string;
-  /// « Attestation de responsabilité civile »
+  /// « Attestation de responsabilité civile », ou « Recherche d’alternance ».
   quoi: string;
   fichier: string;
   faits: () => string;
