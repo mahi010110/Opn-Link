@@ -1,4 +1,5 @@
 import type { Appareil, AppareilEntier, Coeur, CoeurEntier } from './coeur';
+import { neSeGardePas } from './etat';
 import type { Relais } from './relais';
 
 /// Ce que chaque écran reçoit : le cœur, le relais, et les clés de l'appareil.
@@ -16,11 +17,22 @@ export interface ContexteEntier extends Contexte {
 
 export const aLeCoeurEntier = (ctx: Contexte): ctx is ContexteEntier => 'Appel' in ctx.coeur;
 
-/// La ligne de faits, en bas de l'écran : ce qui est parti, et ce qui attend.
+const PERTE = {
+  plein: 'Plus de place sur cet appareil · la suite ne se garde pas',
+  ferme: 'Ce navigateur ne garde rien · tout s’efface en fermant la page',
+};
+
+/// La ligne de faits, en bas de l'écran : ce qui est parti, ce qui attend, et ce qui ne se garde pas.
 export function faits(relais: Relais, texte = 'Tout est parti'): string {
+  const refus = neSeGardePas();
+  const perte = refus ? `<p class="faits"><span class="attend">${PERTE[refus]}</span></p>` : '';
   const n = relais.attend;
-  if (!n) return `<p class="faits"><span>${texte}</span></p>`;
-  return `<p class="faits"><span class="attend">${relais.ouvert ? '' : 'Pas de réseau · '}${n} envoi${n > 1 ? 's attendent' : ' attend'}</span></p>`;
+  if (!n) return `${perte}<p class="faits"><span>${texte}</span></p>`;
+  return `${perte}<p class="faits"><span class="attend">${relais.ouvert ? '' : 'Pas de réseau · '}${n} envoi${n > 1 ? 's attendent' : ' attend'}</span></p>`;
 }
+
+/// Avant d'entrer dans une classe, ou d'en créer une, dans un navigateur qui ne garde rien.
+export const avisDuNavigateur = (): string =>
+  neSeGardePas() === 'ferme' ? '<p class="avis"><b>Ce navigateur ne garde rien</b>Ta classe s’effacerait en fermant la page. Autorise les cookies de ce site, ou ouvre-le dans un autre navigateur.</p>' : '';
 
 export const nomDe = (p: { prenom: string; nom: string }): string => `${p.prenom} ${p.nom}`;

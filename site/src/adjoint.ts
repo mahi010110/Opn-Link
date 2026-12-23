@@ -1,7 +1,7 @@
 // L'adjoint invité ouvre son lien à lui, demande au chef, et attend son accord.
 
 import { type Navigation, type Suivi, ouvrirLesClasses, titreDesClasses } from './classes';
-import { type ContexteEntier, faits, nomDe } from './contexte';
+import { type ContexteEntier, avisDuNavigateur, faits, nomDe } from './contexte';
 import { type Erreurs, type Trouvee, champDuNom, chercherLaClasse, nomTape } from './entree';
 import { classes, ecrire, garderClasse, oublierClasse } from './etat';
 import { type Lettre, distribuer, envoyer, quiAttend, recevoir } from './lettres';
@@ -33,6 +33,7 @@ function demanderAuChef(ctx: ContexteEntier, lien: Invitation, trouvee: Trouvee,
     `<header class="barre"><h1 class="barre-titre">Rejoindre</h1></header>
      <main class="page">
        <section><h2 class="tres-gros" tabindex="-1">${esc(porte.nom)}</h2><p class="mono">${esc(porte.centre)} · ${esc(nomDuChef)}, ${esc(chef.role)}</p></section>
+       ${avisDuNavigateur()}
        <div class="liste"><div class="rangee">${ic('users', 'ic-24')}<div><b>${esc(nomDuChef)} t’invite comme adjoint</b><span class="mono">${lien.role} · publier, faire l’appel, voir le suivi</span></div></div></div>
        <div class="bloc">${champDuNom(erreurs, 'prenom', 'Prénom', prenom, 'given-name')}</div>
        <div class="bloc">${champDuNom(erreurs, 'nom', 'Nom', nom, 'family-name')}</div>

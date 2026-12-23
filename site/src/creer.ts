@@ -1,7 +1,7 @@
 // Créer une classe, depuis le premier écran, par le lien « #creer », ou depuis « Mes cours ».
 
 import { ouvrirLesClasses } from './classes';
-import { type ContexteEntier } from './contexte';
+import { type ContexteEntier, avisDuNavigateur } from './contexte';
 import { type ClasseGardee, type Moi, ecrire, garderClasse, lire } from './etat';
 import { champsDesHoraires, lireLesHoraires } from './horaires';
 import { codeNormal, envoyer } from './lettres';
@@ -31,6 +31,7 @@ export function creer(ctx: ContexteEntier, retour: () => void, saisie?: Saisie, 
     'Créer une classe',
     `<header class="barre"><h1 class="barre-titre" tabindex="-1">Créer une classe</h1></header>
      <main class="page">
+       ${avisDuNavigateur()}
        ${moi ? '' : `${champ('prenom', 'Ton prénom', s.prenom, ' autocomplete="given-name" autocapitalize="words"')}${champ('nom', 'Ton nom', s.nom, ' autocomplete="family-name" autocapitalize="words"')}`}
        ${champ('classe', 'Nom de la classe', s.classe)}
        ${champ('centre', 'Nom du centre', s.centre)}

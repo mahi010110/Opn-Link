@@ -6,7 +6,8 @@
 import type { Appel } from './coeur';
 import { type ContexteEntier } from './contexte';
 import { type ClasseGardee, ecrire, lire } from './etat';
-import { type Lettre, recevoir } from './lettres';
+import { type Lettre, boiteLue, recevoir } from './lettres';
+import { prendreLaDerniereVersion } from './pages';
 import { lienDeLaClasse } from './publier';
 import { afficher, codeAffiche, dateIso, esc, heure, horloge, jour, paves } from './vue';
 
@@ -42,6 +43,8 @@ export function salle(ctx: ContexteEntier): void {
   let appel: Appel | undefined;
   let compte = [0, 0];
   let clos: number | undefined;
+  /// L'appel qui vient de s'ouvrir est d'une version plus récente que cette page.
+  let tropRecent = false;
   let dernier = '';
 
   const porte = () => {
@@ -56,6 +59,15 @@ export function salle(ctx: ContexteEntier): void {
       nom(),
       `<header class="barre"><h1 class="barre-titre" tabindex="-1">${esc(nom())}</h1><span class="mono">${jour(Date.now())}</span></header>
        <main class="salle-corps" style="grid-template-columns: 1fr"><p class="salle-mot">Lance l’appel depuis ton téléphone.<br>Il s’affichera ici.</p></main>`,
+      {},
+    );
+
+  const aRecharger = () =>
+    afficher(
+      'salle',
+      nom(),
+      `<header class="barre"><h1 class="barre-titre" tabindex="-1">${esc(nom())}</h1><span class="mono">${jour(Date.now())}</span></header>
+       <main class="salle-corps" style="grid-template-columns: 1fr"><p class="salle-mot">Cette page ne sait pas lire l’appel.<br>Recharge-la pour prendre la dernière version.</p></main>`,
       {},
     );
 
@@ -94,6 +106,7 @@ export function salle(ctx: ContexteEntier): void {
   const rendre = () => {
     const maintenant = Date.now();
     const titre = `Appel · ${nom()}`;
+    if (tropRecent) return aRecharger();
     if (clos !== undefined) {
       afficher(
         'salle',
@@ -145,7 +158,17 @@ export function salle(ctx: ContexteEntier): void {
       montre = dateIso(quand) !== dateIso(Date.now()) ? undefined : l.t === 'ensemble' ? l : l.quoi === 'rejoindre' ? 'rejoindre' : undefined;
     } else if (l.t === 'appel') {
       code = l.code ?? code;
-      appel = coeur.Appel.relire(l.journal, l.secret, moi);
+      try {
+        appel = coeur.Appel.relire(l.journal, l.secret, moi);
+        tropRecent = false;
+      } catch {
+        // Les relais redonnent aussi les appels de la semaine, finis depuis longtemps.
+        if (!boiteLue(relais)) return;
+        appel = undefined;
+        tropRecent = true;
+        prendreLaDerniereVersion();
+        return rendre();
+      }
       const [presents, inscrits] = appel.compte();
       compte = [presents, inscrits];
       clos = undefined;
@@ -174,6 +197,10 @@ export function salle(ctx: ContexteEntier): void {
     }
     rendre();
   });
+
+  // L'écran de la salle reste ouvert des jours. Il n'a rien à perdre : il prend chaque nouvelle version
+  // dès qu'elle est là, et les relais lui redonnent l'appel en cours.
+  if (navigator.serviceWorker?.controller) navigator.serviceWorker.addEventListener('controllerchange', () => location.reload());
 
   let aujourdhui = dateIso(Date.now());
   setInterval(() => {

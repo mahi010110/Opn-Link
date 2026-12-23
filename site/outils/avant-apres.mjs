@@ -34,6 +34,7 @@
 //   node outils/avant-apres.mjs presences le formateur : l'appel clos, « Présences », une feuille, « Corriger »
 //   node outils/avant-apres.mjs depart    le formateur : la liste de l'appel, « Noter un départ »
 //   node outils/avant-apres.mjs identite  l'identité à vérifier : « Réglages », la liste de l'appel, « Identité », « Membres », « Moi »
+//   node outils/avant-apres.mjs pannes    l'app ne s'ouvre pas, une classe non plus, rien ne se garde, la salle à recharger
 //   node outils/avant-apres.mjs mes-cours « Mes cours » chez le formateur, trois classes, puis « Créer une classe »
 //   node outils/avant-apres.mjs deux-classes  Léa dans deux classes : la barre, « Mes classes », l'appel de l'autre classe
 //   node outils/avant-apres.mjs signer bc08a5f   comparer à un autre commit que celui de GitHub
@@ -557,6 +558,68 @@ const CAS = {
       ].map((etat) => ({ relais: relaisVide, heure: maintenant, ...etat })),
     };
   },
+  pannes: () => {
+    // Ce qu'écrirait une version plus récente : un format que celle-ci ne connaît pas.
+    const plusRecent = (texte) => texte.replace(/·v\d+/, '·v99');
+    const sansWebAssembly = () => delete window.WebAssembly;
+    const rienNeSeGarde = () => {
+      const vrai = window.localStorage;
+      const refuser = () => {
+        throw new DOMException('Access is denied for this document.', 'SecurityError');
+      };
+      // L'adresse du relais vient d'ici : l'app ne doit joindre que lui.
+      const lire = (cle) => (/_(relais|registre)$/.test(cle) ? vrai.getItem(cle) : refuser());
+      Object.defineProperty(window, 'localStorage', { value: { getItem: lire, setItem: refuser, removeItem: refuser } });
+    };
+    const plein = (page) =>
+      page.evaluate(() => {
+        for (let n = 1 << 22; n; n >>= 1) {
+          try {
+            localStorage.setItem('remplissage', (localStorage.getItem('remplissage') ?? '') + 'x'.repeat(n));
+          } catch {
+            // Il ne reste pas la place de n caractères.
+          }
+        }
+      });
+    const deuxClasses = [{ code, role: 'apprenant', porte, fil, acceptation }, { code: code1, role: 'apprenant', porte: plusRecent(porte1), fil: fil1, acceptation: acceptation1 }];
+    const mesClasses = (page) => page.locator('[data-geste="mesClasses"]').click({ timeout: 5000 });
+    return {
+      titre: 'Quand l’app ne peut pas s’ouvrir, ou rien garder',
+      etats: [
+        { nom: 'Un navigateur trop ancien, ou bloqué', avantLApp: sansWebAssembly },
+        { nom: 'Des clés que l’app ne relit pas', stockage: { cles: 'abîmées' } },
+        { nom: 'Une classe que l’app ne relit pas, parmi deux', stockage: { classes: deuxClasses }, geste: mesClasses },
+        {
+          nom: 'Cette classe',
+          neuf: true,
+          stockage: { classes: deuxClasses },
+          geste: async (page) => {
+            await mesClasses(page);
+            await page.locator('.rangee', { hasText: 'ne s’ouvre pas' }).click({ timeout: 5000 });
+          },
+        },
+        { nom: 'Un navigateur qui ne garde rien', qui: 'nouveau', stockage: {}, avantLApp: rienNeSeGarde },
+        {
+          nom: 'Plus de place sur l’appareil',
+          qui: 'awa',
+          stockage: awaTientLaClasse(OUVERTURE),
+          geste: async (page) => {
+            await plein(page);
+            await page.locator('[data-geste="classe"]').click({ timeout: 5000 });
+            await page.fill('#annonce', 'Demain, le cours commence à 10 h.');
+            await page.click('[data-geste="publier"]');
+          },
+        },
+        {
+          nom: 'La salle, quand l’appel vient d’une version plus récente',
+          qui: 'awa',
+          ancre: '&ecran=salle',
+          stockage: { cles: awa.secrets(), 'classes-de-la-salle': { [code]: { code, role: 'chef', porte, membres: [acceptation] } } },
+          geste: () => deposer(relaisVide, coeur.etiquette_de_boite(awa.boite()), coeur.sceller(awa.boite(), JSON.stringify({ v: 1, t: 'appel', code, journal: plusRecent(appelOuvert.journal), secret: appelOuvert.secret }))),
+        },
+      ].map((etat) => ({ relais: relaisVide, heure: OUVERTURE + 60_000, ...etat })),
+    };
+  },
   documents: async () => {
     const { lea: chezLea } = await laClasseSigne();
     return {
@@ -1009,6 +1072,7 @@ async function photographier(etat, site, options, theme, fichier) {
     },
     [qui, stockage, { principaux: [etat.relais.url], secours: [] }],
   );
+  if (etat.avantLApp) await contexte.addInitScript(etat.avantLApp);
   const page = await contexte.newPage();
   await page.goto(`${site.url}/index.html?appareil=${qui}${etat.ancre ?? ''}`);
   await page.waitForLoadState('networkidle');

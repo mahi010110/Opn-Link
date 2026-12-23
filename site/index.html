@@ -8,9 +8,28 @@
 <link rel="apple-touch-icon" href="icone-180.png">
 <meta name="apple-mobile-web-app-title" content="Opn-Link">
 <link rel="stylesheet" href="style.css">
-<script type="module" src="app.js"></script>
+<noscript><style>#chargement { display: none } #panne { display: block }</style></noscript>
 </head>
 <body class="tel">
-<main class="page"><p class="mono">Chargement…</p></main>
+<main class="page">
+<p class="mono" id="chargement">Chargement…</p>
+<section id="panne" hidden><h1 class="tres-gros">Opn-Link ne s’ouvre pas</h1><p class="mono">Il lui faut un navigateur à jour, comme Chrome, Firefox ou Safari, avec JavaScript. Si le réseau vient de couper, recharger la page suffit.</p></section>
+</main>
+<script>
+// Un navigateur trop ancien ne lit pas app.js. L'app, elle, réécrit toute la page en s'ouvrant.
+(function () {
+  function dire() {
+    var chargement = document.getElementById('chargement');
+    if (!chargement) return;
+    chargement.hidden = true;
+    document.getElementById('panne').hidden = false;
+  }
+  if (!('noModule' in document.createElement('script'))) dire();
+  addEventListener('error', function (e) {
+    if (e.target === window || /app\.js$/.test(e.target.src || '')) dire();
+  }, true);
+})();
+</script>
+<script type="module" src="app.js"></script>
 </body>
 </html>

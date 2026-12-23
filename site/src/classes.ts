@@ -9,12 +9,13 @@ import { joursEntre } from './creneaux';
 import { sansClasse } from './entree';
 import { CLASSES_AU_PLUS, type ClasseGardee, classes, ecrire, estResponsable, garderClasse, lire, pourUnResponsable } from './etat';
 import { type Correspondance, afficherLesMessages } from './messages';
-import { attendreLeReseau, charger, oublierLeLien } from './pages';
+import { attendreLeReseau, charger, oublierLeLien, prendreLaDerniereVersion } from './pages';
 import { afficher, dateIso, esc, horaire, ic, jour } from './vue';
 
 /// Ce qu'une classe dit de maintenant : de quoi choisir la classe du moment et ranger « Mes cours ».
 export interface Moment {
-  /// 2 : un appel ouvert, 1 : un cours aujourd'hui qui n'est pas fini, 0 : rien maintenant.
+  /// 2 : un appel ouvert, 1 : un cours aujourd'hui qui n'est pas fini, 0 : rien maintenant, -1 : une
+  /// classe qui ne s'ouvre pas.
   urgence: number;
   /// Le début du cours de maintenant, ou du prochain cours connu, en millisecondes.
   prochain?: number;
@@ -37,6 +38,8 @@ export interface Suivi {
   correspondances?(): Correspondance[];
   /// Chez un responsable : ouvre la conversation avec quelqu'un de la classe.
   conversation?(cle: string): void;
+  /// Cette version de l'app ne sait pas lire la classe.
+  illisible?: true;
 }
 
 /// Ce que l'app offre au suivi d'une classe.
@@ -122,9 +125,33 @@ function suivre(classe: ClasseGardee): Suivi {
     messages: (depuisLeMenu = false) => ouvrirMessages(depuisLeMenu),
     messagesChangent: () => aLEcran === 'messages' && ecranMessages(),
   };
-  if (classe.role === 'apprenant') return apprenant(ctx!, code, nav);
-  const { formateur, attenteDAdjoint, ctx: entier } = responsables!;
-  return estResponsable(classe) && classe.fil ? formateur(entier, code, nav) : attenteDAdjoint(entier, code, nav);
+  try {
+    reprendreLesSecrets(ctx!.coeur, classe);
+    if (classe.role === 'apprenant') return apprenant(ctx!, code, nav);
+    const { formateur, attenteDAdjoint, ctx: entier } = responsables!;
+    return estResponsable(classe) && classe.fil ? formateur(entier, code, nav) : attenteDAdjoint(entier, code, nav);
+  } catch (e) {
+    console.error(e);
+    return classeIllisible(code, nav);
+  }
+}
+
+/// Une classe abîmée, ou gardée par une version plus récente. Les autres s'ouvrent quand même. Celle-ci
+/// reste telle quelle, avec l'appel qui y est ouvert (docs/regles.md, règle 10).
+function classeIllisible(code: string, nav: Navigation): Suivi {
+  prendreLaDerniereVersion(nav.affichee);
+  const rendre = () => {
+    if (!nav.affichee()) return;
+    afficher(
+      'tel',
+      'Classe',
+      `<header class="barre"><h1 class="barre-titre">Classe</h1></header>
+       <main class="page"><section class="reponse">${ic('info-box', 'ic-32')}<div><h2 class="tres-gros" tabindex="-1">Cette classe ne s’ouvre pas</h2><p class="mono">Cette version d’Opn-Link ne sait pas lire ce que l’appareil en garde. Rien n’est effacé.</p></div></section></main>
+       <footer class="bas"><div class="gestes">${nav.plusieurs() ? `<button class="btn retour" data-geste="mesCours">${ic('arrow-left', 'ic-20')}${titreDesClasses()}</button>` : ''}<button class="touche" data-geste="reessayer">${ic('reload', 'ic-24')}<span>Réessayer</span></button></div></footer>`,
+      { mesCours: nav.mesCours, reessayer: () => location.reload() },
+    );
+  };
+  return { code, illisible: true, rendre, revenir: () => {}, aLEntree: () => true, moment: () => ({ urgence: -1 }), reseau: () => {}, arreter: () => {} };
 }
 
 /// Ouvre les classes du téléphone, et montre celle demandée, ou la classe du moment.
@@ -140,11 +167,7 @@ export function ouvrirLesClasses(contexte: Contexte, code?: string): void {
     suivi.arreter();
     suivis.delete(c);
   }
-  for (const classe of gardees) {
-    if (suivis.has(classe.code)) continue;
-    reprendreLesSecrets(contexte.coeur, classe);
-    suivis.set(classe.code, suivre(classe));
-  }
+  for (const classe of gardees) if (!suivis.has(classe.code)) suivis.set(classe.code, suivre(classe));
   contexte.relais.changement = () => {
     if (aLEcran === 'mes-cours') ecranMesCours();
     else if (aLEcran === 'messages') ecranMessages();
@@ -234,6 +257,7 @@ function ecranMesCours(): void {
   const { coeur, relais } = ctx!;
   const titre = titreDesClasses();
   const lignes = rangees().map(({ suivi, moment }) => {
+    if (suivi.illisible) return `<button class="rangee" data-geste="choisir" data-code="${suivi.code}"><div><b>Une classe</b><span class="mono">ne s’ouvre pas</span></div>${ic('chevron-right')}</button>`;
     const classe = classes().find((c) => c.code === suivi.code)!;
     const porte = coeur.lire_porte(classe.code, classe.porte);
     const maintenant = moment.urgence === 2 || (moment.urgence === 1 && (moment.prochain ?? 0) <= Date.now());

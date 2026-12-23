@@ -22,6 +22,7 @@
     "identite-preuves": "node tests/identite-preuves.mjs",
     "ouvertures": "node tests/ouvertures.mjs",
     "hors-ligne": "node tests/hors-ligne.mjs",
+    "pannes": "node tests/pannes.mjs",
     "avant-apres": "node outils/avant-apres.mjs"
   },
   "devDependencies": {

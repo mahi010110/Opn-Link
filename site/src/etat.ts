@@ -279,21 +279,39 @@ export const appareil = parametres.get('appareil') ?? 'moi';
 export const ecran = parametres.get('ecran');
 const cle = (nom: string) => `opl_proto_${appareil}_${nom}`;
 
-export function lire<T>(nom: string): T | undefined {
+// Ce que le navigateur n'a pas voulu garder : l'appareil marche avec, le temps de la page, et
+// réessaie à chaque écriture.
+const enMemoire = new Map<string, string>();
+let refus: 'plein' | 'ferme' = 'ferme';
+/// Pourquoi ce que l'app écrit ne se garde pas : `plein` quand il n'y a plus de place, `ferme` quand
+/// le navigateur ne garde rien. Rien si tout se garde.
+export const neSeGardePas = (): 'plein' | 'ferme' | undefined => (enMemoire.size ? refus : undefined);
+
+function garde(nom: string): string | null {
   try {
-    const t = localStorage.getItem(cle(nom));
-    return t ? (JSON.parse(t) as T) : undefined;
+    return localStorage.getItem(cle(nom));
   } catch {
-    return undefined;
+    return null;
   }
 }
 
+/// Un texte gardé que l'app ne relit pas lève une erreur : le prendre pour une absence ferait écrire
+/// par-dessus.
+export function lire<T>(nom: string): T | undefined {
+  const texte = enMemoire.get(nom) ?? garde(nom);
+  return texte ? (JSON.parse(texte) as T) : undefined;
+}
+
 export function ecrire(nom: string, valeur: unknown): void {
-  try {
-    if (valeur === undefined || valeur === null) localStorage.removeItem(cle(nom));
-    else localStorage.setItem(cle(nom), JSON.stringify(valeur));
-  } catch {
-    // Sans stockage, l'appareil marche le temps de la page.
+  enMemoire.set(nom, valeur === undefined || valeur === null ? '' : JSON.stringify(valeur));
+  for (const [n, texte] of enMemoire) {
+    try {
+      if (texte) localStorage.setItem(cle(n), texte);
+      else localStorage.removeItem(cle(n));
+      enMemoire.delete(n);
+    } catch (e) {
+      refus = (e as DOMException).name === 'QuotaExceededError' ? 'plein' : 'ferme';
+    }
   }
 }
 

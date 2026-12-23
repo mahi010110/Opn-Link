@@ -3,7 +3,7 @@
 
 import { couper, poser, viser } from './camera';
 import { ouvrirLesClasses } from './classes';
-import { type Contexte, nomDe } from './contexte';
+import { type Contexte, avisDuNavigateur, nomDe } from './contexte';
 import { garderClasse } from './etat';
 import { chercherPorte, codeNormal, envoyer, lireLien, lireLienDAdjoint } from './lettres';
 import { oublierLeLien, ouvrirLeLien } from './pages';
@@ -30,6 +30,7 @@ export function sansClasse(ctx: Contexte): void {
     `<header class="barre"><h1 class="barre-titre">Opn-Link</h1></header>
      <main class="page">
        <section><h2 class="tres-gros" tabindex="-1">Rejoins ta classe</h2><p class="mono">Le formateur montre le QR de la classe à la salle.</p></section>
+       ${avisDuNavigateur()}
        <div class="liste">
          ${ligneDuCode}
          <button class="rangee" data-geste="creer">${ic('plus', 'ic-20')}<div><b>Créer une classe</b><span class="mono">pour un formateur ou le centre</span></div>${ic('chevron-right')}</button>
@@ -173,6 +174,7 @@ function rejoindre(ctx: Contexte, code: string, trouvee: Trouvee, prenom = '', n
     `<header class="barre"><h1 class="barre-titre">Rejoindre</h1></header>
      <main class="page">
        <section><h2 class="tres-gros" tabindex="-1">${esc(porte.nom)}</h2><p class="mono">${esc(porte.centre)} · ${esc(nomDuChef)}, ${esc(chef.role)}</p></section>
+       ${avisDuNavigateur()}
        <div class="bloc">${champ('prenom', 'Prénom', prenom, 'given-name')}</div>
        <div class="bloc">${champ('nom', 'Nom', nom, 'family-name')}</div>
        <p class="mono">Les responsables de la classe verront ton prénom et ton nom.</p>
