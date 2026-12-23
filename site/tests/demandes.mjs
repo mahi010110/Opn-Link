@@ -71,6 +71,7 @@ try {
   await telAwa.click('[data-geste="annulerLaDemande"]');
   verifier((await telAwa.locator('#titre').inputValue()) === ATTESTATION && (await telAwa.locator('#precision').inputValue()) === PRECISION && (await texteDe(telAwa)).includes('Jeudi 19 novembre'), '« Annuler » rend le titre, la précision et la date');
   await avancer(31_000);
+  await telAwa.waitForTimeout(1500);
   await telAwa.click('[data-geste="leJour"]');
   await telAwa.check('input[name="avant"][value="2026-11-20"]');
   verifier(!sous(LE_FIL).length && !(await demandesDe('awa')).length, 'annulée, rien n’est parti');
@@ -277,6 +278,38 @@ try {
   await telLea.locator('[data-geste="ouvrirLaDemande"]').click();
   await telLea.getByText('Reprise en entier.').waitFor();
   verifier((await telLea.locator('[data-geste="changer"]').count()) === 0 && (await telLea.locator('.barre').innerText()).includes('retirée'), 'chez Léa, sa réponse reste, avec « retirée »');
+
+  // Le soir. Ce qu'on demande arrive à l'ouverture de la classe, et ce qu'on redemande aussi.
+  const BADGE = 'Le numéro de ton badge';
+  const a = (moment) => avancer(new Date(moment) - horloge());
+  await a('2026-11-16T18:30:00+01:00');
+  await telAwa.click('.touche[data-geste="nouvelleDemande"]');
+  await telAwa.fill('#titre', BADGE);
+  await telAwa.locator('.touche', { hasText: /arrivera demain à 8\sh/ }).click();
+  await telAwa.locator('[data-geste="annulerLaDemande"]').waitFor();
+  await avancer(31_000);
+  await laLigne(telAwa, BADGE).getByText(/arrivera demain à 8\sh/).waitFor();
+  await jusqua(() => laDemande('noah', BADGE), 'la demande du soir sur le téléphone de Noah');
+  const leSoir = await telNoah.locator('.touche').count();
+  await a('2026-11-17T08:00:10+01:00');
+  await telNoah.locator('.touche[data-geste="ouvrirDemande"]', { hasText: BADGE }).click();
+  await telNoah.click('[data-geste="fait"]');
+  await telNoah.click('.touche[data-geste="envoyer"]');
+  await laLigne(telAwa, BADGE).getByText('1 sur 4').waitFor();
+  verifier(!leSoir, 'demandé le soir : le téléphone de Noah l’a déjà, et le lui montre à 8 h');
+  await a('2026-11-17T18:30:00+01:00');
+  await laLigne(telAwa, BADGE).click();
+  await laLigne(telAwa, 'Noah Petit').click();
+  await telAwa.click('[data-geste="redemander"]');
+  await telAwa.fill('#mot', 'Il me faut le numéro.');
+  await telAwa.locator('.touche', { hasText: /arrivera demain à 8\sh/ }).click();
+  await jusqua(async () => (await laDemande('noah', BADGE)).redemande, 'la relance du soir sur le téléphone de Noah');
+  const leLendemain = await telNoah.locator('.touche').count();
+  await a('2026-11-18T08:00:10+01:00');
+  await telNoah.locator('.touche[data-geste="ouvrirDemande"]', { hasText: BADGE }).click();
+  await telNoah.getByText('Il me faut le numéro.').waitFor();
+  verifier(!leLendemain, 'redemandé le soir : il ne le voit que le lendemain à 8 h');
+
   const locales = [relais.url, serveur.address().port, registre.adresse].map((x) => String(x).replace(/^\w+:\/\//, ''));
   verifier([...adresses].every((a) => locales.some((l) => a === l || a.endsWith(`:${l}`))), `aucun appareil n’a contacté autre chose que le site et le relais (${[...adresses].join(', ')})`);
 } catch (e) {

@@ -225,11 +225,16 @@ try {
     pareils(redonnes().textes, [...aGarder].sort()),
     `un mois après, Julien redonne aux relais ce qu’Awa avait mis : la demande, le lien, les deux retraits, et le corrigé réservé, sans que son texte passe par le fil (${redonnes().textes.length} textes)`,
   );
+  // Un relais lent : rien ne repart avant qu'il ait tout rendu.
+  relais.lectureMs = 2000;
   await rallumer('awa');
   const complet = { textes: [...aGarder, duCours].sort(), fichiers: morceaux, portes: 1 };
   await jusqua(() => pareils(redonnes(), complet) && lettresDe(ines, 'demande-suivie', recents).length, 'ce qu’Awa redonne');
   await laisserFaire(telAwa);
-  verifier(pareils(redonnes(), complet), 'Julien n’avait pas le PDF du cours : il a laissé Awa redonner le support et son fichier, et rien d’autre ne repart');
+  relais.lectureMs = 0;
+  const place = (e) => relais.gardes.indexOf(e);
+  const leTexte = recents(LE_FIL).find((e) => coeur.dechiffrer_du_fil(fil, e.content) === duCours);
+  verifier(pareils(redonnes(), complet) && recents(leCours).every((e) => place(e) < place(leTexte)), 'Julien n’avait pas le PDF du cours : il a laissé Awa redonner le fichier, puis le support, et rien d’autre ne repart');
   verifier(lettresDe(ines, 'demande-suivie', recents).map((l) => l.demande).join() === (await laDemande('awa', PHOTO)).retrait, 'elle avait retiré la demande faite à Inès seule : elle le lui redit, une fois');
   await rallumer('sandrine');
   await telSandrine.locator('[data-geste="classe"]').waitFor();

@@ -5,7 +5,7 @@
 // npm run construire, puis npm run documentation.
 
 import { lancerRelais } from '../outils/relais.mjs';
-import { ORDI, TEL, aLaDocumentation, adresses, choisirUnFichier, coeur, deposer, enregistre, horloge, lancerLeNavigateur, leSupportDepose, regler, serveur, site, uneClasse } from './banc.mjs';
+import { ORDI, TEL, aLaDocumentation, adresses, choisirUnFichier, coeur, deQuoiLire, deposer, enregistre, horloge, lancerLeNavigateur, leSupportDepose, regler, serveur, site, uneClasse } from './banc.mjs';
 import { agrandir, avancer, boiteDe, capturer, capturerLEchec, classeDe, conclure, enPdf, gardesDe, jusqua, ouvrirUnAppareil, pages, publierSur, reseau, seRecouvrent, tientEnLargeur, texteDe, tropPetits, verifier } from './banc.mjs';
 
 regler(new Date('2026-11-16T10:00:00+01:00'));
@@ -38,6 +38,7 @@ const COURS = 'Chapitre 5. Le routage';
 const TP = 'TP 3. L’adressage IP';
 const VIDEO = 'Vidéo du cours 4';
 const CORRIGE = 'Corrigé du TP 3';
+const BAREME = 'Barème du TP 4';
 const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
 try {
@@ -86,6 +87,7 @@ try {
   await telAwa.click('[data-geste="annulerLeSupport"]');
   verifier((await telAwa.locator('#lien').inputValue()) === 'https://drive.exemple.fr/cours/4?partage=oui' && (await telAwa.locator('#titre').inputValue()) === VIDEO, '« Annuler » rend le lien et le titre');
   await avancer(31_000);
+  await telAwa.waitForTimeout(1500);
   verifier(!surLeFil().length && !(await supportsDe('awa')).length, 'annulé, rien n’est parti');
   await telAwa.click('.touche[data-geste="partir"]');
   await avancer(31_000);
@@ -172,6 +174,7 @@ try {
   // Julien ouvre l'app plus tard : il a tout, le corrigé aussi, et ses fichiers viennent seuls.
   const ordiJulien = await ouvrir('julien', julien, { classes: [classe.chezUnResponsable('adjoint')], moi: { prenom: 'Julien', nom: 'Morel' } }, ORDI);
   await jusqua(async () => (await sesFichiers('julien')).length === 3, 'les trois fichiers chez Julien');
+  await jusqua(() => deQuoiLire(ordiJulien), 'de quoi lire un PDF sans réseau, avant d’en ouvrir un');
   await aLaDocumentation(ordiJulien);
   await laLigne(ordiJulien, CORRIGE).getByText('Awa Diallo · PDF').waitFor();
   await laLigne(ordiJulien, CORRIGE).click();
@@ -189,8 +192,8 @@ try {
   await laLigne(ordiJulien, TP).getByText(/sera retiré dans 30\s/).waitFor();
   await laLigne(ordiJulien, TP).locator('[data-geste="annulerRetrait"]').click();
   await avancer(31_000);
-  await depliee(ordiJulien, TP).waitFor();
-  verifier(!surLeFil().some((t) => t.startsWith('opn-link·retrait')), 'il annule : rien n’est retiré');
+  await ordiJulien.waitForTimeout(1500);
+  verifier((await depliee(ordiJulien, TP).count()) === 1 && !surLeFil().some((t) => t.startsWith('opn-link·retrait')), 'il annule : rien n’est retiré');
   await retirer();
   await laLigne(ordiJulien, TP).getByText(/sera retiré dans 30\s/).waitFor();
   await avancer(31_000);
@@ -251,11 +254,14 @@ try {
   await leSupportDepose(telAwa, 'Chapitre 6').click();
   await depliee(telAwa, 'Chapitre 6').getByText(/Arrivera demain à 8\sh\./).waitFor();
   await jusqua(async () => (await supportsDe('lea')).some((s) => s.titre.startsWith('Chapitre 6')), 'le chapitre 6 sur le téléphone de Léa');
+  await deposer(telAwa, BAREME, { lien: 'https://drive.exemple.fr/bareme', reserve: true });
+  await laLigne(ordiJulien, BAREME).click();
+  const leSoirMeme = await depliee(ordiJulien, BAREME).innerText();
   await avancer(new Date('2026-11-17T07:59:00+01:00') - horloge());
   const avantHuitHeures = await lesTitres(telLea);
   await avancer(60_000);
   await laLigne(telLea, 'Chapitre 6').waitFor();
-  verifier(avantHuitHeures.length === 5 && !avantHuitHeures.some((t) => t.startsWith('Chapitre 6')) && /pour les responsables/.test(auxResponsables), 'ajouté le soir, il arrive à 8 h le lendemain, et l’écran le dit avant ; pour les responsables, il arrive aussitôt');
+  verifier(avantHuitHeures.length === 5 && !avantHuitHeures.some((t) => t.startsWith('Chapitre 6')) && /pour les responsables/.test(auxResponsables) && !/arrivera/i.test(leSoirMeme), 'ajouté le soir, il arrive à 8 h le lendemain, et l’écran le dit avant ; pour les responsables, il arrive aussitôt');
 
   verifier([...adresses].every((a) => [new URL(relais.url).host, new URL(site).host, ...reseauDeLea.urls.map((u) => new URL(u).host)].includes(a)), `l’app ne parle qu’à son site et aux relais (${adresses.size} adresses)`);
 } catch (e) {
