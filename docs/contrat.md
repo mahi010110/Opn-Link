@@ -880,7 +880,9 @@ dans un explorateur, ou avec `ots verify -d <empreinte> <fichier>`.
 Vecteurs : `coeur/tests/vecteurs/registre-attente-v1.txt`, la preuve de la
 feuille d'exemple, déposée pour de vrai dans la nuit du 22 au 23 décembre 2026.
 Les 16 octets y valent tous `05`, et `registre-reponses-v1.txt` garde ce que les
-trois serveurs ont répondu.
+trois serveurs ont répondu. Vingt-cinq minutes plus tard, l'un d'eux donnait la
+suite (`registre-suite-v1.txt`), qui mène au bloc 981 247 : la preuve complète est
+dans `registre-complete-v1.txt`.
 
 ## La feuille de présence, en PDF
 

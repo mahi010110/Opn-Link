@@ -1,6 +1,8 @@
 //! Les vecteurs du contrat (docs/contrat.md). Ils ont été écrits une fois, avec la version 1
 //! des formats, et ne changent plus : une version future doit toujours les relire.
 
+use base64::Engine;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use opn_core::*;
 #[cfg(target_arch = "wasm32")]
 use wasm_bindgen_test::wasm_bindgen_test as test;
@@ -25,6 +27,8 @@ const LETTRE: &str = include_str!("vecteurs/lettre-v1.txt");
 const FEUILLE: &str = include_str!("vecteurs/feuille-v1.txt");
 const EMPREINTE_FEUILLE: &str = "dbf1a4850aa7bf151b5208c11381da4a82002af7b2b5a2397e7a76ae9c873480";
 const PREUVE_EN_ATTENTE: &str = include_str!("vecteurs/registre-attente-v1.txt");
+const SUITE_DE_LA_PREUVE: &str = include_str!("vecteurs/registre-suite-v1.txt");
+const PREUVE_COMPLETE: &str = include_str!("vecteurs/registre-complete-v1.txt");
 
 fn awa() -> CleAppareil {
     CleAppareil::depuis_octets(&[0x11; 32], &[0x12; 32]).unwrap()
@@ -119,6 +123,16 @@ fn la_date_de_la_feuille_au_registre_public() {
     assert_eq!(promesses.len(), 3);
     assert_eq!(promesses[0].serveur, "https://alice.btc.calendar.opentimestamps.org");
     assert!(preuve.blocs().is_empty());
+
+    // Vingt-cinq minutes plus tard, le serveur a donné le reste du chemin. La racine est celle du
+    // vrai bloc, lue le 23 décembre 2026 dans deux explorateurs.
+    let suite = URL_SAFE_NO_PAD.decode(SUITE_DE_LA_PREUVE.trim()).unwrap();
+    let complete = preuve.completee(&promesses[0].message, &suite).unwrap();
+    assert_eq!(complete.texte(), PREUVE_COMPLETE.trim());
+    let blocs = complete.blocs();
+    assert_eq!(blocs.len(), 1);
+    assert_eq!(blocs[0].hauteur, 981_247);
+    assert_eq!(blocs[0].racine_en_texte(), "9abc3d3af589c556a1b83ab76f0d186850b740dea9aea77d5724e1829fce244e");
 }
 
 const PORTE: &str = include_str!("vecteurs/porte-v1.txt");
