@@ -36,6 +36,13 @@ export interface PourLesFeuilles {
   aChange: () => void;
 }
 
+/// La preuve d'une feuille, dans la lettre du responsable qui l'a déposée.
+interface LettreDePreuve {
+  de: string;
+  quand: number;
+  contenu: Creneau & { longueur: number; preuve: string };
+}
+
 export type FeuillesCloses = ReturnType<typeof lesFeuillesCloses>;
 
 export function lesFeuillesCloses(o: PourLesFeuilles) {
@@ -126,6 +133,9 @@ export function lesFeuillesCloses(o: PourLesFeuilles) {
       const autreGroupe = !avant && toutes().some((x) => x.par === moi.cle() && pareil(x, f));
       noter(f, o.auxTuteurs(autreGroupe ? [...Object.keys(f.presents), ...f.absents] : corriges));
       o.aChange();
+      const preuves = enAvance.get(cleDe(f)) ?? [];
+      enAvance.delete(cleDe(f));
+      preuves.forEach(recevoirUnePreuve);
     });
     return true;
   };
@@ -203,14 +213,19 @@ export function lesFeuillesCloses(o: PourLesFeuilles) {
       return 0;
     }
   };
-  /// Celui qui a tenu l'appel dit que sa feuille est datée. Les relais rendent le plus récent d'abord :
-  /// la preuve attend la feuille.
-  const recevoirUnePreuve = ({ de: par, quand, contenu }: { de: string; quand: number; contenu: Creneau & { longueur: number; preuve: string } }): boolean => {
+  // Les relais rendent le plus récent d'abord : une preuve arrive souvent avant sa feuille, et l'attend ici.
+  const enAvance = new Map<string, LettreDePreuve[]>();
+  /// Celui qui a tenu l'appel dit que sa feuille est datée.
+  const recevoirUnePreuve = (lettre: LettreDePreuve): void => {
+    const { de: par, quand, contenu } = lettre;
     const { date, demi, longueur, preuve } = contenu;
     const ici = toutes().find((f) => f.par === par && pareil(f, { date, demi }));
-    if (ici?.deposee && ici.longueur === longueur) return true;
-    if (date >= huitSemainesAvant() && (!ici?.entiere || ici.longueur < longueur)) return false;
+    if (ici?.deposee && ici.longueur === longueur) return;
     const cle = cleDe({ date, demi, par });
+    if (date >= huitSemainesAvant() && (!ici?.entiere || ici.longueur < longueur)) {
+      enAvance.set(cle, [...(enAvance.get(cle) ?? []), lettre]);
+      return;
+    }
     const verifier = async () => {
       const f = await entieres.lire(cle);
       if (!f || f.preuves.some((p) => p.longueur === longueur) || dateDuJournal(f, preuve) !== longueur) return;
@@ -218,7 +233,6 @@ export function lesFeuillesCloses(o: PourLesFeuilles) {
       if (!o.arrete()) o.noter({ ...o.classe(), ...prevoir(cle, quand + UNE_HEURE_MS) });
     };
     void verifier();
-    return true;
   };
 
   /// Dépose une feuille au registre public, ou demande la suite de ses preuves. Rend quand y retourner,

@@ -226,7 +226,6 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     },
     arrete: () => arrete,
     aChange: async () => {
-      relireCeQuiAttend();
       if (vue.ecran === 'presences' || vue.ecran === 'page') await presences.relire();
       if (['cours', 'conversation', 'presences', 'page'].includes(vue.ecran)) rendre();
     },
@@ -1397,7 +1396,10 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
         documents.recevoirDUnResponsable(lettre.contenu.documents);
         return true;
       }
-      if (lettre.contenu.t === 'preuve') return feuilles.recevoirUnePreuve(lettre);
+      if (lettre.contenu.t === 'preuve') {
+        feuilles.recevoirUnePreuve(lettre);
+        return true;
+      }
       if (lettre.contenu.t === 'mail') {
         const { cle, date, demi } = lettre.contenu;
         tuteurs.garderLeMail({ cle, date, demi, par: lettre.de, quand: lettre.quand });
