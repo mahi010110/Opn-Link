@@ -173,6 +173,66 @@ fn une_correction_s_ajoute_apres_la_cloture_et_reste_visible() {
 }
 
 #[test]
+fn la_feuille_dit_ce_qui_prouve_chaque_presence() {
+    let c = classe();
+    let mut feuille = ouvrir(&c);
+    let t = NEUF_HEURES + 134 * SECONDE;
+    let qr = feuille.qr(t).unwrap();
+    let montre = NEUF_HEURES + 130 * SECONDE;
+    // Léa vise le QR, Yanis tape le code qu'il a lu, Inès signe sur l'appareil d'Awa.
+    feuille.recevoir(&Presence::depuis_qr(&c.lea, &qr, t).unwrap(), Voie::Reseau, t + SECONDE).unwrap();
+    let seance = c.secrets.seance("2026-11-17", Demi::Matin).unwrap();
+    let tape = Presence::depuis_code(&c.yanis, seance, &qr.code, t + 20 * SECONDE).unwrap();
+    feuille.recevoir(&tape, Voie::QrLu, t + 300 * SECONDE).unwrap();
+    feuille.signer_ici(&c.ines.publique(), t + 301 * SECONDE).unwrap();
+
+    let telephone = |signee: u64, montre| Some(SigneeAuTelephone { signee, code: qr.code.clone(), montre });
+    let de_lea = PreuveDePresence { ligne: 1, recue: t + SECONDE, voie: Voie::Reseau, telephone: telephone(t, Some(montre)) };
+    let de_yanis =
+        PreuveDePresence { ligne: 2, recue: t + 300 * SECONDE, voie: Voie::QrLu, telephone: telephone(t + 20 * SECONDE, Some(montre)) };
+    let d_ines = PreuveDePresence { ligne: 3, recue: t + 301 * SECONDE, voie: Voie::Ici, telephone: None };
+    let toutes = |f: &Feuille| [&c.lea, &c.yanis, &c.ines, &c.noah].map(|a| f.preuve_de(&a.publique()));
+    assert_eq!(toutes(&feuille), [Some(de_lea.clone()), Some(de_yanis), Some(d_ines), None]);
+
+    // Sans le secret de l'appel, la feuille ne sait pas quand la salle voyait un code tapé.
+    let ouverte = Feuille::relire(&feuille.journal(), None).unwrap();
+    assert_eq!(ouverte.preuve_de(&c.yanis.publique()).unwrap().telephone, telephone(t + 20 * SECONDE, None));
+    // La clôture le révèle : chez qui relit la feuille, elle dit la même chose.
+    feuille.clore(&c.awa, NEUF_HEURES + 12 * 60 * SECONDE).unwrap();
+    let relue = Feuille::relire(&feuille.journal(), None).unwrap();
+    assert_eq!(toutes(&relue), toutes(&feuille));
+    assert_eq!(relue.preuve_de(&c.lea.publique()), Some(de_lea));
+}
+
+#[test]
+fn une_presence_notee_ne_passe_pas_pour_une_signature() {
+    let c = classe();
+    let mut feuille = ouvrir(&c);
+    let t = NEUF_HEURES + 30 * SECONDE;
+    feuille.recevoir(&Presence::depuis_qr(&c.lea, &feuille.qr(t).unwrap(), t).unwrap(), Voie::Reseau, t).unwrap();
+    let fin = NEUF_HEURES + 12 * 60 * SECONDE;
+    feuille.clore(&c.awa, fin).unwrap();
+    let (lea, noah) = (c.lea.publique(), c.noah.publique());
+    let presence = |f: &Feuille, rang: usize| f.etat()[rang].presence;
+
+    feuille.corriger(&c.awa, &noah, true, "arrivé à 9 h 40, vu en salle", fin + 60 * SECONDE).unwrap();
+    assert_eq!(presence(&feuille, 3), EtatPresence::Present { quand: fin + 60 * SECONDE, voie: Voie::Notee });
+    assert_eq!(feuille.preuve_de(&noah), None);
+    let faite = CorrectionDePresence { ligne: 3, quand: fin + 60 * SECONDE, present: true, motif: "arrivé à 9 h 40, vu en salle".into() };
+    assert_eq!(feuille.corrections_de(&noah), [faite]);
+    assert_eq!(feuille.corrections_de(&lea), []);
+
+    // Une signature reste dans la feuille, et revient avec la présence.
+    feuille.corriger(&c.awa, &lea, false, "partie avant le cours", fin + 90 * SECONDE).unwrap();
+    assert_eq!(presence(&feuille, 0), EtatPresence::Absent);
+    assert_eq!(feuille.preuve_de(&lea).unwrap().recue, t);
+    feuille.corriger(&c.awa, &lea, true, "je me suis trompée de ligne", fin + 120 * SECONDE).unwrap();
+    assert_eq!(presence(&feuille, 0), EtatPresence::Present { quand: t, voie: Voie::Reseau });
+    assert!(feuille.etat()[0].corrige);
+    assert_eq!(feuille.corrections_de(&lea).iter().map(|x| x.present).collect::<Vec<_>>(), [false, true]);
+}
+
+#[test]
 fn le_journal_se_relit_et_se_verifie() {
     let c = classe();
     let mut feuille = ouvrir(&c);

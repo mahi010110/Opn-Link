@@ -286,6 +286,30 @@ pub struct Ligne {
     pub corrige: bool,
 }
 
+/// Ce qui prouve la présence d'un apprenant.
+#[wasm_bindgen(getter_with_clone, js_name = PreuveDePresence)]
+pub struct PreuveJs {
+    /// Sa ligne dans le journal.
+    pub ligne: u32,
+    /// Quand l'appareil du formateur l'a reçue.
+    pub recue: f64,
+    /// `reseau`, `qr` ou `ici`.
+    pub voie: String,
+    /// L'heure de son téléphone, et le code qu'il a signé. Rien quand la voie est `ici`.
+    pub signee: Option<f64>,
+    pub code: Option<String>,
+    /// Depuis quand la salle voyait ce code, pendant dix secondes.
+    pub montre: Option<f64>,
+}
+
+#[wasm_bindgen(getter_with_clone, js_name = CorrectionDePresence)]
+pub struct CorrectionDePresenceJs {
+    pub ligne: u32,
+    pub quand: f64,
+    pub present: bool,
+    pub motif: String,
+}
+
 /// L'appel, tenu par l'appareil du formateur.
 #[wasm_bindgen]
 pub struct Appel {
@@ -419,6 +443,28 @@ impl Appel {
         lignes_de(&self.feuille)
     }
 
+    /// Ce qui prouve la présence d'un apprenant, s'il a signé.
+    pub fn preuve_de(&self, cle: &str) -> Result<Option<PreuveJs>, Erreur> {
+        let preuve = self.feuille.preuve_de(&ClePublique::lire(cle)?);
+        Ok(preuve.map(|p| PreuveJs {
+            ligne: p.ligne as u32,
+            recue: p.recue as f64,
+            voie: p.voie.texte().into(),
+            signee: p.telephone.as_ref().map(|t| t.signee as f64),
+            montre: p.telephone.as_ref().and_then(|t| t.montre).map(|m| m as f64),
+            code: p.telephone.map(|t| t.code),
+        }))
+    }
+
+    /// Ce que le formateur a corrigé pour un apprenant, dans l'ordre.
+    pub fn corrections_de(&self, cle: &str) -> Result<Vec<CorrectionDePresenceJs>, Erreur> {
+        let corrections = self.feuille.corrections_de(&ClePublique::lire(cle)?);
+        Ok(corrections
+            .into_iter()
+            .map(|c| CorrectionDePresenceJs { ligne: c.ligne as u32, quand: c.quand as f64, present: c.present, motif: c.motif })
+            .collect())
+    }
+
     pub fn journal(&self) -> String {
         self.feuille.journal()
     }
@@ -436,7 +482,7 @@ fn lignes_de(feuille: &Feuille) -> Vec<Ligne> {
             let (etat, voie, quand) = match e.presence {
                 EtatPresence::PasEncore => ("pas-encore", "", 0),
                 EtatPresence::Absent => ("absent", "", 0),
-                EtatPresence::Present { quand, voie } => ("present", voie_texte(voie), quand),
+                EtatPresence::Present { quand, voie } => ("present", voie.texte(), quand),
             };
             Ligne {
                 prenom: e.prenom,
@@ -496,12 +542,4 @@ fn recu(r: Recu) -> Result<String, Erreur> {
         Recu::Deja => "deja",
     }
     .into())
-}
-
-fn voie_texte(v: Voie) -> &'static str {
-    match v {
-        Voie::Reseau => "reseau",
-        Voie::QrLu => "qr",
-        Voie::Ici => "ici",
-    }
 }

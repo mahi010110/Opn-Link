@@ -18,14 +18,17 @@ pub enum Voie {
     QrLu,
     /// L'apprenant a signé sur l'appareil du formateur.
     Ici,
+    /// Le formateur l'a notée après la clôture : une correction, sans signature de l'apprenant.
+    Notee,
 }
 
 impl Voie {
-    fn texte(self) -> &'static str {
+    pub fn texte(self) -> &'static str {
         match self {
             Voie::Reseau => "reseau",
             Voie::QrLu => "qr",
             Voie::Ici => "ici",
+            Voie::Notee => "notee",
         }
     }
 
@@ -66,6 +69,37 @@ pub struct EtatMembre {
     pub depart: Option<u64>,
     /// Une correction a changé sa case après la clôture. Elle reste visible.
     pub corrige: bool,
+}
+
+/// Ce qui prouve la présence d'un apprenant : sa ligne dans le journal.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PreuveDePresence {
+    /// Le rang de la ligne, comme le journal l'écrit.
+    pub ligne: usize,
+    /// Quand l'appareil du formateur l'a reçue.
+    pub recue: u64,
+    pub voie: Voie,
+    /// Rien si l'apprenant a signé sur l'appareil du formateur.
+    pub telephone: Option<SigneeAuTelephone>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SigneeAuTelephone {
+    /// L'heure du téléphone. Elle se lit, mais ne prouve rien.
+    pub signee: u64,
+    pub code: String,
+    /// Depuis quand la salle voyait ce code, pendant dix secondes. Rien tant que le secret de l'appel
+    /// n'est pas révélé.
+    pub montre: Option<u64>,
+}
+
+/// Ce que le formateur a corrigé après la clôture.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CorrectionDePresence {
+    pub ligne: usize,
+    pub quand: u64,
+    pub present: bool,
+    pub motif: String,
 }
 
 #[derive(Clone, Debug)]
@@ -372,28 +406,45 @@ impl Feuille {
         if self.ouverture().2.iter().any(|i| &i.cle == cle) { Ok(()) } else { Err(Erreur::AppareilNonAccepte) }
     }
 
-    fn a_signe(&self, cle: &ClePublique) -> bool {
-        self.lignes.iter().any(|l| match &l.evenement {
-            Evenement::Presence { presence, .. } => &presence.cle == cle,
-            Evenement::Ici { membre } => membre == cle,
-            _ => false,
+    /// La ligne où un inscrit a signé.
+    fn signature_de(&self, cle: &ClePublique) -> Option<(usize, &Ligne, Voie)> {
+        self.lignes.iter().enumerate().find_map(|(rang, l)| match &l.evenement {
+            Evenement::Presence { voie, presence } if presence.cle == *cle => Some((rang, l, *voie)),
+            Evenement::Ici { membre } if membre == cle => Some((rang, l, Voie::Ici)),
+            _ => None,
         })
+    }
+
+    fn a_signe(&self, cle: &ClePublique) -> bool {
+        self.signature_de(cle).is_some()
+    }
+
+    /// Les fenêtres dont le code vaut encore, pour une présence arrivée à cet instant.
+    fn fenetres_valables(&self, voie: Voie, maintenant: u64) -> core::ops::RangeInclusive<u64> {
+        let debut = match voie {
+            Voie::Reseau => self.fenetre(maintenant.saturating_sub(VALIDITE_DU_CODE_MS)),
+            Voie::QrLu | Voie::Ici | Voie::Notee => 0,
+        };
+        debut..=self.fenetre(maintenant)
+    }
+
+    /// La fenêtre où la salle montrait le code d'une présence. Un code tapé ne la dit pas : on la
+    /// cherche parmi celles qui valaient encore.
+    fn fenetre_du_code(&self, presence: &PresenceSignee, voie: Voie, recue: u64) -> Option<u64> {
+        let secret = self.secret.as_ref()?;
+        presence.fenetre.or_else(|| self.fenetres_valables(voie, recue).find(|f| code_du_qr(secret, *f) == presence.code))
     }
 
     fn verifier_code(&self, presence: &PresenceSignee, voie: Voie, maintenant: u64) -> Result<(), Erreur> {
         let Some(secret) = &self.secret else { return Ok(()) };
-        let fin = self.fenetre(maintenant);
-        let debut = match voie {
-            Voie::Reseau => self.fenetre(maintenant.saturating_sub(VALIDITE_DU_CODE_MS)),
-            Voie::QrLu | Voie::Ici => 0,
-        };
+        let valables = self.fenetres_valables(voie, maintenant);
         let bonne = |f: u64| code_du_qr(secret, f) == presence.code;
         match presence.fenetre {
-            Some(f) if f > fin || !bonne(f) => Err(Erreur::CodeInconnu),
-            Some(f) if f < debut => Err(Erreur::CodePerime),
+            Some(f) if f > *valables.end() || !bonne(f) => Err(Erreur::CodeInconnu),
+            Some(f) if f < *valables.start() => Err(Erreur::CodePerime),
             Some(_) => Ok(()),
-            None if (debut..=fin).any(bonne) => Ok(()),
-            None if (0..debut).any(bonne) => Err(Erreur::CodePerime),
+            None if valables.clone().any(bonne) => Ok(()),
+            None if (0..*valables.start()).any(bonne) => Err(Erreur::CodePerime),
             None => Err(Erreur::CodeInconnu),
         }
     }
@@ -401,7 +452,7 @@ impl Feuille {
     /// Une présence arrive. Elle entre si elle est signée par l'appareil accepté d'un inscrit,
     /// pour cette séance, avec un code que l'écran a montré, et avant la clôture.
     pub fn recevoir(&mut self, presence: &PresenceSignee, voie: Voie, maintenant: u64) -> Result<Recu, Erreur> {
-        if voie == Voie::Ici {
+        if matches!(voie, Voie::Ici | Voie::Notee) {
             return Err(Erreur::ChampInvalide);
         }
         if self.close() {
@@ -519,25 +570,48 @@ impl Feuille {
                     depart: None,
                     corrige: false,
                 };
+                let signee = self.signature_de(&i.cle).map(|(_, l, voie)| EtatPresence::Present { quand: l.quand, voie });
+                etat.presence = signee.unwrap_or(etat.presence);
                 for l in &self.lignes {
                     match &l.evenement {
-                        Evenement::Presence { voie, presence } if presence.cle == i.cle => {
-                            etat.presence = EtatPresence::Present { quand: l.quand, voie: *voie }
-                        }
-                        Evenement::Ici { membre } if *membre == i.cle => {
-                            etat.presence = EtatPresence::Present { quand: l.quand, voie: Voie::Ici }
-                        }
                         Evenement::Retard { membre, heure } if *membre == i.cle => etat.retard = Some(*heure),
                         Evenement::Depart { membre, heure } if *membre == i.cle => etat.depart = Some(*heure),
                         Evenement::Correction { membre, present, .. } if *membre == i.cle => {
                             etat.corrige = true;
-                            etat.presence =
-                                if *present { EtatPresence::Present { quand: l.quand, voie: Voie::Ici } } else { EtatPresence::Absent };
+                            etat.presence = match present {
+                                true => signee.unwrap_or(EtatPresence::Present { quand: l.quand, voie: Voie::Notee }),
+                                false => EtatPresence::Absent,
+                            };
                         }
                         _ => {}
                     }
                 }
                 etat
+            })
+            .collect()
+    }
+
+    /// La signature d'un inscrit, telle que le journal la garde. Une correction ne l'efface pas.
+    pub fn preuve_de(&self, cle: &ClePublique) -> Option<PreuveDePresence> {
+        let (ligne, l, voie) = self.signature_de(cle)?;
+        let telephone = match &l.evenement {
+            Evenement::Presence { presence, .. } => {
+                let montre = self.fenetre_du_code(presence, voie, l.quand).map(|f| self.ouverture().3 + f * PAS_DU_QR_MS);
+                Some(SigneeAuTelephone { signee: presence.heure, code: presence.code.clone(), montre })
+            }
+            _ => None,
+        };
+        Some(PreuveDePresence { ligne, recue: l.quand, voie, telephone })
+    }
+
+    pub fn corrections_de(&self, cle: &ClePublique) -> Vec<CorrectionDePresence> {
+        let lignes = self.lignes.iter().enumerate();
+        lignes
+            .filter_map(|(rang, l)| match &l.evenement {
+                Evenement::Correction { membre, present, motif, .. } if membre == cle => {
+                    Some(CorrectionDePresence { ligne: rang, quand: l.quand, present: *present, motif: motif.clone() })
+                }
+                _ => None,
             })
             .collect()
     }

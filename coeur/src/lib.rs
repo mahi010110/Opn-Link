@@ -40,7 +40,10 @@ pub use document::{Destinataires, Document, Retrait, Usage};
 pub use encodage::{TEXTE_AU_PLUS, nouvel_identifiant};
 pub use entree::{Demande, Porte, Responsable, Role, choisir_porte};
 pub use erreur::Erreur;
-pub use feuille::{ANNULER_CLOTURE_MS, EtatMembre, EtatPresence, Feuille, Ligne, Recu, Voie, verifier_journal};
+pub use feuille::{
+    ANNULER_CLOTURE_MS, CorrectionDePresence, EtatMembre, EtatPresence, Feuille, Ligne, PreuveDePresence, Recu, SigneeAuTelephone, Voie,
+    verifier_journal,
+};
 pub use fichier::{FICHIER_AU_PLUS, Fichier, FichierQuiArrive, MORCEAU_DE_FICHIER};
 pub use fil::SecretDuFil;
 pub use justification::{Justification, Motif};

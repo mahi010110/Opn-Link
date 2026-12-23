@@ -831,6 +831,11 @@ Qui vérifie une feuille rejoue chaque ligne avec les règles de l'appel. Une
 fois le secret révélé, il revérifie chaque code. Il n'a besoin de rien
 d'autre que la feuille.
 
+La dernière correction d'un apprenant dit s'il était là. `present` lui rend sa
+signature, s'il avait signé avant la clôture. Sinon, sa présence est notée par
+le formateur : elle n'est pas signée, et l'app le dit partout où elle la
+montre.
+
 Vecteur : `coeur/tests/vecteurs/feuille-v1.txt`. Une présence par le
 réseau, une clôture, puis une correction. Son empreinte :
 `dbf1a4850aa7bf151b5208c11381da4a82002af7b2b5a2397e7a76ae9c873480`.
