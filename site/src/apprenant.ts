@@ -10,7 +10,7 @@ import { garderLAppel, lireUnAppel } from './appels';
 import { couper, poser, viser } from './camera';
 import { type Moment, type Navigation, type Suivi, titreDesClasses } from './classes';
 import { type Contexte, faits, nomDe } from './contexte';
-import { type Creneau, type Demi, arrivee, bornes, enJour, guetterLesArrivees, joursEntre, ouvre, pareil, plusJours, rang, sansCours } from './creneaux';
+import { type Creneau, type Demi, arrivee, bornes, enJour, joursEntre, ouvre, pareil, plusJours, rang, sansCours } from './creneaux';
 import { lesDemandesRecues } from './demandes-recues';
 import { avantLe, enRetard, estUnEnvoi, garderDeQuoiLire, leSuit, lireLeTexte, parUrgence, sorteEtPoids } from './documents';
 import { lesDocumentsRecus } from './documents-recus';
@@ -1071,7 +1071,6 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
     return true;
   });
   arrets.push(recevoir(coeur, relais, moi, laBoite.lire));
-  const quelqueChoseArrive = guetterLesArrivees(() => porte);
   const chaqueSeconde = setInterval(() => {
     const avant = classe.nomEnAttente;
     envoyerLeNomALHeure();
@@ -1081,7 +1080,6 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
     }
     documents.chaqueSeconde();
     demandes.chaqueSeconde();
-    if (quelqueChoseArrive([...messages, ...annoncesDeLaClasse, ...documents.tous(), ...demandes.arrivees(), ...supports.tous()])) redessiner();
   }, 1000);
   // Les voix de l'appareil se chargent après la page : « Écouter » apparaît quand elles sont là.
   const voixChargees = () => (vue.ecran === 'jour' || vue.ecran === 'classe' || vue.ecran === 'page') && rendre();

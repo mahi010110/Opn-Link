@@ -8,7 +8,7 @@ import { couper, poser, viser } from './camera';
 import type { Moment, Navigation, Suivi } from './classes';
 import type { Appel } from './coeur';
 import { type ContexteEntier, faits, nomDe } from './contexte';
-import { type Creneau, type Demi, arrivee, bornes, enJour, enTexte, guetterLesArrivees, lireCreneau, lundiDe, nomDeLaSemaine, ouvre, pareil, plusJours, proposerLeProchain, rang, suivant } from './creneaux';
+import { type Creneau, type Demi, arrivee, bornes, enJour, enTexte, lireCreneau, lundiDe, nomDeLaSemaine, ouvre, pareil, plusJours, proposerLeProchain, rang, suivant } from './creneaux';
 import { estUnEnvoi, garderDeQuoiLire } from './documents';
 import { lesDemandesEnvoyees } from './demandes-envoyees';
 import { DOCUMENTS_AU_CENTRE, lesDocumentsEnvoyes } from './documents-envoyes';
@@ -1522,12 +1522,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
   };
   arrets.push(ecouterLaPorte(coeur, relais, classe.code, noterPuis(laPorte.lire)));
   if (classe.fil) arrets.push(ecouterLeFil(coeur, relais, classe.fil, noterPuis(leFil.lire)));
-  const quelqueChoseArrive = guetterLesArrivees(() => porte);
   const chaqueSeconde = setInterval(() => {
-    if (quelqueChoseArrive([...messages, ...documents.enVigueur(), ...demandesSuivies.enVigueur(), ...supports.enVigueur(), ...annonces.enVigueur()])) {
-      nav.messagesChangent();
-      redessiner();
-    }
     feuilles.chaqueSeconde(appel);
     const annonce = classe.annonceEnAttente;
     annonces.envoyerALHeure();

@@ -91,8 +91,6 @@ export function lesDemandesRecues(o: PourLesDemandesRecues) {
     repondues: () => tous().filter((d) => d.reponse).sort((a, b) => b.reponse!.quand - a.reponse!.quand),
     /// Le dernier responsable qui l'a relancé, ou qui lui redemande une réponse.
     redemandee: (d: DemandeGardee): Relance | undefined => aRefaire(d) ?? (d.reponse ? undefined : d.relance),
-    /// Ce qui arrive à une heure dite.
-    arrivees: () => tous().flatMap((d) => [d, ...(d.redemande ? [d.redemande] : [])]),
     repondre,
     chaqueSeconde: () => {
       if (recues.chaqueSeconde()) void confierLesFichiers();

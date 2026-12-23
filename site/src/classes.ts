@@ -218,8 +218,8 @@ function actualiser(): void {
   else if (aLEcran === 'classe') suivis.get(affichee ?? '')?.actualiser();
 }
 
-// Les écrans disent l'heure, ce qui presse et ce qui est en retard. Une app restée ouverte redessine
-// le sien à chaque minute, dès qu'on la regarde.
+// Les écrans disent ce qui presse, ce qui est en retard, et ce qui arrive à l'ouverture de la classe.
+// Une app restée ouverte redessine le sien à chaque minute, dès qu'on la regarde.
 let minute = 0;
 function suivreLHeure(): void {
   const ici = Math.floor(Date.now() / 60_000);
