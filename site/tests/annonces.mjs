@@ -8,7 +8,7 @@
 // npm run construire, puis npm run annonces.
 
 import { lancerRelais } from '../outils/relais.mjs';
-import { ORDI, TEL, adresses, choisirUnFichier, coeur, deQuoiLire, ditsALaVoix, enregistre, horloge, lancerLeNavigateur, regler, serveur, uneClasse } from './banc.mjs';
+import { ORDI, TEL, adresses, choisirUnFichier, coeur, deQuoiLire, defilerJusqua, ditsALaVoix, enregistre, horloge, lancerLeNavigateur, regler, serveur, uneClasse } from './banc.mjs';
 import { agrandir, avancer, capturer, capturerLEchec, classeDe, conclure, enPdf, eteindre, gardesDe, jusqua, ouvrirUnAppareil, rallumer, rendreAuRelais, reseau, seRecouvrent, simulerUneVoix, texteDe, tropPetits, verifier } from './banc.mjs';
 
 const HEURE = 3_600_000;
@@ -73,7 +73,7 @@ try {
   await telAwa.fill('#annonce', TEXTE);
   await choisirUnFichier(telAwa, '[data-geste="joindre"]', 'cours-4-en-video.mp4', Buffer.alloc(1_200_000), 'video/mp4');
   await telAwa.locator('.fichier.faux').waitFor();
-  await telAwa.locator('.erreur').scrollIntoViewIfNeeded();
+  await defilerJusqua(telAwa.locator('.erreur'));
   await capturer(telAwa, '111-formateur-joint-trop-lourd');
   verifier(
     (await texteDe(telAwa)).includes('Trop lourd pour partir d’ici : 1 Mo au plus. Range-le où le centre range ses fichiers, et colle son lien dans ton annonce.') &&
@@ -261,7 +261,7 @@ try {
       (await laNote(telLea, 'Le plan (').locator('.lu').innerText()).includes('<b>gras</b>, http://, javascript:alert(1) et'),
     'entre parenthèses, avec une majuscule ou des parenthèses dedans : chaque adresse s’ouvre, et le reste s’affiche tel quel',
   );
-  await laNote(telLea, 'Le plan (').scrollIntoViewIfNeeded();
+  await defilerJusqua(laNote(telLea, 'Le plan ('));
   await capturer(telLea, '119-apprenant-liens');
   const recouverts = await seRecouvrent(telLea);
   verifier(!recouverts.length, `deux liens l’un sous l’autre ne se recouvrent pas (${recouverts.join(', ') || 'aucun'})`);

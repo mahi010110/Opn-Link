@@ -9,7 +9,7 @@
 // npm run construire, puis npm run presences.
 
 import { lancerRelais } from '../outils/relais.mjs';
-import { TEL, adresses, coeur, enregistre, gardesDe, horloge, lancerLeNavigateur, pages, regler, registre, serveur, servi, uneClasse } from './banc.mjs';
+import { TEL, adresses, coeur, defilerJusqua, enregistre, gardesDe, horloge, lancerLeNavigateur, pages, regler, registre, serveur, servi, uneClasse } from './banc.mjs';
 import { agrandir, avancer, boiteDe, capturer, capturerLEchec, conclure, jusqua, ouvrirUnAppareil, pagesDuPdf, publierSur, seRecouvrent, texteDe, tropPetits, verifier } from './banc.mjs';
 
 const HEURE = 3_600_000;
@@ -127,7 +127,7 @@ try {
   await seTouche(telSandrine, '141-centre-presences', '« Présences »', async () => {
     for (const onglet of ['membres', 'presences']) await telSandrine.click(`[data-onglet="${onglet}"]`);
     const semaines = telSandrine.locator('.semaine');
-    await semaines.first().scrollIntoViewIfNeeded();
+    await defilerJusqua(semaines.first());
     enRangs ??= await semaines.evaluateAll((s) => s.map((x) => x.matches('.en-rangs')).join());
   });
   verifier(enRangs === 'true,true' && !(await telSandrine.locator('.en-rangs').count()), 'avec ce texte-là, chaque semaine passe en rangs, un jour par ligne');

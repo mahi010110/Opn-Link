@@ -257,6 +257,16 @@ export async function jusqua(vrai, quoi) {
   }
   throw new Error(`Jamais arrivé : ${quoi}`);
 }
+/// Fait défiler l'écran jusqu'à cet endroit. L'app peut le redessiner au même moment.
+export const defilerJusqua = (endroit) =>
+  jusqua(
+    () =>
+      endroit.evaluate((e) => {
+        e.scrollIntoView({ block: 'nearest' });
+        return e.isConnected;
+      }),
+    'cet endroit de l’écran',
+  );
 /// Ferme l'app d'un appareil, qui garde son stockage. `rallumer` la rouvre à l'heure du scénario.
 export async function eteindre(nom) {
   pages[nom].adresse ??= pages[nom].page.url();
@@ -404,6 +414,43 @@ export async function envoyerASigner(page, titre, pdf, pour) {
   await page.locator('[data-geste="annulerEnvoi"]').waitFor();
   await avancer(31_000);
   await page.locator('[data-geste="document"]', { hasText: titre }).waitFor();
+}
+/// Il demande quelque chose depuis « Suivi », à toute la classe avant vendredi, ou à une personne, sans
+/// date, et les trente secondes passent.
+export async function demander(page, titre, pour) {
+  await page.click('.touche[data-geste="nouvelleDemande"]');
+  await page.fill('#titre', titre);
+  if (pour) {
+    await page.click('[data-geste="choisir"]');
+    await page.locator('[data-geste="cocher"]', { hasText: pour }).click();
+    await page.click('[data-geste="leJour"]');
+    await page.check('input[name="avant"][value=""]');
+  }
+  await page.click('.touche[data-geste="partir"]');
+  await page.locator('[data-geste="annulerLaDemande"]').waitFor();
+  await avancer(31_000);
+  await page.locator('[data-geste="demande"]', { hasText: titre }).waitFor();
+}
+/// Un responsable ouvre « Documentation ».
+export async function aLaDocumentation(page) {
+  await page.click('[data-geste="classe"]');
+  await page.click('[data-onglet="documentation"]');
+}
+/// Un support déposé, chez un responsable. Celui qui attend de partir a sa ligne aussi.
+export const leSupportDepose = (page, titre) => page.locator('[data-geste="deplierLeSupport"]', { hasText: titre });
+/// Il dépose un support, un fichier ou un lien, et les trente secondes passent.
+export async function deposer(page, titre, { fichier, sorte, octets, lien, reserve }) {
+  await page.click('.touche[data-geste="deposer"]');
+  if (lien) {
+    await page.click('[data-geste="coller"]');
+    await page.fill('#lien', lien);
+  } else await choisirUnFichier(page, '[data-geste="joindre"]', fichier, octets, sorte);
+  await page.fill('#titre', titre);
+  if (reserve) await page.check('input[name="pour"][value="responsables"]');
+  await page.click('.touche[data-geste="partir"]:not(.attend)');
+  await page.locator('[data-geste="annulerLeSupport"]').waitFor();
+  await avancer(31_000);
+  await leSupportDepose(page, titre).waitFor();
 }
 /// Le texte de chaque page d'un PDF, lu sans l'app.
 export async function pagesDuPdf(octets) {

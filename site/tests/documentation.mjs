@@ -5,7 +5,7 @@
 // npm run construire, puis npm run documentation.
 
 import { lancerRelais } from '../outils/relais.mjs';
-import { ORDI, TEL, adresses, choisirUnFichier, coeur, enregistre, horloge, lancerLeNavigateur, regler, serveur, site, uneClasse } from './banc.mjs';
+import { ORDI, TEL, aLaDocumentation, adresses, choisirUnFichier, coeur, deposer, enregistre, horloge, lancerLeNavigateur, leSupportDepose, regler, serveur, site, uneClasse } from './banc.mjs';
 import { agrandir, avancer, boiteDe, capturer, capturerLEchec, classeDe, conclure, enPdf, gardesDe, jusqua, ouvrirUnAppareil, pages, publierSur, reseau, seRecouvrent, tientEnLargeur, texteDe, tropPetits, verifier } from './banc.mjs';
 
 regler(new Date('2026-11-16T10:00:00+01:00'));
@@ -30,29 +30,9 @@ const surLeFil = () => sous(LE_FIL).map((e) => coeur.dechiffrer_du_fil(classe.fi
 const supportsDe = async (nom) => (await classeDe(nom)).supports ?? [];
 const leSupport = async (nom, titre) => (await supportsDe(nom)).find((s) => s.titre === titre);
 const laLigne = (page, titre) => page.locator('.rangee', { hasText: titre }).first();
-/// Celle d'un support déposé, chez un responsable. Celui qui attend de partir a la sienne aussi.
-const depose = (page, titre) => page.locator('[data-geste="deplierLeSupport"]', { hasText: titre });
 const depliee = (page, titre) => page.locator('.rangee', { hasText: titre }).locator('+ .depliee');
 const lesTitres = (page) => page.locator('.liste .rangee b').allInnerTexts();
 const sesFichiers = async (nom) => [...(await gardesDe(nom, 'fichiers')).values()];
-const aLaDocumentation = async (page) => {
-  await page.click('[data-geste="classe"]');
-  await page.click('[data-onglet="documentation"]');
-};
-/// Dépose un support, et laisse passer les trente secondes.
-const deposer = async (page, titre, { fichier, sorte, octets, lien, reserve }) => {
-  await page.click('.touche[data-geste="deposer"]');
-  if (lien) {
-    await page.click('[data-geste="coller"]');
-    await page.fill('#lien', lien);
-  } else await choisirUnFichier(page, '[data-geste="joindre"]', fichier, octets, sorte);
-  await page.fill('#titre', titre);
-  if (reserve) await page.check('input[name="pour"][value="responsables"]');
-  await page.click('.touche[data-geste="partir"]:not(.attend)');
-  await page.locator('[data-geste="annulerLeSupport"]').waitFor();
-  await avancer(31_000);
-  await depose(page, titre).waitFor();
-};
 
 const COURS = 'Chapitre 5. Le routage';
 const TP = 'TP 3. L’adressage IP';
@@ -109,7 +89,7 @@ try {
   verifier(!surLeFil().length && !(await supportsDe('awa')).length, 'annulé, rien n’est parti');
   await telAwa.click('.touche[data-geste="partir"]');
   await avancer(31_000);
-  await depose(telAwa, VIDEO).getByText('Toi · drive.exemple.fr').waitFor();
+  await leSupportDepose(telAwa, VIDEO).getByText('Toi · drive.exemple.fr').waitFor();
 
   // Un PDF. Son titre vient du nom du fichier, et se corrige.
   await telAwa.click('.touche[data-geste="deposer"]');
@@ -268,7 +248,7 @@ try {
   await telAwa.click('.touche[data-geste="partir"]');
   await telAwa.locator('[data-geste="annulerLeSupport"]').waitFor();
   await avancer(31_000);
-  await depose(telAwa, 'Chapitre 6').click();
+  await leSupportDepose(telAwa, 'Chapitre 6').click();
   await depliee(telAwa, 'Chapitre 6').getByText(/Arrivera demain à 8\sh\./).waitFor();
   await jusqua(async () => (await supportsDe('lea')).some((s) => s.titre.startsWith('Chapitre 6')), 'le chapitre 6 sur le téléphone de Léa');
   await avancer(new Date('2026-11-17T07:59:00+01:00') - horloge());
