@@ -15,6 +15,8 @@ use crate::erreur::Erreur;
 use crate::hasard;
 
 const FORMAT: &str = "opn-link·tuteur·v1";
+/// La version 2 dit aussi les présences que le formateur a notées après la clôture.
+const AVEC_NOTEES: &str = "opn-link·tuteur·v2";
 const SANS_ADRESSE: &str = "-";
 const ARRETE: &str = "fini";
 
@@ -102,6 +104,8 @@ impl LienDuTuteur {
 pub enum EtatDeLaCase {
     /// L'heure de la présence.
     Presente(u64),
+    /// Le formateur a noté la présence après la clôture. Personne ne l'a signée : elle n'a pas d'heure.
+    Notee,
     Absente,
     Justifiee,
 }
@@ -114,10 +118,11 @@ pub struct Case {
 }
 
 impl Case {
-    /// `2026-11-17 matin absent`, `justifiee`, ou l'heure de la présence.
+    /// `2026-11-17 matin absent`, `justifiee`, `notee`, ou l'heure de la présence.
     pub fn texte(&self) -> Result<String, Erreur> {
         let etat = match self.etat {
             EtatDeLaCase::Presente(heure) => heure.to_string(),
+            EtatDeLaCase::Notee => "notee".into(),
             EtatDeLaCase::Absente => "absent".into(),
             EtatDeLaCase::Justifiee => "justifiee".into(),
         };
@@ -130,6 +135,7 @@ impl Case {
             return Err(Erreur::Encodage);
         };
         let etat = match etat {
+            "notee" => EtatDeLaCase::Notee,
             "absent" => EtatDeLaCase::Absente,
             "justifiee" => EtatDeLaCase::Justifiee,
             heure => EtatDeLaCase::Presente(heure.parse().map_err(|_| Erreur::Encodage)?),
@@ -144,6 +150,15 @@ pub enum Partage {
     EnCours { depuis: String, cases: Vec<Case> },
     /// Les responsables ne montrent plus rien ici.
     Arrete,
+}
+
+impl Partage {
+    fn format(&self) -> &'static str {
+        match self {
+            Partage::EnCours { cases, .. } if cases.iter().any(|c| c.etat == EtatDeLaCase::Notee) => AVEC_NOTEES,
+            _ => FORMAT,
+        }
+    }
 }
 
 /// Ce que lit le tuteur d'un apprenti, signé par la clé du lien. Chaque responsable y met les
@@ -172,14 +187,15 @@ impl PourLeTuteur {
         let (publique, quand, adresse) = (cle.publique().texte(), self.quand.to_string(), self.adresse.as_deref().unwrap_or(SANS_ADRESSE));
         let mut champs = vec![&*publique, &self.prenom, &self.nom, &self.classe, &self.centre, adresse, &quand, depuis];
         champs.extend(cases.iter().map(String::as_str));
-        let octets = a_signer(FORMAT, &champs)?;
+        let octets = a_signer(self.partage.format(), &champs)?;
         let signature = signer_avec(&cle.0, &octets);
         avec_signature(octets, &signature)
     }
 
     /// Relit ce qui passe sous un lien, et vérifie que la clé de ce lien l'a signé.
     pub fn lire(lien: &LienDuTuteur, texte: &str) -> Result<Self, Erreur> {
-        let (champs, signature, signe) = lire_signe(texte, FORMAT)?;
+        let format = if texte.starts_with(AVEC_NOTEES) { AVEC_NOTEES } else { FORMAT };
+        let (champs, signature, signe) = lire_signe(texte, format)?;
         let [cle, prenom, nom, classe, centre, adresse, quand, depuis, ref cases @ ..] = champs[..] else {
             return Err(Erreur::Encodage);
         };
@@ -193,6 +209,9 @@ impl PourLeTuteur {
         } else {
             Partage::EnCours { depuis: date(depuis)?.into(), cases: cases.iter().map(|c| Case::lire(c)).collect::<Result<_, Erreur>>()? }
         };
+        if partage.format() != format {
+            return Err(Erreur::Encodage);
+        }
         Ok(PourLeTuteur {
             prenom: prenom.into(),
             nom: nom.into(),
@@ -270,6 +289,30 @@ mod tests {
         assert_eq!(PourLeTuteur::lire(&cle.lien(), &signe_par_lui), Err(Erreur::PasLeFormateur));
         let usurpe = signe_par_lui.replace(&la_sienne.publique().texte(), &cle.publique().texte());
         assert_eq!(PourLeTuteur::lire(&cle.lien(), &usurpe), Err(Erreur::SignatureInvalide));
+    }
+
+    #[test]
+    fn une_presence_notee_prend_la_version_2() {
+        let cle = CleDuTuteur::nouvelle().unwrap();
+        let signer = |partage| karim(partage).signer(&cle).unwrap();
+        let notee = Partage::EnCours {
+            depuis: "2026-11-02".into(),
+            cases: vec![case("2026-11-16", Demi::Matin, EtatDeLaCase::Presente(7)), case("2026-11-17", Demi::Matin, EtatDeLaCase::Notee)],
+        };
+        let texte = signer(notee.clone());
+        assert!(texte.starts_with("opn-link·tuteur·v2\n") && texte.contains("\n2026-11-17 matin notee\n"));
+        assert_eq!(PourLeTuteur::lire(&cle.lien(), &texte).unwrap(), karim(notee));
+        for sans in [sa_semaine(), Partage::Arrete] {
+            assert!(signer(sans).starts_with("opn-link·tuteur·v1\n"));
+        }
+        // Une version ne se fait pas passer pour l'autre.
+        let publique = cle.publique().texte();
+        for (format, dit) in [(FORMAT, "2026-11-17 matin notee"), (AVEC_NOTEES, "2026-11-17 matin absent")] {
+            let octets = a_signer(format, &[&publique, "Karim", "Benali", "CAP", "Centre", "-", "9", "2026-11-02", dit]).unwrap();
+            let signature = signer_avec(&cle.0, &octets);
+            let texte = avec_signature(octets, &signature).unwrap();
+            assert_eq!(PourLeTuteur::lire(&cle.lien(), &texte), Err(Erreur::Encodage));
+        }
     }
 
     #[test]
