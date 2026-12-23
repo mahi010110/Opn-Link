@@ -1083,7 +1083,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
            .map((l) => `<button class="rangee" data-geste="nom" data-cle="${l.cle}"><div><b>${esc(l.prenom)} ${esc(l.nom)}</b>${notees(l)}</div>${ic('chevron-right')}</button>`)
            .join('')}</div></section>` : ''}
          ${ont.length ? `<section class="bloc"><p class="etiquette">Ont signé</p><div class="liste">${ont
-           .map((l) => `<button class="rangee faite" data-geste="nom" data-cle="${l.cle}"><div><b>${esc(l.prenom)} ${esc(l.nom)}</b>${notees(l)}</div><span class="mono">${comment(l)}${heureCourte(l.quand)}</span></button>`)
+           .map((l) => `<button class="rangee faite" data-geste="nom" data-cle="${l.cle}"><div><b>${esc(l.prenom)} ${esc(l.nom)}</b>${notees(l)}</div><span class="mono">${comment(l)}${heureCourte(l.quand)}</span>${ic('chevron-right')}</button>`)
            .join('')}</div></section>` : ''}
        </main>
        <footer class="bas"><div class="gestes"><button class="touche" data-geste="clore">${ic('check', 'ic-24')}<span>Clore et signer<small>${pluriel(presents, 'présent')} · ${pluriel(inscrits - presents, 'absent')}</small></span></button></div>${faits(relais, 'Ton ordinateur montre le QR à la salle')}</footer>`,

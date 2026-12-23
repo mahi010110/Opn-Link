@@ -199,7 +199,12 @@ export async function avancer(ms) {
   await Promise.all(Object.values(pages).map(async ({ page, contexte }) => contexte.clock.setSystemTime((await page.evaluate(() => Date.now())) + ms)));
 }
 
-export const capturer = (page, nom) => page.screenshot({ path: join(CAPTURES, `${nom}.png`) });
+/// Prend l'écran en photo. Aucun geste n'y est caché : une ligne qui s'ouvre le montre à son bout.
+export async function capturer(page, nom) {
+  const cachees = await page.evaluate(() => [...document.querySelectorAll('button.rangee:not([role]), a.rangee')].filter((e) => !e.lastElementChild?.matches('.ic')).map((e) => e.textContent.trim()));
+  if (cachees.length) echecs.push(`${nom} : une ligne s'ouvre sans le montrer (${cachees.join(', ')})`);
+  await page.screenshot({ path: join(CAPTURES, `${nom}.png`) });
+}
 /// L'écran de chaque appareil au moment d'un échec, pour comprendre sans relancer.
 export async function capturerLEchec() {
   for (const [nom, { page }] of Object.entries(pages)) await page.screenshot({ path: join(CAPTURES, `echec-${nom}.png`) }).catch(() => {});
