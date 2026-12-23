@@ -45,9 +45,9 @@ const aLEcran = (page) =>
       touches: [...document.querySelectorAll('.touche')].filter(seVoit).map((t) => t.querySelector('span:not(.ic)').firstChild.textContent).join(),
       choisie: [...document.querySelectorAll('[data-place="entree"] [aria-current="true"]')].map((e) => e.querySelector('b').textContent).join(),
       faits: [...document.querySelectorAll('.faits')].filter(seVoit).map((f) => f.textContent.trim()).join(' | '),
-      focus: tenu.value || tenu.textContent.trim(),
+      focus: `${tenu.matches('h1, h2') ? 'titre ' : ''}${tenu.value || tenu.textContent.trim()}`,
       seuls: document.querySelectorAll('main').length === 1 && document.querySelectorAll('h1').length === 1 && new Set(ids).size === ids.length,
-      dedans: [...document.querySelectorAll('.fen')].every((f) => Math.abs(f.getBoundingClientRect().bottom - (bas.top - parseFloat(getComputedStyle(f.parentElement).paddingBottom))) < 1) && Math.abs(bas.bottom - innerHeight) < 1,
+      enBas: [...document.querySelectorAll('.fen')].every((f) => Math.abs(f.getBoundingClientRect().bottom - (bas.top - parseFloat(getComputedStyle(f.parentElement).paddingBottom))) < 1) && innerHeight - Math.max(...[...document.querySelectorAll('.faits')].map((f) => f.getBoundingClientRect().bottom)) < 24,
     };
   });
 /// Les gestes plus petits que ça, en pixels : 44 au doigt, 32 à la souris.
@@ -61,12 +61,12 @@ const plusPetits = (page, taille) =>
     taille - 0.5,
   );
 const defauts = async (page, taille) => {
-  const { seuls, dedans } = await aLEcran(page);
+  const { seuls, enBas } = await aLEcran(page);
   return [
     ...(await plusPetits(page, taille)),
     ...(await seRecouvrent(page)),
     ...((await tientEnLargeur(page)) ? [] : ['ça sort en largeur']),
-    ...(dedans ? [] : ['les fenêtres ne vont pas jusqu’à la barre du bas']),
+    ...(enBas ? [] : ['les fenêtres ne vont pas jusqu’en bas']),
     ...(seuls ? [] : ['deux fois le même nom, ou deux écrans principaux']),
   ];
 };
@@ -90,7 +90,8 @@ try {
   await aDroite(tab).getByText('Où en est chacun').waitFor();
   await seTient(tab, '246-tablette-cours', 'La tablette debout');
   let vu = await aLEcran(tab);
-  verifier(vu.fenetres === 'Centre Exemple,Classe' && vu.touches === 'Lancer l’appel' && vu.faits === 'Tout est parti' && vu.focus === 'Centre Exemple', `deux fenêtres : le cours à gauche, la classe à droite, une seule touche, une seule ligne de faits, et le focus sur le cours (${JSON.stringify(vu)})`);
+  const surUneLigne = await tab.locator('.onglets a').evaluateAll((a) => a.length === 5 && a.every((x) => x.offsetTop === a[0].offsetTop));
+  verifier(vu.fenetres === 'Centre Exemple,Classe' && vu.touches === 'Lancer l’appel' && vu.faits === 'Tout est parti' && vu.focus === 'titre Centre Exemple' && surUneLigne, `deux fenêtres : le cours à gauche, la classe à droite, ses cinq onglets sur une ligne, une seule touche, une seule ligne de faits, et le focus sur le cours (${JSON.stringify(vu)})`);
 
   // Autant de fenêtres que l'écran en tient.
   const vues = [];
@@ -134,7 +135,7 @@ try {
   await ligne(tab, 'Inès Roux').click();
   await seTient(tab, '247-tablette-appel', 'Pendant l’appel');
   vu = await aLEcran(tab);
-  verifier(vu.fenetres === 'Centre Exemple,Inès Roux' && vu.choisie === 'Inès Roux' && vu.touches === 'Clore et signer' && vu.focus === 'Inès Roux', `les gestes d’Inès s’ouvrent à droite : sa ligne est choisie, « Clore et signer » reste, et le focus va à la fenêtre (${JSON.stringify(vu)})`);
+  verifier(vu.fenetres === 'Centre Exemple,Inès Roux' && vu.choisie === 'Inès Roux' && vu.touches === 'Clore et signer' && vu.focus === 'titre Inès Roux', `les gestes d’Inès s’ouvrent à droite : sa ligne est choisie, « Clore et signer » reste, et le focus va à la fenêtre (${JSON.stringify(vu)})`);
   await tailler(tab, COUCHEE.width, COUCHEE.height);
   await seTient(tab, '248-tablette-couchee-appel', 'La tablette couchée');
   vu = await aLEcran(tab);
@@ -157,13 +158,21 @@ try {
   const apresAvoirTourne = await laSaisie(tab, '#message');
   verifier(pendantLAppel === 'Bonjour Yanis, tu viens ?,14,true' && apresAvoirTourne === pendantLAppel, `Léa signe, puis la tablette tourne : le message en cours, son curseur et le focus restent (${pendantLAppel} / ${apresAvoirTourne})`);
   await capturer(tab, '249-tablette-message');
+  await tab.click('[data-geste="messages"]');
+  await tab.locator('#chercher').waitFor();
   await ligne(tab, 'Noah Petit').click();
   await aDroite(tab).locator('[data-geste="retard"]').click();
   await aGauche(tab).getByText('retard noté à 9:02').waitFor();
   await tab.click('[data-geste="messages"]');
   await tab.fill('#chercher', 'yan');
   await aDroite(tab).locator('[data-geste="ecrire"]').click();
-  verifier((await tab.inputValue('#message')) === 'Bonjour Yanis, tu viens ?', 'Awa va noter le retard de Noah : le message à Yanis l’attend');
+  verifier((await tab.inputValue('#message')) === 'Bonjour Yanis, tu viens ?', 'Awa passe de « Messages » à Noah, note son retard, et le message à Yanis l’attend');
+  await tab.click('[data-geste="moi"]');
+  await tab.click('[data-geste="corrigerNom"]');
+  await tab.fill('#nom', 'Diallo-S');
+  await signe(noah);
+  await aGauche(tab).getByText('3 sur 4').waitFor();
+  verifier((await laSaisie(tab, '#nom')) === 'Diallo-S,8,true', 'Noah signe pendant qu’Awa corrige son nom : la liste avance, et le champ garde ce qui est tapé');
   await tab.click('[data-geste="retour"]');
   await tab.click('[data-geste="retour"]');
 
@@ -211,8 +220,11 @@ try {
   await ordi.locator('.cote .rangee', { hasText: 'BTS SIO 1' }).click();
   await aGauche(ordi).locator('h2', { hasText: 'BTS SIO 1' }).waitFor();
   vu = await aLEcran(ordi);
-  verifier(vu.fenetres === 'Mes cours,Le cours,Classe' && vu.focus === 'Le cours' && (await aDroite(ordi).getByText('BTS SIO 1 · 2 apprenants').count()) === 1, `une autre classe : ses deux fenêtres s’ouvrent, l’invitation de la première se ferme, et le focus va au cours (${JSON.stringify(vu)})`);
+  verifier(vu.fenetres === 'Mes cours,Le cours,Classe' && vu.focus === 'titre Le cours' && (await aDroite(ordi).getByText('BTS SIO 1 · 2 apprenants').count()) === 1, `une autre classe : ses deux fenêtres s’ouvrent, l’invitation de la première se ferme, et le focus va au cours (${JSON.stringify(vu)})`);
   verifier((await rangees()).join() === avant && (await ordi.locator('.cote .rangee.ici b').textContent()) === 'BTS SIO 1', 'dans « Mes cours », la classe choisie change, pas l’ordre');
+  await ordi.locator('.cote .rangee', { hasText: 'BTS SIO 2' }).click();
+  await aGauche(ordi).locator('h2', { hasText: 'BTS SIO 2' }).waitFor();
+  verifier((await aLEcran(ordi)).fenetres === 'Mes cours,Le cours,Classe', 'de retour dans la première, son invitation ne s’est pas rouverte');
   await ordi.click('.cote [data-geste="creer"]');
   await ordi.fill('#classe', 'BTS SIO 3');
   await seTient(ordi, '252-ordinateur-creer', '« Créer une classe », à droite', 32);
@@ -233,7 +245,7 @@ try {
   vu = await aLEcran(ordi);
   await tailler(ordi, 820, 800);
   verifier(
-    vu.fenetres.split(',').length === 2 && vu.focus === vu.fenetres.split(',')[1] && (await ordi.locator('.plan').count()) === 0 && (await ordi.locator('[data-geste="mesClasses"]').count()) === 1,
+    vu.fenetres.split(',').length === 2 && vu.focus === `titre ${vu.fenetres.split(',')[1]}` && (await ordi.locator('.plan').count()) === 0 && (await ordi.locator('[data-geste="mesClasses"]').count()) === 1,
     `cette classe n’a pas de fenêtre de cours : elle s’ouvre à côté de « Mes cours », prend le focus, et reste seule sur un écran étroit (${JSON.stringify(vu)})`,
   );
   await tailler(ordi, 1280, 800);
@@ -292,6 +304,26 @@ try {
   await avancer(31_000);
   await jusqua(() => ['opn-link·annonce·v1', 'opn-link·demande·v1'].every((t) => surLeFil().includes(t)), 'l’annonce et la demande, parties sur le fil');
   verifier(true, 'l’annonce et la demande écrites au clavier partent à la classe');
+
+  // BTS SIO 1 a cours l'après-midi. À l'heure dite, l'app le montre à celui qui revient, sauf s'il écrivait.
+  await ordi.locator('.cote .rangee', { hasText: 'BTS SIO 2' }).click();
+  await ordi.click('[data-onglet="fil"]');
+  await ordi.fill('#annonce', 'La salle change');
+  await avancer(new Date('2026-11-17T12:45:00+01:00') - horloge());
+  const revenir = () => ordi.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await revenir();
+  const enEcrivant = `${await laSaisie(ordi, '#annonce')},${await ordi.locator('.cote .rangee.ici b').textContent()}`;
+  await ordi.click('.barre [data-geste="moi"]');
+  await ordi.click('[data-geste="corrigerNom"]');
+  await ordi.fill('#nom', 'Diallo-Sow');
+  await avancer(60_000);
+  await ordi.locator('.barre', { hasText: 'Awa Diallo' }).getByText(/12\sh\s46/).waitFor();
+  verifier((await laSaisie(ordi, '#nom')) === 'Diallo-Sow,10,true', 'une minute passe pendant qu’Awa corrige son nom : l’heure avance, et le champ garde ce qui est tapé');
+  for (let n = 0; n < 2; n++) await ordi.click('[data-geste="retour"]');
+  await ordi.click('[data-onglet="suivi"]');
+  await revenir();
+  await jusqua(async () => (await ordi.locator('.cote .rangee.ici b').textContent()) === 'BTS SIO 1', 'la classe qui a cours');
+  verifier(enEcrivant === 'La salle change,15,true,BTS SIO 2', `l’app ne change pas de classe au milieu d’un message, et montre ensuite celle qui a cours (${enEcrivant})`);
 } catch (e) {
   await capturerLEchec();
   throw e;
