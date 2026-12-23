@@ -194,8 +194,10 @@ export interface ClasseGardee {
   jointsPartis?: Record<string, number>;
   /// Chez chacun, les messages privés écrits et reçus, déjà vérifiés, jusqu'à la fermeture de la classe.
   messages?: MessageGarde[];
-  /// Chez les responsables, les feuilles closes de la classe, huit semaines, déjà vérifiées.
+  /// Chez les responsables, ce que disent les feuilles closes de la classe, huit semaines, et celles qui
+  /// attendent le registre public : un dépôt à faire, ou la suite d'une preuve.
   feuilles?: FeuilleGardee[];
+  auRegistre?: { feuille: string; quand: number }[];
   /// Les absences justifiées : huit semaines chez l'apprenant, jusqu'à la fermeture de la classe
   /// chez les responsables.
   justifications?: JustificationGardee[];

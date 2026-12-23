@@ -6,8 +6,10 @@
 
 import type { CoeurEntier } from './coeur';
 import type { ContexteEntier } from './contexte';
+import type { Creneau } from './creneaux';
 import { leSuit } from './documents';
 import type { ClasseGardee, DocumentGarde, MailPrepare, Relance, TuteurGarde } from './etat';
+import type { PreuveDuRegistre } from './feuilles';
 import { envoyer, envoyerPourUnMois } from './lettres';
 import { nomsAJour, passationsDe, porteAJour, union } from './responsables';
 
@@ -128,6 +130,10 @@ export const direLeMailPrepare = (ctx: ContexteEntier, classe: ClasseGardee, { c
 /// écrire à celui dont on a arrêté le partage.
 export const direLeTuteur = (ctx: ContexteEntier, classe: ClasseGardee, tuteur: TuteurGarde): void =>
   ecrireAChacun(ctx, classe, { v: 1, t: 'tuteur', tuteur }, tuteur.quand, envoyerPourUnMois);
+
+/// La preuve du registre public qui date une feuille, chez celui qui a tenu l'appel.
+export const direLaPreuve = (ctx: ContexteEntier, classe: ClasseGardee, { date, demi }: Creneau, { texte, quand, longueur }: PreuveDuRegistre): void =>
+  ecrireAChacun(ctx, classe, { v: 1, t: 'preuve', date, demi, longueur, preuve: texte }, quand, envoyerPourUnMois);
 
 // Un relais refuse un événement de plus de 64 Ko, et une lettre scellée s'allonge d'un tiers.
 const LETTRE_AU_PLUS = 40_000;

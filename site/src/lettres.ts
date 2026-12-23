@@ -22,7 +22,7 @@ export type Lettre =
   | { v: 1; t: 'nom'; code: string; correction: string }
   | { v: 1; t: 'responsables'; code: string; porte: string; passations: string[]; lettre: string }
   | { v: 1; t: 'message'; code: string; message: string }
-  | { v: 1; t: 'feuille'; code: string; journal: string }
+  | { v: 1; t: 'feuille'; code: string; journal: string; porte?: string }
   | { v: 1; t: 'justification'; code: string; justification: string }
   | { v: 1; t: 'arrive'; code: string; etiquette: string; empreinte: string }
   | { v: 1; t: 'suivi'; code: string; lettre: string }

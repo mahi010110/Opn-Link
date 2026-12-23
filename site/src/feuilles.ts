@@ -1,14 +1,14 @@
-// Les feuilles closes de la classe, chez chaque responsable. Celui qui a tenu l'appel envoie le
-// journal aux autres quand sa clôture ne s'annule plus. Chacun le vérifie, et garde huit semaines
-// ce qu'il dit de chaque inscrit : présent, à quelle heure, ou absent.
+// Ce que dit une feuille close de chaque inscrit : une présence, à quelle heure, ou une absence. Chaque
+// responsable la vérifie, et garde cela huit semaines pour les écrans de tous les jours. La feuille
+// entière, avec son journal et ses preuves, est à part (feuilles-closes.ts).
 
 import type { CoeurEntier } from './coeur';
-import type { Creneau, Demi } from './creneaux';
+import { type Creneau, type Demi, pareil, plusJours } from './creneaux';
 import type { CeQueSaitLeTelephone } from './semaine';
+import { dateIso } from './vue';
 
 /// Une feuille close, déjà vérifiée.
 export interface FeuilleGardee extends Creneau {
-  seance: string;
   /// La clé du formateur qui a tenu l'appel.
   par: string;
   cloture: number;
@@ -18,7 +18,30 @@ export interface FeuilleGardee extends Creneau {
   /// Les présents et l'heure de leur présence, puis les absents.
   presents: Record<string, number>;
   absents: string[];
+  /// Quand sa dernière ligne a été déposée au registre public.
+  deposee?: number;
+  /// Cet appareil garde aussi la feuille entière.
+  entiere?: boolean;
 }
+
+/// Une feuille avec ce qui la prouve, gardée des années.
+export interface FeuilleEntiere extends FeuilleGardee {
+  journal: string;
+  /// La porte de la classe à la clôture : ses horaires, et qui était responsable.
+  porte: string;
+  preuves: PreuveDuRegistre[];
+}
+
+/// Une preuve du registre public : quand elle a été demandée, et combien de lignes du journal elle date.
+export interface PreuveDuRegistre {
+  texte: string;
+  quand: number;
+  longueur: number;
+}
+
+const HUIT_SEMAINES = 56;
+/// Le premier jour que couvrent les huit dernières semaines.
+export const huitSemainesAvant = (): string => plusJours(dateIso(Date.now()), -HUIT_SEMAINES);
 
 /// Relit le journal d'une feuille close de la classe, ou rien s'il ne se vérifie pas.
 export function lireFeuille(coeur: CoeurEntier, code: string, journal: string): FeuilleGardee | undefined {
@@ -26,7 +49,6 @@ export function lireFeuille(coeur: CoeurEntier, code: string, journal: string): 
     const f = coeur.lire_feuille(code, journal);
     const lignes = f.lignes;
     return {
-      seance: f.seance,
       date: f.date,
       demi: f.demi as Demi,
       par: f.formateur,
@@ -41,23 +63,25 @@ export function lireFeuille(coeur: CoeurEntier, code: string, journal: string): 
   }
 }
 
-/// Une feuille déjà gardée, dans sa version ou une plus longue. Le journal se lit ici sans être
-/// vérifié : le vérifier coûte une signature par ligne, et les relais renvoient les lettres du mois
-/// à chaque ouverture.
-export function dejaGardee(feuilles: FeuilleGardee[], journal: string): boolean {
+/// Quel appel dit être ce journal, et combien il a de lignes. Le vérifier coûte une signature par
+/// présence, et les relais renvoient les lettres du mois à chaque ouverture.
+export function sansVerifier(journal: string): Creneau & { par: string; longueur: number } {
   const lignes = journal.split('\n');
-  const [, , , , seance, , , par] = lignes[1]?.split('\t') ?? [];
-  return feuilles.some((f) => f.seance === seance && f.par === par && f.longueur >= lignes.length - 1);
+  const [, , , , , date = '', demi = '', par = ''] = lignes[1]?.split('\t') ?? [];
+  return { date, demi: demi as Demi, par, longueur: lignes.length - 1 };
 }
 
-/// Garde une feuille à la place d'une version plus courte de la même, et oublie celles d'avant
-/// la date donnée. Rend la liste à jour, ou rien si elle ne change pas.
-export function garderLaFeuille(feuilles: FeuilleGardee[], f: FeuilleGardee, depuis: string): FeuilleGardee[] | undefined {
-  const meme = (x: FeuilleGardee) => x.seance === f.seance && x.par === f.par;
-  const avant = feuilles.find(meme);
-  if (avant && avant.longueur >= f.longueur) return undefined;
-  return [...feuilles.filter((x) => !meme(x) && x.date >= depuis), f];
+const laMeme = (a: Creneau & { par: string }, b: Creneau & { par: string }) => a.par === b.par && pareil(a, b);
+
+/// Une feuille déjà gardée en entier, dans sa version ou une plus longue.
+export function dejaGardee(feuilles: FeuilleGardee[], journal: string): boolean {
+  const lue = sansVerifier(journal);
+  return feuilles.some((f) => f.entiere && laMeme(f, lue) && f.longueur >= lue.longueur);
 }
+
+/// Met une feuille à la place d'une version d'avant de la même, et oublie celles de plus de huit semaines.
+export const avecLaFeuille = (feuilles: FeuilleGardee[], f: FeuilleGardee): FeuilleGardee[] =>
+  [...feuilles.filter((x) => !laMeme(x, f)), f].filter((x) => x.date >= huitSemainesAvant());
 
 /// Un appel tenu en deux groupes a deux feuilles pour la même demi-journée. La première présence
 /// compte, sinon l'absence justifiée, sinon l'absence. Une présence s'écrit par son heure.

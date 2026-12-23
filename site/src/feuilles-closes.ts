@@ -1,0 +1,207 @@
+// Les feuilles closes, chez les responsables. Celui qui a tenu l'appel envoie le journal aux autres
+// quand sa clôture ne s'annule plus, et dépose son empreinte au registre public. Chacun vérifie la
+// feuille et la garde en entier, avec ce qui la prouve, dans une base à elle : une année de feuilles
+// ne tiendrait pas dans localStorage.
+
+import type { Appel, CoeurEntier } from './coeur';
+import type { ContexteEntier } from './contexte';
+import { type Creneau, enTexte, pareil, plusJours } from './creneaux';
+import type { ClasseGardee } from './etat';
+import { type FeuilleEntiere, type FeuilleGardee, type PreuveDuRegistre, avecLaFeuille, dejaGardee, huitSemainesAvant, lireFeuille, sansVerifier } from './feuilles';
+import { type Lettre, envoyerPourUnMois } from './lettres';
+import { magasin } from './magasin';
+import { direLaPreuve } from './partage';
+import { completer, deposer, estComplete } from './registre';
+import { dateIso } from './vue';
+
+const UNE_MINUTE_MS = 60_000;
+const UNE_HEURE_MS = 3_600_000;
+const DIX_ANS = 3_653;
+
+export interface PourLesFeuilles {
+  ctx: ContexteEntier;
+  classe: () => ClasseGardee;
+  porte: () => ReturnType<CoeurEntier['lire_porte']>;
+  /// Garde la classe sur cet appareil.
+  noter: (c: ClasseGardee) => void;
+  /// À garder avec une feuille qui change pour ces apprenants : leurs tuteurs l'apprennent.
+  auxTuteurs: (cles: string[]) => Partial<ClasseGardee>;
+  arrete: () => boolean;
+  /// Une feuille ou une preuve est arrivée.
+  aChange: () => void;
+}
+
+export type FeuillesCloses = ReturnType<typeof lesFeuillesCloses>;
+
+export function lesFeuillesCloses(o: PourLesFeuilles) {
+  const { coeur, relais, moi } = o.ctx;
+  const entieres = magasin<FeuilleEntiere>('feuilles');
+  const toutes = (): FeuilleGardee[] => o.classe().feuilles ?? [];
+  const cleDe = (c: Creneau & { par: string }) => `${o.classe().code} ${enTexte(c)} ${c.par}`;
+  const responsable = (cle: string) => o.porte().responsables.some((r) => r.cle === cle);
+
+  // Une feuille et sa preuve peuvent arriver ensemble : chacune lit ce qui est gardé et y ajoute, l'une
+  // après l'autre.
+  let file: Promise<unknown> = Promise.resolve();
+  const aSonTour = <T>(geste: () => Promise<T>): Promise<T> => {
+    const fait = file.then(geste);
+    file = fait.catch(() => {});
+    return fait;
+  };
+
+  /// Garde ce journal s'il continue celui qu'on a (règle 5), et rend la feuille telle qu'elle est gardée.
+  const garder = async (journal: string, porte: string): Promise<FeuilleEntiere | undefined> => {
+    const lue = sansVerifier(journal);
+    const avant = await entieres.lire(cleDe(lue));
+    if (avant && avant.longueur >= lue.longueur) return avant;
+    if (avant && !journal.startsWith(`${avant.journal}\n`)) return undefined;
+    const f = lireFeuille(coeur, o.classe().code, journal);
+    if (!f) return undefined;
+    const entiere = { ...f, journal, porte: avant?.porte ?? porte, preuves: avant?.preuves ?? [] };
+    await entieres.garder([[cleDe(f), entiere]]);
+    return entiere;
+  };
+  /// Ce qu'elle dit de chacun, pour les écrans de tous les jours.
+  const legere = ({ journal: _j, porte: _p, preuves, ...f }: FeuilleEntiere): FeuilleGardee => ({ ...f, entiere: true, deposee: preuves.find((p) => p.longueur === f.longueur)?.quand });
+  const noter = (f: FeuilleEntiere, avec: Partial<ClasseGardee> = {}) => o.noter({ ...o.classe(), ...avec, feuilles: avecLaFeuille(toutes(), legere(f)) });
+  const prevoir = (feuille: string, quand?: number) => ({
+    auRegistre: [...(o.classe().auRegistre ?? []).filter((a) => a.feuille !== feuille), ...(quand === undefined ? [] : [{ feuille, quand }])],
+  });
+
+  /// Une version neuve d'une feuille d'ici part aux autres responsables et au registre public, et les
+  /// tuteurs de ces apprenants l'apprennent.
+  const diffuser = (f: FeuilleEntiere, cles: string[]) => {
+    const { code } = o.classe();
+    for (const r of o.porte().responsables) {
+      if (r.cle !== moi.cle()) envoyerPourUnMois(coeur, relais, r.boite, { v: 1, t: 'feuille', code, journal: f.journal, porte: f.porte });
+    }
+    noter(f, { ...o.auxTuteurs(cles), ...prevoir(cleDe(f), Date.now()) });
+    o.aChange();
+  };
+  // Appelé chaque seconde : une feuille ne se partage qu'une fois. Passé huit semaines, seule la base
+  // sait encore qu'elle l'a été.
+  let partagee = '';
+  const partager = (appel?: Appel) => {
+    if (!appel?.definitive(Date.now()) || appel.empreinte() === partagee) return;
+    partagee = appel.empreinte();
+    const journal = appel.journal();
+    if (dejaGardee(toutes(), journal)) return;
+    const { porte } = o.classe();
+    void aSonTour(async () => {
+      if (sansVerifier(journal).date < huitSemainesAvant() && (await entieres.lire(cleDe(sansVerifier(journal))))) return;
+      const f = await garder(journal, porte);
+      if (f && !o.arrete()) diffuser(f, [...Object.keys(f.presents), ...f.absents]);
+    });
+  };
+
+  // La porte qui voyage avec la feuille est celle de la clôture. Si un chef d'ici ne l'a pas signée,
+  // celle de cet appareil la remplace.
+  const porteDe = (texte = ''): string => {
+    const { code, porte } = o.classe();
+    try {
+      return responsable(coeur.lire_porte(code, texte).responsables[0].cle) ? texte : porte;
+    } catch {
+      return porte;
+    }
+  };
+  const recevoir = ({ journal, porte }: Extract<Lettre, { t: 'feuille' }>): boolean => {
+    if (dejaGardee(toutes(), journal)) return true;
+    // Seul un responsable de la classe tient un appel : la feuille d'un autre ne compte pas.
+    if (!responsable(sansVerifier(journal).par)) return false;
+    void aSonTour(async () => {
+      const f = await garder(journal, porteDe(porte));
+      if (!f || o.arrete()) return;
+      noter(f);
+      o.aChange();
+    });
+    return true;
+  };
+
+  const garderLaPreuve = (cle: string, preuve: PreuveDuRegistre) =>
+    aSonTour(async () => {
+      const f = await entieres.lire(cle);
+      if (!f) return;
+      const preuves = [...f.preuves.filter((p) => p.longueur !== preuve.longueur), preuve].sort((a, b) => a.longueur - b.longueur);
+      await entieres.garder([[cle, { ...f, preuves }]]);
+      if (o.arrete()) return;
+      noter({ ...f, preuves });
+      o.aChange();
+    });
+  /// Combien de lignes du journal date cette preuve, ou zéro si elle date autre chose.
+  const dateDuJournal = (f: FeuilleEntiere, preuve: string): number => {
+    try {
+      const appel = coeur.Appel.relire_connue(f.journal, f.empreinte, moi);
+      return (appel.ligne_de(coeur.lire_preuve(preuve).empreinte) ?? -1) + 1;
+    } catch {
+      return 0;
+    }
+  };
+  /// Celui qui a tenu l'appel dit que sa feuille est datée. Les relais rendent le plus récent d'abord :
+  /// la preuve attend la feuille.
+  const recevoirUnePreuve = ({ de: par, quand, contenu }: { de: string; quand: number; contenu: Creneau & { longueur: number; preuve: string } }): boolean => {
+    const { date, demi, longueur, preuve } = contenu;
+    const ici = toutes().find((f) => f.par === par && pareil(f, { date, demi }));
+    if (ici?.deposee && ici.longueur === longueur) return true;
+    if (date >= huitSemainesAvant() && (!ici?.entiere || ici.longueur < longueur)) return false;
+    const cle = cleDe({ date, demi, par });
+    const verifier = async () => {
+      const f = await entieres.lire(cle);
+      if (!f || f.preuves.some((p) => p.longueur === longueur) || dateDuJournal(f, preuve) !== longueur) return;
+      await garderLaPreuve(cle, { texte: preuve, quand, longueur });
+      if (!o.arrete()) o.noter({ ...o.classe(), ...prevoir(cle, quand + UNE_HEURE_MS) });
+    };
+    void verifier();
+    return true;
+  };
+
+  /// Dépose une feuille au registre public, ou demande la suite de ses preuves. Rend quand y retourner,
+  /// ou rien quand toutes mènent à un bloc.
+  const avancerAuRegistre = async (cle: string): Promise<number | undefined> => {
+    const f = await entieres.lire(cle);
+    if (!f) return undefined;
+    if (f.par === moi.cle() && !f.preuves.some((p) => p.longueur === f.longueur)) {
+      const quand = Date.now();
+      const texte = await deposer(coeur, f.empreinte);
+      if (!texte) return Date.now() + UNE_MINUTE_MS;
+      const preuve = { texte, quand, longueur: f.longueur };
+      await garderLaPreuve(cle, preuve);
+      direLaPreuve(o.ctx, o.classe(), f, preuve);
+      return quand + UNE_HEURE_MS;
+    }
+    let derniere = 0;
+    for (const p of f.preuves) {
+      if (estComplete(coeur, p.texte)) continue;
+      const texte = await completer(coeur, p.texte);
+      if (texte) await garderLaPreuve(cle, { ...p, texte });
+      else derniere = p.quand;
+    }
+    // En général, le bloc est là dans l'heure. Ensuite, on redemande de plus en plus rarement.
+    return derniere ? Date.now() + Math.max(UNE_HEURE_MS, (Date.now() - derniere) / 2) : undefined;
+  };
+  // Une demande à la fois. Une correction faite pendant ce temps a sa place dans la file : elle y reste.
+  let enRoute = false;
+  const allerAuRegistre = async () => {
+    const due = o.classe().auRegistre?.find((a) => a.quand <= Date.now());
+    if (enRoute || !due || !navigator.onLine) return;
+    enRoute = true;
+    const quand = await avancerAuRegistre(due.feuille).finally(() => (enRoute = false));
+    const encore = o.classe().auRegistre?.some((a) => a.feuille === due.feuille && a.quand === due.quand);
+    if (encore && !o.arrete()) o.noter({ ...o.classe(), ...prevoir(due.feuille, quand) });
+  };
+
+  return {
+    toutes,
+    recevoir,
+    recevoirUnePreuve,
+    /// À l'ouverture : une feuille de plus de dix ans s'efface (règle 9).
+    oublierLesAnciennes: async () => {
+      const limite = plusJours(dateIso(Date.now()), -DIX_ANS);
+      const { code } = o.classe();
+      await entieres.effacer((await entieres.cles()).filter((cle) => cle.startsWith(`${code} `) && cle.split(' ')[1] < limite));
+    },
+    chaqueSeconde: (appel?: Appel) => {
+      partager(appel);
+      void allerAuRegistre();
+    },
+  };
+}

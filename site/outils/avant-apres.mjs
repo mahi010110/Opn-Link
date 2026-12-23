@@ -183,8 +183,8 @@ const awaTientLaClasse = (heure, appelGarde, enPlus = {}) => ({
 
 // Deux feuilles closes de mardi, telles que les garde Awa : Léa présente le matin, absente l'après-midi.
 const feuillesDeMardi = [
-  { seance, date: '2026-11-17', demi: 'matin', par: awa.cle(), cloture: CLOTURE, empreinte: '0'.repeat(64), longueur: 3, presents: { [lea.cle()]: signee }, absents: [] },
-  { seance: coeur.seance(code, '2026-11-17', 'apres-midi'), date: '2026-11-17', demi: 'apres-midi', par: awa.cle(), cloture: CLOTURE + 5 * 3600_000, empreinte: '1'.repeat(64), longueur: 2, presents: {}, absents: [lea.cle()] },
+  { date: '2026-11-17', demi: 'matin', par: awa.cle(), cloture: CLOTURE, empreinte: '0'.repeat(64), longueur: 3, presents: { [lea.cle()]: signee }, absents: [] },
+  { date: '2026-11-17', demi: 'apres-midi', par: awa.cle(), cloture: CLOTURE + 5 * 3600_000, empreinte: '1'.repeat(64), longueur: 2, presents: {}, absents: [lea.cle()] },
 ];
 const leaAUnMessage = { ...leaASigne, classes: [{ code, role: 'apprenant', porte, fil, acceptation, annoncesDeLaClasse: [annonceDAwa], messages: [messageDAwa] }] };
 const leaDansDeuxClasses = { ...leaASigne, classes: [{ code, role: 'apprenant', porte, fil, acceptation }, { code: code1, role: 'apprenant', porte: porte1, fil: fil1, acceptation: acceptation1 }] };
@@ -807,6 +807,8 @@ async function photographier(etat, site, options, theme, fichier) {
     ([qui, stockage, liste]) => {
       for (const [cle, valeur] of Object.entries(stockage)) if (valeur !== undefined) localStorage.setItem(`opl_proto_${qui}_${cle}`, JSON.stringify(valeur));
       localStorage.setItem(`opl_proto_${qui}_relais`, JSON.stringify(liste));
+      // Rien ne part au vrai registre public.
+      localStorage.setItem(`opl_proto_${qui}_registre`, JSON.stringify({ serveurs: [], suite: '' }));
     },
     [qui, stockage, { principaux: [etat.relais.url], secours: [] }],
   );

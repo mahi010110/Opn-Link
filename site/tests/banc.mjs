@@ -55,6 +55,43 @@ export const serveur = createServer((requete, reponse) => {
 await new Promise((ok) => serveur.listen(0, '127.0.0.1', ok));
 export const site = `http://127.0.0.1:${serveur.address().port}`;
 
+/// Le registre public, joué ici : il promet d'inscrire chaque empreinte qu'on lui donne, puis rend la
+/// suite de la preuve une fois `bloc` connu. Comme les vrais, il refuse sans dire à la page pourquoi.
+/// `muet` coupe la communication, et `coupees` compte ces fois-là. `lent` retarde ses réponses, en
+/// millisecondes.
+export const registre = { adresse: '', depots: [], demandes: [], bloc: undefined, muet: false, coupees: 0, lent: 0 };
+const nombre = (n) => (n < 128 ? [n] : [(n & 127) | 128, ...nombre(n >> 7)]);
+const attestation = (sorte, contenu) => [0, ...Buffer.from(sorte, 'hex'), ...nombre(contenu.length), ...contenu];
+/// Quatre octets derrière, un SHA-256, et la promesse d'un serveur : ce qu'il répond à un dépôt.
+export const promesse = (adresse) => [0xf0, 4, ...Buffer.from('pair'), 8, ...attestation('83dfe30d2ef90c8e', [...nombre(adresse.length), ...Buffer.from(adresse)])];
+const reponseDuRegistre = (requete, corps) => {
+  if (requete.method === 'POST' && requete.url === '/digest') {
+    registre.depots.push({ empreinte: corps.toString('hex'), entetes: requete.headers, quand: horloge() });
+    return promesse(registre.adresse);
+  }
+  registre.demandes.push({ message: requete.url.split('/').pop(), quand: horloge() });
+  // Quatre octets devant, deux SHA-256, et le bloc.
+  return registre.bloc && [0xf1, 4, ...Buffer.from('bloc'), 8, 8, ...attestation('0588960d73d71901', nombre(registre.bloc))];
+};
+const serveurDuRegistre = createServer((requete, reponse) => {
+  const morceaux = [];
+  requete.on('data', (m) => morceaux.push(m));
+  requete.on('end', async () => {
+    if (registre.muet) {
+      registre.coupees++;
+      // La demande est lue en entier : détruire `requete` laisserait la connexion ouverte, sans réponse.
+      return requete.socket.destroy();
+    }
+    const octets = reponseDuRegistre(requete, Buffer.concat(morceaux));
+    if (registre.lent) await new Promise((ok) => setTimeout(ok, registre.lent));
+    if (!octets) return reponse.writeHead(404).end('Pending confirmation in Bitcoin blockchain');
+    reponse.writeHead(200, { 'Access-Control-Allow-Origin': '*' }).end(Buffer.from(octets));
+  });
+});
+await new Promise((ok) => serveurDuRegistre.listen(0, '127.0.0.1', ok));
+serveurDuRegistre.unref();
+registre.adresse = `http://127.0.0.1:${serveurDuRegistre.address().port}`;
+
 let ecart = 0;
 export const horloge = () => Date.now() + ecart;
 export const regler = (date) => {
@@ -92,7 +129,7 @@ const surveillerLeFocus = () => {
 /// Ouvre un appareil à l'heure donnée. Son stockage de départ ne se pose qu'une fois : ce que l'app
 /// y écrit ensuite reste au rechargement. Une erreur de la page est un échec, sauf celles attendues.
 /// `avant` tourne dans la page avant l'app.
-export async function ouvrirUnAppareil(navigateur, nom, options, { quand, url = '/index.html', cles, liste, userAgent, camera = false, stockage = {}, attendues = /WebSocket/, avant }) {
+export async function ouvrirUnAppareil(navigateur, nom, options, { quand, url = '/index.html', cles, liste, userAgent, camera = false, stockage = {}, attendues = /WebSocket/, registres = [registre.adresse], avant }) {
   const contexte = await navigateur.newContext({
     ...options,
     locale: 'fr-FR',
@@ -102,19 +139,22 @@ export async function ouvrirUnAppareil(navigateur, nom, options, { quand, url = 
   });
   await contexte.clock.setSystemTime(quand);
   await contexte.addInitScript(
-    ([nom, cles, liste, stockage]) => {
+    ([nom, cles, liste, registres, stockage]) => {
       if (location.protocol === 'about:') return;
       localStorage.setItem(`opl_proto_${nom}_relais`, JSON.stringify(liste));
+      localStorage.setItem(`opl_proto_${nom}_registre`, JSON.stringify({ serveurs: registres, suite: 'http://127\\.0\\.0\\.1:\\d+' }));
       if (cles) localStorage.setItem(`opl_proto_${nom}_cles`, JSON.stringify(cles));
       for (const [cle, valeur] of Object.entries(stockage)) localStorage.getItem(`opl_proto_${nom}_${cle}`) ?? localStorage.setItem(`opl_proto_${nom}_${cle}`, JSON.stringify(valeur));
     },
-    [nom, cles, liste, stockage],
+    [nom, cles, liste, registres, stockage],
   );
   await contexte.addInitScript(surveillerLeFocus);
   if (avant) await contexte.addInitScript(avant);
   const page = await contexte.newPage();
   page.on('pageerror', (e) => echecs.push(`${nom} : ${e.message}`));
-  page.on('console', (m) => m.type() === 'error' && !attendues.test(m.text()) && echecs.push(`${nom} : ${m.text()} ${m.location().url}`));
+  // Le registre public refuse ce qu'il n'a pas encore : le navigateur l'écrit dans sa console.
+  const duRegistre = (m) => `${m.text()} ${m.location().url}`.includes(registre.adresse);
+  page.on('console', (m) => m.type() === 'error' && !attendues.test(m.text()) && !duRegistre(m) && echecs.push(`${nom} : ${m.text()} ${m.location().url}`));
   // Une photo qu'on regarde a une adresse « blob: », dans l'appareil : elle n'a pas d'hôte.
   page.on('request', (r) => new URL(r.url()).host && adresses.add(new URL(r.url()).host));
   page.on('websocket', (ws) => adresses.add(new URL(ws.url()).host));
@@ -225,13 +265,13 @@ export async function gardesDe(nom, base) {
         const cles = magasin.getAllKeys();
         // En base64 : une liste de nombres occupe Playwright une seconde par fichier.
         magasin.getAll().onsuccess = (e) => {
-          ok(cles.result.map((c, n) => [c, typeof e.target.result[n] === 'string' ? e.target.result[n] : { octets: e.target.result[n].toBase64() }]));
+          ok(cles.result.map((c, n) => [c, e.target.result[n] instanceof Uint8Array ? { octets: e.target.result[n].toBase64() } : { chose: e.target.result[n] }]));
           demande.result.close();
         };
       };
     });
   }, `opl_proto_${nom}_${base}`);
-  return new Map(gardes.map(([cle, chose]) => [cle, typeof chose === 'string' ? chose : Buffer.from(chose.octets, 'base64')]));
+  return new Map(gardes.map(([cle, { octets, chose }]) => [cle, octets === undefined ? chose : Buffer.from(octets, 'base64')]));
 }
 
 /// Donne une voix française à un appareil, dès sa prochaine page : la sienne, ou une voix en ligne. Le

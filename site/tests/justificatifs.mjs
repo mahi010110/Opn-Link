@@ -47,7 +47,6 @@ const chezNoah = {
   annoncesAppel: cours.map(({ date, demi, cloture }) => ({ seance: coeur.seance(code, date, demi), date, demi, etat: 'clos', quand: cloture, par: awa.cle() })),
 };
 const feuilles = cours.map(({ date, demi, cloture }, n) => ({
-  seance: coeur.seance(code, date, demi),
   date,
   demi,
   par: awa.cle(),

@@ -872,6 +872,15 @@ tôt, ni la réécrire après coup.
   un `GET` à `<son adresse>/timestamp/<message promis, en hexadécimal>`. L'app
   refuse plus de 10 000 octets. La preuve est complète dès qu'elle mène à un
   bloc de la chaîne.
+- Qui et quand : l'appareil qui a tenu l'appel dépose la feuille, et envoie la
+  preuve aux autres responsables. Sans réponse, il recommence au bout d'une
+  minute. Chacun demande ensuite la suite de son côté, une heure après le dépôt,
+  puis de plus en plus rarement tant que la preuve n'est pas complète.
+- L'adresse où demander la suite est dans la preuve, qui vient parfois d'un
+  autre appareil. L'app ne va qu'aux calendriers d'`opentimestamps.org` et
+  d'`eternitywall.com`.
+- Ce que le registre voit d'autre : l'adresse réseau, comme tout serveur, et le
+  site d'où vient la demande, que le navigateur ajoute de lui-même (`Origin`).
 
 L'app relit la preuve et refait ses calculs, mais elle n'a pas la chaîne
 Bitcoin. Qui vérifie regarde si le bloc a bien la racine que trouve la preuve,
@@ -970,10 +979,10 @@ données possible ». Pour l'appel :
 - le mail du centre vit jusqu'à la fermeture de la classe, ou jusqu'à ce qu'un
   responsable le retire. Qui a préparé un mail pour une entreprise, et quand,
   se garde huit semaines, comme la feuille ;
-- la lettre qui porte une feuille close aux autres responsables reste trente
-  jours sur les relais. Chacun garde huit semaines ce que dit la feuille. Le
-  journal entier, gardé des années chez le chef ou le centre, viendra avec
-  l'export de la feuille, à l'étape 5 de [prototype.md](prototype.md).
+- la lettre qui porte une feuille close aux autres responsables, et celle qui
+  porte sa preuve, restent trente jours sur les relais. Chacun garde huit
+  semaines ce que dit la feuille, pour les écrans de tous les jours. La feuille
+  entière est à part, avec ses preuves : dix ans au plus.
 
 ## L'événement Nostr
 
@@ -1004,7 +1013,7 @@ destinataire. Elles ne sont pas encore figées.
 | `nom` | l'apprenant, à chaque responsable | son nom corrigé (partie « Le nom corrigé ») |
 | `responsables` | un responsable, à chacun des autres | la porte et les passations, puis une lettre entre responsables (partie du même nom) |
 | `message` | l'apprenant ou un responsable, à celui à qui il écrit | le code de la classe, et le message privé signé (partie « Le message privé ») |
-| `feuille` | le responsable qui a tenu l'appel, à chacun des autres | le code de la classe, et le journal de la feuille close, quand la clôture ne s'annule plus |
+| `feuille` | le responsable qui a tenu l'appel, à chacun des autres | le code de la classe, le journal de la feuille close, et la porte de la classe ce jour-là (`porte`), quand la clôture ne s'annule plus |
 | `justification` | l'apprenant, à chaque responsable | le code de la classe, et la justification signée (partie « La justification d'une absence ») |
 | `suivi` | un responsable, à l'apprenant | le code de la classe, et une lettre signée comme entre responsables : un tuteur voit ses présences, ou ne les voit plus |
 | `document` | un responsable, à chaque apprenant choisi | le code de la classe, et un document ou son retrait (partie « Le document envoyé »). Ceux de toute la classe passent par son fil |
@@ -1013,6 +1022,11 @@ destinataire. Elles ne sont pas encore figées.
 | `recu-signature` | l'appareil d'un responsable, à l'apprenant | le code de la classe et le reçu |
 | `contreseing` | un responsable, à l'apprenant et aux autres responsables qui reçoivent la signature | le code de la classe, la clé de l'apprenant et le contreseing de sa signature |
 | `arrive` | un responsable, à l'apprenant | le code de la classe, l'étiquette et l'empreinte du justificatif que son appareil a reçu en entier. L'apprenant ne le croit que si les deux sont les bonnes : l'étiquette se lit sur les relais, l'empreinte seulement dans la justification. Elle ne dit pas si quelqu'un l'a ouvert (règle 3) |
+
+Une feuille gardée ne laisse sa place qu'à un journal qui commence par le sien,
+ligne pour ligne (règle 5). La porte qui l'accompagne dit les horaires du jour et
+qui était responsable. Si elle ne se lit pas, ou si aucun responsable de la classe
+ne l'a signée, l'appareil garde la sienne à la place.
 
 La lettre entre responsables porte en contenu
 `{"v":1,"t":"classe","etat":{...}}` : la porte, les passations, le secret du
@@ -1035,7 +1049,8 @@ Les relais rendent le plus récent d'abord. Une porte peut donc arriver avant
 la passation qui fait de son auteur le chef, et un message, une annonce, une
 feuille ou une justification avant la lettre qui présente celui qui signe.
 L'appareil les garde en mémoire, deux cents au plus par sorte, et les relit
-quand la porte ou les membres changent. Ils ne s'affichent pas avant.
+quand la porte ou les membres changent. Ils ne s'affichent pas avant. Une preuve
+du registre public attend de même sa feuille.
 
 D'autres contenus voyagent dans la même lettre signée, et restent trente
 jours sur les relais :
@@ -1047,6 +1062,10 @@ jours sur les relais :
 - `{"v":1,"t":"mail","cle":...,"date":...,"demi":...}`, aux autres
   responsables : le mail qui prévient l'entreprise de cette absence est
   préparé ;
+- `{"v":1,"t":"preuve","date":...,"demi":...,"longueur":...,"preuve":...}`, aux
+  autres responsables : la preuve du registre public (`.ots`, en base64url) qui
+  date les `longueur` premières lignes de la feuille que l'auteur a tenue ce
+  jour-là. L'heure de la lettre est celle du dépôt ;
 - `{"v":1,"t":"suivi","cle":...,"suit":true}`, à l'apprenant. Il ne dit pas
   `tuteur` : renvoyé par l'apprenant à un responsable, il passerait pour un
   arrêt du partage ;
@@ -1107,6 +1126,11 @@ nom de l'appareil. Elles disparaîtront avec lui.
   suivre le téléphone ;
 - `relais` : la liste des relais, `{"principaux": [...], "secours": [...]}`.
   Seuls les tests l'écrivent ; sans elle, l'app prend la liste par défaut ;
+- `registre` : les serveurs du registre public et les adresses où demander la
+  suite d'une preuve, `{"serveurs": [...], "suite": <expression>}`. Seuls les
+  tests l'écrivent aussi ;
+- `garder-demande` : quand l'app a demandé au navigateur de ne rien effacer
+  d'ici, à la première clôture ;
 - `envois` : les événements Nostr qu'aucun relais n'a encore acceptés, en
   texte. Les morceaux d'un fichier n'y sont pas : le fichier reste sur
   l'appareil, et repart en entier à l'ouverture suivante ;
@@ -1121,6 +1145,14 @@ Un responsable a une deuxième base, `opl_proto_<appareil>_preuves` : les
 textes signés de chaque document. Ils y sont sous `signature`, `recu` ou
 `contreseing`, puis l'identifiant du document et la clé de l'apprenant,
 séparés par des espaces.
+
+Il en a une troisième, `opl_proto_<appareil>_feuilles` : les feuilles closes
+entières, sous le code de la classe, la date, la demi-journée et la clé de qui a
+tenu l'appel, séparés par des espaces. Chacune reprend ce qu'en dit `feuilles`,
+et y ajoute le journal (`journal`), la porte ce jour-là (`porte`) et ses preuves
+du registre public (`preuves`) : la preuve, l'heure du dépôt et le nombre de
+lignes qu'elle date (`texte`, `quand`, `longueur`). À l'ouverture, l'app efface
+celles de plus de dix ans.
 
 Chaque classe de `classes` garde son code, le rôle de la personne, la porte
 et ses passations (`passations`), le secret du fil, et ses secrets gardés
@@ -1156,7 +1188,10 @@ n'a pas le secret du fil. En plus :
   la correction la plus récente du nom de chaque membre, qui voyage entre
   eux. Les feuilles closes de la classe, huit semaines, déjà
   vérifiées : leur demi-journée, qui a tenu l'appel, l'heure de chaque
-  présence et les absents (`feuilles`). Les absences que les apprenants ont
+  présence et les absents, le nombre de lignes du journal (`longueur`), quand la
+  dernière est allée au registre public (`deposee`), et si la feuille entière est
+  ici (`entiere`) (`feuilles`). Celles qui attendent le registre, et quand y
+  retourner (`auRegistre`). Les absences que les apprenants ont
   justifiées, avec le texte du justificatif et si l'appareil l'a reçu
   (`arrive`), jusqu'à la fermeture de la classe (`justifications`). Quand
   tout ce que sait l'appareil a été écrit aux autres (`partageLe`). Le tuteur

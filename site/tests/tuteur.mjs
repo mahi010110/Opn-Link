@@ -42,7 +42,6 @@ const commun = { code, porte, fil: coeur.nouveau_secret_du_fil(), portePubliee: 
 
 let empreinte = 0;
 const feuille = (date, par, presents, absents) => ({
-  seance: coeur.seance(code, date, 'matin'),
   date,
   demi: 'matin',
   par: par.cle(),
@@ -62,7 +61,7 @@ const feuillesDAwa = [
   feuille('2026-11-12', awa, [[lea, '09:02'], [yanis, '09:02']], [karim]),
 ];
 const feuillesDeSandrine = [feuille('2026-11-12', sandrine, [[karim, '09:05']], [])];
-const deTransport = { cle: karim.cle(), seance: feuillesDAwa[0].seance, date: '2026-10-29', demi: 'matin', motif: 'transport', quand: a('2026-10-30T08:00') };
+const deTransport = { cle: karim.cle(), seance: coeur.seance(code, '2026-10-29', 'matin'), date: '2026-10-29', demi: 'matin', motif: 'transport', quand: a('2026-10-30T08:00') };
 const responsable = (role, feuilles, justifications = []) => ({ ...commun, role, membres, demandes: [], dehors: [], feuilles, justifications });
 const apprenant = (n) => ({ ...commun, role: 'apprenant', acceptation: membres[n] });
 
@@ -454,13 +453,13 @@ try {
   const reste = await Promise.all(
     ['michel', 'michel-plus-tard', 'michel-sans-reseau'].map(async (nom) => {
       const { page } = pages[nom];
-      return page.evaluate(async (relais) => {
-        const cles = Object.keys(localStorage).filter((c) => c !== relais);
+      return page.evaluate(async (duBanc) => {
+        const cles = Object.keys(localStorage).filter((c) => !duBanc.includes(c));
         const bases = await indexedDB.databases();
         const caches_ = await caches.keys();
         const travailleurs = await navigator.serviceWorker.getRegistrations();
         return [...cles, ...bases.map((b) => b.name), ...caches_, ...travailleurs.map(() => 'service worker')];
-      }, `opl_proto_${nom}_relais`);
+      }, ['relais', 'registre'].map((c) => `opl_proto_${nom}_${c}`));
     }),
   );
   verifier(!reste.flat().length, `rien ne reste sur le téléphone de Michel${reste.flat().length ? ` : ${reste.flat().join(', ')}` : ''}`);
