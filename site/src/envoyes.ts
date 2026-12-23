@@ -40,14 +40,15 @@ export interface Partage extends Envoye {
 /// Ce qui change d'une sorte d'envoi à l'autre.
 interface Sorte<T> {
   /// Son nom entre responsables.
-  nom: 'documents' | 'demandes';
+  nom: 'documents' | 'demandes' | 'supports';
   /// Où la classe la garde.
   dans: (c: ClasseGardee) => T[] | undefined;
   avec: (liste: T[]) => Partial<ClasseGardee>;
   lire: (ici: DansLaClasse, texte: string) => T;
   meRegarde?: (x: T) => boolean;
-  /// La lettre qui porte un envoi, ou son retrait, à quelqu'un.
-  lettre: (texte: string) => Lettre;
+  /// La lettre qui porte un envoi, ou son retrait, à quelqu'un. Un support ne part à personne en
+  /// particulier.
+  lettre?: (texte: string) => Lettre;
   /// Le premier arrive sur cet appareil.
   premier?: () => void;
 }
@@ -102,7 +103,7 @@ export function lesEnvoyes<T extends Partage>(o: PourLesEnvois, sorte: Sorte<T>)
   /// dans la boîte de chacun, et les autres responsables l'apprennent à part.
   const diffuser = (x: T, texte: string) => {
     if (!x.pour) return publierSurLeFil(coeur, relais, o.classe().fil!, texte, x.arrivee);
-    for (const { boite } of destinataires(x)) envoyerPourUnMois(coeur, relais, boite, sorte.lettre(texte), x.arrivee);
+    if (sorte.lettre) for (const { boite } of destinataires(x)) envoyerPourUnMois(coeur, relais, boite, sorte.lettre(texte), x.arrivee);
     dire([x]);
   };
 

@@ -7,7 +7,7 @@ import { choisir, preparer } from './joindre';
 import type { Page } from './pages';
 import { examiner } from './papier';
 import { ouvrirLePdf } from './pdf';
-import { type Destination, type PourChoisir, choisirAQui, enMajuscule, leJourPropose, manqueAuTitre } from './pour-envoyer';
+import { type Destination, type PourChoisir, choisirAQui, leJourPropose, manqueAuTitre, titreDe } from './pour-envoyer';
 import { codeDe, propre } from './textes';
 import { afficher, champDeTexte, esc, ic, ligneDErreur, poids } from './vue';
 
@@ -50,9 +50,6 @@ const PHRASES: Record<string, string> = {
   'sans-reseau': 'Pas de réseau pour ouvrir ce PDF. Choisis-le de nouveau quand il revient.',
 };
 const phrase = (code: string) => PHRASES[code] ?? 'Ce PDF ne s’affiche pas en entier. Exporte-le de nouveau depuis ton logiciel.';
-
-/// « reglement-interieur_2026.pdf » devient « Reglement interieur 2026 ».
-const titreDe = (nom: string): string => enMajuscule(propre(nom.replace(/\.[^.]*$/, '').replace(/[-_\s]+/g, ' ')));
 
 export function envoyer(o: PourEnvoyer, depart: Depart): Page {
   let pieces: Piece[] = [];

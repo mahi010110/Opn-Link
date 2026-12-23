@@ -1,7 +1,8 @@
 // Lire un document dans l'app, d'un bout à l'autre. Au téléphone, une page faite de texte s'écrit à
 // la taille de l'app ; les autres se dessinent, et « Voir la page » montre toujours l'original. La
-// touche attend la dernière page.
+// touche attend la dernière page. Un fichier que l'app ne montre pas s'enregistre.
 
+import { seLitIci } from './documents';
 import { enregistrer } from './enregistrer';
 import type { Page } from './pages';
 import { type PdfOuvert, ouvrirLePdf } from './pdf';
@@ -49,7 +50,7 @@ const POINTS_EN_TOUT = 12_000_000;
 
 export function lecteur(o: ALire): Page {
   const touche = o.touche ?? toucheEnregistrer;
-  let etat: 'ferme' | 'ouvre' | 'attend' | 'sans-reseau' | 'refuse' | 'ouvert' = 'ferme';
+  let etat: 'ferme' | 'ouvre' | 'attend' | 'sans-reseau' | 'refuse' | 'ailleurs' | 'ouvert' = 'ferme';
   // L'ouverture en cours, par son numéro : quitter l'écran la laisse tomber.
   let enCours = 0;
   let ouvertures = 0;
@@ -134,7 +135,8 @@ export function lecteur(o: ALire): Page {
         o.fini?.();
       }
     }
-    remplacer('touche', etat === 'refuse' ? '' : touche(etat === 'ouvert' && fini, etat === 'ouvert' ? (pdf?.pages.length ?? 1) : undefined));
+    const ouvert = etat === 'ouvert' || etat === 'ailleurs';
+    remplacer('touche', etat === 'refuse' ? '' : touche(ouvert && fini, ouvert ? (pdf?.pages.length ?? 1) : undefined));
   };
 
   const taireLaVoix = () => {
@@ -183,6 +185,8 @@ export function lecteur(o: ALire): Page {
 
   const mot = (texte: string) => `<p class="mono" role="status">${ic('clock')} ${texte}</p>`;
   const lecture = () => {
+    if (etat === 'ailleurs') return '<p class="mono">Ce fichier s’ouvre dans une autre app. Enregistre-le pour le lire.</p>';
+    if (etat === 'attend' && !seLitIci(o.sorte)) return mot(navigator.onLine ? 'Le fichier arrive.' : 'Pas de réseau. Le fichier arrivera dès qu’il revient.');
     if (etat === 'attend') return mot(navigator.onLine ? 'Le document arrive. Il s’ouvrira ici.' : 'Pas de réseau. Le document s’ouvrira ici dès qu’il revient.');
     if (etat === 'sans-reseau') return mot('Pas de réseau. Le document s’ouvrira ici dès qu’il revient.');
     if (etat === 'refuse') {
@@ -215,6 +219,7 @@ export function lecteur(o: ALire): Page {
       if (quitte()) return;
       if (!octets) return devenir('attend');
       contenu = octets;
+      if (!seLitIci(o.sorte)) return devenir('ailleurs');
       if (o.sorte === 'application/pdf') {
         const ouvert = await ouvrirLePdf(octets);
         if (quitte()) return ouvert.fermer();

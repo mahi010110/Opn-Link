@@ -139,6 +139,29 @@ export interface DemandeGardee {
   redemandes?: Redemande[];
 }
 
+/// Un support de la documentation, déjà vérifié : un fichier, ou le lien d'un fichier rangé ailleurs.
+export interface SupportGarde {
+  id: string;
+  /// La clé du responsable qui l'a déposé.
+  par: string;
+  quand: number;
+  arrivee: number;
+  titre: string;
+  /// Le texte du fichier, qui porte sa clé. Le fichier est à part (fichiers.ts).
+  fichier?: string;
+  lien?: string;
+  /// Le texte signé, et celui de son retrait.
+  texte: string;
+  retrait?: string;
+  /// Le fichier est sur cet appareil.
+  arrive?: boolean;
+
+  /// Les responsables : rien s'il est à toute la classe, vide s'il leur est réservé.
+  pour?: string[];
+  /// Quand les relais l'ont eu en entier.
+  publie?: number;
+}
+
 export interface Relance {
   par: string;
   quand: number;
@@ -310,10 +333,13 @@ export interface ClasseGardee {
   /// Les demandes reçues ou faites, et celles qui ont été retirées, jusqu'à la fermeture de la classe.
   /// `demandes`, plus haut, sont celles d'entrer dans la classe.
   demandesSuivies?: DemandeGardee[];
+  /// La documentation de la classe, et ce qui en a été retiré, jusqu'à la fermeture de la classe.
+  supports?: SupportGarde[];
   /// Le responsable : ce qui part dans trente secondes, le temps d'annuler. Des documents, une
-  /// demande, et ce qu'il retire.
+  /// demande, un support, et ce qu'il retire.
   envoiEnAttente?: EnvoiEnAttente;
   demandeEnAttente?: DemandeEnAttente;
+  supportEnAttente?: SupportEnAttente;
   retraitsEnAttente?: { id: string; part: number }[];
   /// Les identités vérifiées, la plus récente de chacun, jusqu'à la fermeture de la classe : chez
   /// l'apprenant, la sienne. Chez un responsable, celles qui partent dans trente secondes.
@@ -349,6 +375,15 @@ export interface DemandeEnAttente {
   precision?: string;
   pour?: string[];
   avant?: string;
+  part: number;
+}
+
+/// Un support préparé : un fichier ou un lien. Réservé, seuls les responsables le reçoivent.
+export interface SupportEnAttente {
+  titre: string;
+  fichier?: string;
+  lien?: string;
+  reserve?: boolean;
   part: number;
 }
 

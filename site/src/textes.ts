@@ -40,6 +40,9 @@ export function phrase(code: string, formateur = 'ton formateur'): string {
 /// « é » en deux caractères : le même nom aurait deux écritures, et le PDF ne saurait pas dessiner l'accent.
 export const propre = (texte: string): string => texte.normalize('NFC').trim();
 
+/// Un texte tel qu'on le cherche : « Léa » se trouve en tapant « lea ».
+export const sansAccents = (texte: string): string => texte.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+
 /// « Awa, Julien et Sandrine », ou « Awa, Julien ou Sandrine »
 export const enumerer = (noms: string[], avant: 'et' | 'ou' = 'et'): string => (noms.length > 1 ? `${noms.slice(0, -1).join(', ')} ${avant} ${noms[noms.length - 1]}` : noms[0]);
 

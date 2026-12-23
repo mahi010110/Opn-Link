@@ -205,6 +205,11 @@ export async function avancer(ms) {
 export async function capturer(page, nom) {
   const cachees = await page.evaluate(() => [...document.querySelectorAll('button.rangee:not([role]), a.rangee')].filter((e) => !e.lastElementChild?.matches('.ic')).map((e) => e.textContent.trim()));
   if (cachees.length) echecs.push(`${nom} : une ligne s'ouvre sans le montrer (${cachees.join(', ')})`);
+  // Une icône se charge la première fois qu'elle apparaît.
+  await page.evaluate(() => {
+    const adresses = new Set([...document.querySelectorAll('.ic')].map((e) => /url\("(.+)"\)/.exec(getComputedStyle(e).maskImage)[1]));
+    return Promise.all([...adresses].map((src) => Object.assign(new Image(), { src }).decode().catch(() => {})));
+  });
   await page.screenshot({ path: join(CAPTURES, `${nom}.png`) });
 }
 /// L'écran de chaque appareil au moment d'un échec, pour comprendre sans relancer.

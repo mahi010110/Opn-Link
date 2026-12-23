@@ -1,8 +1,9 @@
-// Ce que partagent les fenêtres qui envoient à la classe un document ou une demande : le titre, à qui
-// ça part, et le dernier jour pour répondre.
+// Ce que partagent les fenêtres qui envoient à la classe un document, une demande ou un support : le
+// titre, à qui ça part, et le dernier jour pour répondre.
 
 import { nomDe } from './contexte';
 import { enJour, joursEntre, lundiDe, nomDeLaSemaine, ouvre, plusJours } from './creneaux';
+import { propre } from './textes';
 import type { Apprenant } from './tuteurs';
 import { aQuelMoment, dateIso, esc, ic } from './vue';
 
@@ -32,7 +33,9 @@ const TITRE_AU_PLUS = 200;
 export const manqueAuTitre = (titre: string, { vide, long }: { vide: string; long: string }): string | undefined =>
   !titre ? vide : new TextEncoder().encode(titre).length > TITRE_AU_PLUS ? long : undefined;
 
-export const enMajuscule = (texte: string) => texte.charAt(0).toUpperCase() + texte.slice(1);
+const enMajuscule = (texte: string) => texte.charAt(0).toUpperCase() + texte.slice(1);
+/// « reglement-interieur_2026.pdf » devient « Reglement interieur 2026 ».
+export const titreDe = (nom: string): string => enMajuscule(propre(nom.replace(/\.[^.]*$/, '').replace(/[-_\s]+/g, ' ')));
 const leJour = (date: string) => enMajuscule(new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }).format(enJour(date)));
 
 function joursProposes(aujourdhui: string): string[] {

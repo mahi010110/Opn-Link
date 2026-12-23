@@ -140,9 +140,9 @@ export const direLaPreuve = (ctx: ContexteEntier, classe: ClasseGardee, { date, 
 // Un relais refuse un événement de plus de 64 Ko, et une lettre scellée s'allonge d'un tiers.
 const LETTRE_AU_PLUS = 40_000;
 
-/// Ce que cet appareil sait de ces documents ou de ces demandes. Un formateur n'apprend rien des
-/// documents du centre.
-export function direLesEnvois(ctx: ContexteEntier, classe: ClasseGardee, sorte: 'documents' | 'demandes', envois: (EnvoiPartage & { pourLeCentre?: boolean })[]): void {
+/// Ce que cet appareil sait de ces documents, de ces demandes ou de ces supports. Un formateur
+/// n'apprend rien des documents du centre.
+export function direLesEnvois(ctx: ContexteEntier, classe: ClasseGardee, sorte: 'documents' | 'demandes' | 'supports', envois: (EnvoiPartage & { pourLeCentre?: boolean })[]): void {
   for (const pourLeCentre of [false, true]) {
     const partages = envois.filter((x) => !!x.pourLeCentre === pourLeCentre).map(({ texte, retrait, pour, relances, redemandes }): EnvoiPartage => ({ texte, retrait, pour, relances, redemandes }));
     for (const lot of enLettres(partages)) {

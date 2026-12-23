@@ -12,6 +12,7 @@ import { type Creneau, type Demi, arrivee, bornes, enJour, enTexte, guetterLesAr
 import { estUnEnvoi, garderDeQuoiLire } from './documents';
 import { lesDemandesEnvoyees } from './demandes-envoyees';
 import { DOCUMENTS_AU_CENTRE, lesDocumentsEnvoyes } from './documents-envoyes';
+import { ecransDeLaDocumentation } from './ecran-documentation';
 import { ecransDesFeuilles } from './ecrans-feuilles';
 import { ecransDuSuivi } from './ecrans-suivi';
 import { verifierDesIdentites } from './ecran-identite';
@@ -37,6 +38,7 @@ import { annoncerLAppel, annoncerLeProchain, lienDAdjoint, lienDeLaClasse, nouve
 import { nomCorrige, nomsAJour, nomsDesResponsables, suivreLaClasse } from './responsables';
 import { absences, dixHtml } from './semaine';
 import { sesPresences } from './ses-presences';
+import { lesSupports } from './supports';
 import { codeDe, enumerer, phrase } from './textes';
 import { ecransDesTuteurs } from './ecrans-tuteurs';
 import { type Apprenant, lesTuteurs } from './tuteurs';
@@ -50,6 +52,7 @@ type Vue =
   | { ecran: 'fil' }
   | { ecran: 'suivi' }
   | { ecran: 'presences' }
+  | { ecran: 'documentation' }
   | { ecran: 'nom'; cle: string }
   | { ecran: 'lire'; cle: string; erreur?: string; sansCamera?: boolean }
   | { ecran: 'prochain'; choix: Creneau }
@@ -62,11 +65,12 @@ type Vue =
   | { ecran: 'conversation'; cle: string; brouillon: string; erreur?: string; retour: 'cours' | 'messages' }
   | { ecran: 'page'; page: Page };
 
-// La fenêtre « Classe » : ses onglets, ceux qui marchent déjà. Documentation viendra avec son étape.
+// La fenêtre « Classe » et ses onglets.
 const ONGLETS = [
   ['fil', 'Fil'],
   ['suivi', 'Suivi'],
   ['presences', 'Présences'],
+  ['documentation', 'Documentation'],
   ['membres', 'Membres'],
 ] as const;
 type Onglet = (typeof ONGLETS)[number][0];
@@ -194,9 +198,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
   };
   const toutRedire = () => {
     ecrireAuxResponsables(ctx, classe);
-    documents.direTout();
-    demandesSuivies.direTout();
-    identites.direTout();
+    for (const e of [...lesEnvois, identites]) e.direTout();
     noter({ ...classe, partageLe: Date.now() });
   };
   // Les appels que d'autres responsables tiennent aujourd'hui. En deux groupes, une absence ici est
@@ -264,12 +266,16 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     aChange: () => {
       void suivreLesFichiers();
       relireCeQuiAttend();
-      if (vue.ecran === 'cours' || vue.ecran === 'suivi' || vue.ecran === 'page') rendre();
+      if (['cours', 'suivi', 'documentation', 'page'].includes(vue.ecran)) rendre();
     },
   };
   const documents = lesDocumentsEnvoyes(pourLesEnvois);
   // `demandes` sont celles d'entrer dans la classe. Celles-ci attendent une réponse de chacun.
   const demandesSuivies = lesDemandesEnvoyees(pourLesEnvois);
+  const supports = lesSupports(pourLesEnvois);
+  /// Par le nom que leur donnent les lettres entre responsables.
+  const envois = { documents, demandes: demandesSuivies, supports };
+  const lesEnvois = Object.values(envois);
   const identites = lesIdentites({ ctx, classe: () => classe, porte: () => porte, apprenants, noter });
   const annonces = leFilDeLaClasse({
     ctx,
@@ -302,6 +308,19 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     faits: () => faits(relais),
     vers: (page) => vers({ ecran: 'page', page }),
     suivi: () => vers({ ecran: 'suivi' }),
+    redessiner: () => rendre(),
+  });
+  const documentation = ecransDeLaDocumentation({
+    ctx,
+    supports,
+    classe: () => classe,
+    nomDeLaClasse: () => porte.nom,
+    apprenants,
+    responsable: (cle) => (cle === moi.cle() ? undefined : nomDeLaCle(cle)),
+    arrivee: () => arrivee(porte, Date.now()),
+    faits: () => faits(relais),
+    vers: (page) => vers({ ecran: 'page', page }),
+    onglet: () => vers({ ecran: 'documentation' }),
     redessiner: () => rendre(),
   });
   // Une nouvelle porte ou une passation date d'après la porte et la passation d'avant, même si
@@ -382,7 +401,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     changer({ ...classe, noms: nomsAJour(ctx, classe.code, [...(classe.noms ?? []), correction]), nomEnAttente: undefined });
   };
   const leFil = quiAttend((texte: string): boolean => {
-    if (estUnEnvoi(texte)) return documents.recevoirDuFil(texte) || demandesSuivies.recevoirDuFil(texte);
+    if (estUnEnvoi(texte)) return lesEnvois.some((e) => e.recevoirDuFil(texte));
     const a = lireUnAppel(coeur, classe.code, classe.fil!, texte, porte.responsables.map((r) => r.cle));
     if (!a) return annonces.recevoir(texte);
     noterUnAppel(a);
@@ -417,12 +436,11 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     }
     // L'app le dit à l'apprenant, dont le téléphone efface alors sa copie.
     for (const { cle, justificatif } of changees) if (la(justificatif!)) direQuIlEstRecu(cle, justificatif!);
-    documents.fichiersLa(la);
-    demandesSuivies.fichiersLa(la);
+    for (const e of lesEnvois) e.fichiersLa(la);
     // Passé trente jours, la justification elle-même a quitté les relais : rien ne viendra plus.
     const manquants = justifications.filter((j) => j.justificatif && !j.arrive && Date.now() - j.quand <= TRENTE_JOURS_MS);
     const joints = annonces.joints().filter((j) => !gardes.has(j.empreinte));
-    attendus.suivre([...manquants.map((j) => j.justificatif!), ...documents.manquants(), ...demandesSuivies.manquants(), ...joints.map((j) => j.texte)]);
+    attendus.suivre([...manquants.map((j) => j.justificatif!), ...lesEnvois.flatMap((e) => e.manquants()), ...joints.map((j) => j.texte)]);
   };
   const direQuIlEstRecu = (cle: string, texte: string) => {
     const boite = membres().find((m) => m.cle === cle)?.boite;
@@ -618,6 +636,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     ...annonces.gestes,
     ...suivi.gestes,
     ...presences.gestes,
+    ...documentation.gestes,
     voirLaFeuille: () => {
       if (appel) void presences.ouvrirUne({ date: appel.date(), demi: appel.demi() as Demi }, () => vers({ ecran: 'cours' }));
     },
@@ -701,9 +720,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
         candidats: (classe.candidats ?? []).filter((x) => x.jeton !== candidat.jeton),
         invitations: (classe.invitations ?? []).filter((i) => i.jeton !== candidat.jeton),
       });
-      documents.direTout();
-      demandesSuivies.direTout();
-      identites.direTout();
+      for (const e of [...lesEnvois, identites]) e.direTout();
       rendre();
     },
     nom: (c: HTMLElement) => vers({ ecran: 'nom', cle: c.dataset.cle! }),
@@ -984,6 +1001,12 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
   const ecranSuivi = () => {
     const { contenu, touche } = suivi.onglet();
     fenetreClasse('suivi', contenu, `<div class="gestes">${retour}${touche}</div>${faits(relais)}`);
+  };
+
+  const ecranDocumentation = () => {
+    const { contenu, touche } = documentation.onglet();
+    fenetreClasse('documentation', contenu, `<div class="gestes">${retour}${touche}</div>${faits(relais)}`);
+    documentation.suivreLaSaisie();
   };
 
   const ecranPresences = () => {
@@ -1354,6 +1377,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     if (vue.ecran === 'fil') return ecranFil();
     if (vue.ecran === 'suivi') return ecranSuivi();
     if (vue.ecran === 'presences') return ecranPresences();
+    if (vue.ecran === 'documentation') return ecranDocumentation();
     if (vue.ecran === 'nom' && appel && !appel.close()) return nom(appel, vue.cle);
     if (vue.ecran === 'lire' && appel && !appel.close()) return lireQr(vue);
     const autreDemi = appel && (appel.date() !== dateIso(maintenant) || appel.demi() !== demiJournee(maintenant, porte.apres_midi));
@@ -1448,12 +1472,9 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     } else if (l.t === 'responsables' && l.code === classe.code) {
       const lettre = ouvrirLaLettre(ctx, classe, l);
       if (!lettre) return false;
-      if (lettre.contenu.t === 'documents') {
-        documents.recevoirDUnResponsable(lettre.contenu.documents);
-        return true;
-      }
-      if (lettre.contenu.t === 'demandes') {
-        demandesSuivies.recevoirDUnResponsable(lettre.contenu.demandes);
+      const { t } = lettre.contenu;
+      if (t === 'documents' || t === 'demandes' || t === 'supports') {
+        envois[t as keyof typeof envois].recevoirDUnResponsable(lettre.contenu[t]);
         return true;
       }
       if (lettre.contenu.t === 'identites') {
@@ -1494,7 +1515,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
   if (classe.fil) arrets.push(ecouterLeFil(coeur, relais, classe.fil, leFil.lire));
   const quelqueChoseArrive = guetterLesArrivees(() => porte);
   const chaqueSeconde = setInterval(() => {
-    if (quelqueChoseArrive([...messages, ...documents.enVigueur(), ...demandesSuivies.enVigueur(), ...annonces.enVigueur()])) {
+    if (quelqueChoseArrive([...messages, ...documents.enVigueur(), ...demandesSuivies.enVigueur(), ...supports.enVigueur(), ...annonces.enVigueur()])) {
       nav.messagesChangent();
       redessiner();
     }
@@ -1507,13 +1528,12 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     const horaires = classe.horairesEnAttente;
     const monNom = classe.nomEnAttente;
     const arretDUnPartage = classe.arretsEnAttente?.length;
-    const envoiQuiAttend = classe.envoiEnAttente || classe.demandeEnAttente || classe.retraitsEnAttente?.length;
+    const envoiQuiAttend = classe.envoiEnAttente || classe.demandeEnAttente || classe.supportEnAttente || classe.retraitsEnAttente?.length;
     const correction = classe.correctionsEnAttente?.length;
     const identiteQuiPart = classe.identitesEnAttente?.length;
     repondreAuxResponsables();
     tuteurs.chaqueSeconde();
-    documents.chaqueSeconde();
-    demandesSuivies.chaqueSeconde();
+    for (const e of lesEnvois) e.chaqueSeconde();
     identites.envoyerALHeure();
     envoyerLeProchainALHeure();
     passerLaMainALHeure();
@@ -1525,7 +1545,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     if (decompte && vue.ecran === 'cours') rendre();
     if (passation && vue.ecran === 'membres') rendre();
     if ((arretDUnPartage || envoiQuiAttend || correction || identiteQuiPart) && vue.ecran === 'page') rendre();
-    if (envoiQuiAttend && vue.ecran === 'suivi') rendre();
+    if (envoiQuiAttend && (vue.ecran === 'suivi' || vue.ecran === 'documentation')) rendre();
   }, 1000);
   envoyerLeProchainALHeure();
   passerLaMainALHeure();
@@ -1538,9 +1558,8 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
   if (autresAppels().length < (classe.annoncesAppel?.length ?? 0)) noter({ ...classe, annoncesAppel: autresAppels() });
   feuilles.chaqueSeconde(appel);
   tuteurs.chaqueSeconde();
-  documents.chaqueSeconde();
-  demandesSuivies.chaqueSeconde();
-  void documents.reprendre();
+  for (const e of lesEnvois) e.chaqueSeconde();
+  void documents.reprendre().then(supports.reprendre);
 
   return {
     code,

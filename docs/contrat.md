@@ -884,7 +884,11 @@ opn-link·support·v1
 - Le titre tient sur une ligne, 200 octets au plus.
 - Un lien commence par `https://` ou `http://`, sans espace, 2 000 octets au
   plus.
-- L'arrivée suit les heures de la classe, comme pour une annonce.
+- Le fichier a n'importe quel type. L'app montre un PDF ou une image. Elle
+  enregistre les autres sans les ouvrir, sous le titre du support et avec
+  l'extension de leur nom.
+- L'arrivée suit les heures de la classe, comme pour une annonce. Un support
+  réservé aux responsables arrive aussitôt.
 
 Vecteurs : `coeur/tests/vecteurs/support-v1.txt`, Awa dépose le TP 3 pour la
 classe le mardi 17 novembre 2026 à 9 h 10, un faux PDF de 31 octets,
@@ -1138,6 +1142,10 @@ données possible ». Pour l'appel :
   restent trente jours sur les relais. Sur les appareils, ils vivent jusqu'à la
   fermeture de la classe. Une réponse qui en remplace une autre l'efface, avec
   son fichier ;
+- un support et son fichier restent trente jours sur les relais, et y repartent
+  tant que la classe dure. Sur les appareils, ils vivent jusqu'à la fermeture
+  de la classe. Quand un responsable le retire, son fichier s'efface partout.
+  Sur le téléphone d'un apprenant, un fichier ne vient que s'il l'ouvre ;
 - une justification reste trente jours sur les relais. Sur le téléphone de
   l'apprenant, huit semaines. Chez les responsables, jusqu'à la fermeture de
   la classe ;
@@ -1296,6 +1304,10 @@ jours sur les relais :
   réponses qu'on a redemandées (`redemandes`) : à qui (`cle`), par qui, quand,
   l'heure de la réponse qui ne va pas (`reponse`), le mot qui dit pourquoi
   (`mot`), et son arrivée ;
+- `{"v":1,"t":"supports","supports":[...]}`, aux autres responsables : ce que
+  l'appareil sait des supports de la documentation, leur texte signé et celui
+  de leur retrait. Ceux qui sont réservés aux responsables (`pour`, une liste
+  vide) ne passent que là ;
 - `{"v":1,"t":"relance","demande":<identifiant>,"cle":...}`, à l'apprenant de
   cette clé : un responsable attend toujours sa réponse. Avec `reponse`, `mot`
   et `arrivee`, il redemande celle de cette heure-là, et dit pourquoi. Une
@@ -1312,7 +1324,8 @@ l'appareil d'un responsable le leur redonne au bout de trois semaines, avec
 son fichier, s'ils n'ont plus que l'ancien. Un apprenant renvoie sa signature
 au responsable dont il n'a pas de reçu, au bout de trois semaines, ou quand on
 la lui redemande. Il en va de même d'une demande à la classe, d'une réponse et de
-son fichier.
+son fichier. Un support repart aussi, avec son fichier, depuis l'appareil de
+n'importe quel responsable : ils ont tous les fichiers de la documentation.
 
 La porte voyage autrement : un événement sous l'étiquette de la classe, dont
 le contenu est la porte chiffrée par la clé de la classe (`OPC1.`). Le chef
@@ -1398,7 +1411,8 @@ n'a pas le secret du fil. En plus :
   ouverts marqués `nouveau` (`messages`), et les documents, avec leur texte
   signé, celui de leur retrait, et si le fichier est sur l'appareil
   (`documents`). Les demandes suivies, avec les mêmes textes
-  (`demandesSuivies`) ;
+  (`demandesSuivies`), et les supports de la documentation, de même que les
+  documents (`supports`) ;
 - chez l'apprenant : son acceptation, ou sa demande tant qu'il attend, ses
   présences signées avec leur demi-journée, leur réception, et les appels qui
   l'ont refusée tant qu'un autre peut la compter (`presences`), les annonces de
@@ -1448,9 +1462,12 @@ n'a pas le secret du fil. En plus :
   eu le fichier en entier (`publie`). Pour chaque demande suivie, à qui elle est
   faite, la dernière réponse de chacun (`reponses`), si son fichier est là
   (`arrive`), quand est partie la lettre qui la portait et celle dont le reçu est
-  rendu (`partie`, `rendu`), les relances, et les réponses redemandées. L'envoi,
-  la demande et les retraits qui partent dans trente secondes (`envoiEnAttente`,
-  `demandeEnAttente`, `retraitsEnAttente`) ;
+  rendu (`partie`, `rendu`), les relances, et les réponses redemandées. Pour
+  chaque support, s'il est réservé aux responsables (`pour`), et quand les relais
+  ont eu son fichier, ou son lien, la dernière fois (`publie`). L'envoi, la
+  demande, le support et les retraits qui partent dans trente secondes
+  (`envoiEnAttente`, `demandeEnAttente`, `supportEnAttente`,
+  `retraitsEnAttente`) ;
 - chez le chef : les invitations d'adjoint de moins de sept jours
   (`invitations`), les demandes d'adjoint qui attendent son accord
   (`candidats`), la main qu'il passe (`passationEnAttente`) et les horaires
@@ -1479,9 +1496,9 @@ Le service worker garde le site dans une réserve nommée `opn-link-` suivi de
 l'empreinte des fichiers gardés. Une nouvelle version efface l'ancienne. Chaque
 appareil y garde les écrans d'un apprenant. La page d'un responsable envoie le
 message `responsable` au service worker, qui garde alors aussi le cœur entier
-et ses écrans. Au premier document, ou au premier PDF joint à une annonce ou à
-une réponse, le message `documents` lui fait garder de quoi lire un PDF et fabriquer celui
-d'un document signé. Une nouvelle version les garde à son tour si l'ancienne
+et ses écrans. Au premier document, ou au premier PDF joint à une annonce, à
+une réponse ou à la documentation, le message `documents` lui fait garder de
+quoi lire un PDF et fabriquer celui d'un document signé. Une nouvelle version les garde à son tour si l'ancienne
 les avait.
 
 ## Ce qui n'est pas encore écrit

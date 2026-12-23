@@ -15,6 +15,7 @@
     "suivi": "node tests/suivi.mjs",
     "centre": "node tests/centre.mjs",
     "demandes": "node tests/demandes.mjs",
+    "documentation": "node tests/documentation.mjs",
     "feuilles": "node tests/feuilles.mjs",
     "presences": "node tests/presences.mjs",
     "corrections": "node tests/corrections.mjs",

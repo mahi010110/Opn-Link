@@ -6,6 +6,7 @@ import { type Creneau, enJour, lundiDe, pareil, plusJours } from './creneaux';
 import type { JustificationGardee } from './etat';
 import { type Page, charger } from './pages';
 import { type CeQueSaitLeTelephone, SEMAINES_AU_PLUS, lAbsenceDuJour, semainesHtml } from './semaine';
+import { sansAccents } from './textes';
 import { afficher, esc, ic, jour } from './vue';
 
 export interface PourSesPresences {
@@ -30,7 +31,6 @@ export interface PourSesPresences {
 }
 
 const retour = `<button class="btn retour" data-geste="retour">${ic('arrow-left', 'ic-20')}Retour</button>`;
-const sansAccents = (t: string) => t.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
 
 export function sesPresences(o: PourSesPresences): Page {
   let lecture: Page | undefined;

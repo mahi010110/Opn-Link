@@ -1,12 +1,15 @@
 // Le fichier qu'on joint : le justificatif d'un apprenant, ou le document qu'un responsable envoie.
 // Un PDF part tel quel. Une photo est refaite, plus petite : elle passe par les relais, et ce que le
-// téléphone y avait écrit, comme le lieu où elle a été prise, n'en fait plus partie (règle 1).
+// téléphone y avait écrit, comme le lieu où elle a été prise, n'en fait plus partie (règle 1). La
+// documentation prend aussi les autres fichiers, tels quels.
 
+import { extensionDe } from './documents';
 import { propre } from './textes';
 
 export interface FichierJoint {
   nom: string;
-  sorte: 'application/pdf' | 'image/jpeg';
+  /// Son type : une photo devient un JPEG.
+  sorte: string;
   octets: Uint8Array;
 }
 
@@ -43,7 +46,7 @@ export function choisir(rappel: (fichier: File) => void, accept = 'image/*,appli
 
 // Le cœur refuse un nom vide, trop long, ou avec des caractères de contrôle.
 const nomPropre = (nom: string, extension: string) =>
-  `${propre(nom.replace(/\.[^.]*$/, '').replace(/\p{C}/gu, '')).slice(0, 60) || 'document'}.${extension}`;
+  `${propre(nom.replace(/\.[^.]*$/, '').replace(/\p{C}/gu, '')).slice(0, 60) || 'document'}${extension && `.${extension}`}`;
 
 const enPhoto = (image: HTMLImageElement, cote: number, qualite: number): Promise<Blob | null> => {
   const echelle = Math.min(1, cote / Math.max(image.naturalWidth, image.naturalHeight));
@@ -59,14 +62,28 @@ const enPhoto = (image: HTMLImageElement, cote: number, qualite: number): Promis
   return new Promise((ok) => toile.toBlob(ok, 'image/jpeg', qualite));
 };
 
-/// Prépare un fichier choisi. Ce qui ne peut pas partir rend le code d'une erreur.
-export async function preparer(fichier: File): Promise<FichierJoint> {
+/// Un fichier que l'app ne montre pas : il part tel quel. Le navigateur ne connaît pas tous les types.
+async function telQuel(fichier: File): Promise<FichierJoint> {
+  if (fichier.size > AU_PLUS) throw new Error('fichier-trop-lourd');
+  if (!fichier.size) throw new Error('fichier-vide');
+  const sorte = /^[a-z0-9.+_-]+\/[a-z0-9.+_-]+$/.test(fichier.type) && fichier.type.length <= 100 ? fichier.type : 'application/octet-stream';
+  return { nom: nomPropre(fichier.name, extensionDe(fichier.name)), sorte, octets: new Uint8Array(await fichier.arrayBuffer()) };
+}
+
+// Windows ne donne pas de type aux photos d'un iPhone. Envoyées telles quelles, elles diraient où elles
+// ont été prises.
+const PHOTO_SANS_TYPE = /\.hei[cf]$/i;
+
+/// Prépare un fichier choisi : un PDF ou une photo, et avec `toutType`, n'importe quel autre. Ce qui ne
+/// peut pas partir rend le code d'une erreur.
+export async function preparer(fichier: File, toutType = false): Promise<FichierJoint> {
   if (fichier.type === 'application/pdf') {
     if (fichier.size > AU_PLUS) throw new Error('fichier-trop-lourd');
     const octets = new Uint8Array(await fichier.arrayBuffer());
     if (!new TextDecoder().decode(octets.subarray(0, 1024)).includes('%PDF-')) throw new Error('fichier-illisible');
     return { nom: nomPropre(fichier.name, 'pdf'), sorte: 'application/pdf', octets };
   }
+  if (toutType && !fichier.type.startsWith('image/') && !PHOTO_SANS_TYPE.test(fichier.name)) return telQuel(fichier);
   // Une vidéo ou un document Word : seule une image se refait.
   if (fichier.type && !fichier.type.startsWith('image/')) throw new Error(fichier.size > AU_PLUS ? 'fichier-trop-lourd' : 'fichier-illisible');
   const adresse = URL.createObjectURL(fichier);

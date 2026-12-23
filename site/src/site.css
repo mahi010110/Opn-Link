@@ -101,9 +101,28 @@ button.rangee:first-child {
 .tel .onglets a {
   display: grid;
   place-items: center;
+  min-width: var(--control-h-touch);
   min-height: var(--control-h-touch);
   padding: 0 14px;
   font-size: var(--text-14);
+}
+/* Au téléphone, les cinq tiennent sur une ligne et se partagent la largeur. */
+@media (max-width: 480px) {
+  .tel .onglets a {
+    flex: 1 0 auto;
+    padding: 0 3px;
+  }
+}
+@media (max-width: 380px) {
+  .tel .onglets a {
+    font-size: var(--text-13);
+  }
+}
+/* Ce qu'une recherche a trouvé : ses blocs s'écartent comme ceux de la page. */
+#resultats {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
 
 /* Le justificatif que regarde un responsable : l'image entière, sur la largeur de l'écran. À

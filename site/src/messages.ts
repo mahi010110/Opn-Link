@@ -6,6 +6,7 @@
 import { tropLong } from './annonces';
 import type { Coeur } from './coeur';
 import { texteHtml } from './liens';
+import { sansAccents } from './textes';
 import { afficher, aQuelMoment, dateIso, esc, heure, ic, jour } from './vue';
 
 /// Un message privé, déjà vérifié. `nouveau` marque un message reçu qu'on n'a pas encore ouvert.
@@ -148,8 +149,6 @@ export interface Correspondance {
   correspondant: Correspondant;
   fil: MessageGarde[];
 }
-
-const sansAccents = (t: string) => t.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
 
 // La liste reste au même endroit quand on revient d'une conversation : ce qu'on cherchait aussi.
 let recherche = '';
