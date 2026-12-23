@@ -58,7 +58,7 @@ try {
   await ecrireA(awa, { v: 1, t: 'presence', presence: deLea });
   await jusqua(() => combien(lea, 'refus') === 1, 'le refus de Léa');
   await avancer(31_000);
-  await tel.getByText('Feuille close').waitFor();
+  await tel.locator('[data-geste="voirLaFeuille"]').waitFor();
   await rouvrir('awa');
   await rouvrir('awa');
   verifier(

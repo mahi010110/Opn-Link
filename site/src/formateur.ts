@@ -1132,7 +1132,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
            }),
          ])}
        </main>
-       <footer class="bas">${reste > 0 || gardee ? `<div class="gestes">${reste > 0 ? `<button class="btn retour" data-geste="annuler">${ic('undo', 'ic-20')}Annuler la clôture · ${reste} s</button>` : `<button class="btn retour" data-geste="voirLaFeuille">${ic('clipboard', 'ic-20')}Voir la feuille</button>`}</div>` : ''}${faits(relais, reste > 0 ? 'La feuille part au registre public dans 30 secondes' : auRegistre)}</footer>`,
+       <footer class="bas">${reste > 0 || gardee ? `<div class="gestes">${reste > 0 ? `<button class="btn retour" data-geste="annuler">${ic('undo', 'ic-20')}Annuler la clôture · ${reste}\u00a0s</button>` : `<button class="btn retour" data-geste="voirLaFeuille">${ic('clipboard', 'ic-20')}Voir la feuille</button>`}</div>` : ''}${faits(relais, reste > 0 ? 'La feuille part au registre public dans 30 secondes' : auRegistre)}</footer>`,
       gestes,
     );
   };
