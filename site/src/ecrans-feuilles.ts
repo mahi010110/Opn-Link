@@ -43,6 +43,8 @@ const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? 's' : ''}`;
 const enMajuscule = (texte: string) => texte.charAt(0).toUpperCase() + texte.slice(1);
 /// « 9 h 02 min 14 s »
 const seconde = (ms: number) => `${heure(ms)}\u00a0min\u00a0${String(new Date(ms).getSeconds()).padStart(2, '0')}\u00a0s`;
+/// Les heures d'une personne, quand ce ne sont pas celles du cours.
+const sesHeures = (arrivee?: number, depart?: number): string[] => [...(arrivee ? [`arrivée à ${heure(arrivee)}`] : []), ...(depart ? [`départ à ${heure(depart)}`] : [])];
 const moisDe = (date: string) => date.slice(0, 7);
 /// « novembre », ou « novembre 2025 » quand ce n'est pas l'année de `aCoteDe`.
 const nomDuMois = (mois: string, aCoteDe = ''): string =>
@@ -181,8 +183,7 @@ export function ecransDesFeuilles(o: PourLesEcransDesFeuilles) {
       const voie = { reseau: 'sur son téléphone', qr: 'QR montré, sans réseau', ici: 'sur l’appareil du formateur', notee: `notée par ${tenuPar(f)}` }[l.voie] ?? '';
       return [
         l.etat === 'absent' ? (o.justifiee(l.cle, c) ? 'justifiée' : 'pas justifiée') : l.voie === 'notee' ? voie : `${heure(l.quand)} · ${voie}`,
-        l.retard ? `arrivée à ${heure(l.retard)}` : '',
-        l.depart ? `départ à ${heure(l.depart)}` : '',
+        ...sesHeures(l.retard, l.depart),
         l.corrige ? 'corrigée' : '',
       ]
         .filter(Boolean)
@@ -198,7 +199,12 @@ export function ecransDesFeuilles(o: PourLesEcransDesFeuilles) {
         ...(p?.signee ? [fait(`Signée à ${seconde(p.signee)}`, 'avec la clé de son téléphone')] : []),
         ...(p?.code ? [fait(`Code de l’appel : ${p.code.slice(0, 3)} ${p.code.slice(3)}`, p.montre ? `affiché de ${seconde(p.montre)} à ${seconde(p.montre + UN_CODE_MS)}` : '')] : []),
         ...(p ? [fait(`${p.signee ? 'Reçue' : 'Signée'} à ${seconde(p.recue)}`, recue), fait(`Ligne ${p.ligne} du journal de la feuille`)] : []),
-        ...appel.corrections_de(l.cle).map((x) => fait(`Correction à ${heure(x.quand)} : ${x.present ? 'une présence' : 'une absence'}`, `par ${tenuPar(f)} · « ${esc(x.motif)} »`)),
+        ...appel.corrections_de(l.cle).map((x) =>
+          fait(
+            `Correction à ${heure(x.quand)} : ${[x.present ? 'une présence' : 'une absence', ...sesHeures(x.arrivee, x.depart)].join(', ')}`,
+            `par ${tenuPar(f)}${x.motif ? ` · « ${esc(x.motif)} »` : ''}`,
+          ),
+        ),
       ];
     };
     const personne = (vu: Vu): string => {

@@ -55,7 +55,7 @@ def lire_les_portes():
 def lire_un_journal(nom, responsables):
     """Rejoue l'appel, ligne par ligne. Rend l'empreinte de chaque ligne."""
     entete, *lignes = open(nom, encoding="utf-8", newline="").read().split("\n")
-    assert entete == "opn-link·feuille·v1", "ce n'est pas un journal"
+    assert entete in ("opn-link·feuille·v1", "opn-link·feuille·v2"), "ce n'est pas un journal"
     empreintes, signees, presences, corrigees, notes = [], {}, {}, {}, {}
     ouverte = close = None
     secret = next(octets(l.split("\t")[5]) for l in reversed(lignes) if l.split("\t")[2] == "cloture")
@@ -100,8 +100,15 @@ def lire_un_journal(nom, responsables):
                 close = quand
             else:
                 assert close is not None and champs[0] in noms, "une correction qui n'a pas lieu d'être"
-                corrigees[champs[0]] = champs[1] == "present"
-                notes.setdefault(champs[0], []).append(f"correction du {heure(quand)}, ligne {rang} : {champs[2]}")
+                la, (*heures, motif, _) = champs[1] == "present", champs[2:]
+                assert len(heures) == (2 if entete.endswith("v2") else 0), "une correction d'une autre version"
+                sues = [int(h) for h in heures if h != "-"]
+                assert sues == sorted(set(sues)) and max(sues, default=0) <= quand, "une correction à une heure impossible"
+                assert (la or not sues) and (sues or motif != "-" or not heures), "une correction qui ne dit pas pourquoi"
+                dites = [f"{quoi} le {heure(h)}" for quoi, h in zip(("arrivée", "départ"), heures) if h != "-"]
+                dites += [motif] if motif != "-" or not heures else []
+                corrigees[champs[0]] = la
+                notes.setdefault(champs[0], []).append(f"correction du {heure(quand)}, ligne {rang} : {', '.join(dites)}")
         else:
             assert sorte == "reouverture" and close is not None and quand - close <= 30_000, "une ligne inconnue"
             close = None

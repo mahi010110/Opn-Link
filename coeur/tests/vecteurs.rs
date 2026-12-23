@@ -24,8 +24,10 @@ const LEA_CLE_COURTE: &str = "A0Ytuhrk_BqWi02s8gzdbb4frjSqlxUUpj00BcPRz9OD";
 const QR: &str = "OPL1.rMP92Y86dEqy.3.055972";
 const PRESENCE: &str = "OPS1.rMP92Y86dEqy.055972.3.1763366432000.A0Ytuhrk_BqWi02s8gzdbb4frjSqlxUUpj00BcPRz9OD.P4reyGxw0adVieERry-CYDT1qV8G7adtgL9lYF5eAPWBkzGptWdhLqRqYr1Oc0X4ugyudnLW96Fc_qGo4O6htg";
 const LETTRE: &str = include_str!("vecteurs/lettre-v1.txt");
-const FEUILLE: &str = include_str!("vecteurs/feuille-v1.txt");
-const EMPREINTE_FEUILLE: &str = "dbf1a4850aa7bf151b5208c11381da4a82002af7b2b5a2397e7a76ae9c873480";
+const FEUILLE: &str = include_str!("vecteurs/feuille-v2.txt");
+const EMPREINTE_DE_LA_FEUILLE: &str = "3bc2bc4455c5915746f8dd5ec40165bd3c533718c978e1b4cc33193cc6f2a2b9";
+const ANCIENNE_FEUILLE: &str = include_str!("vecteurs/feuille-v1.txt");
+const EMPREINTE_DE_L_ANCIENNE: &str = "dbf1a4850aa7bf151b5208c11381da4a82002af7b2b5a2397e7a76ae9c873480";
 const PREUVE_EN_ATTENTE: &str = include_str!("vecteurs/registre-attente-v1.txt");
 const SUITE_DE_LA_PREUVE: &str = include_str!("vecteurs/registre-suite-v1.txt");
 const PREUVE_COMPLETE: &str = include_str!("vecteurs/registre-complete-v1.txt");
@@ -90,9 +92,29 @@ fn la_lettre() {
 
 #[test]
 fn la_feuille() {
-    assert_eq!(verifier_journal(FEUILLE), Ok(EMPREINTE_FEUILLE.into()));
+    assert_eq!(verifier_journal(FEUILLE), Ok(EMPREINTE_DE_LA_FEUILLE.into()));
     let feuille = Feuille::relire(FEUILLE, None).unwrap();
-    assert!(feuille.close());
+    assert!(feuille.se_corrige());
+    assert_eq!(feuille.journal(), FEUILLE);
+    let [lea, yanis] = feuille.etat().try_into().unwrap();
+    assert_eq!(lea.presence, EtatPresence::Present { quand: 1_763_366_433_000, voie: Voie::Reseau });
+    assert_eq!((lea.retard, lea.depart, lea.corrige), (None, Some(1_763_373_600_000), true));
+    assert_eq!(yanis.presence, EtatPresence::Present { quand: 1_763_368_860_000, voie: Voie::Notee });
+    assert_eq!((yanis.retard, yanis.depart, yanis.corrige), (Some(1_763_368_800_000), None, true));
+    let arrivee = Correction { present: true, arrivee: Some(1_763_368_800_000), depart: None, motif: None };
+    assert_eq!(feuille.corrections_de(&yanis.cle), [CorrectionDePresence { ligne: 3, quand: 1_763_368_860_000, correction: arrivee }]);
+    let motif = Some("départ avec mon accord".into());
+    let depart = Correction { present: true, arrivee: None, depart: Some(1_763_373_600_000), motif };
+    assert_eq!(feuille.corrections_de(&lea.cle), [CorrectionDePresence { ligne: 4, quand: 1_763_373_660_000, correction: depart }]);
+}
+
+/// La première version, sans heure dans une correction.
+#[test]
+fn l_ancienne_feuille() {
+    assert_eq!(verifier_journal(ANCIENNE_FEUILLE), Ok(EMPREINTE_DE_L_ANCIENNE.into()));
+    let mut feuille = Feuille::relire(ANCIENNE_FEUILLE, None).unwrap();
+    assert_eq!((feuille.close(), feuille.se_corrige()), (true, false));
+    assert_eq!(feuille.journal(), ANCIENNE_FEUILLE);
     let etat = feuille.etat();
     assert_eq!(
         (etat[0].prenom.as_str(), etat[0].presence),
@@ -107,17 +129,38 @@ fn la_feuille() {
     let preuve = PreuveDePresence { ligne: 1, recue: 1_763_366_433_000, voie: Voie::Reseau, telephone: Some(telephone) };
     assert_eq!(feuille.preuve_de(&etat[0].cle), Some(preuve));
     assert_eq!(feuille.preuve_de(&etat[1].cle), None);
-    let motif = "arrivé à 9 h 40, vu en salle".into();
-    assert_eq!(feuille.corrections_de(&etat[1].cle), [CorrectionDePresence { ligne: 3, quand: 1_763_367_180_000, present: true, motif }]);
-    let connue = Feuille::relire_connue(FEUILLE, EMPREINTE_FEUILLE).unwrap();
+    let correction = Correction { present: true, arrivee: None, depart: None, motif: Some("arrivé à 9 h 40, vu en salle".into()) };
+    let faite = CorrectionDePresence { ligne: 3, quand: 1_763_367_180_000, correction: correction.clone() };
+    assert_eq!(feuille.corrections_de(&etat[1].cle), [faite]);
+    let connue = Feuille::relire_connue(ANCIENNE_FEUILLE, EMPREINTE_DE_L_ANCIENNE).unwrap();
     assert_eq!(connue.etat(), etat);
+    assert_eq!(feuille.corriger(&awa(), &etat[1].cle, correction, 1_763_367_240_000), Err(Erreur::ClotureDefinitive));
+}
+
+#[test]
+fn chaque_feuille_garde_sa_version() {
+    let jusqu_a_la_cloture = |journal: &str| journal.lines().take(4).collect::<Vec<_>>().join("\n");
+    for (journal, elle, autres) in [(FEUILLE, "·v2", ["·v1", "·v3"]), (ANCIENNE_FEUILLE, "·v1", ["·v2", "·v3"])] {
+        let journal = jusqu_a_la_cloture(journal);
+        assert!(verifier_journal(&journal).is_ok());
+        for autre in autres {
+            assert_eq!(verifier_journal(&journal.replacen(elle, autre, 1)), Err(Erreur::JournalAbime), "{elle} lue comme {autre}");
+        }
+    }
+
+    // Un appel ouvert avec l'ancienne version finit avec elle.
+    let lignes: Vec<&str> = ANCIENNE_FEUILLE.lines().collect();
+    let secret = SecretDeSeance::lire(lignes[3].split('\t').nth(5).unwrap()).unwrap();
+    let mut appel = Feuille::relire(&lignes[..3].join("\n"), Some(secret)).unwrap();
+    appel.clore(&awa(), 1_763_367_120_000).unwrap();
+    assert_eq!(appel.journal(), jusqu_a_la_cloture(ANCIENNE_FEUILLE));
 }
 
 #[test]
 fn la_date_de_la_feuille_au_registre_public() {
     let preuve = PreuveDuRegistre::lire_texte(PREUVE_EN_ATTENTE.trim()).unwrap();
     assert_eq!(preuve.texte(), PREUVE_EN_ATTENTE.trim());
-    let feuille = Feuille::relire(FEUILLE, None).unwrap();
+    let feuille = Feuille::relire(ANCIENNE_FEUILLE, None).unwrap();
     assert_eq!(feuille.ligne_de(&preuve.empreinte), Some(3));
     let promesses = preuve.promesses();
     assert_eq!(promesses.len(), 3);

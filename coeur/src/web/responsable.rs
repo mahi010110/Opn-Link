@@ -13,7 +13,7 @@ use crate::document::{Destinataires, Document, Retrait, Usage};
 use crate::encodage::hex;
 use crate::entree::{Demande, Porte, Responsable, Role};
 use crate::erreur::Erreur;
-use crate::feuille::{self, EtatPresence, Feuille, Recu, Voie};
+use crate::feuille::{self, Correction, EtatPresence, Feuille, Recu, Voie};
 use crate::fichier::Fichier;
 use crate::fil::SecretDuFil;
 use crate::registre::{Depot, PreuveDuRegistre};
@@ -309,7 +309,10 @@ pub struct CorrectionDePresenceJs {
     pub ligne: u32,
     pub quand: f64,
     pub present: bool,
-    pub motif: String,
+    /// Ses heures, quand ce ne sont pas celles du cours.
+    pub arrivee: Option<f64>,
+    pub depart: Option<f64>,
+    pub motif: Option<String>,
 }
 
 /// L'appel, tenu par l'appareil du formateur.
@@ -407,8 +410,24 @@ impl Appel {
         self.feuille.annuler_cloture(heure(maintenant))
     }
 
-    pub fn corriger(&mut self, cle: &str, present: bool, motif: &str, maintenant: f64) -> Result<(), Erreur> {
-        self.feuille.corriger(&self.formateur, &ClePublique::lire(cle)?, present, motif, heure(maintenant))
+    /// Le formateur corrige une feuille close. `arrivee` et `depart` : les heures de la personne, quand ce
+    /// ne sont pas celles du cours. Sans heure, il faut un motif.
+    pub fn corriger(
+        &mut self,
+        cle: &str,
+        present: bool,
+        arrivee: Option<f64>,
+        depart: Option<f64>,
+        motif: Option<String>,
+        maintenant: f64,
+    ) -> Result<(), Erreur> {
+        let correction = Correction { present, arrivee: arrivee.map(heure), depart: depart.map(heure), motif };
+        self.feuille.corriger(&self.formateur, &ClePublique::lire(cle)?, correction, heure(maintenant))
+    }
+
+    /// Une feuille close se corrige, sauf celles de la première version.
+    pub fn se_corrige(&self) -> bool {
+        self.feuille.se_corrige()
     }
 
     pub fn close(&self) -> bool {
@@ -468,7 +487,14 @@ impl Appel {
         let corrections = self.feuille.corrections_de(&ClePublique::lire(cle)?);
         Ok(corrections
             .into_iter()
-            .map(|c| CorrectionDePresenceJs { ligne: c.ligne as u32, quand: c.quand as f64, present: c.present, motif: c.motif })
+            .map(|c| CorrectionDePresenceJs {
+                ligne: c.ligne as u32,
+                quand: c.quand as f64,
+                present: c.correction.present,
+                arrivee: c.correction.arrivee.map(|h| h as f64),
+                depart: c.correction.depart.map(|h| h as f64),
+                motif: c.correction.motif,
+            })
             .collect())
     }
 

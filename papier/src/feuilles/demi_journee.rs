@@ -1,6 +1,6 @@
 //! La page d'une demi-journée : une ligne par personne, puis ce qui prouve la feuille.
 
-use opn_core::{CorrectionDePresence, EtatMembre, EtatPresence, Voie};
+use opn_core::{Correction, CorrectionDePresence, EtatMembre, EtatPresence, Voie};
 
 use super::jointes::comment_verifier;
 use super::{Lue, duree, est_la, majuscule, pluriel};
@@ -123,9 +123,7 @@ impl Dite {
             _ if lue.justifiee(m) => ("Absence justifiée".into(), String::new()),
             _ => ("Absence".into(), String::new()),
         };
-        let retard = m.retard.map(|q| format!("arrivée à {}", h.heure(q)));
-        let depart = m.depart.map(|q| format!("départ à {}", h.heure(q)));
-        let comment: Vec<String> = [Some(comment).filter(|c| !c.is_empty()), retard, depart].into_iter().flatten().collect();
+        let comment: Vec<String> = Some(comment).filter(|c| !c.is_empty()).into_iter().chain(ses_heures(m.retard, m.depart, h)).collect();
         let signee = lue.feuille.preuve_de(&m.cle);
         let mut corrections: Vec<String> = lue.feuille.corrections_de(&m.cle).iter().map(|c| correction(lue, c, h)).collect();
         if let (Some(p), false) = (&signee, la) {
@@ -144,14 +142,22 @@ impl Dite {
     }
 }
 
+/// Les heures d'une personne, quand ce ne sont pas celles du cours.
+fn ses_heures(arrivee: Option<u64>, depart: Option<u64>, h: Horloge<'_>) -> impl Iterator<Item = String> {
+    [arrivee.map(|q| format!("arrivée à {}", h.heure(q))), depart.map(|q| format!("départ à {}", h.heure(q)))].into_iter().flatten()
+}
+
 fn correction(lue: &Lue<'_>, c: &CorrectionDePresence, h: Horloge<'_>) -> String {
+    let Correction { present, arrivee, depart, motif } = &c.correction;
+    let etat = if *present { "présence" } else { "absence" };
+    let dit: Vec<String> = [etat.into()].into_iter().chain(ses_heures(*arrivee, *depart, h)).collect();
+    let motif = motif.as_ref().map(|m| format!(" Motif\u{a0}: «\u{a0}{m}\u{a0}».")).unwrap_or_default();
     format!(
-        "Correction faite par {} le {} à {}\u{a0}: {}. Motif\u{a0}: «\u{a0}{}\u{a0}». Ligne {}.",
+        "Correction faite par {} le {} à {}\u{a0}: {}.{motif} Ligne {}.",
         lue.formateur(),
         h.jour(c.quand).en_toutes_lettres(),
         h.heure(c.quand),
-        if c.present { "présence" } else { "absence" },
-        c.motif,
+        dit.join(", "),
         c.ligne
     )
 }

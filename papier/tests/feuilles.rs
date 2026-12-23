@@ -76,6 +76,11 @@ fn close(feuille: &Feuille) -> FeuilleClose {
     }
 }
 
+/// Une correction sans heure, avec son motif.
+fn dite(present: bool, motif: &str) -> Correction {
+    Correction { present, arrivee: None, depart: None, motif: Some(motif.into()) }
+}
+
 fn classe(personnes: &[(&str, &str)]) -> Vec<(CleAppareil, Membre)> {
     personnes
         .iter()
@@ -169,8 +174,8 @@ fn la_page_dit_qui_etait_la_quand_et_comment() {
     f.noter_retard(&cles[6], NEUF_HEURES + 41 * MINUTE, NEUF_HEURES + 41 * MINUTE).unwrap();
     f.noter_depart(&cles[1], NEUF_HEURES + 140 * MINUTE, NEUF_HEURES + 140 * MINUTE).unwrap();
     f.clore(&awa(), NEUF_HEURES + 200 * MINUTE + 7_000).unwrap();
-    f.corriger(&awa(), &cles[4], true, "vue en salle", NEUF_HEURES + 300 * MINUTE).unwrap();
-    f.corriger(&awa(), &cles[5], false, "pas inscrit ce jour-là", NEUF_HEURES + 301 * MINUTE).unwrap();
+    f.corriger(&awa(), &cles[4], dite(true, "vue en salle"), NEUF_HEURES + 300 * MINUTE).unwrap();
+    f.corriger(&awa(), &cles[5], dite(false, "pas inscrit ce jour-là"), NEUF_HEURES + 301 * MINUTE).unwrap();
     let mut feuille = close(&f);
     feuille.justifiees = vec![cles[3].clone(), cles[0].clone()];
 
@@ -209,6 +214,38 @@ fn la_page_dit_qui_etait_la_quand_et_comment() {
 }
 
 #[test]
+fn une_correction_dit_a_quelle_heure_et_la_duree_suit() {
+    let personnes = classe(&[("Léa", "Martin"), ("Noah", "Petit"), ("Yanis", "Haddad"), ("Inès", "Roux")]);
+    let mut f = appel(0, Demi::Matin, &personnes, &[1, 2]);
+    let a = |minutes: u64| NEUF_HEURES + minutes * MINUTE;
+    let arrivee = |minutes: u64| Correction { present: true, arrivee: Some(a(minutes)), depart: None, motif: None };
+    let depart = Correction { depart: Some(a(120)), ..dite(true, "départ avec mon accord") };
+    let toutes = [
+        (1, arrivee(40), 41),
+        (2, arrivee(45), 46),
+        (0, depart.clone(), 121),
+        (2, Correction { arrivee: Some(a(40)), ..depart }, 122),
+        (3, arrivee(20), 123),
+        (3, dite(false, "erreur de ma part"), 124),
+    ];
+    for (rang, correction, quand) in toutes {
+        f.corriger(&awa(), &personnes[rang].1.cle, correction, a(quand)).unwrap();
+    }
+    contient(
+        &d_une_traite(&relire(&[close(&f)]), 0),
+        &[
+            " Martin Léa 9 h 00 min 00 s sur son téléphone, départ à 11 h 00 1 2 h Correction faite par Awa Diallo le mardi 17 novembre 2026 à 11 h 01 : présence, départ à 11 h 00. Motif : « départ avec mon accord ». Ligne 6. ",
+            " Petit Noah Pas signée présence notée par le formateur, arrivée à 9 h 40 2 h 50 Correction faite par Awa Diallo le mardi 17 novembre 2026 à 9 h 41 : présence, arrivée à 9 h 40. Ligne 4. ",
+            // La seconde correction dit tout, et la première reste écrite.
+            " Haddad Yanis Pas signée présence notée par le formateur, arrivée à 9 h 40, départ à 11 h 00 1 h 20 ",
+            " à 9 h 46 : présence, arrivée à 9 h 45. Ligne 5. Correction faite par Awa Diallo le mardi 17 novembre 2026 à 11 h 02 : présence, arrivée à 9 h 40, départ à 11 h 00. Motif : « départ avec mon accord ». Ligne 7. ",
+            " Roux Inès Absence Correction faite par ",
+            " à 11 h 04 : absence. Motif : « erreur de ma part ». Ligne 9. Sa signature de 9 h 00 min 03 s reste dans le journal, à la ligne 2. ",
+        ],
+    );
+}
+
+#[test]
 fn l_heure_suit_le_fuseau_et_l_horaire_celui_de_la_porte() {
     let personnes = classe(&[("Léa", "Martin")]);
     let f = appel(0, Demi::Matin, &personnes, &[]);
@@ -234,7 +271,7 @@ fn le_mois_tient_dans_une_grille_puis_chaque_demi_journee_a_sa_page() {
     let mut corriges = personnes.clone();
     corriges[3].1.nom = "Leroux".into();
     let mut le_17 = appel(0, Demi::Matin, &corriges, &[0, 2]);
-    le_17.corriger(&awa(), &personnes[0].1.cle, true, "téléphone déchargé", NEUF_HEURES + 60 * MINUTE).unwrap();
+    le_17.corriger(&awa(), &personnes[0].1.cle, dite(true, "téléphone déchargé"), NEUF_HEURES + 60 * MINUTE).unwrap();
     let mut feuilles = [close(&le_17), close(&au_debut), close(&le_16)];
     feuilles[2].justifiees.push(personnes[2].1.cle.clone());
     feuilles[1].porte = porte_du("Ancien nom", "9:00-12:30", NEUF_HEURES - 31 * JOUR);
@@ -398,7 +435,7 @@ fn la_page_dit_ce_que_sait_le_registre_public() {
     let inscrite = [(preuve(&f, Some(975_993)), a)];
     assert_eq!(dit(&f, &inscrite), format!("{deposee} inscrite dans le bloc 975 993 de la chaîne Bitcoin."));
 
-    f.corriger(&awa(), &personnes[0].1.cle, false, "parti avant", NEUF_HEURES + 60 * MINUTE).unwrap();
+    f.corriger(&awa(), &personnes[0].1.cle, dite(false, "parti avant"), NEUF_HEURES + 60 * MINUTE).unwrap();
     let suite = "La correction de la ligne 3";
     assert_eq!(
         dit(&f, &inscrite),
@@ -541,15 +578,32 @@ fn octobre_perd_sa_voyelle() {
 }
 
 #[test]
-fn la_feuille_du_contrat_s_ecrit() {
-    let journal = include_str!("../../coeur/tests/vecteurs/feuille-v1.txt").trim_end().to_owned();
-    let feuille = FeuilleClose {
-        empreinte: verifier_journal(&journal).unwrap(),
-        journal,
-        porte: include_str!("../../coeur/tests/vecteurs/porte-v1.txt").trim_end().to_owned(),
-        justifiees: Vec::new(),
-        depots: vec![(include_str!("../../coeur/tests/vecteurs/registre-attente-v1.txt").trim_end().to_owned(), LE_17_NOVEMBRE)],
+fn les_feuilles_du_contrat_s_ecrivent() {
+    let page = |journal: &str, depots: Vec<(String, u64)>| {
+        let feuille = FeuilleClose {
+            empreinte: verifier_journal(journal).unwrap(),
+            journal: journal.into(),
+            porte: include_str!("../../coeur/tests/vecteurs/porte-v1.txt").trim_end().to_owned(),
+            justifiees: Vec::new(),
+            depots,
+        };
+        d_une_traite(&relire(&[feuille]), 0)
     };
-    let page = d_une_traite(&relire(&[feuille]), 0);
-    contient(&page, &[" Martin Léa 9 h 00 min 33 s sur son téléphone 1 3 h 30 ", " Motif : « arrivé à 9 h 40, vu en salle ». Ligne 3. "]);
+    let depot = (include_str!("../../coeur/tests/vecteurs/registre-attente-v1.txt").trim_end().to_owned(), LE_17_NOVEMBRE);
+    contient(
+        &page(include_str!("../../coeur/tests/vecteurs/feuille-v1.txt"), vec![depot]),
+        &[
+            " Haddad Yanis Pas signée présence notée par le formateur 3 h 30 ",
+            " Martin Léa 9 h 00 min 33 s sur son téléphone 1 3 h 30 ",
+            " : présence. Motif : « arrivé à 9 h 40, vu en salle ». Ligne 3. ",
+        ],
+    );
+    contient(
+        &page(include_str!("../../coeur/tests/vecteurs/feuille-v2.txt"), Vec::new()),
+        &[
+            " Haddad Yanis Pas signée présence notée par le formateur, arrivée à 9 h 40 2 h 50 ",
+            " Martin Léa 9 h 00 min 33 s sur son téléphone, départ à 11 h 00 1 2 h ",
+            " : présence, arrivée à 9 h 40. Ligne 3. ",
+        ],
+    );
 }

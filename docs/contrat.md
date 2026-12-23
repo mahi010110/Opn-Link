@@ -805,8 +805,8 @@ matin a été notée.
 
 ## La feuille de présence
 
-Un journal où l'on ne peut qu'ajouter. La première ligne vaut
-`opn-link·feuille·v1`, puis une ligne par événement, ses champs séparés par
+Un journal où l'on ne peut qu'ajouter. La première ligne dit sa version,
+`opn-link·feuille·v2`, puis une ligne par événement, ses champs séparés par
 des tabulations :
 
 ```
@@ -815,7 +815,7 @@ des tabulations :
 
 - `<n>` compte les lignes à partir de 0. `<heure>` est l'heure de
   l'appareil du formateur.
-- L'empreinte d'une ligne : SHA-256 de `opn-link·feuille·v1`, de
+- L'empreinte d'une ligne : SHA-256 de la version (`opn-link·feuille·v2`), de
   l'empreinte de la ligne d'avant (32 octets à zéro pour la première), et du
   texte de la ligne. On ne peut rien changer, retirer ou intercaler sans que
   les empreintes suivantes changent.
@@ -835,20 +835,34 @@ Les sortes de lignes :
 | `retard`, `depart` | clé de l'apprenant, heure |
 | `cloture` | présents, absents, secret de l'appel, signature |
 | `reouverture` | rien : la clôture est annulée, dans les trente secondes |
-| `correction` | clé de l'apprenant, `present` ou `absent`, motif, signature |
+| `correction` | clé de l'apprenant, `present` ou `absent`, heure d'arrivée, heure de départ, motif, signature |
 
 Qui vérifie une feuille rejoue chaque ligne avec les règles de l'appel. Une
 fois le secret révélé, il revérifie chaque code. Il n'a besoin de rien
 d'autre que la feuille.
 
-La dernière correction d'un apprenant dit s'il était là. `present` lui rend sa
-signature, s'il avait signé avant la clôture. Sinon, sa présence est notée par
-le formateur : elle n'est pas signée, et l'app le dit partout où elle la
-montre.
+La dernière correction d'un apprenant dit tout de lui : s'il était là, et à
+quelles heures. `present` lui rend sa signature, s'il avait signé avant la
+clôture. Sinon, sa présence est notée par le formateur : elle n'est pas signée,
+et l'app le dit partout où elle la montre.
 
-Vecteur : `coeur/tests/vecteurs/feuille-v1.txt`. Une présence par le
-réseau, une clôture, puis une correction. Son empreinte :
+- Un `-` à la place d'une heure : celle du cours. À la place du motif : il n'y
+  en a pas. Les heures remplacent le retard et le départ notés pendant l'appel.
+- Une absence n'a pas d'heure. L'arrivée est avant le départ, et aucune heure
+  n'est après celle de la correction.
+- Le motif est obligatoire quand la correction ne donne aucune heure.
+
+La version 1 (`opn-link·feuille·v1`) n'a pas les deux heures dans une
+correction : seulement `present` ou `absent`, puis le motif, qui est alors
+obligatoire. L'app la lit toujours. Un appel ouvert avec elle se finit avec
+elle, et la feuille close ne se corrige plus.
+
+Vecteurs : `coeur/tests/vecteurs/feuille-v1.txt`. Une présence par le réseau,
+une clôture, puis une correction. Son empreinte :
 `dbf1a4850aa7bf151b5208c11381da4a82002af7b2b5a2397e7a76ae9c873480`.
+`feuille-v2.txt` est le même appel, puis deux corrections : Yanis arrive à
+9 h 40, sans motif, et Léa part à 11 h. Son empreinte :
+`3bc2bc4455c5915746f8dd5ec40165bd3c533718c978e1b4cc33193cc6f2a2b9`.
 
 ## Le registre public
 
@@ -905,9 +919,10 @@ close, ou celles d'un mois. Il ne voyage pas.
   l'heure de sa signature, comment elle est arrivée, sa ligne dans le journal et
   la durée de sa présence, ou le mot « Absence » à la place de la signature. Une
   absence justifiée le dit, sans son motif. Une correction s'écrit dessous, avec
-  qui, quand et pourquoi.
+  qui, quand, les heures et le motif qu'elle donne.
 - La durée va du début à la fin du cours, d'après les horaires de la porte. Un
-  retard et un départ notés la raccourcissent.
+  retard et un départ la raccourcissent, notés pendant l'appel ou par une
+  correction.
 - Celles d'un mois commencent par un récapitulatif : une colonne par
   demi-journée, puis les présences, les absences et la durée de chacun. Un
   fichier ne porte qu'un mois.

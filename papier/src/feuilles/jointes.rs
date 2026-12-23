@@ -58,11 +58,11 @@ Les textes joints
 {liste}
 Comment un journal est fait
 
-Une ligne par événement : son numéro, son heure, sa sorte et ses champs, séparés
-par des tabulations. L'empreinte d'une ligne est le SHA-256 de
-« opn-link·feuille·v1 », des 32 octets de l'empreinte d'avant (des zéros pour la
-première ligne) et du texte de la ligne. Changer une ligne change toutes les
-empreintes d'après.
+D'abord sa version. Puis une ligne par événement : son numéro, son heure, sa
+sorte et ses champs, séparés par des tabulations. L'empreinte d'une ligne est le
+SHA-256 de la version, des 32 octets de l'empreinte d'avant (des zéros pour la
+ligne 0) et du texte de la ligne. Changer une ligne change toutes les empreintes
+d'après.
 
 - ouverture : la classe, la séance, la date, la demi-journée, la clé du
   formateur, l'empreinte du secret de l'appel, puis le prénom, le nom et la clé
@@ -75,8 +75,11 @@ empreintes d'après.
 - cloture : le nombre de présences et d'absences, le secret de l'appel, et la
   signature du formateur sur l'empreinte de la ligne sans cette signature.
 - reouverture : la clôture a été annulée, dans les trente secondes.
-- correction : la personne, « present » ou « absent », le motif, et la signature
-  du formateur, faite comme celle de la clôture.
+- correction : la personne, « present » ou « absent », son heure d'arrivée, son
+  heure de départ, le motif, et la signature du formateur, faite comme celle de la
+  clôture. « - » dit que l'heure est celle du cours, ou qu'il n'y a pas de motif.
+  La dernière correction d'une personne remplace ce qui a été noté d'elle avant.
+  Dans un journal en version 1, une correction n'a pas d'heure.
 
 Les signatures sont en ECDSA P-256 avec SHA-256 : r puis s, 64 octets écrits en
 base64url. Les heures sont des millisecondes depuis le 1er janvier 1970, en temps

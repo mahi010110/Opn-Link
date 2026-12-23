@@ -36,6 +36,11 @@ fn classe() -> Classe {
     Classe { secrets, awa, lea, yanis, ines, noah, membres }
 }
 
+/// Une correction sans heure, avec son motif.
+fn dite(present: bool, motif: &str) -> Correction {
+    Correction { present, arrivee: None, depart: None, motif: Some(motif.into()) }
+}
+
 fn ouvrir(c: &Classe) -> Feuille {
     Feuille::ouvrir(&c.secrets, "2026-11-17", Demi::Matin, &c.awa, &c.membres, NEUF_HEURES).unwrap()
 }
@@ -145,8 +150,9 @@ fn la_cloture_s_annule_pendant_trente_secondes() {
     let mut feuille = ouvrir(&c);
     let fin = NEUF_HEURES + 10 * 60 * SECONDE;
     feuille.clore(&c.awa, fin).unwrap();
+    assert!(feuille.se_corrige());
     assert_eq!(feuille.annuler_cloture(fin + 24 * SECONDE), Ok(()));
-    assert!(!feuille.close());
+    assert!(!feuille.close() && !feuille.se_corrige());
     let presence = Presence::depuis_qr(&c.noah, &feuille.qr(fin + 25 * SECONDE).unwrap(), fin + 25 * SECONDE).unwrap();
     assert_eq!(feuille.recevoir(&presence, Voie::Reseau, fin + 26 * SECONDE), Ok(Recu::Nouvelle));
 
@@ -161,11 +167,11 @@ fn une_correction_s_ajoute_apres_la_cloture_et_reste_visible() {
     let c = classe();
     let mut feuille = ouvrir(&c);
     let ines = c.ines.publique();
-    assert_eq!(feuille.corriger(&c.awa, &ines, true, "badge oublié, vue en salle", NEUF_HEURES), Err(Erreur::AppelOuvert));
+    assert_eq!(feuille.corriger(&c.awa, &ines, dite(true, "badge oublié, vue en salle"), NEUF_HEURES), Err(Erreur::AppelOuvert));
     let fin = NEUF_HEURES + 10 * 60 * SECONDE;
     feuille.clore(&c.awa, fin).unwrap();
-    assert_eq!(feuille.corriger(&c.lea, &ines, true, "pas le formateur", fin + 60 * SECONDE), Err(Erreur::PasLeFormateur));
-    feuille.corriger(&c.awa, &ines, true, "badge oublié, vue en salle", fin + 60 * SECONDE).unwrap();
+    assert_eq!(feuille.corriger(&c.lea, &ines, dite(true, "pas le formateur"), fin + 60 * SECONDE), Err(Erreur::PasLeFormateur));
+    feuille.corriger(&c.awa, &ines, dite(true, "badge oublié, vue en salle"), fin + 60 * SECONDE).unwrap();
     let etat = &feuille.etat()[2];
     assert!(etat.corrige);
     assert!(matches!(etat.presence, EtatPresence::Present { .. }));
@@ -215,21 +221,70 @@ fn une_presence_notee_ne_passe_pas_pour_une_signature() {
     let (lea, noah) = (c.lea.publique(), c.noah.publique());
     let presence = |f: &Feuille, rang: usize| f.etat()[rang].presence;
 
-    feuille.corriger(&c.awa, &noah, true, "arrivé à 9 h 40, vu en salle", fin + 60 * SECONDE).unwrap();
+    feuille.corriger(&c.awa, &noah, dite(true, "vu en salle"), fin + 60 * SECONDE).unwrap();
     assert_eq!(presence(&feuille, 3), EtatPresence::Present { quand: fin + 60 * SECONDE, voie: Voie::Notee });
     assert_eq!(feuille.preuve_de(&noah), None);
-    let faite = CorrectionDePresence { ligne: 3, quand: fin + 60 * SECONDE, present: true, motif: "arrivé à 9 h 40, vu en salle".into() };
+    let faite = CorrectionDePresence { ligne: 3, quand: fin + 60 * SECONDE, correction: dite(true, "vu en salle") };
     assert_eq!(feuille.corrections_de(&noah), [faite]);
     assert_eq!(feuille.corrections_de(&lea), []);
 
     // Une signature reste dans la feuille, et revient avec la présence.
-    feuille.corriger(&c.awa, &lea, false, "partie avant le cours", fin + 90 * SECONDE).unwrap();
+    feuille.corriger(&c.awa, &lea, dite(false, "partie avant le cours"), fin + 90 * SECONDE).unwrap();
     assert_eq!(presence(&feuille, 0), EtatPresence::Absent);
     assert_eq!(feuille.preuve_de(&lea).unwrap().recue, t);
-    feuille.corriger(&c.awa, &lea, true, "je me suis trompée de ligne", fin + 120 * SECONDE).unwrap();
+    feuille.corriger(&c.awa, &lea, dite(true, "je me suis trompée de ligne"), fin + 120 * SECONDE).unwrap();
     assert_eq!(presence(&feuille, 0), EtatPresence::Present { quand: t, voie: Voie::Reseau });
     assert!(feuille.etat()[0].corrige);
-    assert_eq!(feuille.corrections_de(&lea).iter().map(|x| x.present).collect::<Vec<_>>(), [false, true]);
+    assert_eq!(feuille.corrections_de(&lea).iter().map(|x| x.correction.present).collect::<Vec<_>>(), [false, true]);
+}
+
+#[test]
+fn une_correction_dit_une_heure_et_la_derniere_dit_tout() {
+    let c = classe();
+    let mut feuille = ouvrir(&c);
+    let t = NEUF_HEURES + 30 * SECONDE;
+    feuille.recevoir(&Presence::depuis_qr(&c.lea, &feuille.qr(t).unwrap(), t).unwrap(), Voie::Reseau, t).unwrap();
+    let (lea, noah) = (c.lea.publique(), c.noah.publique());
+    feuille.noter_retard(&lea, t, t).unwrap();
+    feuille.clore(&c.awa, NEUF_HEURES + 12 * 60 * SECONDE).unwrap();
+    let a = |minutes: u64| NEUF_HEURES + minutes * 60 * SECONDE;
+    let dit = |f: &Feuille, rang: usize| (f.etat()[rang].presence, f.etat()[rang].retard, f.etat()[rang].depart);
+
+    // Noah arrive à 9 h 40 : l'heure suffit à l'expliquer.
+    let arrivee = Correction { present: true, arrivee: Some(a(40)), depart: None, motif: None };
+    feuille.corriger(&c.awa, &noah, arrivee.clone(), a(41)).unwrap();
+    assert_eq!(dit(&feuille, 3), (EtatPresence::Present { quand: a(41), voie: Voie::Notee }, Some(a(40)), None));
+    assert_eq!(feuille.corrections_de(&noah), [CorrectionDePresence { ligne: 4, quand: a(41), correction: arrivee }]);
+    // Léa avait signé : son départ n'y change rien, et le retard noté pendant l'appel ne compte plus.
+    let depart = Correction { present: true, arrivee: None, depart: Some(a(120)), motif: Some("départ avec mon accord".into()) };
+    feuille.corriger(&c.awa, &lea, depart, a(120)).unwrap();
+    assert_eq!(dit(&feuille, 0), (EtatPresence::Present { quand: t, voie: Voie::Reseau }, None, Some(a(120))));
+    // Une absence n'a pas d'heure.
+    feuille.corriger(&c.awa, &noah, dite(false, "je me suis trompée de ligne"), a(121)).unwrap();
+    assert_eq!(dit(&feuille, 3), (EtatPresence::Absent, None, None));
+
+    let relue = Feuille::relire(&feuille.journal(), None).unwrap();
+    assert_eq!((relue.etat(), relue.corrections_de(&noah)), (feuille.etat(), feuille.corrections_de(&noah)));
+}
+
+#[test]
+fn une_correction_qui_ne_tient_pas_n_entre_pas() {
+    let c = classe();
+    let mut feuille = ouvrir(&c);
+    feuille.clore(&c.awa, NEUF_HEURES + 12 * 60 * SECONDE).unwrap();
+    let a = |minutes: u64| Some(NEUF_HEURES + minutes * 60 * SECONDE);
+    let maintenant = a(180).unwrap();
+    let absence_a_une_heure = Correction { present: false, arrivee: a(40), depart: None, motif: Some("absence".into()) };
+    let heures = |arrivee, depart| Correction { present: true, arrivee, depart, motif: Some("vu en salle".into()) };
+    let sans_rien = Correction { motif: None, ..heures(None, None) };
+    let a_l_envers = [heures(a(120), a(40)), heures(a(40), a(40))];
+    let a_venir = [heures(a(181), None), heures(a(40), a(181))];
+    let motifs = ["-", "", "vu en salle\n3\t0\treouverture"].map(|motif| dite(true, motif));
+    for fausse in [absence_a_une_heure, sans_rien].into_iter().chain(motifs).chain(a_l_envers).chain(a_venir) {
+        assert_eq!(feuille.corriger(&c.awa, &c.noah.publique(), fausse.clone(), maintenant), Err(Erreur::ChampInvalide), "{fausse:?}");
+    }
+    assert_eq!(feuille.lignes().len(), 2);
+    feuille.corriger(&c.awa, &c.noah.publique(), heures(a(40), a(180)), maintenant).unwrap();
 }
 
 #[test]
@@ -238,7 +293,7 @@ fn une_preuve_du_registre_retrouve_sa_ligne() {
     let mut feuille = ouvrir(&c);
     feuille.clore(&c.awa, NEUF_HEURES + 12 * 60 * SECONDE).unwrap();
     let a_la_cloture = feuille.lignes()[1].empreinte;
-    feuille.corriger(&c.awa, &c.noah.publique(), true, "vu en salle", NEUF_HEURES + 14 * 60 * SECONDE).unwrap();
+    feuille.corriger(&c.awa, &c.noah.publique(), dite(true, "vu en salle"), NEUF_HEURES + 14 * 60 * SECONDE).unwrap();
     assert_eq!(feuille.ligne_de(&a_la_cloture), Some(1));
     assert_eq!(feuille.ligne_de(&feuille.lignes()[2].empreinte), Some(2));
     assert_eq!(feuille.ligne_de(&[7; 32]), None);
@@ -255,7 +310,7 @@ fn le_journal_se_relit_et_se_verifie() {
     feuille.recevoir(&Presence::depuis_code(&c.yanis, seance, &qr.code, t).unwrap(), Voie::Reseau, t + 20 * SECONDE).unwrap();
     feuille.signer_ici(&c.ines.publique(), t).unwrap();
     feuille.clore(&c.awa, NEUF_HEURES + 12 * 60 * SECONDE).unwrap();
-    feuille.corriger(&c.awa, &c.noah.publique(), true, "arrivé à 9 h 40, vu en salle", NEUF_HEURES + 13 * 60 * SECONDE).unwrap();
+    feuille.corriger(&c.awa, &c.noah.publique(), dite(true, "vu en salle"), NEUF_HEURES + 13 * 60 * SECONDE).unwrap();
 
     let journal = feuille.journal();
     assert_eq!(verifier_journal(&journal), Ok(feuille.empreinte()));

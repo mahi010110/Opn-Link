@@ -3,7 +3,7 @@
 //!     cargo run --example feuille -- feuille.pdf [mois]
 //!
 //! Sans `mois`, celle du mardi 17 novembre 2026 au matin, avec un retard, un départ, une absence
-//! justifiée et deux corrections. Les blocs que citent les preuves du registre public sont inventés aussi.
+//! justifiée et des corrections. Les blocs que citent les preuves du registre public sont inventés aussi.
 
 use opn_core::*;
 use opn_papier::{FeuilleClose, Horloge, feuilles_de_presence};
@@ -119,9 +119,18 @@ fn celle_du_17(classe: &SecretsDeClasse) -> FeuilleClose {
     feuille.clore(&awa(), neuf_heures + 200 * MINUTE + 30_000).unwrap();
     let mut depots = vec![deposer(&feuille, BLOC)];
     let quinze_heures = neuf_heures + 360 * MINUTE;
-    feuille.corriger(&awa(), &tom, true, "son téléphone était déchargé, il a suivi le cours", quinze_heures).unwrap();
+    let sans_heure = |present, motif: &str| Correction { present, arrivee: None, depart: None, motif: Some(motif.into()) };
+    let arrivee = Correction { present: true, arrivee: Some(neuf_heures + 40 * MINUTE), depart: None, motif: None };
+    feuille.corriger(&awa(), &tom, arrivee, quinze_heures).unwrap();
     depots.push(deposer(&feuille, ATTENTE));
-    feuille.corriger(&awa(), &nathan, false, "erreur de ma part, il est parti avant le cours", quinze_heures + MINUTE).unwrap();
+    let dites = [
+        (nathan, sans_heure(false, "erreur de ma part, départ avant le cours")),
+        (membre(19).cle, sans_heure(true, "son téléphone était déchargé")),
+        (membre(1).cle, Correction { depart: Some(neuf_heures + 120 * MINUTE), ..sans_heure(true, "départ avec mon accord") }),
+    ];
+    for (rang, (qui, correction)) in (1..).zip(dites) {
+        feuille.corriger(&awa(), &qui, correction, quinze_heures + rang * MINUTE).unwrap();
+    }
     close(&feuille, &porte(classe, "9:00-12:30", LE_17 - 30 * JOUR), &[17], depots)
 }
 

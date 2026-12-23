@@ -148,7 +148,7 @@ try {
   // preuves, une par version.
   const deJulien = unAppelClos(julien, '2026-11-12', 'matin', '09:00', [[lea, 'reseau', 2]]);
   const [version, longueur] = [deJulien.empreinte(), deJulien.journal().split('\n').length - 1];
-  deJulien.corriger(noah.cle(), true, 'Signature oubliée', a('2026-11-12T09:30'));
+  deJulien.corriger(noah.cle(), true, a('2026-11-12T09:25'), undefined, 'Signature oubliée', a('2026-11-12T09:30'));
   await ecrireA(sandrine, { t: 'feuille', journal: deJulien.journal(), porte });
   await direLaPreuve(julien, '2026-11-12', 'matin', longueur, unePreuve(version, registre.adresse), sandrine);
   await direLaPreuve(julien, '2026-11-12', 'matin', longueur + 1, unePreuve(deJulien.empreinte(), registre.adresse), sandrine);

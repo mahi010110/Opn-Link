@@ -290,7 +290,9 @@ def journaux_changes(dossier, nom):
     yield "une heure changée", nom, journal.replace(signee, re.sub(r"\t(\d+)", lambda m: f"\t{int(m[1]) + 1}", signee, count=1)).encode()
     yield "un code changé", nom, journal.replace(f".{code}.", f".{(int(code) + 1) % 1_000_000:06}.").encode()
     yield "une correction retournée", nom, journal.replace(correction, correction.replace("\tpresent\t", "\tabsent\t")).encode()
+    yield "une arrivée avancée", nom, journal.replace(correction, re.sub(r"\t(\d+)\t-\t", lambda m: f"\t{int(m[1]) - 60_000}\t-\t", correction)).encode()
     yield "une correction en trop", nom, f"{journal}\n{len(lignes) - 1}{correction[correction.index(chr(9)) :]}".encode()
+    yield "une feuille d'une autre version", nom, journal.replace("·v2", "·v1", 1).encode()
     yield "un autre centre", "porte-1.txt", porte.replace("\nCentre Exemple\n", "\nAutre centre\n").encode()
     yield "la preuve d'autre chose", nom.replace(".txt", ".1.ots"), preuve.replace(preuve[33:65], bytes(32))
     yield "une preuve sans sa fin", nom.replace(".txt", ".1.ots"), preuve[:-1]
