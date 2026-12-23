@@ -57,13 +57,13 @@ const lettresPour = (cles, t) =>
     .filter((e) => e.tags.some(([sorte, valeur]) => sorte === 'x' && valeur === boiteDe(cles)))
     .map((e) => JSON.parse(cles.ouvrir(e.content)))
     .filter((l) => l.t === t);
-/// Ce que chaque texte dit au tuteur de cette demi-journée de mardi.
-const auTuteur = (secret, demi = 'matin') => {
+/// Ce que chaque texte dit au tuteur de cette demi-journée.
+const auTuteur = (secret, quand = '2026-11-17 matin') => {
   const lien = coeur.lien_du_tuteur(secret);
   return relais.gardes
     .filter((e) => e.tags.some(([, valeur]) => valeur === coeur.etiquette_du_tuteur(lien)))
     .map((e) => coeur.lire_pour_le_tuteur(lien, e.content))
-    .map((t) => t.cases.find((c) => c.startsWith(`2026-11-17 ${demi} `))?.split(' ')[2] ?? 'rien');
+    .map((t) => t.cases.find((c) => c.startsWith(`${quand} `))?.split(' ')[2] ?? 'rien');
 };
 const sansEspaces = (texte) => texte.replace(/\s+/g, ' ').trim();
 const aSuivre = async (page) => sansEspaces((await page.locator('.bloc', { hasText: 'À suivre' }).allInnerTexts()).join(' '));
@@ -185,13 +185,31 @@ try {
   await telAwa.getByText('la feuille de Julien Morel n’est pas encore là').waitFor();
   await avancer(a('2026-11-17T18:00') - horloge());
   await telAwa.waitForTimeout(1500);
-  const leSoir = auTuteur(deYanis, 'apres-midi');
+  const leSoir = auTuteur(deYanis, '2026-11-17 apres-midi');
   await eteindre('awa');
   await avancer(a('2026-11-18T08:00') - horloge());
   await rallumer('awa');
-  await jusqua(() => auTuteur(deYanis, 'apres-midi').includes('absent'), 'l’absence de l’après-midi chez le tuteur de Yanis');
+  await jusqua(() => auTuteur(deYanis, '2026-11-17 apres-midi').includes('absent'), 'l’absence de l’après-midi chez le tuteur de Yanis');
   verifier(leSoir.length > 1 && leSoir.every((dit) => dit === 'rien'), 'un appel que personne ne clôt retient les absences jusqu’au lendemain, pas plus');
   verifier(!(await classeDe('awa')).annoncesAppel.length, 'les annonces des autres appels ne se gardent que le jour même');
+
+  // Mercredi, les deux clôturent presque ensemble : quand Awa écrit aux tuteurs, la feuille de Julien
+  // n'est pas encore là, et son téléphone à lui n'a rien pu dire non plus.
+  await eteindre('julien');
+  await avancer(a('2026-11-18T09:00') - horloge());
+  const deJulien = classe.tenirLAppel(julien, '2026-11-18', 'matin', horloge(), []);
+  await publierSur(relais, coeur.etiquette_du_fil(classe.fil), coeur.chiffrer_pour_le_fil(classe.fil, deJulien.annonce(classe.fil, horloge())), 30);
+  await telAwa.click('[data-geste="lancer"]');
+  const avantMercredi = auTuteur(deLea).length;
+  await clore(telAwa);
+  await avancer(31_000);
+  await telAwa.getByText('la feuille de Julien Morel n’est pas encore là').waitFor();
+  await jusqua(() => auTuteur(deLea).length > avantMercredi, 'ce que la feuille de mercredi dit au tuteur de Léa');
+  const sansJulien = auTuteur(deLea, '2026-11-18 matin');
+  deJulien.clore(horloge());
+  await publierSur(relais, boiteDe(awa), coeur.sceller(awa.boite(), JSON.stringify({ v: 1, t: 'feuille', code, journal: deJulien.journal(), porte: classe.porte })), 30);
+  await jusqua(() => auTuteur(deLea, '2026-11-18 matin').includes('absent'), 'l’absence de mercredi chez le tuteur de Léa');
+  verifier(sansJulien.every((dit) => dit === 'rien'), 'la feuille de l’autre groupe arrive après : Awa écrit de nouveau aux tuteurs');
 
   const inconnues = [...adresses].filter((h) => !h.startsWith('127.0.0.1:'));
   verifier(!inconnues.length, `aucune requête ne quitte la machine (${inconnues.join(', ') || 'locales'})`);
