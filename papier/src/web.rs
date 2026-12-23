@@ -1,17 +1,29 @@
 //! Ce que cette partie expose au navigateur. Les heures arrivent en millisecondes (`Date.now()`),
 //! les erreurs repartent avec leur code, que l'écran traduit.
 
-use js_sys::Function;
-use opn_core::{CleAppareil, CodeDeClasse, SecretsDeClasse};
+use std::cmp::Ordering;
+
+use js_sys::{Array, Function};
+use opn_core::{CleAppareil, ClePublique, CodeDeClasse, SecretsDeClasse};
 use wasm_bindgen::prelude::*;
 
+use crate::erreur::Erreur;
+use crate::feuilles::{FeuilleClose, feuilles_de_presence};
+use crate::horloge::Horloge;
 use crate::original::{Original, Signataire};
-use crate::signe::{Erreur, Preuves};
+use crate::signe::{Preuves, document_signe};
 
 impl From<Erreur> for JsValue {
     fn from(e: Erreur) -> Self {
         JsError::new(e.code()).into()
     }
+}
+
+/// Demande au navigateur de combien de minutes son fuseau avance sur le temps universel à cet instant,
+/// et son nom : `[60, 'heure de Paris']`.
+fn fuseau_du_navigateur(fuseau: &Function, quand: u64) -> (i64, String) {
+    let rendu = fuseau.call1(&JsValue::NULL, &(quand as f64).into()).ok().and_then(|r| r.dyn_into::<Array>().ok()).unwrap_or_default();
+    (rendu.get(0).as_f64().unwrap_or_default() as i64, rendu.get(1).as_string().unwrap_or_default())
 }
 
 /// Ce qu'on sait d'un PDF avant de l'envoyer à signer.
@@ -76,9 +88,9 @@ impl DossierDeSignature {
         self.contreseing = Some(texte);
     }
 
-    /// Le document signé. `appareil` est le texte des clés de celui qui le fabrique, et `heure` écrit
-    /// un instant comme on le lit : « mardi 17 novembre 2026 à 9 h 14, heure de Paris ».
-    pub fn en_pdf(&self, pdf: &[u8], appareil: &str, maintenant: f64, heure: &Function) -> Result<Vec<u8>, Erreur> {
+    /// Le document signé. `appareil` est le texte des clés de celui qui le fabrique, et `fuseau(quand)`
+    /// dit l'heure du navigateur : `[60, 'heure de Paris']`.
+    pub fn en_pdf(&self, pdf: &[u8], appareil: &str, maintenant: f64, fuseau: &Function) -> Result<Vec<u8>, Erreur> {
         let preuves = Preuves {
             porte: &self.porte,
             acceptation: &self.acceptation,
@@ -87,7 +99,48 @@ impl DossierDeSignature {
             recu: self.recu.as_deref(),
             contreseing: self.contreseing.as_deref(),
         };
-        let heure = |quand: u64| heure.call1(&JsValue::NULL, &(quand as f64).into()).ok().and_then(|t| t.as_string()).unwrap_or_default();
-        crate::signe::document_signe(pdf, &self.classe, preuves, &CleAppareil::relire(appareil)?, maintenant.max(0.0) as u64, &heure)
+        let horloge = Horloge { fuseau: &|quand| fuseau_du_navigateur(fuseau, quand) };
+        document_signe(pdf, &self.classe, preuves, &CleAppareil::relire(appareil)?, maintenant.max(0.0) as u64, horloge)
+    }
+}
+
+/// Les feuilles closes d'une demi-journée ou d'un mois, réunies pour en faire un PDF.
+#[wasm_bindgen]
+pub struct DossierDeFeuilles {
+    classe: SecretsDeClasse,
+    feuilles: Vec<FeuilleClose>,
+}
+
+#[wasm_bindgen]
+impl DossierDeFeuilles {
+    #[wasm_bindgen(constructor)]
+    pub fn nouveau(code: &str, secrets: &str) -> Result<DossierDeFeuilles, Erreur> {
+        Ok(DossierDeFeuilles { classe: SecretsDeClasse::lire(&CodeDeClasse::lire(code)?, secrets)?, feuilles: Vec::new() })
+    }
+
+    /// Ajoute une feuille que l'appareil a déjà vérifiée : son journal, l'empreinte gardée ce jour-là, la
+    /// porte de la classe au moment de l'appel, et la clé de chaque personne dont l'absence est justifiée.
+    pub fn ajouter(&mut self, journal: String, empreinte: String, porte: String, justifiees: Vec<String>) -> Result<(), Erreur> {
+        let justifiees = justifiees.iter().map(|c| ClePublique::lire(c)).collect::<Result<_, _>>()?;
+        self.feuilles.push(FeuilleClose { journal, empreinte, porte, justifiees, depots: Vec::new() });
+        Ok(())
+    }
+
+    /// Une preuve du registre public pour la dernière feuille ajoutée, et quand elle y a été déposée.
+    pub fn ajouter_une_preuve(&mut self, preuve: String, quand: f64) {
+        if let Some(feuille) = self.feuilles.last_mut() {
+            feuille.depots.push((preuve, quand.max(0.0) as u64));
+        }
+    }
+
+    /// Les feuilles en PDF. `fuseau(quand)` dit l'heure du navigateur, et `ranger(a, b)` compare deux noms
+    /// comme les écrans : un nombre négatif quand le premier passe devant.
+    pub fn en_pdf(&self, appareil: &str, maintenant: f64, fuseau: &Function, ranger: &Function) -> Result<Vec<u8>, Erreur> {
+        let horloge = Horloge { fuseau: &|quand| fuseau_du_navigateur(fuseau, quand) };
+        let ranger = |a: &str, b: &str| {
+            let rendu = ranger.call2(&JsValue::NULL, &a.into(), &b.into()).ok().and_then(|r| r.as_f64()).unwrap_or_default();
+            rendu.partial_cmp(&0.0).unwrap_or(Ordering::Equal)
+        };
+        feuilles_de_presence(&self.classe, &self.feuilles, &CleAppareil::relire(appareil)?, maintenant.max(0.0) as u64, horloge, &ranger)
     }
 }

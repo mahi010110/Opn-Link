@@ -7,44 +7,16 @@ use sha2::{Digest, Sha256};
 
 use crate::brut::{Dictionnaire, Reference, chaine, ecrire_le_tableau};
 use crate::ecriture::Ecriture;
+use crate::erreur::Erreur;
+use crate::horloge::Horloge;
 use crate::original::{Case, Original, Refus, Signataire};
-use crate::page::{HAUTEUR, LARGEUR, Polices, Toile};
+use crate::page::{HAUTEUR, LARGEUR, Polices, Toile, milliers};
+use crate::pieces::{self, Piece};
 use crate::police::{Graisse, Lettres};
 use crate::sceau::{Titulaire, poser_la_case, sceller};
 
 const VERIFIER: &str = include_str!("verifier.py");
 const MARGE: f32 = 56.7;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Erreur {
-    /// Un des textes ne prouve pas ce qu'on lui demande.
-    Preuve(opn_core::Erreur),
-    /// Le PDF n'est pas celui que le document annonce.
-    AutrePdf,
-    Pdf(Refus),
-}
-
-impl Erreur {
-    pub fn code(self) -> &'static str {
-        match self {
-            Erreur::Preuve(e) => e.code(),
-            Erreur::AutrePdf => "autre-pdf",
-            Erreur::Pdf(r) => r.code(),
-        }
-    }
-}
-
-impl From<opn_core::Erreur> for Erreur {
-    fn from(e: opn_core::Erreur) -> Self {
-        Erreur::Preuve(e)
-    }
-}
-
-impl From<Refus> for Erreur {
-    fn from(r: Refus) -> Self {
-        Erreur::Pdf(r)
-    }
-}
 
 /// Les textes signés qui prouvent qu'un apprenant a signé un document.
 #[derive(Clone, Copy)]
@@ -89,11 +61,8 @@ impl<'a> Preuves<'a> {
 }
 
 impl Lues<'_> {
-    /// Le nom d'un responsable. Une clé que la porte ne connaît pas est celle d'un adjoint nommé
-    /// depuis : il fabrique le fichier au nom du centre.
     fn responsable(&self, cle: &ClePublique) -> String {
-        let connu = self.porte.responsables.iter().find(|r| r.cle == *cle);
-        connu.map_or_else(|| self.porte.centre.clone(), |r| format!("{} {}", r.prenom, r.nom))
+        nom_du_responsable(&self.porte, cle)
     }
 
     /// À qui est l'appareil qui fabrique le fichier.
@@ -102,19 +71,25 @@ impl Lues<'_> {
     }
 }
 
+/// Le nom d'un responsable. Une clé que la porte ne connaît pas est celle d'un adjoint nommé
+/// depuis : il fabrique le fichier au nom du centre.
+pub fn nom_du_responsable(porte: &Porte, cle: &ClePublique) -> String {
+    let connu = porte.responsables.iter().find(|r| r.cle == *cle);
+    connu.map_or_else(|| porte.centre.clone(), |r| format!("{} {}", r.prenom, r.nom))
+}
+
 fn nom_de(s: &SignatureDeDocument) -> String {
     format!("{} {}", s.prenom, s.nom)
 }
 
-/// Fabrique le document signé. `heure` écrit un instant comme on le lit : « mardi 17 novembre 2026 à
-/// 9 h 14, heure de Paris ».
+/// Fabrique le document signé.
 pub fn document_signe(
     pdf: &[u8],
     classe: &SecretsDeClasse,
     preuves: Preuves<'_>,
     appareil: &CleAppareil,
     maintenant: u64,
-    heure: &dyn Fn(u64) -> String,
+    horloge: Horloge<'_>,
 ) -> Result<Vec<u8>, Erreur> {
     let lues = preuves.relire(classe)?;
     if !lues.document.fichier.est_fait_de(pdf) {
@@ -137,7 +112,7 @@ pub fn document_signe(
 
     let (page, sceau) = (e.numero(), e.numero());
     let mut toile = Toile::nouvelle(&mut lettres);
-    page_de_signature(&mut toile, &lues, pdf, heure);
+    page_de_signature(&mut toile, &lues, pdf, horloge);
     let contenu = e.ajouter_un_flux("", &toile.octets());
     e.poser(
         page,
@@ -158,7 +133,7 @@ pub fn document_signe(
     let mut catalogue = original.dictionnaire(original.racine).ok_or(Refus::Abime)?;
     let formulaire = formulaire(&mut e, &original, &remplies, sceau);
     catalogue.mettre("AcroForm", formulaire.to_string());
-    joindre(&mut e, &original, &mut catalogue, &pieces(&lues, pdf.len()));
+    joindre(&mut e, &original, &mut catalogue, les_pieces(&lues, pdf.len()));
     // Des droits d'usage vaudraient pour le fichier d'avant : Acrobat se plaindrait du changement.
     catalogue.retirer("Perms");
     e.poser(original.racine, catalogue.octets());
@@ -223,28 +198,36 @@ fn formulaire(e: &mut Ecriture, original: &Original, remplies: &[&Case], sceau: 
     e.ajouter(formulaire.octets())
 }
 
-/// Les textes joints au PDF : le nom du fichier, ce qu'il dit, son contenu.
-fn pieces(lues: &Lues<'_>, taille: usize) -> Vec<(&'static str, String, String)> {
+/// Les textes joints au PDF.
+fn les_pieces(lues: &Lues<'_>, taille: usize) -> Vec<Piece> {
     let t = &lues.textes;
     let qui = nom_de(&lues.signature);
     let par = |cle: &ClePublique| lues.responsable(cle);
     let mut pieces = vec![
-        (
+        Piece::nouvelle(
             "porte.txt",
             format!("La classe, le centre et la clé de chaque responsable, signés par {}", par(&lues.porte.chef().cle)),
-            t.porte.to_string(),
+            t.porte,
         ),
-        ("acceptation.txt", format!("{} accepte l'appareil de {qui} dans la classe", par(&lues.acceptation.par)), t.acceptation.into()),
-        ("document.txt", format!("Le document envoyé par {}, et l'empreinte de son PDF", par(&lues.document.par)), t.document.into()),
-        ("signature.txt", format!("{qui} signe cette empreinte, avec son nom, l'heure et sa trace"), t.signature.into()),
+        Piece::nouvelle(
+            "acceptation.txt",
+            format!("{} accepte l'appareil de {qui} dans la classe", par(&lues.acceptation.par)),
+            t.acceptation,
+        ),
+        Piece::nouvelle(
+            "document.txt",
+            format!("Le document envoyé par {}, et l'empreinte de son PDF", par(&lues.document.par)),
+            t.document,
+        ),
+        Piece::nouvelle("signature.txt", format!("{qui} signe cette empreinte, avec son nom, l'heure et sa trace"), t.signature),
     ];
     if let (Some(recu), Some(texte)) = (&lues.recu, t.recu) {
-        pieces.push(("recu.txt", format!("L'appareil de {} a reçu cette signature", par(&recu.par)), texte.into()));
+        pieces.push(Piece::nouvelle("recu.txt", format!("L'appareil de {} a reçu cette signature", par(&recu.par)), texte));
     }
     if let (Some(contreseing), Some(texte)) = (&lues.contreseing, t.contreseing) {
-        pieces.push(("contreseing.txt", format!("{} signe à son tour", nom_de(contreseing)), texte.into()));
+        pieces.push(Piece::nouvelle("contreseing.txt", format!("{} signe à son tour", nom_de(contreseing)), texte));
     }
-    let liste: String = pieces.iter().map(|(nom, dit, _)| format!("- {nom} : {dit}.\n")).collect();
+    let liste = pieces::liste(&pieces);
     let notice = format!(
         "Comment vérifier ce document signé
 
@@ -273,26 +256,18 @@ Le programme
 
 {VERIFIER}"
     );
-    pieces.push(("verifier.txt", "Comment vérifier ce document signé".into(), notice));
+    pieces.push(Piece::nouvelle("verifier.txt", "Comment vérifier ce document signé", notice));
     pieces
 }
 
 /// Joint des textes au PDF, à la suite de ceux qu'il porte déjà.
-fn joindre(e: &mut Ecriture, original: &Original, catalogue: &mut Dictionnaire, pieces: &[(&'static str, String, String)]) {
+fn joindre(e: &mut Ecriture, original: &Original, catalogue: &mut Dictionnaire, pieces: Vec<Piece>) {
     let mut noms = catalogue.valeur("Names").and_then(|n| original.dictionnaire_ici(n)).unwrap_or_default();
     let mut joints =
         noms.valeur("EmbeddedFiles").and_then(|f| original.dictionnaire_ici(f)).map(|f| deja_joints(original, &f)).unwrap_or_default();
     let mut lies = catalogue.valeur("AF").and_then(|a| original.tableau(a)).unwrap_or_default();
     let seuls = joints.is_empty();
-    let mut ranges: Vec<_> = pieces.iter().collect();
-    ranges.sort_by_key(|(nom, ..)| *nom);
-    for (nom, dit, texte) in ranges {
-        let contenu =
-            e.ajouter_un_flux(&format!("/Type /EmbeddedFile /Subtype /text#2Fplain /Params << /Size {} >>", texte.len()), texte.as_bytes());
-        let fiche = e.ajouter(format!(
-            "<< /Type /Filespec /F ({nom}) /UF ({nom}) /Desc {} /AFRelationship /Supplement /EF << /F {contenu} /UF {contenu} >> >>",
-            chaine(dit)
-        ));
+    for (nom, fiche) in pieces::poser(e, pieces) {
         // Les noms se rangent par ordre d'octets, et chacun ne sert qu'une fois. Quand le PDF en a déjà,
         // les nôtres commencent par deux octets qui passent après tous les autres, puis par leur numéro.
         let cle = if seuls { format!("({nom})") } else { format!("(\\377\\377{:010} {nom})", fiche.numero) };
@@ -319,7 +294,7 @@ fn deja_joints(original: &Original, arbre: &Dictionnaire) -> Vec<Vec<u8>> {
     trouves
 }
 
-fn page_de_signature(t: &mut Toile<'_>, lues: &Lues<'_>, pdf: &[u8], heure: &dyn Fn(u64) -> String) {
+fn page_de_signature(t: &mut Toile<'_>, lues: &Lues<'_>, pdf: &[u8], horloge: Horloge<'_>) {
     use Graisse::{Forte, Normale};
     const GRIS: f32 = 0.35;
     let largeur = LARGEUR - 2.0 * MARGE;
@@ -336,11 +311,11 @@ fn page_de_signature(t: &mut Toile<'_>, lues: &Lues<'_>, pdf: &[u8], heure: &dyn
         y,
         "Signé par",
         &lues.signature,
-        heure,
-        lues.recu.as_ref().map(|r| format!("Reçu par {} le {}.", lues.responsable(&r.par), heure(r.quand))),
+        horloge,
+        lues.recu.as_ref().map(|r| format!("Reçu par {} le {}.", lues.responsable(&r.par), horloge.instant(r.quand))),
     );
     if let Some(contreseing) = &lues.contreseing {
-        y = bloc(t, y, "Contresigné par", contreseing, heure, None);
+        y = bloc(t, y, "Contresigné par", contreseing, horloge, None);
     }
 
     let qui = nom_de(&lues.signature);
@@ -358,7 +333,7 @@ fn page_de_signature(t: &mut Toile<'_>, lues: &Lues<'_>, pdf: &[u8], heure: &dyn
         format!(
             "{qui} a signé cette empreinte avec la clé de son appareil. {} a accepté cet appareil dans la classe le {}.",
             lues.responsable(&lues.acceptation.par),
-            heure(lues.acceptation.quand)
+            horloge.instant(lues.acceptation.quand)
         ),
         "Les textes signés sont joints à ce PDF. La pièce jointe «\u{a0}verifier.txt\u{a0}» explique comment les vérifier sans Opn-Link."
             .into(),
@@ -368,14 +343,7 @@ fn page_de_signature(t: &mut Toile<'_>, lues: &Lues<'_>, pdf: &[u8], heure: &dyn
 }
 
 /// Qui signe, quand, et sa trace à droite. Rend le bas du bloc.
-fn bloc(
-    t: &mut Toile<'_>,
-    haut: f32,
-    titre: &str,
-    signature: &SignatureDeDocument,
-    heure: &dyn Fn(u64) -> String,
-    suite: Option<String>,
-) -> f32 {
+fn bloc(t: &mut Toile<'_>, haut: f32, titre: &str, signature: &SignatureDeDocument, horloge: Horloge<'_>, suite: Option<String>) -> f32 {
     use Graisse::{Forte, Normale};
     const TRACE: [f32; 2] = [200.0, 100.0];
     let largeur = LARGEUR - 2.0 * MARGE;
@@ -389,7 +357,7 @@ fn bloc(
     let mut y = t.paragraphe(MARGE, haut - 14.0, texte, 10.0, Normale, titre);
     t.gris(0.0);
     y = t.paragraphe(MARGE, y, texte, 14.0, Forte, &nom_de(signature)) - 2.0;
-    y = t.paragraphe(MARGE, y, texte, 10.0, Normale, &heure(signature.quand)) - 4.0;
+    y = t.paragraphe(MARGE, y, texte, 10.0, Normale, &horloge.instant(signature.quand)) - 4.0;
     t.gris(0.35);
     if matches!(signature.trace, Trace::NomTape(_)) {
         y = t.paragraphe(MARGE, y, texte, 9.0, Normale, "Nom tapé à la place d'un dessin.") - 2.0;
@@ -398,17 +366,4 @@ fn bloc(
         y = t.paragraphe(MARGE, y, texte, 9.0, Normale, &suite);
     }
     y.min(cadre[1]) - 14.0
-}
-
-fn milliers(n: usize) -> String {
-    let chiffres = n.to_string();
-    let premier = chiffres.len() % 3;
-    let mut t = chiffres[..premier].to_string();
-    for (rang, groupe) in chiffres.as_bytes()[premier..].chunks(3).enumerate() {
-        if rang > 0 || premier > 0 {
-            t.push('\u{a0}');
-        }
-        t += std::str::from_utf8(groupe).unwrap_or_default();
-    }
-    t
 }

@@ -5,7 +5,7 @@
 //! Réservé au centre, le document vient de lui, et lui seul reçoit la signature.
 
 use opn_core::*;
-use opn_papier::{Original, Preuves, document_signe};
+use opn_papier::{Horloge, Original, Preuves, document_signe};
 
 const DESSIN: &str = "150,325;170,260;205,190;245,150;290,140;335,170;350,230;340,310;320,370;345,340;400,290;415,300;430,350;465,320;500,280;525,300;560,350 290,390;420,372;600,350;760,350";
 const CELUI_DU_CENTRE: &str = "220,360;260,250;330,120;350,170;370,280;390,360 270,280;400,262 430,330;450,290;480,330;500,290;530,335;570,290;600,320;590,350;560,330;640,300;720,310 700,140";
@@ -81,13 +81,9 @@ fn main() {
         recu: Some(&recu),
         contreseing: contreseing.as_deref(),
     };
-    // L'app écrit l'heure avec le navigateur. Ici, celle du 17 novembre à Paris suffit.
-    let heure = |quand: u64| {
-        let minutes = quand / 60_000 % 1_440 + 60;
-        let jour = if quand < le_17_novembre - 80_000_000 { "lundi 16" } else { "mardi 17" };
-        format!("{jour} novembre 2026 à {} h {:02}, heure de Paris", minutes / 60, minutes % 60)
-    };
-    let signe = document_signe(&pdf, &classe, preuves, &lea, le_17_novembre + 700_000, &heure).expect("un document signé");
+    // L'app demande le fuseau au navigateur. Ici, celui de Paris en hiver suffit.
+    let horloge = Horloge { fuseau: &|_| (60, "heure de Paris".into()) };
+    let signe = document_signe(&pdf, &classe, preuves, &lea, le_17_novembre + 700_000, horloge).expect("un document signé");
     assert!(signe.starts_with(&pdf));
     std::fs::write(sortie, &signe).unwrap();
     println!("{sortie} : {} octets, dont {} ajoutés", signe.len(), signe.len() - pdf.len());

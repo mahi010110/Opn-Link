@@ -6,6 +6,7 @@ use sha2::{Digest, Sha256};
 
 use crate::brut::{Reference, chaine};
 use crate::ecriture::Ecriture;
+use crate::horloge::pour_un_pdf;
 
 /// De quoi loger la signature et son certificat, en octets. Elle en fait moins de mille.
 const PLACE: usize = 2_048;
@@ -150,28 +151,13 @@ fn enveloppe(empreinte: &[u8], appareil: &CleAppareil, titulaire: &Titulaire<'_>
     der(SUITE, &[&der(IDENTIFIANT, &[DONNEES_SIGNEES]), &der(PROPRE, &[&contenu])])
 }
 
-/// La date d'un PDF, en temps universel.
-fn date_du_pdf(quand: u64) -> String {
-    let (jours, secondes) = ((quand / 86_400_000) as i64, quand / 1000 % 86_400);
-    // Du nombre de jours depuis 1970 à la date, sans table ni boucle (Howard Hinnant, « civil_from_days »).
-    let z = jours + 719_468;
-    let ere = z.div_euclid(146_097);
-    let jour_de_l_ere = z.rem_euclid(146_097);
-    let an = (jour_de_l_ere - jour_de_l_ere / 1_460 + jour_de_l_ere / 36_524 - jour_de_l_ere / 146_096) / 365;
-    let jour_de_l_an = jour_de_l_ere - (365 * an + an / 4 - an / 100);
-    let m = (5 * jour_de_l_an + 2) / 153;
-    let (jour, mois) = (jour_de_l_an - (153 * m + 2) / 5 + 1, if m < 10 { m + 3 } else { m - 9 });
-    let annee = an + ere * 400 + i64::from(mois <= 2);
-    format!("D:{annee:04}{mois:02}{jour:02}{:02}{:02}{:02}Z", secondes / 3600, secondes / 60 % 60, secondes % 60)
-}
-
 /// Pose la case du sceau, encore vide, sur une page. Rend le champ, à citer dans le formulaire.
 pub fn poser_la_case(e: &mut Ecriture, champ: Reference, page: Reference, titulaire: &Titulaire<'_>, raison: &str, quand: u64) {
     let signature = e.ajouter(format!(
         "<< /Type /Sig /Filter /Adobe.PPKLite /SubFilter /ETSI.CAdES.detached /Name {} /Reason {} /M ({}) /ByteRange {PLAGE} /Contents <{}> >>",
         chaine(titulaire.nom),
         chaine(raison),
-        date_du_pdf(quand),
+        pour_un_pdf(quand),
         "0".repeat(2 * PLACE)
     ));
     // Invisible, imprimable et verrouillée. Son nom porte son numéro : un fichier scellé deux fois n'a
@@ -218,13 +204,5 @@ mod tests {
         assert_eq!(der(OCTETS, &[&[7; 127]])[..3], [4, 127, 7]);
         assert_eq!(der(OCTETS, &[&[7; 128]])[..4], [4, 0x81, 128, 7]);
         assert_eq!(der(OCTETS, &[&[7; 300]])[..5], [4, 0x82, 1, 44, 7]);
-    }
-
-    #[test]
-    fn la_date_suit_le_calendrier() {
-        assert_eq!(date_du_pdf(0), "D:19700101000000Z");
-        assert_eq!(date_du_pdf(1_794_903_240_000), "D:20261117081400Z");
-        assert_eq!(date_du_pdf(1_709_251_199_000), "D:20240229235959Z");
-        assert_eq!(date_du_pdf(1_709_251_200_000), "D:20240301000000Z");
     }
 }

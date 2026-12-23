@@ -3,7 +3,7 @@ name = "opn-papier"
 version = "0.1.0"
 edition = "2024"
 license = "MIT OR Apache-2.0"
-description = "Ce qu'Opn-Link écrit en PDF : un document signé, avec sa page de signature, ses preuves et son sceau."
+description = "Ce qu'Opn-Link écrit en PDF : un document signé, une feuille de présence, leurs preuves et leur sceau."
 publish = false
 
 [lib]

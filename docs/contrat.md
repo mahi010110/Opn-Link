@@ -882,6 +882,39 @@ feuille d'exemple, déposée pour de vrai dans la nuit du 22 au 23 décembre 202
 Les 16 octets y valent tous `05`, et `registre-reponses-v1.txt` garde ce que les
 trois serveurs ont répondu.
 
+## La feuille de présence, en PDF
+
+L'appareil d'un responsable fabrique ce fichier quand il exporte une feuille
+close, ou celles d'un mois. Il ne voyage pas.
+
+- C'est un PDF/A-3b (ISO 19005-3), le format de l'archivage qui accepte des
+  pièces jointes. Ses polices et ses gris sont dans le fichier.
+- Une page par demi-journée : la classe et le centre, la date, les heures du
+  cours et qui a tenu l'appel. Puis une ligne par inscrit, par nom de famille :
+  l'heure de sa signature, comment elle est arrivée, sa ligne dans le journal et
+  la durée de sa présence, ou le mot « Absence » à la place de la signature. Une
+  absence justifiée le dit, sans son motif. Une correction s'écrit dessous, avec
+  qui, quand et pourquoi.
+- La durée va du début à la fin du cours, d'après les horaires de la porte. Un
+  retard et un départ notés la raccourcissent.
+- Celles d'un mois commencent par un récapitulatif : une colonne par
+  demi-journée, puis les présences, les absences et la durée de chacun. Un
+  fichier ne porte qu'un mois. Deux groupes qui ont fait l'appel la même
+  demi-journée ont deux pages et une seule colonne.
+- Les heures sont celles du fuseau de l'appareil, que la page nomme.
+- Un caractère que la police n'a pas s'écrit « ? ». Le journal joint le garde.
+- Les pièces jointes : le journal de chaque feuille à l'octet près
+  (`2026-11-17-matin.txt`, puis `2026-11-17-matin-2.txt` pour un deuxième
+  groupe), ses preuves du registre public (`2026-11-17-matin.1.ots`), et la porte
+  de la classe à la clôture (`porte-1.txt`). `verifier.txt` explique comment les
+  vérifier sans Opn-Link, avec un petit programme en Python. Le code de la classe
+  n'y est pas.
+- Le sceau est celui d'un document signé, avec la clé de l'appareil qui exporte.
+
+Le fichier ne se fabrique que si chaque journal se vérifie en entier, a bien
+l'empreinte qu'on lui connaît, et si chaque preuve du registre date une de ses
+lignes.
+
 ## Les durées de vie
 
 Chaque donnée a une durée de vie ([regles.md](regles.md), règle 9). Le

@@ -3,7 +3,6 @@
 
 import type { Appareil } from './coeur';
 import { charger } from './pages';
-import { heure } from './vue';
 
 type Papier = typeof import('../dist/papier/opn_papier.js');
 
@@ -34,13 +33,13 @@ export interface Preuves {
   contreseing?: string;
 }
 
-/// « mardi 17 novembre 2026 à 9 h 14, heure de Paris »
-function dateEtHeure(quand: number): string {
+/// De combien de minutes l'heure de cet appareil avance sur le temps universel à cet instant, et le nom
+/// de cette heure : les pages l'écrivent.
+function fuseau(quand: number): [minutes: number, nom: string] {
   const date = new Date(quand);
-  const jour = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(date);
   const { timeZone } = new Intl.DateTimeFormat().resolvedOptions();
-  const nomDeLaZone = () => new Intl.DateTimeFormat('fr-FR', { timeZoneName: 'long' }).formatToParts(date).find((p) => p.type === 'timeZoneName')?.value;
-  return `${jour} à ${heure(quand)}, ${timeZone === 'Europe/Paris' ? 'heure de Paris' : nomDeLaZone()}`;
+  const sonNom = () => new Intl.DateTimeFormat('fr-FR', { timeZoneName: 'long' }).formatToParts(date).find((p) => p.type === 'timeZoneName')?.value;
+  return [-date.getTimezoneOffset(), timeZone === 'Europe/Paris' ? 'heure de Paris' : (sonNom() ?? 'heure de cet appareil')];
 }
 
 /// Le document signé : le PDF d'origine, sa page de signature et ses preuves.
@@ -50,7 +49,7 @@ export async function lePdfSigne(classe: { code: string; secrets: string }, p: P
   try {
     if (p.recu) dossier.ajouter_le_recu(p.recu);
     if (p.contreseing) dossier.ajouter_le_contreseing(p.contreseing);
-    return dossier.en_pdf(pdf, moi.secrets(), Date.now(), dateEtHeure);
+    return dossier.en_pdf(pdf, moi.secrets(), Date.now(), fuseau);
   } finally {
     dossier.free();
   }

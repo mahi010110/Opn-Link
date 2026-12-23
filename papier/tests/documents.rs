@@ -2,28 +2,19 @@
 //! sont écrits ici, objet par objet. `outils/controler.py` recommence avec des PDF sortis de vrais
 //! logiciels, et des lecteurs qui ne sont pas de nous.
 
-use std::collections::BTreeMap;
-use std::sync::LazyLock;
+mod commun;
 
-use hayro_syntax::Pdf;
+use commun::{CLASSE, LE_17_NOVEMBRE, Relu, awa, cle, paris};
 use hayro_syntax::object::{Array, Dict, MaybeRef, Name, Object, Stream, String as Chaine};
 use opn_core::*;
-use opn_papier::{Erreur, Original, Preuves, Refus, Signataire, document_signe};
+use opn_papier::{Erreur, Horloge, Original, Preuves, Refus, Signataire, document_signe};
 use p256::ecdsa::signature::Verifier;
 use sha2::{Digest, Sha256};
 
-const LE_17_NOVEMBRE: u64 = 1_794_903_000_000;
-static CLASSE: LazyLock<SecretsDeClasse> = LazyLock::new(|| CodeDeClasse::lire("RJ4KP 7MX2D W8QHN").unwrap().secrets());
-
-fn cle(n: u8) -> CleAppareil {
-    CleAppareil::depuis_octets(&[n; 32], &[n + 1; 32]).unwrap()
-}
-fn awa() -> CleAppareil {
-    cle(0x11)
-}
 fn lea() -> CleAppareil {
     cle(0x21)
 }
+
 fn julien() -> CleAppareil {
     cle(0x31)
 }
@@ -150,7 +141,7 @@ fn dossier(pdf: &[u8]) -> Dossier {
     };
     let signature = signer(&document, &lea(), LE_17_NOVEMBRE + 60_000);
     Dossier {
-        recu: RecuDeSignature::signer(classe, &signature, &awa(), LE_17_NOVEMBRE + 61_000).unwrap(),
+        recu: RecuDeSignature::signer(classe, &signature, &awa(), LE_17_NOVEMBRE + 120_000).unwrap(),
         contreseing: contresigner(&signature, &julien()),
         textes: [porte, acceptation, document.signer(classe, &awa()).unwrap(), signature],
         document,
@@ -164,7 +155,7 @@ fn signer(document: &Document, qui: &CleAppareil, quand: u64) -> String {
 
 fn contresigner(signature: &str, qui: &CleAppareil) -> String {
     let trace = Trace::lire("nom", "Julien Morel").unwrap();
-    SignatureDeDocument::contresigner(&CLASSE, signature, qui, "Julien", "Morel", trace, LE_17_NOVEMBRE + 90_000).unwrap()
+    SignatureDeDocument::contresigner(&CLASSE, signature, qui, "Julien", "Morel", trace, LE_17_NOVEMBRE + 600_000).unwrap()
 }
 
 impl Dossier {
@@ -179,71 +170,11 @@ impl Dossier {
 }
 
 fn fabriquer(pdf: &[u8], preuves: Preuves<'_>) -> Result<Vec<u8>, Erreur> {
-    document_signe(pdf, &CLASSE, preuves, &lea(), LE_17_NOVEMBRE + 120_000, &|quand| format!("à {} s", (quand - LE_17_NOVEMBRE) / 1000))
+    document_signe(pdf, &CLASSE, preuves, &lea(), LE_17_NOVEMBRE + 900_000, Horloge { fuseau: &paris })
 }
 
 fn fabrique(pdf: &[u8]) -> Vec<u8> {
     fabriquer(pdf, dossier(pdf).tout()).unwrap()
-}
-
-/// Le PDF fabriqué, relu par la bibliothèque.
-struct Relu(Pdf);
-
-impl Relu {
-    fn nouveau(octets: &[u8]) -> Self {
-        Relu(Pdf::new(octets.to_vec()).expect("le PDF fabriqué se relit"))
-    }
-
-    fn catalogue(&self) -> Dict<'_> {
-        self.0.xref().get(self.0.xref().root_id()).expect("un catalogue")
-    }
-
-    fn formulaire(&self) -> Dict<'_> {
-        self.catalogue().get("AcroForm").expect("un formulaire")
-    }
-
-    fn annotations(&self, page: usize) -> Vec<Dict<'_>> {
-        self.0.pages()[page].raw().get::<Array<'_>>("Annots").map(|a| a.iter::<Dict<'_>>().collect()).unwrap_or_default()
-    }
-
-    /// Les pièces jointes, avec leur nom dans l'arbre, dans l'ordre du fichier.
-    fn pieces(&self) -> Vec<(Vec<u8>, String, String)> {
-        let noms: Dict<'_> = self.catalogue().get("Names").expect("des noms");
-        let arbre: Array<'_> = noms.get::<Dict<'_>>("EmbeddedFiles").unwrap().get("Names").unwrap();
-        let tout: Vec<Object<'_>> = arbre.iter().collect();
-        tout.chunks(2)
-            .map(|deux| {
-                let [Object::String(cle), Object::Dict(fiche)] = deux else { panic!("un nom puis une fiche : {deux:?}") };
-                let contenu: Stream<'_> = fiche.get::<Dict<'_>>("EF").unwrap().get("F").unwrap();
-                let nom = String::from_utf8(fiche.get::<Chaine<'_>>("UF").unwrap().as_bytes().to_vec()).unwrap();
-                (cle.as_bytes().to_vec(), nom, String::from_utf8(contenu.decoded().unwrap().to_vec()).unwrap())
-            })
-            .collect()
-    }
-
-    /// Le texte d'une page que nous avons écrite, comme on le copierait.
-    fn texte(&self, page: usize) -> String {
-        let page = self.0.pages()[page].raw();
-        let polices: Dict<'_> = page.get::<Dict<'_>>("Resources").unwrap().get("Font").unwrap();
-        let sens = |nom: &str| -> BTreeMap<String, char> {
-            let sens: Stream<'_> = polices.get::<Dict<'_>>(nom).unwrap().get("ToUnicode").unwrap();
-            let texte = String::from_utf8(sens.decoded().unwrap().to_vec()).unwrap();
-            let lignes = texte.lines().filter_map(|l| l.strip_prefix('<')?.strip_suffix('>')?.split_once("> <"));
-            lignes
-                .filter(|(g, _)| *g != "0000")
-                .map(|(g, c)| (g.into(), char::from_u32(u32::from_str_radix(c, 16).unwrap()).unwrap()))
-                .collect()
-        };
-        let sens = [sens("F0"), sens("F1")];
-        let contenu: Stream<'_> = page.get("Contents").unwrap();
-        let ops = String::from_utf8(contenu.decoded().unwrap().to_vec()).unwrap();
-        let ligne = |l: &str| -> Option<String> {
-            let sens = &sens[usize::from(l.strip_prefix("BT /F")?.starts_with('1'))];
-            let codes = l.split_once('<')?.1.split_once('>')?.0.as_bytes();
-            Some(codes.chunks(4).map(|c| sens[std::str::from_utf8(c).unwrap()]).collect())
-        };
-        ops.lines().filter_map(ligne).collect::<Vec<_>>().join("\n")
-    }
 }
 
 fn est(d: &Dict<'_>, cle: &str, valeur: &[u8]) -> bool {
@@ -400,11 +331,11 @@ fn les_textes_qui_prouvent_la_signature_sont_joints() {
     let noms: Vec<&str> = tous.iter().map(|(_, nom, _)| nom.as_str()).collect();
     assert_eq!(noms, ["acceptation.txt", "contreseing.txt", "document.txt", "porte.txt", "recu.txt", "signature.txt", "verifier.txt"]);
     assert!(tous.is_sorted_by(|a, b| a.0 < b.0), "un lecteur cherche les noms dans l'ordre");
-    let contenus: Vec<&str> = tous.iter().take(6).map(|(.., c)| c.as_str()).collect();
+    let contenus: Vec<&str> = tous.iter().map(|(.., c)| std::str::from_utf8(c).unwrap()).collect();
     let [porte, acceptation, document, signature] = &d.textes;
-    assert_eq!(contenus, [acceptation, &d.contreseing, document, porte, &d.recu, signature]);
-    assert!(tous[6].2.contains(&format!("ses\n{} premiers octets", pdf.len())));
-    assert!(tous.iter().all(|(.., c)| !c.contains("RJ4KP")), "le code de la classe n'y est pas");
+    assert_eq!(contenus[..6], [acceptation, &d.contreseing, document, porte, &d.recu, signature]);
+    assert!(contenus[6].contains(&format!("ses\n{} premiers octets", pdf.len())));
+    assert!(contenus.iter().all(|c| !c.contains("RJ4KP")), "le code de la classe n'y est pas");
     let noms: Vec<String> = pieces(d.preuves()).into_iter().map(|(_, nom, _)| nom).collect();
     assert_eq!(noms, ["acceptation.txt", "document.txt", "porte.txt", "signature.txt", "verifier.txt"]);
 }
@@ -427,7 +358,7 @@ fn les_pieces_du_centre_restent_devant_les_notres() {
     let relu = Relu::nouveau(&signe);
     let pieces = relu.pieces();
     assert_eq!(pieces.iter().map(|p| p.1.as_str()).take(3).collect::<Vec<_>>(), ["1.txt", "2.txt", "acceptation.txt"]);
-    assert_eq!((pieces.len(), pieces[0].2.as_str()), (9, "annexe"));
+    assert_eq!((pieces.len(), &pieces[0].2[..]), (9, &b"annexe"[..]));
     assert!(pieces.is_sorted_by(|a, b| a.0 < b.0));
     assert_eq!(relu.catalogue().get::<Array<'_>>("AF").unwrap().iter::<Dict<'_>>().count(), 8);
     assert!(relu.catalogue().get::<Dict<'_>>("Names").unwrap().contains_key("Dests"));
@@ -441,13 +372,15 @@ fn les_pieces_du_centre_restent_devant_les_notres() {
 fn la_page_dit_qui_a_signe_quand_et_comment_le_verifier() {
     let pdf = convention(Forme::Table);
     let d = dossier(&pdf);
-    let texte = |preuves| Relu::nouveau(&fabriquer(&pdf, preuves).unwrap()).texte(2);
+    // Sans compter où les lignes se coupent.
+    let suivi = |t: &str| t.split_whitespace().collect::<Vec<_>>().join(" ");
+    let texte = |preuves| suivi(&Relu::nouveau(&fabriquer(&pdf, preuves).unwrap()).texte(2));
     let empreinte: String = Sha256::digest(&pdf).iter().map(|o| format!("{o:02x}")).collect();
     let tout = texte(d.tout());
     for attendu in [
-        "Page de signature\nConvention de formation\nBTS SIO 2, Centre Exemple\n",
-        "\nSigné par\nLéa Martin\nà 60 s\nReçu par Awa Diallo le à 61 s.\n",
-        "\nContresigné par\nJulien Morel\nà 90 s\nNom tapé à la place d'un dessin.\n",
+        "Page de signature Convention de formation BTS SIO 2, Centre Exemple ",
+        " Signé par Léa Martin mardi 17 novembre 2026 à 9 h 11, heure de Paris Reçu par Awa Diallo le mardi 17 novembre 2026 à 9 h 12, heure de Paris. ",
+        " Contresigné par Julien Morel mardi 17 novembre 2026 à 9 h 20, heure de Paris Nom tapé à la place d'un dessin. ",
         &empreinte,
     ] {
         assert!(tout.contains(attendu), "il manque {attendu:?} dans :\n{tout}");
@@ -516,7 +449,7 @@ fn le_sceau_est_au_nom_de_celui_qui_fabrique_le_fichier() {
     let d = dossier(&pdf);
     // Un adjoint nommé après la signature n'est pas dans la porte du dossier : il agit pour le centre.
     for (appareil, nom) in [(lea(), "Léa Martin"), (julien(), "Julien Morel"), (cle(0x41), "Centre Exemple")] {
-        let signe = document_signe(&pdf, &CLASSE, d.preuves(), &appareil, LE_17_NOVEMBRE, &|_| "l'heure".into()).unwrap();
+        let signe = document_signe(&pdf, &CLASSE, d.preuves(), &appareil, LE_17_NOVEMBRE, Horloge { fuseau: &paris }).unwrap();
         let relu = Relu::nouveau(&signe);
         let sceau: Dict<'_> = relu.annotations(2)[0].get("V").unwrap();
         let ecrit = sceau.get::<Chaine<'_>>("Name").unwrap();

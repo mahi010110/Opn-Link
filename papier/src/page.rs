@@ -20,6 +20,28 @@ fn n(v: f32) -> String {
     t.trim_end_matches('0').trim_end_matches('.').into()
 }
 
+/// L'espace entre deux lignes d'un paragraphe, pour une taille de un.
+const INTERLIGNE: f32 = 1.4;
+
+/// « 975 993 », sans couper le nombre au bout d'une ligne.
+pub fn milliers(n: usize) -> String {
+    let chiffres = n.to_string();
+    let premier = chiffres.len() % 3;
+    let mut t = chiffres[..premier].to_string();
+    for (rang, groupe) in chiffres.as_bytes()[premier..].chunks(3).enumerate() {
+        if rang > 0 || premier > 0 {
+            t.push('\u{a0}');
+        }
+        t += std::str::from_utf8(groupe).unwrap_or_default();
+    }
+    t
+}
+
+/// La hauteur que prendra un paragraphe.
+pub fn hauteur_du_paragraphe(largeur: f32, taille: f32, graisse: Graisse, texte: &str) -> f32 {
+    couper(graisse, texte, taille, largeur).len() as f32 * taille * INTERLIGNE
+}
+
 pub struct Toile<'l> {
     ops: String,
     lettres: &'l mut Lettres,
@@ -40,17 +62,28 @@ impl<'l> Toile<'l> {
     }
 
     pub fn ligne(&mut self, x: f32, y: f32, taille: f32, graisse: Graisse, texte: &str) {
+        if texte.is_empty() {
+            return;
+        }
         let codes = self.lettres.ecrire(graisse, texte);
         self.ops += &format!("BT /F{} {} Tf {} {} Td <{codes}> Tj ET\n", graisse as usize, n(taille), n(x), n(y));
     }
 
+    /// Écrit une ligne qui finit à cette place.
+    pub fn a_droite(&mut self, droite: f32, y: f32, taille: f32, graisse: Graisse, texte: &str) {
+        self.ligne(droite - graisse.police().largeur(texte, taille), y, taille, graisse, texte);
+    }
+
+    pub fn au_milieu(&mut self, milieu: f32, y: f32, taille: f32, graisse: Graisse, texte: &str) {
+        self.ligne(milieu - graisse.police().largeur(texte, taille) / 2.0, y, taille, graisse, texte);
+    }
+
     /// Écrit un texte à partir de `haut`, en allant à la ligne dans la largeur donnée. Rend le bas.
     pub fn paragraphe(&mut self, x: f32, haut: f32, largeur: f32, taille: f32, graisse: Graisse, texte: &str) -> f32 {
-        let interligne = taille * 1.4;
         let mut y = haut;
         for ligne in couper(graisse, texte, taille, largeur) {
             self.ligne(x, y - taille, taille, graisse, &ligne);
-            y -= interligne;
+            y -= taille * INTERLIGNE;
         }
         y
     }

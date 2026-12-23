@@ -4,10 +4,10 @@ use sha2::{Digest, Sha256};
 
 use crate::brut::{Dictionnaire, Reference, elements};
 
-/// Ce que suit une écriture : un PDF qui existe, dont on garde les octets.
+/// Ce que suit une écriture : un PDF qui existe, dont on garde les octets, ou rien.
 pub struct Suite {
-    /// Où est sa dernière table des objets.
-    pub table: usize,
+    /// Où est sa dernière table des objets. Rien pour un PDF neuf.
+    pub table: Option<usize>,
     /// Cette table est un flux, comme depuis PDF 1.5, et la nôtre doit l'être aussi.
     pub en_flux: bool,
     /// Ce que dit sa fin : sa racine, son identifiant, son nombre d'objets.
@@ -22,6 +22,16 @@ pub struct Ecriture {
 }
 
 impl Ecriture {
+    /// Commence un PDF. Rend aussi sa racine, qui reste à écrire.
+    pub fn neuve() -> (Self, Reference) {
+        let racine = Reference { numero: 1, generation: 0 };
+        let mut fin = Dictionnaire::default();
+        fin.mettre("Root", racine.to_string());
+        // Quatre octets qui ne sont pas du texte disent aux outils que le fichier n'en est pas un.
+        let octets = b"%PDF-1.7\n%\xe2\xe3\xcf\xd3\n".to_vec();
+        (Ecriture { octets, places: Vec::new(), suivant: 2, suite: Suite { table: None, en_flux: false, fin } }, racine)
+    }
+
     /// Écrit à la suite d'un PDF. `premier` est un numéro d'objet que rien n'emploie, ni ceux d'après.
     pub fn a_la_suite(octets: &[u8], suite: Suite, premier: u32) -> Self {
         let mut octets = octets.to_vec();
@@ -63,7 +73,9 @@ impl Ecriture {
                 fin.mettre(cle, v);
             }
         }
-        fin.mettre("Prev", self.suite.table.to_string());
+        if let Some(avant) = self.suite.table {
+            fin.mettre("Prev", avant.to_string());
+        }
         fin.mettre("ID", self.identifiant());
         let ecrit = if self.suite.en_flux { self.table_en_flux(fin) } else { self.table_en_texte(fin) };
         self.octets.extend_from_slice(&ecrit);
@@ -94,8 +106,14 @@ impl Ecriture {
 
     fn table_en_texte(&mut self, mut fin: Dictionnaire) -> Vec<u8> {
         let mut t = String::from("xref\n");
-        for rangee in self.rangees() {
-            t += &format!("{} {}\n", rangee[0].0.numero, rangee.len());
+        let neuf = self.suite.table.is_none();
+        for (rang, rangee) in self.rangees().into_iter().enumerate() {
+            // La table d'un PDF neuf commence par l'objet zéro, toujours libre.
+            if neuf && rang == 0 {
+                t += &format!("0 {}\n0000000000 65535 f \n", rangee.len() + 1);
+            } else {
+                t += &format!("{} {}\n", rangee[0].0.numero, rangee.len());
+            }
             for (r, place) in rangee {
                 t += &format!("{place:010} {:05} n \n", r.generation);
             }
@@ -131,7 +149,7 @@ mod tests {
     use super::*;
 
     fn ecrit(en_flux: bool) -> Vec<u8> {
-        let suite = Suite { table: 77, en_flux, fin: Dictionnaire::lire(b"<< /Size 9 /Root 1 0 R /XRefStm 12 >>").unwrap() };
+        let suite = Suite { table: Some(77), en_flux, fin: Dictionnaire::lire(b"<< /Size 9 /Root 1 0 R /XRefStm 12 >>").unwrap() };
         let mut e = Ecriture::a_la_suite(b"%PDF-1.4", suite, 9);
         e.poser(Reference { numero: 4, generation: 2 }, "(quatre)");
         assert_eq!(e.ajouter("(neuf)"), Reference { numero: 9, generation: 0 });
@@ -148,6 +166,21 @@ mod tests {
         assert!(t.contains(&table), "{t}");
         assert!(t.contains("/Prev 77\n") && t.contains("/Size 10\n") && !t.contains("XRefStm"));
         assert!(t.ends_with(&format!("startxref\n{}\n%%EOF\n", t.find("xref\n").unwrap())));
+    }
+
+    #[test]
+    fn un_pdf_neuf_n_a_rien_avant_lui() {
+        let (mut e, racine) = Ecriture::neuve();
+        e.ajouter("(deux)");
+        e.poser(racine, "<< /Type /Catalog >>");
+        let ecrit = e.finir();
+        assert!(ecrit.starts_with(b"%PDF-1.7\n%\xe2\xe3\xcf\xd3\n"));
+        let place = |quoi: &[u8]| ecrit.windows(quoi.len()).position(|m| m == quoi).unwrap();
+        let table =
+            format!("xref\n0 3\n0000000000 65535 f \n{:010} 00000 n \n{:010} 00000 n \ntrailer\n", place(b"1 0 obj"), place(b"2 0 obj"));
+        let fin = String::from_utf8_lossy(&ecrit[place(b"xref\n")..]).into_owned();
+        assert!(fin.starts_with(&table), "{fin}");
+        assert!(fin.contains("/Root 1 0 R\n") && fin.contains("/Size 3\n") && fin.contains("/ID [<") && !fin.contains("/Prev"));
     }
 
     #[test]

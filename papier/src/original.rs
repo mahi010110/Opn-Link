@@ -135,7 +135,7 @@ impl Original {
     }
 
     pub(crate) fn ecrire_a_la_suite(&self) -> Ecriture {
-        let suite = Suite { table: self.table, en_flux: self.en_flux, fin: self.fin.clone() };
+        let suite = Suite { table: Some(self.table), en_flux: self.en_flux, fin: self.fin.clone() };
         Ecriture::a_la_suite(&self.octets, suite, self.premier_numero_libre())
     }
 
