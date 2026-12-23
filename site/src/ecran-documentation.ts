@@ -2,6 +2,7 @@
 // retirer un.
 
 import type { ContexteEntier } from './contexte';
+import { estArrive } from './creneaux';
 import type { DepartDuSupport } from './deposer';
 import { ceQuEst, iconeDuSupport, nomDuFichier, ouvrirLeSupport, recherche } from './documentation';
 import { lireLeTexte, seLitIci } from './documents';
@@ -50,7 +51,7 @@ export function ecransDeLaDocumentation(o: PourLesSupports) {
     const deplie = deplies.has(s.id);
     const titre = `<button class="rangee" id="support-${s.id}" data-geste="deplierLeSupport" data-support="${s.id}" aria-expanded="${deplie}">${ic(iconeDuSupport(coeur, s), 'ic-20')}<div><b>${esc(s.titre)}</b><span class="mono">${esc(ceQuEst(coeur, s, qui(s)))}</span></div>${ic(deplie ? 'chevron-up' : 'chevron-down')}</button>`;
     if (!deplie) return titre;
-    const quand = s.arrivee > Date.now() ? `Arrivera ${aQuelMoment(s.arrivee)}.` : `Déposé le ${jour(s.quand)}, ${heure(s.quand)}.`;
+    const quand = estArrive(s) ? `Déposé le ${jour(s.quand)}, ${heure(s.quand)}.` : `Arrivera ${aQuelMoment(s.arrivee)}.`;
     return `${titre}<div class="depliee bloc"><p class="mono">${quand}</p><div class="note-gestes">${ouvrir(s)}<button class="btn" id="retirer-${s.id}" data-geste="retirerLeSupport" data-support="${s.id}">${ic('trash')}Retirer</button></div></div>`;
   };
   const bloc = (titre: string, liste: SupportGarde[]) => (liste.length ? `<section class="bloc"><p class="etiquette">${titre}</p><div class="liste">${liste.map(ligne).join('')}</div></section>` : '');

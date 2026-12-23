@@ -10,7 +10,7 @@ import { garderLAppel, lireUnAppel } from './appels';
 import { couper, poser, viser } from './camera';
 import { type Moment, type Navigation, type Suivi, titreDesClasses } from './classes';
 import { type Contexte, faits, nomDe } from './contexte';
-import { type Creneau, type Demi, arrivee, bornes, enJour, joursEntre, ouvre, pareil, plusJours, rang, sansCours } from './creneaux';
+import { type Creneau, type Demi, arrivee, bornes, enJour, estArrive, joursEntre, ouvre, pareil, plusJours, rang, sansCours } from './creneaux';
 import { lesDemandesRecues } from './demandes-recues';
 import { avantLe, enRetard, estUnEnvoi, garderDeQuoiLire, leSuit, lireLeTexte, parUrgence, sorteEtPoids } from './documents';
 import { lesDocumentsRecus } from './documents-recus';
@@ -868,14 +868,15 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
     const repondre = r ? `<button class="btn" data-geste="repondre" data-annonce="${esc(a.id)}">${ic('message-reply')}Répondre</button>` : '';
     return noteHtml(a, r ? nomDuResponsableDe(r) : 'Un responsable', r?.role ?? '', toucheEcouter(a) + repondre);
   };
+  const annoncesArrivees = () => enVigueur(annoncesDeLaClasse).filter((a) => estArrive(a));
   // « À lire » : la dernière annonce arrivée, de la semaine.
   const derniereAnnonce = () =>
-    enVigueur(annoncesDeLaClasse, maintenant())
+    annoncesArrivees()
       .filter((a) => a.arrivee >= maintenant() - SEPT_JOURS_MS)
       .sort((x, y) => x.arrivee - y.arrivee)
       .pop();
   const ecranClasse = () => {
-    const liste = enVigueur(annoncesDeLaClasse, maintenant());
+    const liste = annoncesArrivees();
     const n = supports.enVigueur().length;
     const documentation = n
       ? `<div class="liste"><button class="rangee" data-geste="documentation">${ic('book-open', 'ic-20')}<div><b>Documentation</b><span class="mono">${n} support${n > 1 ? 's' : ''} de cours</span></div>${ic('chevron-right')}</button></div>`

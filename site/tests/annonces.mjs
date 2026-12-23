@@ -8,7 +8,7 @@
 // npm run construire, puis npm run annonces.
 
 import { lancerRelais } from '../outils/relais.mjs';
-import { ORDI, TEL, adresses, choisirUnFichier, coeur, deQuoiLire, defilerJusqua, ditsALaVoix, enregistre, horloge, lancerLeNavigateur, regler, serveur, uneClasse } from './banc.mjs';
+import { ORDI, TEL, adresses, choisirUnFichier, coeur, deQuoiLire, defilerJusqua, ditsALaVoix, enregistre, horloge, lancerLeNavigateur, pages, regler, serveur, uneClasse } from './banc.mjs';
 import { agrandir, avancer, capturer, capturerLEchec, classeDe, conclure, enPdf, eteindre, gardesDe, jusqua, ouvrirUnAppareil, rallumer, rendreAuRelais, reseau, seRecouvrent, simulerUneVoix, texteDe, tropPetits, verifier } from './banc.mjs';
 
 const HEURE = 3_600_000;
@@ -65,6 +65,8 @@ try {
   const planning = await enPdf(navigateur, '<h1>Planning du 23 novembre</h1><p>Lundi 23, le cours a lieu en salle B12.</p><p>Mardi 24, pas de cours.</p>');
   const telAwa = await ouvrir('awa', awa, { classes: [classe.chezUnResponsable('chef')], moi: { prenom: 'Awa', nom: 'Diallo' } });
   const telLea = await lApprenant('lea', lea, classe.membres[0]);
+  // L'heure du téléphone de Léa retarde de trente secondes.
+  await pages.lea.contexte.clock.setSystemTime(new Date(horloge() - 30_000));
   const ordiJulien = await ouvrir('julien', julien, { classes: [classe.chezUnResponsable('adjoint')], moi: { prenom: 'Julien', nom: 'Morel' } }, { options: ORDI, liste: { principaux: reseauDeJulien.urls, secours: [] } });
 
   // Ce que l'app ne prend pas : elle dit où le mettre.
@@ -126,6 +128,7 @@ try {
 
   // Léa le lit, avec son lien et son fichier. Julien aussi, sans pouvoir le modifier.
   await laNote(telLea, 'le planning est joint').waitFor();
+  verifier(true, 'Léa la voit dès qu’elle part, sur un téléphone dont l’heure retarde de trente secondes');
   await simulerUneVoix('lea');
   await telLea.reload();
   await telLea.click('[data-geste="ecouter"]');

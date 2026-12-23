@@ -3,7 +3,7 @@
 // envoie de nouveau.
 
 import type { Coeur } from './coeur';
-import { enJour } from './creneaux';
+import { enJour, estArrive } from './creneaux';
 import type { DemandeGardee, DocumentGarde, Relance, SupportGarde } from './etat';
 import { TROIS_SEMAINES_MS } from './lettres';
 import { dateIso, jour, poids } from './vue';
@@ -86,7 +86,7 @@ export function sansRecu<R extends { cle: string }>(responsables: R[], { parties
 }
 
 /// Il est arrivé, et personne ne l'a retiré.
-export const enCours = (x: { arrivee: number; retrait?: string }, maintenant = Date.now()): boolean => !x.retrait && x.arrivee <= maintenant;
+export const enCours = (x: { arrivee: number; retrait?: string }, maintenant = Date.now()): boolean => !x.retrait && estArrive(x, maintenant);
 
 /// Le plus pressé d'abord : ce qui est en retard, le dernier jour le plus proche, puis ce qui n'a pas
 /// de date.

@@ -5,6 +5,7 @@
 
 import { tropLong } from './annonces';
 import type { Coeur } from './coeur';
+import { estArrive } from './creneaux';
 import { texteHtml } from './liens';
 import { sansAccents } from './textes';
 import { afficher, aQuelMoment, dateIso, esc, heure, ic, jour } from './vue';
@@ -37,16 +38,16 @@ export const dejaGarde = (messages: MessageGarde[], m: MessageGarde): boolean =>
 
 /// La conversation avec une personne : ses messages une fois arrivés, et tous ceux qu'on lui a écrits.
 export const avec = (messages: MessageGarde[], cle: string, maintenant = Date.now()): MessageGarde[] =>
-  messages.filter((m) => (m.de === cle && m.arrivee <= maintenant) || m.pour === cle).sort((a, b) => a.quand - b.quand);
+  messages.filter((m) => (m.de === cle && estArrive(m, maintenant)) || m.pour === cle).sort((a, b) => a.quand - b.quand);
 
 /// Les messages arrivés qu'on n'a pas encore ouverts.
 export const nonLus = (messages: MessageGarde[], maintenant = Date.now()): MessageGarde[] =>
-  messages.filter((m) => m.nouveau && m.arrivee <= maintenant).sort((a, b) => a.quand - b.quand);
+  messages.filter((m) => m.nouveau && estArrive(m, maintenant)).sort((a, b) => a.quand - b.quand);
 
 /// Ouvrir une conversation marque ses messages arrivés comme lus, sur ce téléphone seulement.
 /// Rend la liste à jour, ou rien si elle ne change pas.
 export function marquerLus(messages: MessageGarde[], cle: string, maintenant = Date.now()): MessageGarde[] | undefined {
-  const lu = (m: MessageGarde) => m.nouveau && m.de === cle && m.arrivee <= maintenant;
+  const lu = (m: MessageGarde) => m.nouveau && m.de === cle && estArrive(m, maintenant);
   if (!messages.some(lu)) return undefined;
   return messages.map((m) => (lu(m) ? { ...m, nouveau: undefined } : m));
 }
@@ -70,7 +71,7 @@ export function bullesHtml(messages: MessageGarde[], moi: string, reponseA: (ann
       const jourDuMessage = dateIso(m.quand);
       const quand = jourDuMessage === jourAvant ? heure(m.quand) : `${jour(m.quand)} · ${heure(m.quand)}`;
       jourAvant = jourDuMessage;
-      const attend = m.arrivee > maintenant ? ` · arrivera ${aQuelMoment(m.arrivee, maintenant)}` : '';
+      const attend = estArrive(m, maintenant) ? '' : ` · arrivera ${aQuelMoment(m.arrivee, maintenant)}`;
       const reponse = m.annonce ? ` · ${reponseA(m.annonce)}` : '';
       return `<p class="bulle${m.de === moi ? ' moi' : ''}">${texteHtml(m.texte)}<span class="mono">${quand}${attend}${reponse}</span></p>`;
     })

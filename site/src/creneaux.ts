@@ -25,6 +25,10 @@ export const nomDeLaSemaine = (lundi: string, aujourdhui: string): string =>
   lundi === lundiDe(aujourdhui) ? 'Cette semaine' : `Semaine du ${new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }).format(enJour(lundi))}`;
 export const joursEntre = (de: string, a: string): number => Math.round((enJour(a).getTime() - enJour(de).getTime()) / 86_400_000);
 
+/// Ce qu'un autre a envoyé est arrivé. Deux appareils n'ont pas la même heure à la seconde près : sur
+/// celui qui retarde un peu, ce qui vient de partir se montre quand même tout de suite.
+export const estArrive = ({ arrivee }: { arrivee: number }, maintenant = Date.now()): boolean => arrivee < maintenant + 60_000;
+
 /// Pour comparer deux créneaux comme des textes : le matin passe avant l'après-midi.
 export const rang = (c: Creneau): string => `${c.date}${c.demi === 'matin' ? 0 : 1}`;
 export const pareil = (a: Creneau, b: Creneau): boolean => a.date === b.date && a.demi === b.demi;

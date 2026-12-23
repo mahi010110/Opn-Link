@@ -2,7 +2,7 @@
 // on en est, montrer à la salle, relancer, retirer.
 
 import { nomDe } from './contexte';
-import { enJour } from './creneaux';
+import { enJour, estArrive } from './creneaux';
 import { avantLe, enCours, enRetard } from './documents';
 import type { Partage, Suivis } from './envoyes';
 import type { Apprenant } from './tuteurs';
@@ -41,7 +41,7 @@ export function ouEnSont<T extends Partage>(suivis: Suivis<T>) {
   const lesRetards = (x: T) => (enRetard(x) ? suivis.sansReponse(x).filter((a) => a.entree <= x.avant!) : []);
   /// « arrivera lundi, 8 h », puis « avant ven. 20 nov. », puis « 5 en retard, depuis le ven. 20 nov. »
   const dernierJour = (x: T): string => {
-    if (x.arrivee > Date.now()) return `arrivera ${aQuelMoment(x.arrivee)}`;
+    if (!estArrive(x)) return `arrivera ${aQuelMoment(x.arrivee)}`;
     const retards = lesRetards(x).length;
     if (!retards) return avantLe(x);
     return `${combien(x).total > 1 ? `${retards} ` : ''}en retard, depuis le ${jour(enJour(x.avant!).getTime())}`;

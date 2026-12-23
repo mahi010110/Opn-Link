@@ -1,6 +1,7 @@
 // Les demandes des responsables, sur le téléphone de l'apprenant : celles qui attendent sa réponse, et
 // ce qu'il a répondu. En ouvrir une ne dit rien à personne (règle 3).
 
+import { estArrive } from './creneaux';
 import { enCours, lireUneDemande, parUrgence } from './documents';
 import type { DemandeGardee, Relance } from './etat';
 import type { Lettre, Recue } from './lettres';
@@ -30,7 +31,7 @@ export function lesDemandesRecues(o: PourLesDemandesRecues) {
   /// qu'il avait répondu.
   const aRefaire = (d: DemandeGardee) => {
     const r = d.redemande;
-    return r && r.arrivee <= Date.now() && r.reponse >= (d.reponse?.quand ?? 0) ? r : undefined;
+    return r && estArrive(r) && r.reponse >= (d.reponse?.quand ?? 0) ? r : undefined;
   };
 
   const confierLesFichiers = lesFichiersJoints(

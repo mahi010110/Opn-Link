@@ -2,6 +2,7 @@
 // dernière version de chacune, retraits compris, et ne montre une annonce qu'une fois arrivée.
 
 import type { Coeur } from './coeur';
+import { estArrive } from './creneaux';
 import { type Fichier, iconeDe, lireLeTexte, sorteEtPoids } from './documents';
 import { texteHtml } from './liens';
 import { peutEcouter } from './voix';
@@ -52,9 +53,8 @@ export function garderLaVersion(annonces: AnnonceDeLaClasse[], a: AnnonceDeLaCla
   return [...annonces.filter((x) => x.id !== a.id), a];
 }
 
-/// Les annonces en vigueur, la plus ancienne d'abord. Chez l'apprenant, seulement celles arrivées.
-export const enVigueur = (annonces: AnnonceDeLaClasse[], arriveesAvant = Infinity): AnnonceDeLaClasse[] =>
-  annonces.filter((a) => !a.retiree && a.arrivee <= arriveesAvant).sort((x, y) => x.creee - y.creee);
+/// Les annonces en vigueur, la plus ancienne d'abord.
+export const enVigueur = (annonces: AnnonceDeLaClasse[]): AnnonceDeLaClasse[] => annonces.filter((a) => !a.retiree).sort((x, y) => x.creee - y.creee);
 
 const jointHtml = (a: AnnonceDeLaClasse): string =>
   a.joint
@@ -65,7 +65,7 @@ const jointHtml = (a: AnnonceDeLaClasse): string =>
 /// texte, en entier, et le fichier joint.
 export function noteHtml(a: AnnonceDeLaClasse, qui: string, role: string, gestes: string, maintenant = Date.now()): string {
   const modifiee = a.quand > a.creee ? ' · modifiée' : '';
-  const attend = a.arrivee > maintenant ? ` · arrivera ${aQuelMoment(a.arrivee, maintenant)}` : '';
+  const attend = estArrive(a, maintenant) ? '' : ` · arrivera ${aQuelMoment(a.arrivee, maintenant)}`;
   return `<article class="note" data-annonce="${esc(a.id)}"><p class="mono">${esc(qui)} · ${esc(role)} · ${jour(a.arrivee)}${modifiee}${attend}</p><p class="lu">${texteHtml(a.texte)}</p>${jointHtml(a)}${gestes ? `<div class="note-gestes">${gestes}</div>` : ''}</article>`;
 }
 
