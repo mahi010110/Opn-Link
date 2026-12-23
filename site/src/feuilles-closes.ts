@@ -122,7 +122,9 @@ export function lesFeuillesCloses(o: PourLesFeuilles) {
       if (!f || o.arrete()) return;
       const avant = toutes().find((x) => x.par === f.par && pareil(x, f));
       const corriges = Object.keys(f.corrections ?? {}).filter((cle) => f.corrections![cle] !== avant?.corrections?.[cle]);
-      noter(f, o.auxTuteurs(corriges));
+      // L'autre groupe : les absences de ma feuille attendaient la sienne.
+      const autreGroupe = !avant && toutes().some((x) => x.par === moi.cle() && pareil(x, f));
+      noter(f, o.auxTuteurs(autreGroupe ? [...Object.keys(f.presents), ...f.absents] : corriges));
       o.aChange();
     });
     return true;

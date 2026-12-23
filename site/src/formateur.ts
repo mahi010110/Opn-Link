@@ -3,6 +3,7 @@
 // Le chef ou un adjoint : tous font l'appel. Seul le chef nomme les adjoints.
 
 import { garderLaJustification, leMotif, lireJustification } from './absences';
+import { garderLAppel, lireUnAppel } from './appels';
 import { couper, poser, viser } from './camera';
 import type { Moment, Navigation, Suivi } from './classes';
 import type { Appel } from './coeur';
@@ -14,13 +15,14 @@ import { type Ensemble, ecransDesDocuments } from './ecrans-documents';
 import { ecransDesFeuilles } from './ecrans-feuilles';
 import { ceQueDisentLesFeuilles, huitSemainesAvant } from './feuilles';
 import { lesFeuillesCloses } from './feuilles-closes';
-import { type ClasseGardee, appelGarde, classes, ecrire, garderAppel, garderClasse } from './etat';
+import { type AnnonceGardee, type ClasseGardee, appelGarde, classes, ecrire, garderAppel, garderClasse } from './etat';
 import { balayer, fichiersAttendus, lireLeFichier } from './fichiers';
 import { leFilDeLaClasse } from './fil';
 import { type Horaires, champsDesHoraires, lireLesHoraires } from './horaires';
 import { type Erreurs, nomTape } from './entree';
 import { type Lettre, boiteLue, ecouterLaPorte, ecouterLeFil, envoyer, envoyerPourUnMois, envoyerUnMessage, quiAttend, recevoir } from './lettres';
 import { garderPourLongtemps } from './magasin';
+import { de } from './mail';
 import { type Correspondant, afficherConversation, avec, bullesHtml, dejaGarde, lignesDesNonLus, lireMessage, marquerLus, phraseDuMessage } from './messages';
 import { type PourQui, afficherMoi, afficherNom } from './moi';
 import type { Page } from './pages';
@@ -29,7 +31,7 @@ import { annoncerLAppel, annoncerLeProchain, lienDAdjoint, lienDeLaClasse, nouve
 import { nomCorrige, nomsAJour, nomsDesResponsables, suivreLaClasse } from './responsables';
 import { absences, dixHtml } from './semaine';
 import { sesPresences } from './ses-presences';
-import { codeDe, phrase } from './textes';
+import { codeDe, enumerer, phrase } from './textes';
 import { ecransDesTuteurs } from './ecrans-tuteurs';
 import { type Apprenant, lesTuteurs } from './tuteurs';
 import { aQuelMoment, afficher, codeAffiche, dateIso, demiJournee, esc, heure, heureCourte, horaire, horloge, ic, jour, paves } from './vue';
@@ -188,7 +190,19 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     documents.direTout();
     noter({ ...classe, partageLe: Date.now() });
   };
-  const tuteurs = lesTuteurs({ ctx, classe: () => classe, porte: () => porte, apprenants, monNom: nomFormateur, noter, changer });
+  // Les appels que d'autres responsables tiennent aujourd'hui. En deux groupes, une absence ici est
+  // peut-être une présence là-bas : elle attend l'autre feuille. Un appel se clôt parfois bien après le
+  // cours, mais celui qu'on oublie ne retient rien au-delà du jour même.
+  const autresAppels = () => (classe.annoncesAppel ?? []).filter((a) => a.date === dateIso(Date.now()));
+  const feuillesAttendues = (c: Creneau) => autresAppels().filter((a) => pareil(a, c) && !feuilles.toutes().some((f) => f.par === a.par && pareil(f, a)));
+  const finDeLAttente = (c: Creneau) => (feuillesAttendues(c).length ? enJour(plusJours(c.date, 1)).getTime() : undefined);
+  const noterUnAppel = (a: AnnonceGardee) => {
+    const ajour = a.par !== moi.cle() && a.date === dateIso(Date.now()) && garderLAppel(autresAppels(), a);
+    if (!ajour) return;
+    noter({ ...classe, annoncesAppel: ajour });
+    if (['cours', 'conversation', 'page'].includes(vue.ecran)) rendre();
+  };
+  const tuteurs = lesTuteurs({ ctx, classe: () => classe, porte: () => porte, apprenants, monNom: nomFormateur, finDeLAttente, noter, changer });
   const ecrans = ecransDesTuteurs({
     tuteurs,
     classe: () => porte.nom,
@@ -354,7 +368,13 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     ecrire('moi', { prenom: attente.prenom, nom: attente.nom });
     changer({ ...classe, noms: nomsAJour(ctx, classe.code, [...(classe.noms ?? []), correction]), nomEnAttente: undefined });
   };
-  const leFil = quiAttend((texte: string): boolean => (estUnDocument(texte) ? documents.recevoirDuFil(texte) : annonces.recevoir(texte)));
+  const leFil = quiAttend((texte: string): boolean => {
+    if (estUnDocument(texte)) return documents.recevoirDuFil(texte);
+    const a = lireUnAppel(coeur, classe.code, classe.fil!, texte, porte.responsables.map((r) => r.cle));
+    if (!a) return annonces.recevoir(texte);
+    noterUnAppel(a);
+    return true;
+  });
   // Les nouveaux horaires remplacent ceux de toute la classe : trente secondes pour annuler, puis
   // la porte qui les porte part, et les téléphones des apprenants la suivent.
   const changerLesHorairesALHeure = () => {
@@ -480,7 +500,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     } catch (e) {
       // Déjà comptée, par le QR de son écran ou à la main, elle ne se refuse pas une fois l'appel clos.
       if (!sienne()) {
-        if (qui) envoyer(coeur, relais, qui.boite, { v: 1, t: 'refus', seance: appel.seance(), raison: codeDe(e) });
+        if (qui) envoyer(coeur, relais, qui.boite, { v: 1, t: 'refus', seance: appel.seance(), raison: codeDe(e), de: moi.cle(), presence });
         sauverLAppel();
         return codeDe(e);
       }
@@ -1128,9 +1148,18 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     return `<div class="liste"><div class="rangee">${ic('calendar', 'ic-20')}<div><b>Prochain cours : ${esc(leCours({ date: affiche.date, demi: affiche.demi as Demi }))}</b><span class="mono">${etat}</span></div>${geste}</div></div>`;
   };
 
+  const ligneQuiAttend = (absences: number, attendues: AnnonceGardee[]) => {
+    const noms = attendues.map((x) => nomDeLaCle(x.par));
+    const quoi = noms.length > 1 ? `les feuilles ${de(enumerer(noms))} ne sont pas encore là` : `la feuille ${de(noms[0])} n’est pas encore là`;
+    return `<div class="rangee"><div><b>${pluriel(absences, 'absence')} à confirmer</b><span class="mono">${esc(quoi)}</span></div></div>`;
+  };
   const apres = (a: Appel, maintenant: number, copie = '') => {
     const lignes = a.lignes();
     const absents = lignes.filter((l) => l.etat === 'absent');
+    const c: Creneau = { date: a.date(), demi: a.demi() as Demi };
+    // Ceux que l'autre groupe a comptés ne manquent pas.
+    const manquent = absents.filter((l) => !feuilles.toutes().some((f) => f.par !== moi.cle() && pareil(f, c) && l.cle in f.presents));
+    const attendues = feuillesAttendues(c);
     const cloture = a.cloture_a() ?? maintenant;
     const reste = Math.ceil((cloture + ANNULER_MS - maintenant) / 1000);
     const gardee = feuilles.celleDe(a);
@@ -1150,8 +1179,8 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
            ...lignesDesCandidats(),
            ...suiviDesDocuments.aSuivre(),
            ...lignesDesNonLus(messages, nomDeLaCle),
-           ...absents.map((l) => {
-             const c: Creneau = { date: a.date(), demi: a.demi() as Demi };
+           ...(attendues.length && manquent.length ? [ligneQuiAttend(manquent.length, attendues)] : []),
+           ...(attendues.length ? [] : manquent).map((l) => {
              const j = justifications.find((x) => x.cle === l.cle && pareil(x, c));
              // Une clôture qui s'annule encore n'a prévenu personne : ni les tuteurs, ni leur entreprise.
              const mail = reste > 0 ? undefined : ecrans.entreprise(l.cle, c, copie);
@@ -1211,7 +1240,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
   const ceQueSaitLaClasse = (cle: string) => {
     const creneau = (ms: number): Creneau => ({ date: dateIso(ms), demi: demiJournee(ms, porte.apres_midi) });
     const prochain = classe.prochain && { annonce: creneau(classe.prochain.quand), cours: { date: classe.prochain.date, demi: classe.prochain.demi as Demi } };
-    return ceQueDisentLesFeuilles(feuilles.toutes(), cle, creneau(Date.now()), prochain, justifications.filter((j) => j.cle === cle));
+    return ceQueDisentLesFeuilles(feuilles.toutes(), cle, creneau(Date.now()), prochain, justifications.filter((j) => j.cle === cle), (c) => !!finDeLAttente(c));
   };
   const saSemaine = (cle: string) => {
     const sait = ceQueSaitLaClasse(cle);
@@ -1435,6 +1464,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
   annonces.envoyerALHeure();
   annonces.reprendre();
   void feuilles.oublierLesAnciennes();
+  if (autresAppels().length < (classe.annoncesAppel?.length ?? 0)) noter({ ...classe, annoncesAppel: autresAppels() });
   feuilles.chaqueSeconde(appel);
   tuteurs.chaqueSeconde();
   documents.chaqueSeconde();

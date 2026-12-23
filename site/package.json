@@ -17,6 +17,7 @@
     "feuilles": "node tests/feuilles.mjs",
     "presences": "node tests/presences.mjs",
     "corrections": "node tests/corrections.mjs",
+    "groupes": "node tests/groupes.mjs",
     "ouvertures": "node tests/ouvertures.mjs",
     "hors-ligne": "node tests/hors-ligne.mjs",
     "avant-apres": "node outils/avant-apres.mjs"

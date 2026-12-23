@@ -305,7 +305,7 @@ try {
   verifier([ouvert, await sesMotifs()].every((m) => m === 'reparti sans suivre le cours'), 'une correction que Yanis s’est écrite, celle de Karim et une plus ancienne ne changent rien chez lui');
 
   // Noah a signé sans réseau, et sa signature n'est jamais arrivée. Une correction peut n'avoir qu'un motif.
-  verifier(/Présence envoyée 9 h 02 · Awa Diallo ne l’a pas encore reçue/.test(await texteDe(telNoah)), 'le téléphone de Noah attend toujours son reçu');
+  verifier(/Présence envoyée 9 h 02 · pas encore reçue par Awa Diallo/.test(await texteDe(telNoah)), 'le téléphone de Noah attend toujours son reçu');
   await ouvrirLaCorrection(telAwa, 'Noah Petit');
   await remplir(telAwa, { arrivee: '', motif: 'son téléphone n’avait pas de réseau' });
   await telAwa.click('[data-geste="valider"]');
@@ -322,6 +322,12 @@ try {
   await telKarim.click('[data-geste="retour"]');
   await telKarim.getByRole('heading', { name: 'En règle' }).waitFor();
   verifier(!(await telKarim.locator('[data-geste="signer"]').count()), 'un autre appel s’ouvre : Yanis peut le signer, et Karim, déjà noté, n’a rien à faire');
+  await telYanis.click('[data-geste="signer"]');
+  for (const n of deJulien.qr(await telYanis.evaluate(() => Date.now())).code) await telYanis.click(`[data-geste="chiffre"][data-n="${n}"]`);
+  await telYanis.getByRole('heading', { name: 'Présence envoyée' }).waitFor();
+  await jusqua(() => lettresDe(yanis, 'refus').length, 'le refus d’Awa, dont l’appel est clos');
+  await telYanis.waitForTimeout(500);
+  verifier((await telYanis.getByText('pas encore reçue par Julien Morel').count()) === 1 && (await telYanis.locator('.case.faite').count()) === 1, 'signée après la correction, sa présence dans l’autre groupe compte, et l’appel clos d’Awa ne la refuse pas');
 
   // Léa part plus tôt. Son départ s'ajoute, sa signature et son retard restent.
   await ouvrirLaCorrection(telAwa, 'Léa Martin');

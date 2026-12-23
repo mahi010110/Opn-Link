@@ -85,6 +85,21 @@ Recommandation : une page « Vérifier un document » sur le site. On y dépose 
 PDF, elle dit qui a signé, quand, et si tout va ensemble. Le fichier ne quitte
 pas l'appareil. Elle viendrait avec le bureau du centre, à l'étape 7.
 
+### Quand une partie seulement de la classe a cours
+
+L'appel attend toute la classe. Si une moitié a cours pendant que l'autre est
+en entreprise, l'autre moitié est notée absente, et les tuteurs le lisent.
+
+Deux groupes qui ont cours en même temps, chacun avec son formateur, ne posent
+pas ce problème depuis le 23 décembre 2026 : une absence attend la feuille de
+l'autre groupe.
+
+Recommandation : au moment de lancer l'appel, une ligne « Toute la classe »,
+avec « Choisir » pour cocher ceux qui ont cours. L'app propose les mêmes au
+prochain appel de cette demi-journée de la semaine. La feuille porte déjà la
+liste de ceux qu'elle attend, son format ne change pas. Un formateur qui n'a
+jamais de groupe ne touche à rien.
+
 ## La conception
 
 Le 15 novembre 2026, le mainteneur a laissé le choix de la direction, et veut

@@ -6,6 +6,7 @@
 
 import { etatDuJustificatif, garderLaJustification, lAbsence, lireJustification } from './absences';
 import { type AnnonceDeLaClasse, enVigueur, garderLaVersion, lireAnnonce, noteHtml, relireLesAnnonces, toucheEcouter } from './annonces';
+import { garderLAppel, lireUnAppel } from './appels';
 import { couper, poser, viser } from './camera';
 import { type Moment, type Navigation, type Suivi, titreDesClasses } from './classes';
 import { type Contexte, faits, nomDe } from './contexte';
@@ -37,7 +38,6 @@ type Vue =
   | { ecran: 'conversation'; cle: string; brouillon: string; annonce?: string; erreur?: string; retour: Vue }
   | { ecran: 'page'; page: Page };
 
-type Annonce = ReturnType<Contexte['coeur']['lire_annonce_de_l_appel']>;
 interface Prochain extends Creneau {
   quand: number;
   par: string;
@@ -80,8 +80,7 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
   const demarrage = Date.now();
   const depuis = (jours: number) => plusJours(dateIso(Date.now()), -jours);
   let presences = (classe.presences ?? []).filter((p) => p.date >= depuis(HUIT_SEMAINES));
-  // Les annonces de l'appel, une par séance : la plus récente compte.
-  let annonces = (classe.annoncesAppel ?? []).filter((a) => a.date >= depuis(HUIT_SEMAINES));
+  let annonces = (classe.annoncesAppel ?? []).filter((a) => a.date >= depuis(HUIT_SEMAINES)).sort((a, b) => b.quand - a.quand);
   // Ce qu'un formateur a corrigé, une fois par demi-journée : le dernier mot compte.
   let corrections = (classe.corrections ?? []).filter((c) => c.date >= depuis(HUIT_SEMAINES));
   let prochain = classe.prochain as Prochain | undefined;
@@ -109,12 +108,23 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
     const r = porte.responsables.find((x) => x.cle === cle);
     return r ? nomDuResponsableDe(r) : formateur();
   };
-  // Un appel ouvert aujourd'hui passe d'abord ; sinon, l'annonce de la demi-journée en cours.
+  // L'appel de la demi-journée en cours, ouvert s'il en reste un. Sinon, celui d'aujourd'hui que
+  // personne n'a encore clos.
   const annonceDuMoment = (): AnnonceGardee | undefined => {
     const aujourdhui = annonces.filter((a) => a.date === dateIso(maintenant()));
-    return aujourdhui.find((a) => a.etat === 'ouvert') ?? aujourdhui.find((a) => a.demi === demi());
+    const ouverts = aujourdhui.filter((a) => a.etat === 'ouvert');
+    const maintenue = (a: AnnonceGardee) => a.demi === demi();
+    return ouverts.find(maintenue) ?? aujourdhui.find(maintenue) ?? ouverts[0];
   };
   const seanceDuMoment = () => annonceDuMoment()?.seance ?? seance();
+  /// Ceux qui tiennent l'appel : deux quand la classe est en deux groupes. Sans annonce, le chef.
+  const quiTient = (): string[] => {
+    const a = annonceDuMoment();
+    if (!a) return [formateur()];
+    const ouverts = annonces.filter((x) => x.seance === a.seance && x.etat === 'ouvert');
+    return (ouverts.length ? ouverts.reverse() : [a]).map((x) => nomDuResponsable(x.par));
+  };
+  const lUnDEux = () => enumerer(quiTient(), 'ou');
   // Un QR lu en face de l'écran de la salle dit sa séance. Sans annonce, il peut être celui du
   // matin ou de l'après-midi : un appel se lance parfois un peu avant l'heure.
   const seancesDuQr = () => {
@@ -236,16 +246,11 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
       recevoirUneAnnonce(deLaClasse);
       return true;
     }
-    let a: Annonce;
-    try {
-      a = coeur.lire_annonce_de_l_appel(classe.code, classe.fil!, texte, responsables());
-    } catch {
-      return recevoirProchain(texte); // Le fil porte aussi le prochain cours.
-    }
-    if (a.date < depuis(HUIT_SEMAINES)) return true;
-    const avant = annonces.find((x) => x.seance === a.seance);
-    if (avant && avant.quand >= a.quand) return true;
-    annonces = [...annonces.filter((x) => x.seance !== a.seance), { seance: a.seance, date: a.date, demi: a.demi as Demi, etat: a.etat, quand: a.quand, par: a.par }];
+    const a = lireUnAppel(coeur, classe.code, classe.fil!, texte, responsables());
+    if (!a) return recevoirProchain(texte); // Le fil porte aussi le prochain cours.
+    const ajour = a.date >= depuis(HUIT_SEMAINES) && garderLAppel(annonces, a);
+    if (!ajour) return true;
+    annonces = ajour;
     garder();
     if (vue.ecran === 'jour' || vue.ecran === 'page') rendre();
     nav.aChange();
@@ -677,7 +682,7 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
     const estLa = !!fois || !!corrigee?.present;
     const annonce = annonceDuMoment();
     const laDemi = annonce?.demi ?? demi();
-    const qui = esc(annonce ? nomDuResponsable(annonce.par) : formateur());
+    const qui = esc(enumerer(quiTient()));
     const [debut, fin] = (laDemi === 'matin' ? porte.matin : porte.apres_midi).split('-');
     const nomDeLaDemiCourante = laDemi === 'matin' ? 'Matin' : 'Après-midi';
     const moment = `${nomDeLaDemiCourante}, ${horaire(debut)} à ${horaire(fin)} · ${qui}`;
@@ -693,7 +698,7 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
     if (fois && (!fois.recu || !clos)) {
       reponse = fois.recu
         ? `${ic('checkbox-on', 'ic-32')}<div><h2 class="tres-gros">Présence signée</h2><p class="mono">${heure(fois.recu.quand)} · reçue par ${esc(fois.recu.par)}</p></div>`
-        : `${ic('clock', 'ic-32')}<div><h2 class="tres-gros">Présence envoyée</h2><p class="mono">${heure(fois.signee)} · ${esc(formateur())} ne l’a pas encore reçue</p></div>`;
+        : `${ic('clock', 'ic-32')}<div><h2 class="tres-gros">Présence envoyée</h2><p class="mono">${heure(fois.signee)} · pas encore reçue par ${esc(lUnDEux())}</p></div>`;
     } else if (ouvert) {
       reponse = `${ic('qr-code', 'ic-32')}<div><h2 class="tres-gros">L’appel est ouvert</h2><p class="mono">${moment}</p></div>`;
       touche = toucheSigner;
@@ -755,17 +760,17 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
     afficher(
       'tel',
       'Présence',
-      `<header class="barre maintenant"><h1 class="barre-titre" tabindex="-1">Présence</h1><span class="mono">${demi() === 'matin' ? 'matin' : 'après-midi'} · ${esc(formateur())}</span></header>
+      `<header class="barre maintenant"><h1 class="barre-titre" tabindex="-1">Présence</h1><span class="mono">${demi() === 'matin' ? 'matin' : 'après-midi'} · ${esc(lUnDEux())}</span></header>
        <main class="page">
          <div class="viseur" role="img" aria-label="La caméra">
            <i class="viseur-coin hg"></i><i class="viseur-coin hd"></i><i class="viseur-coin bg"></i><i class="viseur-coin bd"></i>
            <p class="viseur-mot">${v.sansCamera ? 'La caméra ne s’ouvre pas' : 'Vise le QR de la salle'}</p>
          </div>
-         ${v.erreurQr ? `<p class="erreur" role="alert">${ic('info-box')}<span>${esc(phrase(v.erreurQr, formateur()))}</span></p>` : ''}
+         ${v.erreurQr ? `<p class="erreur" role="alert">${ic('info-box')}<span>${esc(phrase(v.erreurQr, lUnDEux()))}</span></p>` : ''}
          <section class="bloc">
            <p class="etiquette">${v.sansCamera ? 'Tape les 6 chiffres de l’écran' : 'Ou tape les 6 chiffres'}</p>
            <div class="code6${v.erreur ? ' faux' : ''}" role="group" aria-label="Le code de l’appel"${v.erreur ? ' aria-describedby="erreur"' : ''}>${cases}</div>
-           ${v.erreur ? `<p class="erreur" id="erreur" role="alert">${ic('info-box')}<span>${esc(phrase(v.erreur, formateur()))}</span></p>` : ''}
+           ${v.erreur ? `<p class="erreur" id="erreur" role="alert">${ic('info-box')}<span>${esc(phrase(v.erreur, lUnDEux()))}</span></p>` : ''}
          </section>
          <div class="chiffres" aria-label="Chiffres">${touches}<span class="btn vide"></span><button class="btn" data-geste="chiffre" data-n="0">0</button><button class="btn" data-geste="effacer" aria-label="Effacer">${ic('delete', 'ic-24')}</button></div>
        </main>
@@ -781,9 +786,9 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
     afficher(
       'tel',
       'Ton QR',
-      `<header class="barre maintenant"><h1 class="barre-titre">Présence</h1><span class="mono">${demi() === 'matin' ? 'matin' : 'après-midi'} · ${esc(formateur())}</span></header>
+      `<header class="barre maintenant"><h1 class="barre-titre">Présence</h1><span class="mono">${demi() === 'matin' ? 'matin' : 'après-midi'} · ${esc(lUnDEux())}</span></header>
        <main class="page">
-         <section><h2 class="gros" tabindex="-1">Montre ce QR à ${esc(formateur())}</h2><p class="mono">Signée à ${heure(fois.signee)} · pas encore reçue</p></section>
+         <section><h2 class="gros" tabindex="-1">Montre ce QR à ${esc(lUnDEux())}</h2><p class="mono">Signée à ${heure(fois.signee)} · pas encore reçue</p></section>
          <div class="qr" role="img" aria-label="Le QR de ta présence" data-presence="${esc(fois.presence)}">${coeur.svg_du_qr(fois.presence)}</div>
        </main>
        <footer class="bas"><div class="gestes"><button class="btn retour" data-geste="retour">${ic('arrow-left', 'ic-20')}Retour</button></div>${faits(relais)}</footer>`,
@@ -972,11 +977,17 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
       messages = [...messages, m.de === moi.cle() ? m : { ...m, nouveau: true }];
       garder();
       if (vue.ecran !== 'jour' && vue.ecran !== 'messages' && vue.ecran !== 'conversation') return true;
-    } else if (l.t === 'refus' && presences.some((p) => p.seance === l.seance && !p.recu)) {
-      const refusee = presences.find((p) => p.seance === l.seance)!;
-      presences = presences.filter((p) => p !== refusee);
+    } else if (l.t === 'refus') {
+      // Au rechargement, un refus déjà lu revient : il ne vise que la présence qu'il a refusée.
+      const refusee = presences.find((p) => p.seance === l.seance && !p.recu && (!l.presence || l.presence === p.presence));
+      if (!refusee) return true;
+      // En deux groupes, chaque formateur reçoit la présence, et seul celui dont la salle montrait ce
+      // code la compte : l'erreur attend que tous les appels encore ouverts l'aient refusée.
+      const refus = [...(refusee.refus ?? []).filter((r) => r.de !== l.de), ...(l.de ? [{ de: l.de, raison: l.raison }] : [])];
+      const encorePossible = !!l.de && annonces.some((a) => a.seance === l.seance && a.etat === 'ouvert' && !refus.some((r) => r.de === a.par));
+      presences = encorePossible ? presences.map((p) => (p === refusee ? { ...p, refus } : p)) : presences.filter((p) => p !== refusee);
       garder();
-      versSigner(refusee.presence.split('.')[2] ?? '', l.raison);
+      if (!encorePossible) versSigner(refusee.presence.split('.')[2] ?? '', refus.some((r) => r.raison === 'code-perime') ? 'code-perime' : l.raison);
       return true;
     } else {
       return true;

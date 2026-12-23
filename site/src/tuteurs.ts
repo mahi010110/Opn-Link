@@ -40,6 +40,8 @@ export interface PourLesTuteurs {
   porte: () => { nom: string; centre: string };
   apprenants: () => Apprenant[];
   monNom: () => string;
+  /// En deux groupes, jusqu'à quand une absence de cette demi-journée attend la feuille de l'autre.
+  finDeLAttente: (c: Creneau) => number | undefined;
   /// Garde la classe sur cet appareil.
   noter: (c: ClasseGardee) => void;
   /// Garde la classe, et partage ce qui change avec les autres responsables.
@@ -82,7 +84,8 @@ export function lesTuteurs(o: PourLesTuteurs) {
     const { nom, centre } = o.porte();
     const lignes = new Map<string, { dit: string; corrections: number }>();
     for (const f of feuilles) {
-      const absence = () => (justifications.some((j) => j.cle === a.cle && pareil(j, f)) ? 'justifiee' : 'absent');
+      const justifiee = () => (justifications.some((j) => j.cle === a.cle && pareil(j, f)) ? 'justifiee' : 'absent');
+      const absence = () => (o.finDeLAttente(f) ? undefined : justifiee());
       const presence = () => (f.notees?.includes(a.cle) ? 'notee' : String(f.presents[a.cle]));
       const dit = a.cle in f.presents ? presence() : f.absents.includes(a.cle) ? absence() : undefined;
       if (!dit) continue;
@@ -157,6 +160,7 @@ export function lesTuteurs(o: PourLesTuteurs) {
   // arrêté. Un texte à la fois par relais, comme les morceaux d'un fichier : à la clôture, une classe
   // entière d'apprentis en fait partir trente.
   let enRoute = false;
+  const prochaineFois = () => (o.classe().feuilles ?? []).map((f) => o.finDeLAttente(f)).find(Boolean) ?? Date.now() + TROIS_SEMAINES_MS;
   const dire = () => {
     const presses = tous().filter((t) => prevu(t) <= Date.now() && !arret(t.cle));
     if (enRoute || !presses.length || !boiteLue(relais)) return;
@@ -166,7 +170,7 @@ export function lesTuteurs(o: PourLesTuteurs) {
     for (const t of presses) if (prevu(t) > EN_ROUTE) direALApprenant(t);
     relais.confier(presses.map((t) => evenement(t))).then(() => {
       enRoute = false;
-      fixer(tous().filter((t) => prevu(t) === EN_ROUTE), Date.now() + TROIS_SEMAINES_MS);
+      fixer(tous().filter((t) => prevu(t) === EN_ROUTE), prochaineFois());
     });
     fixer(presses, EN_ROUTE);
   };

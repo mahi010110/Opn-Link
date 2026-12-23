@@ -14,7 +14,7 @@ export type Lettre =
   | { v: 1; t: 'appel'; code?: string; journal: string; secret: string }
   | { v: 1; t: 'presence'; presence: string }
   | { v: 1; t: 'recu'; seance: string; quand: number; par: string }
-  | { v: 1; t: 'refus'; seance: string; raison: string }
+  | { v: 1; t: 'refus'; seance: string; raison: string; de?: string; presence?: string }
   | { v: 1; t: 'compte'; seance: string; presents: number; inscrits: number }
   | { v: 1; t: 'clos'; seance: string; presents: number; absents: number; quand: number }
   | { v: 1; t: 'reouvert'; seance: string }

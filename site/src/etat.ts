@@ -17,9 +17,11 @@ export interface PresenceGardee extends Creneau {
   presence: string;
   signee: number;
   recu?: { quand: number; par: string };
+  /// En deux groupes, les appels qui l'ont refusée, tant qu'un autre peut encore la compter.
+  refus?: { de: string; raison: string }[];
 }
 
-/// L'apprenant : l'annonce de l'appel d'une séance, déjà vérifiée. La plus récente compte.
+/// L'annonce de l'appel d'une séance par un responsable, déjà vérifiée. La plus récente de chacun compte.
 export interface AnnonceGardee extends Creneau {
   seance: string;
   etat: string;
@@ -204,6 +206,7 @@ export interface ClasseGardee {
   noms?: string[];
   /// L'apprenant : ses présences, les annonces de l'appel et ce qu'un formateur a corrigé, huit semaines.
   presences?: PresenceGardee[];
+  /// Chez un responsable, celles des appels que d'autres tiennent, le jour même.
   annoncesAppel?: AnnonceGardee[];
   corrections?: CorrectionRecue[];
   /// Chez chacun, les annonces à la classe, signées : la dernière version de chacune, jusqu'à son

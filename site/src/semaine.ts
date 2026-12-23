@@ -34,10 +34,11 @@ export function caseDe(c: Creneau, sait: CeQueSaitLeTelephone): Case {
   const signee = presences.find((p) => p.signee)?.signee;
   if (signee) return { etat: 'faite', texte: heureCourte(signee), dit: `présence signée à ${heure(signee)}` };
   if (presences.length) return { etat: 'faite', texte: 'notée', dit: 'une présence notée par le formateur' };
-  const appel = sait.appels.find((a) => pareil(a, c));
-  if (appel?.etat === 'clos' && sait.justifiees?.some((j) => pareil(j, c))) return { etat: 'justifiee', texte: 'just.', dit: 'une absence justifiée' };
-  if (appel?.etat === 'clos') return { etat: 'absent', texte: 'abs.', dit: 'une absence' };
-  if (appel?.etat === 'ouvert' && pareil(c, sait.maintenant)) return { etat: 'maintenant', texte: 'appel', dit: 'l’appel est ouvert' };
+  // En deux groupes, il n'y a pas d'absence tant que l'un des deux appels est ouvert.
+  const appels = sait.appels.filter((a) => pareil(a, c)).map((a) => a.etat);
+  if (appels.includes('ouvert') && pareil(c, sait.maintenant)) return { etat: 'maintenant', texte: 'appel', dit: 'l’appel est ouvert' };
+  if (appels.includes('clos') && sait.justifiees?.some((j) => pareil(j, c))) return { etat: 'justifiee', texte: 'just.', dit: 'une absence justifiée' };
+  if (appels.includes('clos')) return { etat: 'absent', texte: 'abs.', dit: 'une absence' };
   if (sait.prochain && sansCours(c, sait.prochain.annonce, sait.prochain.cours)) return { etat: 'ailleurs', texte: '', dit: 'pas de cours' };
   return { etat: '', texte: '', dit: rang(c) < rang(sait.maintenant) ? 'rien de connu' : 'à venir' };
 }
@@ -50,6 +51,7 @@ export const lAbsenceDuJour = (c: Creneau): string => `Absence ${laDemiJournee(c
 export function toutesLesAbsences(sait: CeQueSaitLeTelephone, avecLesJustifiees = false): Creneau[] {
   const etats = avecLesJustifiees ? ['absent', 'justifiee'] : ['absent'];
   return sait.appels
+    .filter((a, n) => sait.appels.findIndex((b) => pareil(a, b)) === n)
     .filter((a) => rang(a) <= rang(sait.maintenant) && etats.includes(caseDe(a, sait).etat))
     .sort((a, b) => rang(b).localeCompare(rang(a)));
 }

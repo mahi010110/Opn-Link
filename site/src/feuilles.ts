@@ -114,12 +114,14 @@ export function ceQueDisentLesFeuilles(
   maintenant: Creneau,
   prochain?: CeQueSaitLeTelephone['prochain'],
   justifiees: Creneau[] = [],
+  /// En deux groupes, la feuille de l'autre n'est pas encore là : personne ne manque encore.
+  attend: (c: Creneau) => boolean = () => false,
 ): CeQueSaitLeTelephone {
   const siennes = feuilles.filter((f) => cle in f.presents || f.absents.includes(cle));
   return {
     maintenant,
     presences: siennes.filter((f) => cle in f.presents).map((f) => ({ date: f.date, demi: f.demi, signee: f.notees?.includes(cle) ? undefined : f.presents[cle] })),
-    appels: siennes.map((f) => ({ date: f.date, demi: f.demi, etat: 'clos' })),
+    appels: siennes.map((f) => ({ date: f.date, demi: f.demi, etat: attend(f) ? 'ouvert' : 'clos' })),
     prochain,
     justifiees,
   };

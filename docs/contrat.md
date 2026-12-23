@@ -371,8 +371,10 @@ opn-link·appel·v1
   l'état `ouvert` ou `clos`.
 - Elle ne compte que signée par un responsable de la porte, pour ce fil, et
   si la séance est bien celle de sa date et de sa demi-journée.
-- Pour une même séance, l'annonce la plus récente compte. Annuler une
-  clôture se dit par une nouvelle annonce `ouvert`.
+- Pour une même séance, l'annonce la plus récente de chaque responsable
+  compte : une classe en deux groupes a deux appels, et l'un peut être clos
+  pendant que l'autre est ouvert. Annuler une clôture se dit par une nouvelle
+  annonce `ouvert`.
 - L'apprenant signe sa présence pour la séance annoncée. Sans annonce, il
   la calcule avec l'heure et les horaires de la porte.
 
@@ -796,6 +798,8 @@ S'ils en connaissent autant, une présence l'emporte sur une absence, et une
 absence justifiée sur une absence qui ne l'est pas. Entre deux présences, la
 première heure compte, et une présence signée l'emporte sur une présence
 notée. Un responsable qui reçoit une feuille corrigée publie donc à nouveau.
+Quand la classe est en deux groupes, une absence ne s'y écrit pas avant la
+feuille de l'autre groupe, ou le lendemain si elle n'arrive pas.
 Les noms et le mail du centre sont ceux du texte le plus récent. Un partage
 arrêté le reste.
 
@@ -1032,7 +1036,8 @@ destinataire. Elles ne sont pas encore figées.
 |---|---|---|
 | `appel` | le formateur, à ses propres appareils | le code de la classe, le journal à l'ouverture et le secret, pour que l'écran de la salle montre le QR |
 | `presence` | l'apprenant, au formateur | sa présence `OPS1.` |
-| `recu`, `refus` | le formateur, à l'apprenant | l'heure de réception et qui l'a reçue, ou le code de l'erreur |
+| `recu` | le formateur, à l'apprenant | la séance, l'heure de réception et le nom de qui l'a reçue |
+| `refus` | le formateur, à l'apprenant | la séance, le code de l'erreur, la clé de ce formateur (`de`) et la présence refusée (`presence`). Une présence n'est refusée qu'une fois que tous les appels encore ouverts de sa séance l'ont refusée. Avant le 23 décembre 2026, `de` et `presence` n'y sont pas : le refus compte tout de suite |
 | `compte`, `clos`, `reouvert` | le formateur, à ses propres appareils | ce que la salle affiche : le compte, la clôture, son annulation |
 | `entree` | l'apprenant, à chaque responsable | sa demande d'entrée |
 | `admis` | le responsable, à l'apprenant | la porte, l'acceptation et le secret du fil |
@@ -1205,9 +1210,10 @@ n'a pas le secret du fil. En plus :
   signé, celui de leur retrait, et si le fichier est sur l'appareil
   (`documents`) ;
 - chez l'apprenant : son acceptation, ou sa demande tant qu'il attend, ses
-  présences signées avec leur demi-journée et leur réception
-  (`presences`), les annonces de l'appel des huit dernières semaines, une
-  par séance, déjà vérifiées (`annoncesAppel`), ce qu'un formateur a corrigé de
+  présences signées avec leur demi-journée, leur réception, et les appels qui
+  l'ont refusée tant qu'un autre peut la compter (`presences`), les annonces de
+  l'appel des huit dernières semaines, une par séance et par responsable, déjà
+  vérifiées (`annoncesAppel`), ce qu'un formateur a corrigé de
   lui, une fois par demi-journée, avec qui et quand, huit semaines aussi
   (`corrections`), ses absences justifiées, avec le texte du justificatif,
   quand il est parti en entier (`parti`) et si un responsable l'a reçu (`recu`)
@@ -1230,7 +1236,9 @@ n'a pas le secret du fil. En plus :
   combien de corrections parlent de chacun (`corrections`), le nombre de lignes
   du journal (`longueur`), quand la dernière est allée au registre public
   (`deposee`), et si la feuille entière est ici (`entiere`) (`feuilles`). Celles
-  qui attendent le registre, et quand y retourner (`auRegistre`). Les corrections
+  qui attendent le registre, et quand y retourner (`auRegistre`). Les annonces des
+  appels que d'autres tiennent, le jour même (`annoncesAppel`) : une absence attend
+  la feuille de l'autre groupe, jusqu'à la fin du jour. Les corrections
   qui s'écrivent dans trente secondes (`correctionsEnAttente`). Les absences que
   les apprenants ont justifiées, avec le texte du justificatif et si l'appareil
   l'a reçu (`arrive`), jusqu'à la fermeture de la classe (`justifications`).
