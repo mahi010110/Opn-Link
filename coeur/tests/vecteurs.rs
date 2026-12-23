@@ -234,6 +234,11 @@ const SIGNE: u64 = 1_794_903_240_000;
 const RECU_A: u64 = 1_794_903_241_000;
 const CONTRESIGNE: u64 = 1_794_903_600_000;
 const RETIRE: u64 = 1_794_988_800_000;
+const IDENTITE: &str = include_str!("vecteurs/identite-v1.txt");
+const TELEPHONE_DE_LEA: &str = "OPI1.1794902700000.A0Ytuhrk_BqWi02s8gzdbb4frjSqlxUUpj00BcPRz9OD.ka7vHwdyNgE9RYzc_jTWANUTqXlmfmviqOeWhV9Iu1egT4i3OdEw_kufl4nQDQmeFYY1iAGE5RfFlaZPqWorbA";
+// Le mardi 17 novembre 2026 à 9 h 05, heure de Paris : son téléphone montre le QR, Awa signe trois secondes après.
+const MONTRE: u64 = 1_794_902_700_000;
+const VERIFIEE: u64 = 1_794_902_703_000;
 const JULIEN_CLE: &str = "BHQxsY8FWshzset9dNhxatHj3waQiwDML5ARU_jrZCgYSGfA_asznGxJCjmucE0ptbTC8SRDUKKQWWIs9JtCEVU";
 
 #[test]
@@ -273,6 +278,18 @@ fn la_porte_et_ses_reglages() {
         REGLEE,
     );
     assert_eq!(signee.unwrap(), PORTE_REGLEE);
+}
+
+#[test]
+fn l_identite_verifiee() {
+    let classe = CodeDeClasse::lire(CODE).unwrap().secrets();
+    assert_eq!(Telephone::qr(&classe, &lea(), MONTRE).unwrap(), TELEPHONE_DE_LEA);
+    let telephone = Telephone::lire(&classe, TELEPHONE_DE_LEA, VERIFIEE).unwrap();
+    assert_eq!((telephone.cle.clone(), telephone.heure), (lea().publique(), MONTRE));
+    let identite = Identite::lire(&classe, IDENTITE, &[awa().publique()]).unwrap();
+    assert_eq!((identite.prenom.as_str(), identite.nom.as_str(), identite.cle), ("Léa", "Martin", lea().publique()));
+    assert_eq!((identite.par, identite.quand), (awa().publique(), VERIFIEE));
+    assert_eq!(Identite::signer(&classe, "Léa", "Martin", &telephone, &awa(), VERIFIEE).unwrap(), IDENTITE);
 }
 
 #[test]

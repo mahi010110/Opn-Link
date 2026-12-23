@@ -21,6 +21,7 @@ use crate::entree::{Demande, Porte};
 use crate::erreur::Erreur;
 use crate::fichier::{Fichier, FichierQuiArrive};
 use crate::fil::SecretDuFil;
+use crate::identite::{Identite, Telephone};
 use crate::justification::{Justification, Motif};
 use crate::lettre;
 use crate::message::MessagePrive;
@@ -117,6 +118,11 @@ impl Appareil {
     /// Corrige son prénom et son nom, signés par cet appareil. Les responsables gardent l'ancien.
     pub fn corriger_son_nom(&self, code: &str, prenom: &str, nom: &str, maintenant: f64) -> Result<String, Erreur> {
         CorrectionDeNom::signer(&secrets(code)?, &self.0, prenom, nom, heure(maintenant))
+    }
+
+    /// Le QR que ce téléphone montre au responsable qui vérifie une identité. Il vieillit en deux minutes.
+    pub fn montrer_son_telephone(&self, code: &str, maintenant: f64) -> Result<String, Erreur> {
+        Telephone::qr(&secrets(code)?, &self.0, heure(maintenant))
     }
 
     /// Écrit un message privé à quelqu'un de la classe, en réponse à une annonce ou non. Il se
@@ -312,6 +318,23 @@ pub struct CorrectionJs {
 pub fn lire_correction_de_nom(code: &str, texte: &str) -> Result<CorrectionJs, Erreur> {
     let c = CorrectionDeNom::lire(&secrets(code)?, texte)?;
     Ok(CorrectionJs { cle: c.cle.texte(), prenom: c.prenom, nom: c.nom, quand: c.quand as f64 })
+}
+
+/// Une identité vérifiée : à qui est la clé, sous quel nom, et qui l'a vérifiée.
+#[wasm_bindgen(getter_with_clone)]
+pub struct IdentiteJs {
+    pub cle: String,
+    pub prenom: String,
+    pub nom: String,
+    pub par: String,
+    pub quand: f64,
+}
+
+/// Relit une identité vérifiée. Elle ne compte que signée par l'un des responsables donnés.
+#[wasm_bindgen]
+pub fn lire_identite(code: &str, texte: &str, responsables: Vec<String>) -> Result<IdentiteJs, Erreur> {
+    let i = Identite::lire(&secrets(code)?, texte, &cles(&responsables)?)?;
+    Ok(IdentiteJs { cle: i.cle.texte(), prenom: i.prenom, nom: i.nom, par: i.par.texte(), quand: i.quand as f64 })
 }
 
 /// Le chef actuel : on suit les passations, parmi les textes donnés, à partir du chef qu'on connaît.

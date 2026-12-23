@@ -16,6 +16,7 @@ use crate::erreur::Erreur;
 use crate::feuille::{self, Correction, EtatPresence, Feuille, Recu, Voie};
 use crate::fichier::Fichier;
 use crate::fil::SecretDuFil;
+use crate::identite::{Identite, Telephone};
 use crate::registre::{Depot, PreuveDuRegistre};
 use crate::responsables::{EntreResponsables, Passation};
 use crate::signature_de_document::{RecuDeSignature, SignatureDeDocument, Trace};
@@ -33,6 +34,12 @@ impl Appareil {
     /// Le chef passe la main à un autre responsable. La passation voyage comme la porte.
     pub fn passer_la_main(&self, code: &str, nouveau: &str, maintenant: f64) -> Result<String, Erreur> {
         Passation::signer(&secrets(code)?, &self.0, &ClePublique::lire(nouveau)?, heure(maintenant))
+    }
+
+    /// Signe qu'une pièce d'identité à ce nom va avec le téléphone qui montre ce QR.
+    pub fn verifier_identite(&self, code: &str, qr: &str, prenom: &str, nom: &str, maintenant: f64) -> Result<String, Erreur> {
+        let (classe, quand) = (secrets(code)?, heure(maintenant));
+        Identite::signer(&classe, prenom, nom, &Telephone::lire(&classe, qr, quand)?, &self.0, quand)
     }
 
     /// Une lettre aux autres responsables, signée : leurs boîtes sont dans la porte, que tous lisent.
@@ -240,6 +247,12 @@ pub fn ecrire_au_tuteur(
 #[wasm_bindgen]
 pub fn cle_longue(cle: &str) -> Result<String, Erreur> {
     Ok(ClePublique::lire(cle)?.texte())
+}
+
+/// La clé du téléphone qui montre ce QR, pour savoir à qui il est.
+#[wasm_bindgen]
+pub fn cle_du_telephone(code: &str, qr: &str, maintenant: f64) -> Result<String, Erreur> {
+    Ok(Telephone::lire(&secrets(code)?, qr, heure(maintenant))?.cle.texte())
 }
 
 /// La clé de l'appareil qui a signé une présence, pour savoir qui elle concerne.

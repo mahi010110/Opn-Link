@@ -331,6 +331,55 @@ celle-ci ne compte que signée par le chef actuel, d'après les passations.
 
 Vecteur : `coeur/tests/vecteurs/acceptation-v1.txt`.
 
+## L'identité vérifiée
+
+Quand le centre le demande, un responsable vérifie une fois chaque
+apprenant, face à face. Il regarde sa pièce d'identité, puis vise le QR que
+son téléphone montre. Ce QR est un texte :
+
+```
+OPI1.<heure du téléphone>.<clé, courte>.<signature>
+```
+
+Le téléphone signe ceci, avec sa clé en forme longue :
+
+```
+opn-link·telephone·v1
+<étiquette de la classe>
+<clé de l'apprenant>
+<heure du téléphone>
+```
+
+Le QR change toutes les dix secondes. Il ne vaut que pour cette classe, et
+le cœur le refuse quand son heure et celle du responsable ont plus de deux
+minutes d'écart : la photo d'un QR ne sert plus à rien ensuite.
+
+Le responsable signe alors la vérification :
+
+```
+opn-link·identite·v1
+<étiquette de la classe>
+<prénom>
+<nom>
+<clé de l'apprenant>
+<heure du téléphone>
+<signature du téléphone>
+<clé du responsable>
+<heure>
+<signature du responsable>
+```
+
+- Elle ne compte que signée par un responsable de la porte, avec la
+  signature du téléphone, et les deux heures à moins de deux minutes l'une de
+  l'autre. Un responsable seul ne peut pas l'écrire.
+- Elle vaut pour le nom qu'elle porte. Un nom corrigé depuis se vérifie de
+  nouveau. La plus récente de chacun compte.
+- Elle ne garde rien de la pièce d'identité : ni photo, ni numéro, ni date de
+  naissance.
+
+Vecteur : `coeur/tests/vecteurs/identite-v1.txt`, Awa vérifie Léa le 17
+novembre 2026 à 9 h 05. Le QR est dans `coeur/tests/vecteurs.rs`.
+
 ## Le secret du fil
 
 Le fil porte les annonces et ce que la classe se dit. Son secret, 32 octets

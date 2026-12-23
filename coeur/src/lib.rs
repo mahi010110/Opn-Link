@@ -19,6 +19,7 @@ mod feuille;
 mod fichier;
 mod fil;
 mod hasard;
+mod identite;
 mod justification;
 mod lecture;
 mod lettre;
@@ -47,6 +48,7 @@ pub use feuille::{
 };
 pub use fichier::{FICHIER_AU_PLUS, Fichier, FichierQuiArrive, MORCEAU_DE_FICHIER};
 pub use fil::SecretDuFil;
+pub use identite::{ECART_DU_TELEPHONE_MS, Identite, Telephone};
 pub use justification::{Justification, Motif};
 pub use lecture::lire_qr;
 pub use lettre::{etiquette_de_boite, ouvrir, sceller};
