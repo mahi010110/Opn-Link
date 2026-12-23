@@ -113,15 +113,15 @@ export const auCentre = (sait: CeQueSaitLeTelephone, lundi: string): boolean =>
   [...sait.appels, ...sait.presences].some((c) => c.date >= lundi && c.date < plusJours(lundi, 7));
 
 /// Les semaines d'une personne depuis son entrée dans la classe, la plus récente d'abord. Sous
-/// chacune, ses absences, dans l'ordre, avec la ligne que l'écran en fait.
-export function semainesHtml(sait: CeQueSaitLeTelephone, entree: string, ligne: (absence: Creneau) => string): string {
+/// chacune, ses absences et ce que l'écran y ajoute (`aussi`), dans l'ordre, avec la ligne qu'il en fait.
+export function semainesHtml(sait: CeQueSaitLeTelephone, entree: string, ligne: (c: Creneau) => string, aussi: Creneau[] = []): string {
   const cetteSemaine = lundiDe(sait.maintenant.date);
   return Array.from({ length: SEMAINES_AU_PLUS }, (_, n) => plusJours(cetteSemaine, -7 * n))
     .filter((lundi, n) => !n || lundi >= lundiDe(entree))
     .map((lundi) => {
       // « pas de cours » ne vaut que pour une semaine finie : celle-ci peut encore en avoir.
       const titre = `${lundi === cetteSemaine ? 'Cette semaine · ' : ''}${nomDeLaSemaine(lundi)}${lundi < cetteSemaine && !auCentre(sait, lundi) ? ' · pas de cours' : ''}`;
-      const lignes = absences(sait, true, lundi).reverse().map(ligne);
+      const lignes = [...absences(sait, true, lundi), ...aussi.filter((c) => lundiDe(c.date) === lundi)].sort((a, b) => rang(a).localeCompare(rang(b))).map(ligne);
       return `<section class="bloc"><p class="etiquette">${esc(titre)}</p>${dixHtml(sait, lundi)}${lignes.length ? `<div class="liste">${lignes.join('')}</div>` : ''}</section>`;
     })
     .join('');

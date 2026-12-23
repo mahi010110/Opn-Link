@@ -26,6 +26,7 @@ export type Lettre =
   | { v: 1; t: 'justification'; code: string; justification: string }
   | { v: 1; t: 'arrive'; code: string; etiquette: string; empreinte: string }
   | { v: 1; t: 'suivi'; code: string; lettre: string }
+  | { v: 1; t: 'correction'; code: string; lettre: string }
   | { v: 1; t: 'document'; code: string; document: string }
   | { v: 1; t: 'relance'; code: string; document: string; lettre: string }
   | { v: 1; t: 'signature'; code: string; signature: string; quand: number }

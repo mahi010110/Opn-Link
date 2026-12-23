@@ -204,6 +204,12 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     porte: () => porte,
     noter,
     auxTuteurs: (cles) => ({ tuteursADire: tuteurs.aDire(cles) }),
+    boite: (cle) => membres().find((m) => m.cle === cle)?.boite,
+    corrigee: (journal) => {
+      if (!appel || !journal.startsWith(`${appel.journal()}\n`)) return;
+      appel = coeur.Appel.relire(journal, appel.secret(), moi);
+      sauverLAppel();
+    },
     arrete: () => arrete,
     aChange: async () => {
       relireCeQuiAttend();
@@ -218,8 +224,10 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     nomDeLaClasse: () => porte.nom,
     maintenant: () => creneauDuMoment(),
     justifiee: (cle, c) => justifications.some((j) => j.cle === cle && pareil(j, c)),
+    tuteur: (cle) => !!tuteurs.de(cle),
+    autresResponsables: () => porte.responsables.filter((r) => r.cle !== moi.cle()).map((r) => nomDe(nomActuel(r))),
     retour: () => retour,
-    faits: () => faits(relais),
+    faits: () => faits(relais, classe.correctionsEnAttente?.length ? 'La correction part dans 30 secondes' : undefined),
     vers: (page) => vers({ ecran: 'page', page }),
     onglet: () => vers({ ecran: 'presences' }),
     redessiner: () => rendre(),
@@ -1101,10 +1109,9 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
 
   const apres = (a: Appel, maintenant: number, copie = '') => {
     const lignes = a.lignes();
-    const [presents, inscrits] = a.compte();
+    const absents = lignes.filter((l) => l.etat === 'absent');
     const cloture = a.cloture_a() ?? maintenant;
     const reste = Math.ceil((cloture + ANNULER_MS - maintenant) / 1000);
-    const absents = lignes.filter((l) => l.etat === 'absent');
     const gardee = feuilles.celleDe(a);
     const auRegistre = gardee?.deposee ? `Feuille déposée au registre public à ${heure(gardee.deposee)}` : 'La feuille n’est pas encore au registre public';
     afficher(
@@ -1114,7 +1121,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
        <main class="page">
          <section class="reponse">${ic('checkbox-on', 'ic-32')}<div>
            <h2 class="tres-gros" tabindex="-1">Clos et signé</h2>
-           <p class="mono">${esc(porte.nom)} · ${heure(cloture)} · ${pluriel(presents, 'présent')}, ${pluriel(inscrits - presents, 'absent')}</p>
+           <p class="mono">${esc(porte.nom)} · ${heure(cloture)} · ${pluriel(lignes.length - absents.length, 'présent')}, ${pluriel(absents.length, 'absent')}</p>
          </div></section>
          ${ligneDuProchain(maintenant, reste > 0)}
          ${aSuivre([
@@ -1384,6 +1391,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     const monNom = classe.nomEnAttente;
     const arretDUnPartage = classe.arretsEnAttente?.length;
     const envoiDeDocument = classe.envoiEnAttente || classe.retraitEnAttente;
+    const correction = classe.correctionsEnAttente?.length;
     repondreAuxResponsables();
     tuteurs.chaqueSeconde();
     documents.chaqueSeconde();
@@ -1396,7 +1404,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     const decompte = (appel?.close() && !appel.definitive(Date.now() - 2000)) || avant;
     if (decompte && vue.ecran === 'cours') rendre();
     if (passation && vue.ecran === 'membres') rendre();
-    if ((arretDUnPartage || envoiDeDocument) && vue.ecran === 'page') rendre();
+    if ((arretDUnPartage || envoiDeDocument || correction) && vue.ecran === 'page') rendre();
     if (envoiDeDocument && vue.ecran === 'suivi') rendre();
   }, 1000);
   envoyerLeProchainALHeure();

@@ -7,7 +7,7 @@ import { nomDe } from './contexte';
 import { type Creneau, enJour, enTexte, lireCreneau, lundiDe, pareil, rang } from './creneaux';
 import { enregistrer } from './enregistrer';
 import type { ClasseGardee } from './etat';
-import type { FeuilleEntiere } from './feuilles';
+import { type FeuilleEntiere, enMots, sesHeures } from './feuilles';
 import type { FeuillesCloses } from './feuilles-closes';
 import { garderPourLongtemps } from './magasin';
 import { type Page, charger } from './pages';
@@ -25,6 +25,10 @@ export interface PourLesEcransDesFeuilles {
   maintenant: () => Creneau;
   /// Cette personne a justifié son absence de cette demi-journée.
   justifiee: (cle: string, c: Creneau) => boolean;
+  /// Un tuteur voit les présences de cette personne.
+  tuteur: (cle: string) => boolean;
+  /// Les noms des autres responsables, qui reçoivent la feuille corrigée.
+  autresResponsables: () => string[];
   retour: () => string;
   faits: () => string;
   /// Ouvre une page, ou revient à l'onglet « Présences ».
@@ -43,8 +47,6 @@ const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? 's' : ''}`;
 const enMajuscule = (texte: string) => texte.charAt(0).toUpperCase() + texte.slice(1);
 /// « 9 h 02 min 14 s »
 const seconde = (ms: number) => `${heure(ms)}\u00a0min\u00a0${String(new Date(ms).getSeconds()).padStart(2, '0')}\u00a0s`;
-/// Les heures d'une personne, quand ce ne sont pas celles du cours.
-const sesHeures = (arrivee?: number, depart?: number): string[] => [...(arrivee ? [`arrivée à ${heure(arrivee)}`] : []), ...(depart ? [`départ à ${heure(depart)}`] : [])];
 const moisDe = (date: string) => date.slice(0, 7);
 /// « novembre », ou « novembre 2025 » quand ce n'est pas l'année de `aCoteDe`.
 const nomDuMois = (mois: string, aCoteDe = ''): string =>
@@ -179,17 +181,23 @@ export function ecransDesFeuilles(o: PourLesEcransDesFeuilles) {
       return [...vus.values()].sort((a, b) => a.l.nom.localeCompare(b.l.nom, 'fr') || a.l.prenom.localeCompare(b.l.prenom, 'fr'));
     };
 
-    const comment = ({ l, f }: Vu): string => {
+    // Seul celui qui a signé une feuille la corrige.
+    const enAttente = ({ l, f }: Vu) => (f.par === moi.cle() ? o.feuilles.correctionEnAttente(l.cle, c) : undefined);
+    const comment = (vu: Vu): string => {
+      const { l, f } = vu;
       const voie = { reseau: 'sur son téléphone', qr: 'QR montré, sans réseau', ici: 'sur l’appareil du formateur', notee: `notée par ${tenuPar(f)}` }[l.voie] ?? '';
       return [
         l.etat === 'absent' ? (o.justifiee(l.cle, c) ? 'justifiée' : 'pas justifiée') : l.voie === 'notee' ? voie : `${heure(l.quand)} · ${voie}`,
-        ...sesHeures(l.retard, l.depart),
+        ...sesHeures({ arrivee: l.retard, depart: l.depart }),
         l.corrections ? 'corrigée' : '',
+        enAttente(vu) ? 'correction en attente' : '',
       ]
         .filter(Boolean)
         .join(' · ');
     };
     const fait = (dit: string, sous = '') => `<p>${dit}${sous ? `<span class="mono">${sous}</span>` : ''}</p>`;
+    /// « à 9 h 45 », avec le jour quand ce n'est pas celui du cours.
+    const aLHeure = (ms: number) => `${dateIso(ms) === c.date ? '' : `${jour(ms)} `}à ${heure(ms)}`;
     /// Ce qui prouve une présence, et ce qui a été corrigé.
     const preuves = ({ l, f }: Vu): string[] => {
       const { appel } = relue(f);
@@ -200,20 +208,55 @@ export function ecransDesFeuilles(o: PourLesEcransDesFeuilles) {
         ...(p?.code ? [fait(`Code de l’appel : ${p.code.slice(0, 3)} ${p.code.slice(3)}`, p.montre ? `affiché de ${seconde(p.montre)} à ${seconde(p.montre + UN_CODE_MS)}` : '')] : []),
         ...(p ? [fait(`${p.signee ? 'Reçue' : 'Signée'} à ${seconde(p.recue)}`, recue), fait(`Ligne ${p.ligne} du journal de la feuille`)] : []),
         ...appel.corrections_de(l.cle).map((x) =>
-          fait(
-            `Correction à ${heure(x.quand)} : ${[x.present ? 'une présence' : 'une absence', ...sesHeures(x.arrivee, x.depart)].join(', ')}`,
-            `par ${tenuPar(f)}${x.motif ? ` · « ${esc(x.motif)} »` : ''}`,
-          ),
+          fait(`Correction ${aLHeure(x.quand)} : ${enMots(x)}`, `par ${tenuPar(f)}${x.motif ? ` · «\u00a0${esc(x.motif)}\u00a0»` : ''}`),
         ),
       ];
+    };
+    /// Le geste qui corrige, et celui qui l'annule tant qu'il attend. Le même id : le focus y reste.
+    const correction = (vu: Vu): string => {
+      const { cle } = vu.l;
+      const attente = enAttente(vu);
+      if (attente) return `<button class="btn" id="correction" data-geste="annulerLaCorrection" data-cle="${cle}">${ic('undo')}Annuler</button>`;
+      const laMienne = vu.f.par === moi.cle() && relue(vu.f).appel.se_corrige();
+      return laMienne ? `<button class="btn" id="correction" data-geste="corrigerLaFeuille" data-cle="${cle}">${ic('pencil')}Corriger</button>` : '';
     };
     const personne = (vu: Vu): string => {
       const { cle } = vu.l;
       const dit = `<div><b>${esc(nomDe(vu.l))}</b><span class="mono">${comment(vu)}</span></div>`;
-      const details = preuves(vu);
-      if (!details.length) return `<div class="rangee">${dit}</div>`;
+      const attente = enAttente(vu);
+      const details = [...preuves(vu), ...(attente ? [fait(`Correction : ${enMots(attente)}`, `s’écrit sur la feuille dans ${Math.max(1, Math.ceil((attente.part - Date.now()) / 1000))}\u00a0s`)] : [])];
+      const geste = correction(vu);
+      if (!details.length && !geste) return `<div class="rangee">${dit}</div>`;
       const ouverte = depliee === cle;
-      return `<button class="rangee" data-geste="deplier" data-cle="${cle}" aria-expanded="${ouverte}">${dit}${ic(ouverte ? 'chevron-up' : 'chevron-down')}</button>${ouverte ? `<div class="depliee faits-liste">${details.join('')}</div>` : ''}`;
+      const dessous = `<div class="depliee bloc">${details.length ? `<div class="faits-liste">${details.join('')}</div>` : ''}${geste ? `<div class="note-gestes">${geste}</div>` : ''}</div>`;
+      return `<button class="rangee" data-geste="deplier" data-cle="${cle}" aria-expanded="${ouverte}">${dit}${ic(ouverte ? 'chevron-up' : 'chevron-down')}</button>${ouverte ? dessous : ''}`;
+    };
+    /// « Corriger » ouvre un écran à part, et en revient à la ligne de cette personne.
+    const corrigerLaFeuille = async (cle: string, laPage: Page) => {
+      const { l, f } = tousDe(cellesDe(c)).find((vu) => vu.l.cle === cle)!;
+      const { corriger } = await charger(() => import('./corriger'));
+      const revenir = () => {
+        o.vers(laPage);
+        document.querySelector<HTMLElement>(`[data-geste="deplier"][data-cle="${cle}"]`)?.focus();
+      };
+      o.vers(
+        corriger({
+          qui: nomDe(l),
+          classe: o.nomDeLaClasse(),
+          creneau: c,
+          quand: enToutesLettres(c),
+          horaires: coeur.lire_porte(o.classe().code, f.porte),
+          dit: { present: l.etat === 'present', arrivee: l.retard, depart: l.depart },
+          aQui: (present) => enumerer([...o.autresResponsables(), ...(o.feuilles.leDitALApprenant(cle, c, present) ? [nomDe(l)] : [])]),
+          auTuteur: (present) => (o.tuteur(cle) ? o.feuilles.deviendra(cle, c, present) : undefined),
+          faits: o.faits,
+          retour: revenir,
+          corriger: (correction) => {
+            o.feuilles.corriger(cle, c, correction);
+            revenir();
+          },
+        }),
+      );
     };
 
     const auRegistre = (f: FeuilleEntiere): string => {
@@ -222,12 +265,18 @@ export function ecransDesFeuilles(o: PourLesEcransDesFeuilles) {
       const deposee = `déposée le ${jour(p.quand)} à ${heure(p.quand)}`;
       return estComplete(coeur, p.texte) ? fait('Datée au registre public', `${deposee} · preuve complète`) : fait('Déposée au registre public', `${deposee} · la preuve se complète dans les heures qui suivent`);
     };
+    /// « 2 corrections, visibles » : de qui elles parlent, et quand elles ont été faites.
+    const sesCorrections = (f: FeuilleEntiere): string => {
+      const { appel, lignes } = relue(f);
+      const toutes = lignes.flatMap((l) => appel.corrections_de(l.cle).map(({ quand }) => ({ qui: esc(nomDe(l)), quand }))).sort((x, y) => x.quand - y.quand);
+      return toutes.length ? fait(`${pluriel(toutes.length, 'correction')}, visible${toutes.length > 1 ? 's' : ''}`, toutes.map(({ qui, quand }) => `${qui}, ${aLHeure(quand)}`).join('<br>')) : '';
+    };
     const cloture = (f: FeuilleEntiere) => {
       const role = responsable(f)?.role === 'centre' ? 'du centre' : 'formateur';
-      return fait(`Close et signée à ${heure(f.cloture)}`, f.par === moi.cle() ? 'par toi' : `par ${tenuPar(f)}, ${role}`) + auRegistre(f);
+      return fait(`Close et signée à ${heure(f.cloture)}`, f.par === moi.cle() ? 'par toi' : `par ${tenuPar(f)}, ${role}`) + auRegistre(f) + sesCorrections(f);
     };
 
-    const ecran = (feuilles: FeuilleEntiere[]) => {
+    const ecran = (feuilles: FeuilleEntiere[], laPage: Page) => {
       const tous = tousDe(feuilles);
       const [absences, presences] = [tous.filter(({ l }) => l.etat === 'absent'), tous.filter(({ l }) => l.etat === 'present')];
       const plusieurs = feuilles.length > 1;
@@ -249,20 +298,26 @@ export function ecransDesFeuilles(o: PourLesEcransDesFeuilles) {
             depliee = depliee === b.dataset.cle ? '' : b.dataset.cle!;
             o.redessiner();
           },
+          corrigerLaFeuille: (b) => corrigerLaFeuille(b.dataset.cle!, laPage),
+          annulerLaCorrection: (b) => {
+            o.feuilles.annulerLaCorrection(b.dataset.cle!, c);
+            o.redessiner();
+          },
           exporter: () => exporter(feuilles, `Feuille de présence, ${enToutesLettres(c)}`),
         },
       );
     };
-    return {
+    const laPage: Page = {
       rendre: () => {
         const feuilles = cellesDe(c);
-        if (feuilles.length) ecran(feuilles);
+        if (feuilles.length) ecran(feuilles, laPage);
         else fermer();
       },
       fermer: () => {
         erreur = '';
       },
     };
+    return laPage;
   };
 
   return {

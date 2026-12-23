@@ -27,6 +27,27 @@ export interface AnnonceGardee extends Creneau {
   par: string;
 }
 
+/// Ce qu'une correction dit d'une personne : si elle était là, et ses heures quand ce ne sont pas
+/// celles du cours.
+export interface Correction {
+  present: boolean;
+  arrivee?: number;
+  depart?: number;
+  motif?: string;
+}
+
+/// Le formateur : la correction d'une feuille qu'il a signée, qui s'écrit au bout du délai pour annuler.
+export interface CorrectionEnAttente extends Creneau, Correction {
+  cle: string;
+  part: number;
+}
+
+/// L'apprenant : ce qu'un formateur a corrigé de lui. La dernière correction d'une demi-journée compte.
+export interface CorrectionRecue extends Creneau, Correction {
+  par: string;
+  quand: number;
+}
+
 /// Une absence justifiée, déjà vérifiée : chez l'apprenant, les siennes ; chez les responsables,
 /// celles des apprenants de la classe. La dernière justification d'une absence compte.
 export interface JustificationGardee extends Creneau {
@@ -181,9 +202,10 @@ export interface ClasseGardee {
   /// Les noms corrigés, le plus récent de chacun : ceux des responsables chez tout le monde, et
   /// ceux des membres chez les responsables.
   noms?: string[];
-  /// L'apprenant : ses présences et les annonces de l'appel, huit semaines.
+  /// L'apprenant : ses présences, les annonces de l'appel et ce qu'un formateur a corrigé, huit semaines.
   presences?: PresenceGardee[];
   annoncesAppel?: AnnonceGardee[];
+  corrections?: CorrectionRecue[];
   /// Chez chacun, les annonces à la classe, signées : la dernière version de chacune, jusqu'à son
   /// retrait, et son retrait jusqu'à la fermeture de la classe.
   annoncesDeLaClasse?: string[];
@@ -198,6 +220,8 @@ export interface ClasseGardee {
   /// attendent le registre public : un dépôt à faire, ou la suite d'une preuve.
   feuilles?: FeuilleGardee[];
   auRegistre?: { feuille: string; quand: number }[];
+  /// Le formateur : ce qu'il corrige sur ses feuilles closes, le temps d'annuler.
+  correctionsEnAttente?: CorrectionEnAttente[];
   /// Les absences justifiées : huit semaines chez l'apprenant, jusqu'à la fermeture de la classe
   /// chez les responsables.
   justifications?: JustificationGardee[];

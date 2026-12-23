@@ -1,12 +1,12 @@
 // Les feuilles closes, chez les responsables. Celui qui a tenu l'appel envoie le journal aux autres
 // quand sa clôture ne s'annule plus, et dépose son empreinte au registre public. Chacun vérifie la
 // feuille et la garde en entier, avec ce qui la prouve, dans une base à elle : une année de feuilles
-// ne tiendrait pas dans localStorage.
+// ne tiendrait pas dans localStorage. Lui seul corrige sa feuille, qui repart alors aux mêmes endroits.
 
 import type { Appel, CoeurEntier } from './coeur';
 import type { ContexteEntier } from './contexte';
 import { type Creneau, enTexte, pareil, plusJours } from './creneaux';
-import type { ClasseGardee } from './etat';
+import type { ClasseGardee, Correction, CorrectionEnAttente } from './etat';
 import { type FeuilleEntiere, type FeuilleGardee, type PreuveDuRegistre, avecLaFeuille, dejaGardee, huitSemainesAvant, lireFeuille, sansVerifier } from './feuilles';
 import { type Lettre, envoyerPourUnMois } from './lettres';
 import { magasin } from './magasin';
@@ -14,6 +14,7 @@ import { direLaPreuve } from './partage';
 import { completer, deposer, estComplete } from './registre';
 import { dateIso } from './vue';
 
+const ANNULER_MS = 30_000;
 const UNE_MINUTE_MS = 60_000;
 const UNE_HEURE_MS = 3_600_000;
 const DIX_ANS = 3_653;
@@ -26,6 +27,10 @@ export interface PourLesFeuilles {
   noter: (c: ClasseGardee) => void;
   /// À garder avec une feuille qui change pour ces apprenants : leurs tuteurs l'apprennent.
   auxTuteurs: (cles: string[]) => Partial<ClasseGardee>;
+  /// Où écrire à un apprenant de la classe.
+  boite: (cle: string) => string | undefined;
+  /// Une feuille d'ici vient d'être corrigée : l'écran de l'appel en montre peut-être encore l'ancienne.
+  corrigee: (journal: string) => void;
   arrete: () => boolean;
   /// Une feuille ou une preuve est arrivée.
   aChange: () => void;
@@ -74,12 +79,12 @@ export function lesFeuillesCloses(o: PourLesFeuilles) {
 
   /// Une version neuve d'une feuille d'ici part aux autres responsables et au registre public, et les
   /// tuteurs de ces apprenants l'apprennent.
-  const diffuser = (f: FeuilleEntiere, cles: string[]) => {
+  const diffuser = (f: FeuilleEntiere, cles: string[], avec: Partial<ClasseGardee> = {}) => {
     const { code } = o.classe();
     for (const r of o.porte().responsables) {
       if (r.cle !== moi.cle()) envoyerPourUnMois(coeur, relais, r.boite, { v: 1, t: 'feuille', code, journal: f.journal, porte: f.porte });
     }
-    noter(f, { ...o.auxTuteurs(cles), ...prevoir(cleDe(f), Date.now()) });
+    noter(f, { ...avec, ...o.auxTuteurs(cles), ...prevoir(cleDe(f), Date.now()) });
     o.aChange();
   };
   // Appelé chaque seconde : une feuille ne se partage qu'une fois. Passé huit semaines, seule la base
@@ -121,6 +126,60 @@ export function lesFeuillesCloses(o: PourLesFeuilles) {
       o.aChange();
     });
     return true;
+  };
+
+  // Une correction s'écrit trente secondes après, le temps d'annuler (règle 6). Elle attend sur l'appareil
+  // jusqu'à ce que la feuille corrigée y soit gardée : une page fermée trop tôt la finit à l'ouverture.
+  const enAttente = () => o.classe().correctionsEnAttente ?? [];
+  const correctionEnAttente = (cle: string, c: Creneau) => enAttente().find((x) => x.cle === cle && pareil(x, c));
+  const sans = (celle?: CorrectionEnAttente) => ({ correctionsEnAttente: enAttente().filter((x) => x !== celle) });
+  const corriger = (cle: string, { date, demi }: Creneau, correction: Correction) => {
+    const { correctionsEnAttente } = sans(correctionEnAttente(cle, { date, demi }));
+    o.noter({ ...o.classe(), correctionsEnAttente: [...correctionsEnAttente, { cle, date, demi, ...correction, part: Date.now() + ANNULER_MS }] });
+  };
+  const memeCorrection = (a: Correction | undefined, b: Correction) => a?.present === b.present && a.arrivee === b.arrivee && a.depart === b.depart && a.motif === b.motif;
+  const ecrireLaCorrection = async (due: CorrectionEnAttente) => {
+    const { cle, present, arrivee, depart, motif } = due;
+    const f = await entieres.lire(cleDe({ ...due, par: moi.cle() }));
+    let corrigee: FeuilleEntiere | undefined;
+    try {
+      const appel = coeur.Appel.relire_connue(f!.journal, f!.empreinte, moi);
+      if (!memeCorrection(appel.corrections_de(cle).pop(), due)) appel.corriger(cle, present, arrivee, depart, motif, Date.now());
+      corrigee = await garder(appel.journal(), f!.porte);
+    } catch {
+      // Une feuille effacée, une horloge remise en arrière : rien ne s'écrit, et la feuille le montre.
+    }
+    if (o.arrete()) return;
+    const finie = sans(correctionEnAttente(cle, due));
+    if (corrigee) {
+      o.corrigee(corrigee.journal);
+      direALApprenant(due);
+      return diffuser(corrigee, [cle], finie);
+    }
+    o.noter({ ...o.classe(), ...finie });
+    o.aChange();
+  };
+  let sEcrit = false;
+  const corrigerALHeure = () => {
+    const due = enAttente().find((x) => x.part <= Date.now());
+    if (!due || sEcrit) return;
+    sEcrit = true;
+    void aSonTour(() => ecrireLaCorrection(due)).finally(() => (sEcrit = false));
+  };
+  /// Ce que l'apprenant et son tuteur sauront d'une demi-journée, une fois ma feuille corrigée. Les deux ne
+  /// montrent que huit semaines, et une présence dans l'autre groupe y reste une présence.
+  const deviendra = (cle: string, c: Creneau, present: boolean): 'present' | 'absent' | undefined => {
+    if (c.date < huitSemainesAvant()) return undefined;
+    return present || toutes().some((f) => f.par !== moi.cle() && pareil(f, c) && cle in f.presents) ? 'present' : 'absent';
+  };
+  /// Le téléphone de l'apprenant l'apprend si sa demi-journée devient ce que dit la feuille.
+  const leDitALApprenant = (cle: string, c: Creneau, present: boolean) => deviendra(cle, c, present) === (present ? 'present' : 'absent');
+  const direALApprenant = ({ part: _, ...correction }: CorrectionEnAttente) => {
+    const boite = o.boite(correction.cle);
+    if (!boite || !leDitALApprenant(correction.cle, correction, correction.present)) return;
+    const { code } = o.classe();
+    const lettre = moi.ecrire_aux_responsables(code, JSON.stringify({ v: 1, t: 'correction', ...correction }), Date.now());
+    envoyerPourUnMois(coeur, relais, boite, { v: 1, t: 'correction', code, lettre });
   };
 
   const garderLaPreuve = (cle: string, preuve: PreuveDuRegistre) =>
@@ -204,6 +263,16 @@ export function lesFeuillesCloses(o: PourLesFeuilles) {
     /// Les mois qui ont une feuille ici, dans l'ordre : « 2026-11 ».
     mois: async () => [...new Set((await datees()).map((f) => f.date.slice(0, 7)))].sort(),
     duMois: (mois: string) => entieres.lireTout(`${o.classe().code} ${mois}`),
+    /// Corrige ce que dit d'une personne la feuille que cet appareil a signée, dans trente secondes.
+    corriger,
+    correctionEnAttente,
+    /// Passé son heure, une correction est en train de s'écrire.
+    annulerLaCorrection: (cle: string, c: Creneau) => {
+      const x = correctionEnAttente(cle, c);
+      if (x && x.part > Date.now()) o.noter({ ...o.classe(), ...sans(x) });
+    },
+    deviendra,
+    leDitALApprenant,
     /// À l'ouverture : une feuille de plus de dix ans s'efface (règle 9).
     oublierLesAnciennes: async () => {
       const limite = plusJours(dateIso(Date.now()), -DIX_ANS);
@@ -211,6 +280,7 @@ export function lesFeuillesCloses(o: PourLesFeuilles) {
     },
     chaqueSeconde: (appel?: Appel) => {
       partager(appel);
+      corrigerALHeure();
       void allerAuRegistre();
     },
   };

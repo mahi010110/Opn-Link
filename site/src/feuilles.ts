@@ -5,7 +5,7 @@
 import type { CoeurEntier } from './coeur';
 import { type Creneau, type Demi, pareil, plusJours } from './creneaux';
 import type { CeQueSaitLeTelephone } from './semaine';
-import { dateIso } from './vue';
+import { dateIso, heure } from './vue';
 
 /// Une feuille close, déjà vérifiée.
 export interface FeuilleGardee extends Creneau {
@@ -98,6 +98,14 @@ export function ceQuiCompte(a: string | undefined, b: string): string {
   const [avant, apres] = [SANS_HEURE.indexOf(a), SANS_HEURE.indexOf(b)];
   return apres < avant || (apres === avant && Number(b) < Number(a)) ? b : a;
 }
+
+/// Ses heures, quand ce ne sont pas celles du cours : « arrivée à 9 h 40 », « départ à 11 h 00 ».
+export const sesHeures = (c: { arrivee?: number; depart?: number }): string[] => [
+  ...(c.arrivee ? [`arrivée à ${heure(c.arrivee)}`] : []),
+  ...(c.depart ? [`départ à ${heure(c.depart)}`] : []),
+];
+/// « une présence, arrivée à 9 h 40 »
+export const enMots = (c: { present: boolean; arrivee?: number; depart?: number }): string => [c.present ? 'une présence' : 'une absence', ...sesHeures(c)].join(', ');
 
 /// Ce que disent les feuilles d'un apprenant : de quoi dessiner sa semaine comme sur son téléphone.
 export function ceQueDisentLesFeuilles(

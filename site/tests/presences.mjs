@@ -71,7 +71,7 @@ const lignes = (page, titre) =>
 /// Ce que déplie une ligne : chaque fait, et ce qui l'accompagne.
 const deplie = async (page, qui) => {
   await page.locator('[data-geste="deplier"]', { hasText: qui }).click();
-  return page.locator('.depliee').evaluateAll((d) => d.map((x) => [...x.children].map((p) => p.innerText.replace(/\s+/g, ' ')).join(' | ')));
+  return page.locator('.depliee').evaluateAll((d) => d.map((x) => [...x.querySelectorAll('p')].map((p) => p.innerText.replace(/\s+/g, ' ')).join(' | ')));
 };
 /// Au doigt, rien n'est trop petit ni l'un sur l'autre, et à 200 % rien ne sort de l'écran.
 const seTouche = async (page, nom, quoi, rouvrir) => {

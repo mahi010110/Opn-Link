@@ -857,6 +857,11 @@ et l'app le dit partout où elle la montre.
   n'est après celle de la correction.
 - Le motif est obligatoire quand la correction ne donne aucune heure.
 
+Seul le responsable qui a signé la feuille la corrige, avec la clé qui l'a
+ouverte. Dans l'app, la correction attend trente secondes sur son appareil, le
+temps d'annuler (règle 6). Elle s'écrit ensuite, et la feuille repart aux autres
+responsables et au registre public.
+
 La version 1 (`opn-link·feuille·v1`) n'a pas les deux heures dans une
 correction : seulement `present` ou `absent`, puis le motif, qui est alors
 obligatoire. L'app la lit toujours. Un appel ouvert avec elle se finit avec
@@ -982,7 +987,8 @@ données possible ». Pour l'appel :
   le téléphone de l'apprenant, le plus récent seulement, jusqu'à sept jours
   après sa date ;
 - les présences signées restent huit semaines sur le téléphone de
-  l'apprenant ;
+  l'apprenant. Ce qu'un formateur a corrigé de lui aussi, et la lettre qui le
+  porte, trente jours sur les relais ;
 - les demi-journées où l'appel a été clos restent huit semaines chez le
   formateur : l'app y apprend le rythme de la classe pour proposer le
   prochain cours ;
@@ -1039,6 +1045,7 @@ destinataire. Elles ne sont pas encore figées.
 | `feuille` | le responsable qui a tenu l'appel, à chacun des autres | le code de la classe, le journal de la feuille close, et la porte de la classe ce jour-là (`porte`), quand la clôture ne s'annule plus |
 | `justification` | l'apprenant, à chaque responsable | le code de la classe, et la justification signée (partie « La justification d'une absence ») |
 | `suivi` | un responsable, à l'apprenant | le code de la classe, et une lettre signée comme entre responsables : un tuteur voit ses présences, ou ne les voit plus |
+| `correction` | le responsable qui a corrigé sa feuille, à l'apprenant dont elle parle | le code de la classe, et une lettre signée comme entre responsables : ce que la feuille dit de lui maintenant |
 | `document` | un responsable, à chaque apprenant choisi | le code de la classe, et un document ou son retrait (partie « Le document envoyé »). Ceux de toute la classe passent par son fil |
 | `relance` | un responsable, à chaque apprenant qui n'a pas signé | le code de la classe, le document, et une lettre signée comme entre responsables, `{"v":1,"t":"relance","document":<identifiant>}` |
 | `signature` | l'apprenant, à chaque responsable, ou au centre seul quand le document lui est réservé | le code de la classe, sa signature (partie « La signature d'un document »), et l'heure de l'envoi (`quand`). Une signature renvoyée demande un nouveau reçu |
@@ -1092,6 +1099,12 @@ jours sur les relais :
 - `{"v":1,"t":"suivi","cle":...,"suit":true}`, à l'apprenant. Il ne dit pas
   `tuteur` : renvoyé par l'apprenant à un responsable, il passerait pour un
   arrêt du partage ;
+- `{"v":1,"t":"correction","cle":...,"date":...,"demi":...,"present":true,"arrivee":...,"depart":...,"motif":...}`,
+  à l'apprenant : ce que dit de lui une feuille corrigée. Les deux heures et le
+  motif n'y sont que s'il y en a. La plus récente d'une demi-journée compte.
+  Elle ne part pas pour une feuille de plus de huit semaines, ni pour une
+  absence quand la feuille d'un autre groupe a vu l'apprenant la même
+  demi-journée ;
 - `{"v":1,"t":"documents","documents":[...]}`, aux autres responsables : ce
   que l'appareil sait des documents. Pour chacun, son texte signé (`texte`),
   celui de son retrait (`retrait`), les clés de ceux à qui il est envoyé si
@@ -1194,13 +1207,15 @@ n'a pas le secret du fil. En plus :
 - chez l'apprenant : son acceptation, ou sa demande tant qu'il attend, ses
   présences signées avec leur demi-journée et leur réception
   (`presences`), les annonces de l'appel des huit dernières semaines, une
-  par séance, déjà vérifiées (`annoncesAppel`), ses absences justifiées, avec
-  le texte du justificatif, quand il est parti en entier (`parti`) et si un
-  responsable l'a reçu (`recu`) (`justifications`), le dernier prochain cours
-  vérifié (`prochain`), si un tuteur voit ses présences (`tuteur`), et son
-  dernier nom corrigé (`nom`). Pour chaque document, s'il l'a lu, ce qui ne
-  sort pas de son téléphone, sa signature, quand elle est partie à chaque
-  responsable et quand chacun l'a reçue, et la dernière relance ;
+  par séance, déjà vérifiées (`annoncesAppel`), ce qu'un formateur a corrigé de
+  lui, une fois par demi-journée, avec qui et quand, huit semaines aussi
+  (`corrections`), ses absences justifiées, avec le texte du justificatif,
+  quand il est parti en entier (`parti`) et si un responsable l'a reçu (`recu`)
+  (`justifications`), le dernier prochain cours vérifié (`prochain`), si un
+  tuteur voit ses présences (`tuteur`), et son dernier nom corrigé (`nom`). Pour
+  chaque document, s'il l'a lu, ce qui ne sort pas de son téléphone, sa
+  signature, quand elle est partie à chaque responsable et quand chacun l'a
+  reçue, et la dernière relance ;
 - chez les responsables : les acceptations, les demandes et les clés
   laissées dehors, les demi-journées où l'appel a été clos (`cours`), le
   dernier prochain cours annoncé (`prochain`) et celui qui attend la fin des
@@ -1211,15 +1226,17 @@ n'a pas le secret du fil. En plus :
   la correction la plus récente du nom de chaque membre, qui voyage entre
   eux. Les feuilles closes de la classe, huit semaines, déjà
   vérifiées : leur demi-journée, qui a tenu l'appel, l'heure de chaque
-  présence et les absents, le nombre de lignes du journal (`longueur`), quand la
-  dernière est allée au registre public (`deposee`), et si la feuille entière est
-  ici (`entiere`) (`feuilles`). Celles qui attendent le registre, et quand y
-  retourner (`auRegistre`). Les absences que les apprenants ont
-  justifiées, avec le texte du justificatif et si l'appareil l'a reçu
-  (`arrive`), jusqu'à la fermeture de la classe (`justifications`). Quand
-  tout ce que sait l'appareil a été écrit aux autres (`partageLe`). Le tuteur
-  de chaque apprenant (`tuteurs`), le mail du centre (`mailDuCentre`), les
-  mails préparés pour une entreprise (`mailsPrepares`), les partages qui
+  présence et les absents, les présences que le formateur a notées (`notees`),
+  combien de corrections parlent de chacun (`corrections`), le nombre de lignes
+  du journal (`longueur`), quand la dernière est allée au registre public
+  (`deposee`), et si la feuille entière est ici (`entiere`) (`feuilles`). Celles
+  qui attendent le registre, et quand y retourner (`auRegistre`). Les corrections
+  qui s'écrivent dans trente secondes (`correctionsEnAttente`). Les absences que
+  les apprenants ont justifiées, avec le texte du justificatif et si l'appareil
+  l'a reçu (`arrive`), jusqu'à la fermeture de la classe (`justifications`).
+  Quand tout ce que sait l'appareil a été écrit aux autres (`partageLe`). Le
+  tuteur de chaque apprenant (`tuteurs`), le mail du centre (`mailDuCentre`),
+  les mails préparés pour une entreprise (`mailsPrepares`), les partages qui
   s'arrêtent dans trente secondes (`arretsEnAttente`), et quand redire à
   chaque tuteur ce que disent les feuilles, ou aux responsables qu'un partage
   est arrêté (`tuteursADire`). Pour chaque document, à qui il est envoyé, qui

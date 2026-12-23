@@ -102,7 +102,8 @@ export const pages = {};
 export const adresses = new Set();
 
 /// Le focus ne se perd pas (docs/regles.md) : une fenêtre qui s'ouvre le donne à son titre, ou au
-/// champ qu'elle attend, et un écran redessiné le laisse à ce qu'on touchait, ou à son voisin.
+/// champ qu'elle attend, et une liste où l'on revient, à la ligne dépliée. Un écran redessiné le laisse
+/// à ce qu'on touchait, ou à son voisin.
 const surveillerLeFocus = () => {
   const { get, set } = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
   Object.defineProperty(Element.prototype, 'innerHTML', {
@@ -115,7 +116,7 @@ const surveillerLeFocus = () => {
       queueMicrotask(() => {
         const ouvre = document.title !== titre;
         const ou = document.activeElement;
-        const perdu = ouvre ? !ou.matches(':is(h1, h2)[tabindex], input') : avant !== document.body && ou === document.body;
+        const perdu = ouvre ? !ou.matches(':is(h1, h2)[tabindex], input, [aria-expanded="true"]') : avant !== document.body && ou === document.body;
         if (perdu) console.error(`« ${document.title} » ${ouvre ? 's’ouvre' : 'se redessine'}, et le focus passe de « ${avant.textContent.trim().slice(0, 40)} » (${avant.localName}) à ${ou.localName}`);
       });
     },
