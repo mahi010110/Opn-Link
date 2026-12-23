@@ -24,6 +24,7 @@ const PRESENCE: &str = "OPS1.rMP92Y86dEqy.055972.3.1763366432000.A0Ytuhrk_BqWi02
 const LETTRE: &str = include_str!("vecteurs/lettre-v1.txt");
 const FEUILLE: &str = include_str!("vecteurs/feuille-v1.txt");
 const EMPREINTE_FEUILLE: &str = "dbf1a4850aa7bf151b5208c11381da4a82002af7b2b5a2397e7a76ae9c873480";
+const PREUVE_EN_ATTENTE: &str = include_str!("vecteurs/registre-attente-v1.txt");
 
 fn awa() -> CleAppareil {
     CleAppareil::depuis_octets(&[0x11; 32], &[0x12; 32]).unwrap()
@@ -106,6 +107,18 @@ fn la_feuille() {
     assert_eq!(feuille.corrections_de(&etat[1].cle), [CorrectionDePresence { ligne: 3, quand: 1_763_367_180_000, present: true, motif }]);
     let connue = Feuille::relire_connue(FEUILLE, EMPREINTE_FEUILLE).unwrap();
     assert_eq!(connue.etat(), etat);
+}
+
+#[test]
+fn la_date_de_la_feuille_au_registre_public() {
+    let preuve = PreuveDuRegistre::lire_texte(PREUVE_EN_ATTENTE.trim()).unwrap();
+    assert_eq!(preuve.texte(), PREUVE_EN_ATTENTE.trim());
+    let feuille = Feuille::relire(FEUILLE, None).unwrap();
+    assert_eq!(feuille.ligne_de(&preuve.empreinte), Some(3));
+    let promesses = preuve.promesses();
+    assert_eq!(promesses.len(), 3);
+    assert_eq!(promesses[0].serveur, "https://alice.btc.calendar.opentimestamps.org");
+    assert!(preuve.blocs().is_empty());
 }
 
 const PORTE: &str = include_str!("vecteurs/porte-v1.txt");

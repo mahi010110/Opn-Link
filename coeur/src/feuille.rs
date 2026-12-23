@@ -632,6 +632,11 @@ impl Feuille {
         &self.lignes
     }
 
+    /// La ligne que date une preuve du registre, et tout ce qui la précède avec elle.
+    pub fn ligne_de(&self, empreinte: &[u8; 32]) -> Option<usize> {
+        self.lignes.iter().position(|l| l.empreinte == *empreinte)
+    }
+
     /// Le journal en texte, une ligne par événement : c'est ce que gardent le formateur,
     /// le centre et l'apprenant, et ce qui prouve la feuille.
     pub fn journal(&self) -> String {

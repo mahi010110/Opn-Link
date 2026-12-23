@@ -10,11 +10,13 @@ use crate::appel::{self, Presence};
 use crate::classe::{Acceptation, CodeDeClasse, Membre};
 use crate::cles::{CleAppareil, ClePublique};
 use crate::document::{Destinataires, Document, Retrait, Usage};
+use crate::encodage::hex;
 use crate::entree::{Demande, Porte, Responsable, Role};
 use crate::erreur::Erreur;
 use crate::feuille::{self, EtatPresence, Feuille, Recu, Voie};
 use crate::fichier::Fichier;
 use crate::fil::SecretDuFil;
+use crate::registre::{Depot, PreuveDuRegistre};
 use crate::responsables::{EntreResponsables, Passation};
 use crate::signature_de_document::{RecuDeSignature, SignatureDeDocument, Trace};
 use crate::tuteur::{Case, CleDuTuteur, Partage, PourLeTuteur};
@@ -470,6 +472,11 @@ impl Appel {
             .collect())
     }
 
+    /// La ligne que date une preuve du registre, d'après son empreinte.
+    pub fn ligne_de(&self, empreinte: &str) -> Result<Option<u32>, Erreur> {
+        Ok(self.feuille.ligne_de(&une_empreinte(empreinte)?).map(|n| n as u32))
+    }
+
     pub fn journal(&self) -> String {
         self.feuille.journal()
     }
@@ -547,4 +554,76 @@ fn recu(r: Recu) -> Result<String, Erreur> {
         Recu::Deja => "deja",
     }
     .into())
+}
+
+fn de_hex(texte: &str) -> Result<Vec<u8>, Erreur> {
+    let chiffre = |c: &u8| char::from(*c).to_digit(16).ok_or(Erreur::Encodage);
+    let (paires, reste) = texte.as_bytes().as_chunks::<2>();
+    if !reste.is_empty() {
+        return Err(Erreur::Encodage);
+    }
+    paires.iter().map(|[a, b]| Ok((chiffre(a)? << 4 | chiffre(b)?) as u8)).collect()
+}
+
+/// L'empreinte d'une feuille, comme `Appel.empreinte` la donne.
+fn une_empreinte(texte: &str) -> Result<[u8; 32], Erreur> {
+    de_hex(texte)?.try_into().map_err(|_| Erreur::Encodage)
+}
+
+/// L'empreinte d'une feuille à dater au registre public.
+#[wasm_bindgen]
+pub struct DepotAuRegistre(Depot);
+
+#[wasm_bindgen]
+impl DepotAuRegistre {
+    pub fn nouveau(empreinte: &str) -> Result<DepotAuRegistre, Erreur> {
+        Ok(DepotAuRegistre(Depot::nouveau(une_empreinte(empreinte)?)?))
+    }
+
+    /// Les 32 octets à donner à chaque serveur du registre. Ils ne disent rien de la feuille.
+    pub fn a_envoyer(&self) -> Vec<u8> {
+        self.0.a_envoyer().to_vec()
+    }
+
+    /// Ajoute ce qu'un serveur a répondu.
+    pub fn ajouter(&mut self, reponse: &[u8]) -> Result<(), Erreur> {
+        self.0.ajouter(reponse)
+    }
+
+    /// La preuve, dès qu'un serveur a répondu.
+    pub fn preuve(&self) -> Result<String, Erreur> {
+        Ok(self.0.preuve()?.texte())
+    }
+}
+
+/// Ce que dit une preuve du registre.
+#[wasm_bindgen(getter_with_clone)]
+pub struct PreuveDeDate {
+    pub empreinte: String,
+    /// À qui demander la suite, tant qu'aucun bloc ne date l'empreinte.
+    pub promesses: Vec<PromesseDuRegistre>,
+    /// Les blocs de la chaîne Bitcoin qui la datent.
+    pub blocs: Vec<u32>,
+}
+
+#[wasm_bindgen(getter_with_clone)]
+#[derive(Clone)]
+pub struct PromesseDuRegistre {
+    pub serveur: String,
+    /// En hexadécimal, comme dans l'adresse où demander la suite.
+    pub message: String,
+}
+
+#[wasm_bindgen]
+pub fn lire_preuve(preuve: &str) -> Result<PreuveDeDate, Erreur> {
+    let preuve = PreuveDuRegistre::lire_texte(preuve)?;
+    let promesses = preuve.promesses().into_iter().map(|p| PromesseDuRegistre { serveur: p.serveur, message: hex(&p.message) }).collect();
+    let blocs = preuve.blocs().iter().map(|b| u32::try_from(b.hauteur).map_err(|_| Erreur::PreuveIllisible)).collect::<Result<_, _>>()?;
+    Ok(PreuveDeDate { empreinte: hex(&preuve.empreinte), promesses, blocs })
+}
+
+/// La preuve avec la suite qu'un serveur donne à sa promesse.
+#[wasm_bindgen]
+pub fn completer_preuve(preuve: &str, message: &str, reponse: &[u8]) -> Result<String, Erreur> {
+    Ok(PreuveDuRegistre::lire_texte(preuve)?.completee(&de_hex(message)?, reponse)?.texte())
 }

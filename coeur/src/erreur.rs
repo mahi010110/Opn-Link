@@ -25,6 +25,7 @@ pub enum Erreur {
     PasDeQr,
     FichierTropLourd,
     FichierAbime,
+    PreuveIllisible,
 }
 
 impl Erreur {
@@ -54,6 +55,7 @@ impl Erreur {
             Erreur::PasDeQr => "pas-de-qr",
             Erreur::FichierTropLourd => "fichier-trop-lourd",
             Erreur::FichierAbime => "fichier-abime",
+            Erreur::PreuveIllisible => "preuve-illisible",
         }
     }
 }

@@ -233,6 +233,18 @@ fn une_presence_notee_ne_passe_pas_pour_une_signature() {
 }
 
 #[test]
+fn une_preuve_du_registre_retrouve_sa_ligne() {
+    let c = classe();
+    let mut feuille = ouvrir(&c);
+    feuille.clore(&c.awa, NEUF_HEURES + 12 * 60 * SECONDE).unwrap();
+    let a_la_cloture = feuille.lignes()[1].empreinte;
+    feuille.corriger(&c.awa, &c.noah.publique(), true, "vu en salle", NEUF_HEURES + 14 * 60 * SECONDE).unwrap();
+    assert_eq!(feuille.ligne_de(&a_la_cloture), Some(1));
+    assert_eq!(feuille.ligne_de(&feuille.lignes()[2].empreinte), Some(2));
+    assert_eq!(feuille.ligne_de(&[7; 32]), None);
+}
+
+#[test]
 fn le_journal_se_relit_et_se_verifie() {
     let c = classe();
     let mut feuille = ouvrir(&c);

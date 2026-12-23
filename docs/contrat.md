@@ -820,7 +820,8 @@ des tabulations :
 - Une ligne signée (`cloture`, `correction`) finit par la signature du
   formateur, faite sur l'empreinte du texte de la ligne sans sa signature.
 - L'empreinte de la dernière ligne part au registre public, trente secondes
-  après la clôture.
+  après la clôture, puis après chaque correction (partie « Le registre
+  public »).
 
 Les sortes de lignes :
 
@@ -847,6 +848,38 @@ Vecteur : `coeur/tests/vecteurs/feuille-v1.txt`. Une présence par le
 réseau, une clôture, puis une correction. Son empreinte :
 `dbf1a4850aa7bf151b5208c11381da4a82002af7b2b5a2397e7a76ae9c873480`.
 
+## Le registre public
+
+OpenTimestamps date une empreinte sans rien savoir d'elle : ses serveurs
+rassemblent celles qu'ils reçoivent, et inscrivent leur racine dans la chaîne
+Bitcoin. L'app y dépose l'empreinte d'une feuille close, puis celle de chaque
+correction. Personne ne peut ensuite prétendre que la feuille a été écrite plus
+tôt, ni la réécrire après coup.
+
+- Ce qui part : le SHA-256 de l'empreinte suivie de 16 octets tirés au hasard,
+  32 octets en tout. Le registre ne voit ni la feuille ni son empreinte.
+- À qui : `https://a.pool.opentimestamps.org`,
+  `https://b.pool.opentimestamps.org` et `https://a.pool.eternitywall.com`, par
+  un `POST` à `/digest`, sans aucun en-tête à nous. Une seule réponse suffit.
+- La réponse : la suite des calculs qui mène au message que le serveur promet
+  d'inscrire, et son adresse. L'app refuse plus de 1 500 octets.
+- La preuve : un fichier `.ots`, celui de l'outil `ots`. On y trouve
+  l'empreinte, les 16 octets, puis ce que chaque serveur a répondu. Elle voyage
+  et se garde en base64url.
+- La suite : en général dans l'heure, le serveur donne le reste du chemin, par
+  un `GET` à `<son adresse>/timestamp/<message promis, en hexadécimal>`. L'app
+  refuse plus de 10 000 octets. La preuve est complète dès qu'elle mène à un
+  bloc de la chaîne.
+
+L'app relit la preuve et refait ses calculs, mais elle n'a pas la chaîne
+Bitcoin. Qui vérifie regarde si le bloc a bien la racine que trouve la preuve,
+dans un explorateur, ou avec `ots verify -d <empreinte> <fichier>`.
+
+Vecteurs : `coeur/tests/vecteurs/registre-attente-v1.txt`, la preuve de la
+feuille d'exemple, déposée pour de vrai dans la nuit du 22 au 23 décembre 2026.
+Les 16 octets y valent tous `05`, et `registre-reponses-v1.txt` garde ce que les
+trois serveurs ont répondu.
+
 ## Les durées de vie
 
 Chaque donnée a une durée de vie ([regles.md](regles.md), règle 9). Le
@@ -856,7 +889,8 @@ données possible ». Pour l'appel :
 - le secret de l'appel vit sur les appareils du formateur jusqu'à la
   clôture, puis dans la feuille ;
 - la feuille vit chez le centre, ou chez le chef, de 5 à 10 ans. Chez les
-  autres, jusqu'à la fermeture de la classe ;
+  autres, jusqu'à la fermeture de la classe. Ses preuves du registre public
+  vivent avec elle ;
 - un envoi qu'aucun relais n'a encore accepté vit sur l'appareil jusqu'à ce
   qu'un relais l'accepte, au plus jusqu'à l'expiration de son événement :
   7 jours pour une lettre, 30 pour un message privé et pour la porte ;
