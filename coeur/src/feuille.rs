@@ -71,8 +71,8 @@ pub struct EtatMembre {
     pub presence: EtatPresence,
     pub retard: Option<u64>,
     pub depart: Option<u64>,
-    /// Une correction a changé sa case après la clôture. Elle reste visible.
-    pub corrige: bool,
+    /// Combien de corrections disent quelque chose de lui, après la clôture. Elles restent visibles.
+    pub corrections: u32,
 }
 
 /// Ce qui prouve la présence d'un apprenant : sa ligne dans le journal.
@@ -620,7 +620,7 @@ impl Feuille {
                     presence: if close { EtatPresence::Absent } else { EtatPresence::PasEncore },
                     retard: None,
                     depart: None,
-                    corrige: false,
+                    corrections: 0,
                 };
                 let signee = self.signature_de(&i.cle).map(|(_, l, voie)| EtatPresence::Present { quand: l.quand, voie });
                 etat.presence = signee.unwrap_or(etat.presence);
@@ -629,7 +629,7 @@ impl Feuille {
                         Evenement::Retard { membre, heure } if *membre == i.cle => etat.retard = Some(*heure),
                         Evenement::Depart { membre, heure } if *membre == i.cle => etat.depart = Some(*heure),
                         Evenement::Correction { membre, correction, .. } if *membre == i.cle => {
-                            etat.corrige = true;
+                            etat.corrections += 1;
                             etat.presence = match correction.present {
                                 true => signee.unwrap_or(EtatPresence::Present { quand: l.quand, voie: Voie::Notee }),
                                 false => EtatPresence::Absent,

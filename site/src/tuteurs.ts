@@ -80,14 +80,17 @@ export function lesTuteurs(o: PourLesTuteurs) {
     const a = apprenant(t.cle)!;
     const { feuilles = [], justifications = [], mailDuCentre } = o.classe();
     const { nom, centre } = o.porte();
-    const lignes = new Map<string, string>();
+    const lignes = new Map<string, { dit: string; corrections: number }>();
     for (const f of feuilles) {
       const absence = () => (justifications.some((j) => j.cle === a.cle && pareil(j, f)) ? 'justifiee' : 'absent');
-      const dit = a.cle in f.presents ? String(f.presents[a.cle]) : f.absents.includes(a.cle) ? absence() : undefined;
-      if (dit) lignes.set(enTexte(f), ceQuiCompte(lignes.get(enTexte(f)), dit));
+      const presence = () => (f.notees?.includes(a.cle) ? 'notee' : String(f.presents[a.cle]));
+      const dit = a.cle in f.presents ? presence() : f.absents.includes(a.cle) ? absence() : undefined;
+      if (!dit) continue;
+      const avant = lignes.get(enTexte(f));
+      lignes.set(enTexte(f), { dit: ceQuiCompte(avant?.dit, dit), corrections: (avant?.corrections ?? 0) + (f.corrections?.[a.cle] ?? 0) });
     }
     const depuis = [a.entree, feuilles.map((f) => f.date).sort()[0] ?? dateIso(Date.now())].sort()[1];
-    const cases = [...lignes].map((l) => l.join(' ')).sort();
+    const cases = [...lignes].map(([c, { dit, corrections }]) => [c, dit, ...(corrections ? [corrections] : [])].join(' ')).sort();
     const seconde = Math.floor(Date.now() / 1000);
     const texte = coeur.ecrire_au_tuteur(t.secret, a.prenom, a.nom, nom, centre, mailDuCentre?.mail || undefined, arrete ? undefined : depuis, arrete ? [] : cases, Date.now());
     return coeur.evenement_nostr(coeur.etiquette_du_tuteur(coeur.lien_du_tuteur(t.secret)), seconde + TRENTE_JOURS, texte, seconde);

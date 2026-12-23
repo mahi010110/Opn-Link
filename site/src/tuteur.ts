@@ -21,7 +21,8 @@ interface Apprenti {
   dernier: Texte;
   arrete: boolean;
   depuis: string;
-  cases: Map<string, string>;
+  /// Ce que dit chaque demi-journée, et combien de corrections avait lues celui qui l'a écrit.
+  cases: Map<string, { dit: string; corrections: number }>;
 }
 
 const LIENS_AU_PLUS = 10;
@@ -34,14 +35,18 @@ const ET = new Intl.ListFormat('fr', { type: 'conjunction' });
 const BARRE = (centre = '') => `<header class="barre"><h1 class="barre-titre" tabindex="-1">Opn-Link</h1><span class="mono">${esc(centre)}</span></header>`;
 const majuscule = (t: string) => t[0].toUpperCase() + t.slice(1);
 
-/// Chaque responsable publie ce que disent les feuilles qu'il a. Un partage arrêté le reste, même si
+/// Chaque responsable publie ce que disent les feuilles qu'il a. Un texte d'avant une correction reste
+/// trente jours sur les relais : celui qui en a lu le plus dit vrai. Un partage arrêté le reste, même si
 /// le texte d'un autre arrive ensuite.
 function rassembler(textes: Texte[]): Apprenti | undefined {
   if (!textes.length) return undefined;
-  const cases = new Map<string, string>();
+  const cases: Apprenti['cases'] = new Map();
   for (const ligne of textes.flatMap((t) => t.cases)) {
-    const [date, demi, dit] = ligne.split(' ');
-    cases.set(`${date} ${demi}`, ceQuiCompte(cases.get(`${date} ${demi}`), dit));
+    const [date, demi, dit, lues = 0] = ligne.split(' ');
+    const [c, corrections] = [`${date} ${demi}`, Number(lues)];
+    const avant = cases.get(c);
+    if (avant && avant.corrections > corrections) continue;
+    cases.set(c, { dit: ceQuiCompte(avant?.corrections === corrections ? avant.dit : undefined, dit), corrections });
   }
   return {
     dernier: textes.reduce((a, b) => (b.quand > a.quand ? b : a)),
@@ -52,10 +57,10 @@ function rassembler(textes: Texte[]): Apprenti | undefined {
 }
 
 const ceQueDit = (a: Apprenti, maintenant: Creneau): CeQueSaitLeTelephone => {
-  const lignes = [...a.cases].map(([c, dit]) => ({ ...lireCreneau(c), dit }));
+  const lignes = [...a.cases].map(([c, { dit }]) => ({ ...lireCreneau(c), dit }));
   return {
     maintenant,
-    presences: lignes.filter((l) => Number(l.dit)).map((l) => ({ ...l, signee: Number(l.dit) })),
+    presences: lignes.filter((l) => l.dit === 'notee' || Number(l.dit)).map((l) => ({ ...l, signee: Number(l.dit) || undefined })),
     appels: lignes.map((l) => ({ ...l, etat: 'clos' })),
     justifiees: lignes.filter((l) => l.dit === 'justifiee'),
   };

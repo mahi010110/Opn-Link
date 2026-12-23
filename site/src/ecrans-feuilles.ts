@@ -184,7 +184,7 @@ export function ecransDesFeuilles(o: PourLesEcransDesFeuilles) {
       return [
         l.etat === 'absent' ? (o.justifiee(l.cle, c) ? 'justifiée' : 'pas justifiée') : l.voie === 'notee' ? voie : `${heure(l.quand)} · ${voie}`,
         ...sesHeures(l.retard, l.depart),
-        l.corrige ? 'corrigée' : '',
+        l.corrections ? 'corrigée' : '',
       ]
         .filter(Boolean)
         .join(' · ');

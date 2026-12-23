@@ -15,8 +15,8 @@ use crate::erreur::Erreur;
 use crate::hasard;
 
 const FORMAT: &str = "opn-link·tuteur·v1";
-/// La version 2 dit aussi les présences que le formateur a notées après la clôture.
-const AVEC_NOTEES: &str = "opn-link·tuteur·v2";
+/// La version 2 dit aussi ce que le formateur a corrigé après la clôture.
+const AVEC_CORRECTIONS: &str = "opn-link·tuteur·v2";
 const SANS_ADRESSE: &str = "-";
 const ARRETE: &str = "fini";
 
@@ -115,10 +115,14 @@ pub struct Case {
     pub date: String,
     pub demi: Demi,
     pub etat: EtatDeLaCase,
+    /// Combien de corrections ont été lues avant d'écrire cette case. Chaque responsable publie son texte,
+    /// et celui qui en a lu le plus est à jour.
+    pub corrections: u32,
 }
 
 impl Case {
-    /// `2026-11-17 matin absent`, `justifiee`, `notee`, ou l'heure de la présence.
+    /// `2026-11-17 matin absent`, `justifiee`, ou l'heure de la présence. Après une correction,
+    /// `2026-11-17 matin notee 1`.
     pub fn texte(&self) -> Result<String, Erreur> {
         let etat = match self.etat {
             EtatDeLaCase::Presente(heure) => heure.to_string(),
@@ -126,13 +130,21 @@ impl Case {
             EtatDeLaCase::Absente => "absent".into(),
             EtatDeLaCase::Justifiee => "justifiee".into(),
         };
-        Ok(format!("{} {} {etat}", date(&self.date)?, self.demi.texte()))
+        let corrections = match (self.corrections, self.etat) {
+            // Seule une correction note une présence.
+            (0, EtatDeLaCase::Notee) => return Err(Erreur::ChampInvalide),
+            (0, _) => String::new(),
+            (n, _) => format!(" {n}"),
+        };
+        Ok(format!("{} {} {etat}{corrections}", date(&self.date)?, self.demi.texte()))
     }
 
     pub fn lire(texte: &str) -> Result<Self, Erreur> {
         let mots: Vec<&str> = texte.split(' ').collect();
-        let [jour, demi, etat] = mots[..] else {
-            return Err(Erreur::Encodage);
+        let (jour, demi, etat, corrections) = match mots[..] {
+            [jour, demi, etat] => (jour, demi, etat, 0),
+            [jour, demi, etat, n] => (jour, demi, etat, n.parse().map_err(|_| Erreur::Encodage)?),
+            _ => return Err(Erreur::Encodage),
         };
         let etat = match etat {
             "notee" => EtatDeLaCase::Notee,
@@ -140,7 +152,9 @@ impl Case {
             "justifiee" => EtatDeLaCase::Justifiee,
             heure => EtatDeLaCase::Presente(heure.parse().map_err(|_| Erreur::Encodage)?),
         };
-        Ok(Case { date: date(jour)?.into(), demi: Demi::lire(demi)?, etat })
+        let case = Case { date: date(jour)?.into(), demi: Demi::lire(demi)?, etat, corrections };
+        // Une case n'a qu'une écriture : sans correction, le nombre ne s'écrit pas.
+        if case.texte().is_ok_and(|t| t == texte) { Ok(case) } else { Err(Erreur::Encodage) }
     }
 }
 
@@ -155,7 +169,7 @@ pub enum Partage {
 impl Partage {
     fn format(&self) -> &'static str {
         match self {
-            Partage::EnCours { cases, .. } if cases.iter().any(|c| c.etat == EtatDeLaCase::Notee) => AVEC_NOTEES,
+            Partage::EnCours { cases, .. } if cases.iter().any(|c| c.corrections > 0) => AVEC_CORRECTIONS,
             _ => FORMAT,
         }
     }
@@ -194,7 +208,7 @@ impl PourLeTuteur {
 
     /// Relit ce qui passe sous un lien, et vérifie que la clé de ce lien l'a signé.
     pub fn lire(lien: &LienDuTuteur, texte: &str) -> Result<Self, Erreur> {
-        let format = if texte.starts_with(AVEC_NOTEES) { AVEC_NOTEES } else { FORMAT };
+        let format = if texte.starts_with(AVEC_CORRECTIONS) { AVEC_CORRECTIONS } else { FORMAT };
         let (champs, signature, signe) = lire_signe(texte, format)?;
         let [cle, prenom, nom, classe, centre, adresse, quand, depuis, ref cases @ ..] = champs[..] else {
             return Err(Erreur::Encodage);
@@ -231,7 +245,7 @@ mod tests {
     use wasm_bindgen_test::wasm_bindgen_test as test;
 
     fn case(date: &str, demi: Demi, etat: EtatDeLaCase) -> Case {
-        Case { date: date.into(), demi, etat }
+        Case { date: date.into(), demi, etat, corrections: 0 }
     }
 
     fn karim(partage: Partage) -> PourLeTuteur {
@@ -292,27 +306,36 @@ mod tests {
     }
 
     #[test]
-    fn une_presence_notee_prend_la_version_2() {
+    fn une_correction_prend_la_version_2() {
         let cle = CleDuTuteur::nouvelle().unwrap();
         let signer = |partage| karim(partage).signer(&cle).unwrap();
-        let notee = Partage::EnCours {
-            depuis: "2026-11-02".into(),
-            cases: vec![case("2026-11-16", Demi::Matin, EtatDeLaCase::Presente(7)), case("2026-11-17", Demi::Matin, EtatDeLaCase::Notee)],
-        };
-        let texte = signer(notee.clone());
-        assert!(texte.starts_with("opn-link·tuteur·v2\n") && texte.contains("\n2026-11-17 matin notee\n"));
-        assert_eq!(PourLeTuteur::lire(&cle.lien(), &texte).unwrap(), karim(notee));
+        for (etat, dit) in [
+            (EtatDeLaCase::Notee, "2026-11-17 matin notee 1"),
+            (EtatDeLaCase::Absente, "2026-11-17 matin absent 1"),
+            (EtatDeLaCase::Justifiee, "2026-11-17 matin justifiee 1"),
+            (EtatDeLaCase::Presente(8), "2026-11-17 matin 8 1"),
+        ] {
+            let corrigee = Case { corrections: 1, ..case("2026-11-17", Demi::Matin, etat) };
+            let cases = vec![case("2026-11-16", Demi::Matin, EtatDeLaCase::Presente(7)), corrigee];
+            let partage = Partage::EnCours { depuis: "2026-11-02".into(), cases };
+            let texte = signer(partage.clone());
+            assert!(texte.starts_with("opn-link·tuteur·v2\n") && texte.contains(&format!("\n{dit}\n")), "{texte}");
+            assert_eq!(PourLeTuteur::lire(&cle.lien(), &texte).unwrap(), karim(partage));
+        }
         for sans in [sa_semaine(), Partage::Arrete] {
             assert!(signer(sans).starts_with("opn-link·tuteur·v1\n"));
         }
         // Une version ne se fait pas passer pour l'autre.
         let publique = cle.publique().texte();
-        for (format, dit) in [(FORMAT, "2026-11-17 matin notee"), (AVEC_NOTEES, "2026-11-17 matin absent")] {
+        for (format, dit) in [(FORMAT, "2026-11-17 matin absent 1"), (AVEC_CORRECTIONS, "2026-11-17 matin absent")] {
             let octets = a_signer(format, &[&publique, "Karim", "Benali", "CAP", "Centre", "-", "9", "2026-11-02", dit]).unwrap();
             let signature = signer_avec(&cle.0, &octets);
             let texte = avec_signature(octets, &signature).unwrap();
             assert_eq!(PourLeTuteur::lire(&cle.lien(), &texte), Err(Erreur::Encodage));
         }
+        let sans_correction =
+            Partage::EnCours { depuis: "2026-11-02".into(), cases: vec![case("2026-11-17", Demi::Matin, EtatDeLaCase::Notee)] };
+        assert_eq!(karim(sans_correction).signer(&cle), Err(Erreur::ChampInvalide));
     }
 
     #[test]
@@ -337,7 +360,17 @@ mod tests {
         assert_eq!(PourLeTuteur::lire(&cle.lien(), &sans_adresse.signer(&cle).unwrap()).unwrap(), sans_adresse);
         assert_eq!(PourLeTuteur { adresse: Some("-".into()), ..sans_adresse }.signer(&cle), Err(Erreur::ChampInvalide));
 
-        for mauvaise in ["2026-11-17 matin", "2026-11-17 matin maladie", "2026-11-17 soir absent", "17/11/2026 matin absent"] {
+        for mauvaise in [
+            "2026-11-17 matin",
+            "2026-11-17 matin maladie",
+            "2026-11-17 soir absent",
+            "17/11/2026 matin absent",
+            "2026-11-17 matin notee",
+            "2026-11-17 matin absent 0",
+            "2026-11-17 matin absent 01",
+            "2026-11-17 matin absent un",
+            "2026-11-17 matin absent 1 1",
+        ] {
             assert!(Case::lire(mauvaise).is_err(), "{mauvaise}");
         }
         assert!(CleDuTuteur::lire(&b64(&[0u8; 32])).is_err());

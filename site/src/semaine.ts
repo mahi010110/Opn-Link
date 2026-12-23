@@ -7,7 +7,8 @@ import { esc, heure, heureCourte } from './vue';
 
 export interface CeQueSaitLeTelephone {
   maintenant: Creneau;
-  presences: (Creneau & { signee: number })[];
+  /// Une présence que le formateur a notée n'a pas d'heure : personne ne l'a signée.
+  presences: (Creneau & { signee?: number })[];
   appels: (Creneau & { etat: string })[];
   prochain?: { annonce: Creneau; cours: Creneau };
   /// Les absences que l'apprenant a justifiées.
@@ -29,8 +30,10 @@ export const laDemiJournee = (c: Creneau): string =>
   `${new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric' }).format(enJour(c.date))}, ${c.demi === 'matin' ? 'matin' : 'après-midi'}`;
 
 export function caseDe(c: Creneau, sait: CeQueSaitLeTelephone): Case {
-  const presence = sait.presences.find((p) => pareil(p, c));
-  if (presence) return { etat: 'faite', texte: heureCourte(presence.signee), dit: `présence signée à ${heure(presence.signee)}` };
+  const presences = sait.presences.filter((p) => pareil(p, c));
+  const signee = presences.find((p) => p.signee)?.signee;
+  if (signee) return { etat: 'faite', texte: heureCourte(signee), dit: `présence signée à ${heure(signee)}` };
+  if (presences.length) return { etat: 'faite', texte: 'notée', dit: 'une présence notée par le formateur' };
   const appel = sait.appels.find((a) => pareil(a, c));
   if (appel?.etat === 'clos' && sait.justifiees?.some((j) => pareil(j, c))) return { etat: 'justifiee', texte: 'just.', dit: 'une absence justifiée' };
   if (appel?.etat === 'clos') return { etat: 'absent', texte: 'abs.', dit: 'une absence' };

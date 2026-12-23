@@ -173,7 +173,7 @@ fn une_correction_s_ajoute_apres_la_cloture_et_reste_visible() {
     assert_eq!(feuille.corriger(&c.lea, &ines, dite(true, "pas le formateur"), fin + 60 * SECONDE), Err(Erreur::PasLeFormateur));
     feuille.corriger(&c.awa, &ines, dite(true, "badge oublié, vue en salle"), fin + 60 * SECONDE).unwrap();
     let etat = &feuille.etat()[2];
-    assert!(etat.corrige);
+    assert_eq!(etat.corrections, 1);
     assert!(matches!(etat.presence, EtatPresence::Present { .. }));
     assert!(feuille.journal().contains("\tcorrection\t"));
 }
@@ -234,7 +234,7 @@ fn une_presence_notee_ne_passe_pas_pour_une_signature() {
     assert_eq!(feuille.preuve_de(&lea).unwrap().recue, t);
     feuille.corriger(&c.awa, &lea, dite(true, "je me suis trompée de ligne"), fin + 120 * SECONDE).unwrap();
     assert_eq!(presence(&feuille, 0), EtatPresence::Present { quand: t, voie: Voie::Reseau });
-    assert!(feuille.etat()[0].corrige);
+    assert_eq!([0, 1, 3].map(|rang| feuille.etat()[rang].corrections), [2, 0, 1]);
     assert_eq!(feuille.corrections_de(&lea).iter().map(|x| x.correction.present).collect::<Vec<_>>(), [false, true]);
 }
 

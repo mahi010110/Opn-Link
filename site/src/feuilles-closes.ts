@@ -115,7 +115,9 @@ export function lesFeuillesCloses(o: PourLesFeuilles) {
     void aSonTour(async () => {
       const f = await garder(journal, porteDe(porte));
       if (!f || o.arrete()) return;
-      noter(f);
+      const avant = toutes().find((x) => x.par === f.par && pareil(x, f));
+      const corriges = Object.keys(f.corrections ?? {}).filter((cle) => f.corrections![cle] !== avant?.corrections?.[cle]);
+      noter(f, o.auxTuteurs(corriges));
       o.aChange();
     });
     return true;

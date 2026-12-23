@@ -98,9 +98,9 @@ fn la_feuille() {
     assert_eq!(feuille.journal(), FEUILLE);
     let [lea, yanis] = feuille.etat().try_into().unwrap();
     assert_eq!(lea.presence, EtatPresence::Present { quand: 1_763_366_433_000, voie: Voie::Reseau });
-    assert_eq!((lea.retard, lea.depart, lea.corrige), (None, Some(1_763_373_600_000), true));
+    assert_eq!((lea.retard, lea.depart, lea.corrections), (None, Some(1_763_373_600_000), 1));
     assert_eq!(yanis.presence, EtatPresence::Present { quand: 1_763_368_860_000, voie: Voie::Notee });
-    assert_eq!((yanis.retard, yanis.depart, yanis.corrige), (Some(1_763_368_800_000), None, true));
+    assert_eq!((yanis.retard, yanis.depart, yanis.corrections), (Some(1_763_368_800_000), None, 1));
     let arrivee = Correction { present: true, arrivee: Some(1_763_368_800_000), depart: None, motif: None };
     assert_eq!(feuille.corrections_de(&yanis.cle), [CorrectionDePresence { ligne: 3, quand: 1_763_368_860_000, correction: arrivee }]);
     let motif = Some("départ avec mon accord".into());
@@ -120,8 +120,7 @@ fn l_ancienne_feuille() {
         (etat[0].prenom.as_str(), etat[0].presence),
         ("Léa", EtatPresence::Present { quand: 1_763_366_433_000, voie: Voie::Reseau })
     );
-    assert_eq!(etat[1].prenom, "Yanis");
-    assert!(etat[1].corrige);
+    assert_eq!((etat[1].prenom.as_str(), etat[1].corrections), ("Yanis", 1));
     assert_eq!(etat[1].presence, EtatPresence::Present { quand: 1_763_367_180_000, voie: Voie::Notee });
 
     // Ce qui prouve la présence de Léa : elle a signé le code que la salle voyait depuis deux secondes.
@@ -216,7 +215,7 @@ const ETIQUETTE_DU_FICHIER: &str = "opl-fichier-e8da3086f8a7aa7d22367079d7dc279f
 const EMPREINTE_DU_FICHIER: &str = "JOZj7CHiw3vIHmXtTBH6vEMrlckWu1SeXM4k7OXoZ3Y";
 const CONTENU_DU_FICHIER: &str = "Certificat médical de Léa Martin, le 17 novembre 2026";
 const POUR_LE_TUTEUR: &str = include_str!("vecteurs/tuteur-v1.txt");
-const POUR_LE_TUTEUR_AVEC_UNE_NOTEE: &str = include_str!("vecteurs/tuteur-v2.txt");
+const POUR_LE_TUTEUR_CORRIGE: &str = include_str!("vecteurs/tuteur-v2.txt");
 const POUR_LE_TUTEUR_CHIFFRE: &str = include_str!("vecteurs/tuteur-chiffre-v1.txt");
 const LIEN_DU_TUTEUR: &str = "oIrWXfnX9bZ6h4ATdHZSZA";
 const ETIQUETTE_DU_TUTEUR: &str = "opl-tuteur-82d8816ee6e371085439fd4d2c0e0281";
@@ -450,7 +449,7 @@ fn ce_que_lit_un_tuteur() {
     assert_eq!(lien.dechiffrer(POUR_LE_TUTEUR_CHIFFRE).unwrap(), POUR_LE_TUTEUR.as_bytes());
     let lu = PourLeTuteur::lire(&lien, POUR_LE_TUTEUR).unwrap();
     // Le lundi 16 novembre 2026 à 8 h 01 et à 13 h 02, puis une absence le mardi matin, à l'heure de Paris.
-    let case = |date: &str, demi, etat| Case { date: date.into(), demi, etat };
+    let case = |date: &str, demi, etat| Case { date: date.into(), demi, etat, corrections: 0 };
     let ecrit = PourLeTuteur {
         prenom: "Karim".into(),
         nom: "Benali".into(),
@@ -470,14 +469,14 @@ fn ce_que_lit_un_tuteur() {
     assert_eq!(lu, ecrit);
     assert_eq!(ecrit.signer(&cle).unwrap(), POUR_LE_TUTEUR);
 
-    // À 18 h, sa présence du mardi matin a été notée.
+    // À 18 h, une correction a noté sa présence du mardi matin.
     let mut corrige = ecrit;
     corrige.quand = 1_794_934_800_000;
     if let Partage::EnCours { cases, .. } = &mut corrige.partage {
-        cases[2].etat = EtatDeLaCase::Notee;
+        cases[2] = Case { etat: EtatDeLaCase::Notee, corrections: 1, ..cases[2].clone() };
     }
-    assert_eq!(PourLeTuteur::lire(&lien, POUR_LE_TUTEUR_AVEC_UNE_NOTEE).unwrap(), corrige);
-    assert_eq!(corrige.signer(&cle).unwrap(), POUR_LE_TUTEUR_AVEC_UNE_NOTEE);
+    assert_eq!(PourLeTuteur::lire(&lien, POUR_LE_TUTEUR_CORRIGE).unwrap(), corrige);
+    assert_eq!(corrige.signer(&cle).unwrap(), POUR_LE_TUTEUR_CORRIGE);
 }
 
 #[test]

@@ -285,7 +285,8 @@ pub struct Ligne {
     pub quand: f64,
     pub retard: Option<f64>,
     pub depart: Option<f64>,
-    pub corrige: bool,
+    /// Combien de corrections parlent de lui.
+    pub corrections: u32,
 }
 
 /// Ce qui prouve la présence d'un apprenant.
@@ -531,7 +532,7 @@ fn lignes_de(feuille: &Feuille) -> Vec<Ligne> {
                 quand: quand as f64,
                 retard: e.retard.map(|h| h as f64),
                 depart: e.depart.map(|h| h as f64),
-                corrige: e.corrige,
+                corrections: e.corrections,
             }
         })
         .collect()

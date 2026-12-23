@@ -51,6 +51,8 @@ const feuille = (date, par, presents, absents) => ({
   presents: Object.fromEntries(presents.map(([x, quand]) => [x.cle(), a(`${date}T${quand}`)])),
   absents: absents.map((x) => x.cle()),
 });
+// Une feuille corrigée de Léa : ce qu'elle dit, et combien de corrections elle a reçues.
+const corrigee = (f, notees = []) => ({ ...f, notees: notees.map((x) => x.cle()), corrections: { [lea.cle()]: 1 } });
 // Le 10, l'appel s'est tenu en deux groupes. Karim et Léa ont signé dans les deux, Karim d'abord chez
 // Julien, Léa d'abord chez Awa. Le 12 aussi : Awa a noté Karim absent, et Sandrine, qui a sa propre
 // feuille, l'a vu à 9 h 05.
@@ -59,8 +61,20 @@ const feuillesDAwa = [
   feuille('2026-11-10', awa, [[karim, '09:10'], [lea, '09:04'], [yanis, '09:02']], []),
   feuille('2026-11-10', julien, [[karim, '09:03'], [lea, '09:20']], []),
   feuille('2026-11-12', awa, [[lea, '09:02'], [yanis, '09:02']], [karim]),
+  corrigee(feuille('2026-11-05', awa, [[lea, '14:00']], []), [lea]),
+  feuille('2026-11-05', julien, [], [lea]),
+  feuille('2026-11-06', julien, [[lea, '09:01']], []),
 ];
-const feuillesDeSandrine = [feuille('2026-11-12', sandrine, [[karim, '09:05']], [])];
+// Awa a noté Léa présente le 5, Julien l'a corrigée en absence le 6 : pour chacun de ces deux jours, une
+// des deux responsables n'a que la feuille d'avant. Le 27 octobre, Awa l'a notée, mais elle avait signé
+// chez Julien.
+const feuillesDeSandrine = [
+  feuille('2026-11-12', sandrine, [[karim, '09:05']], []),
+  feuille('2026-11-05', awa, [], [lea]),
+  corrigee(feuille('2026-11-06', julien, [], [lea])),
+  corrigee(feuille('2026-10-27', awa, [[lea, '14:00']], []), [lea]),
+  feuille('2026-10-27', julien, [[lea, '09:01']], []),
+];
 const deTransport = { cle: karim.cle(), seance: coeur.seance(code, '2026-10-29', 'matin'), date: '2026-10-29', demi: 'matin', motif: 'transport', quand: a('2026-10-30T08:00') };
 const responsable = (role, feuilles, justifications = []) => ({ ...commun, role, membres, demandes: [], dehors: [], feuilles, justifications });
 const apprenant = (n) => ({ ...commun, role: 'apprenant', acceptation: membres[n] });
@@ -288,6 +302,10 @@ try {
 
   // Michel suit aussi Léa. Sandrine l'invite avec la même adresse, écrite autrement.
   await sesPresences(telSandrine, 'léa');
+  verifier(
+    (await telSandrine.locator('[aria-label="mardi 27, matin : présence signée à 9\u00a0h\u00a001"]').count()) === 1,
+    'chez Sandrine aussi, Léa notée dans un groupe et signée dans l’autre a sa signature, à son heure',
+  );
   await telSandrine.click('[data-geste="tuteur"]');
   verifier((await telSandrine.locator('#centre').count()) === 0, 'l’e-mail du centre est déjà connu : Sandrine n’a que celui du tuteur à écrire');
   await telSandrine.fill('#mail', 'M.Garnier@Garage-Exemple.fr');
@@ -308,6 +326,14 @@ try {
       page.includes('Léa : mis à jour mer. 18 nov. à') &&
       (await telMichel.locator('.barre .mono').innerText()) === 'Centre Exemple',
     'deux apprentis, deux parties sur la même page, et le nom du centre une seule fois',
+  );
+  const corrigees = decrit(lienDeLea).filter((c) => /^2026-11-0[56]/.test(c));
+  const laCase = (dit) => semaine(telMichel, '2 au 6 nov.').locator(`[aria-label="${dit}"]`).count();
+  verifier(
+    [...new Set(corrigees)].sort().join() === `2026-11-05 matin absent,2026-11-05 matin notee 1,2026-11-06 matin ${a('2026-11-06T09:01')},2026-11-06 matin absent 1` &&
+      (await laCase('jeudi 5, matin : une présence notée par le formateur')) === 1 &&
+      (await laCase('vendredi 6, matin : une absence')) === 1,
+    'après une correction, un responsable qui n’a que la feuille d’avant publie encore l’ancienne réponse : la page croit celui qui a lu la correction, dans un sens comme dans l’autre',
   );
   const ecrire = await telMichel.locator('a[href^="mailto:"]').evaluateAll((liens) => liens.map((x) => decodeURIComponent(x.href)));
   verifier(ecrire.join() === 'mailto:scolarite@centre-exemple.fr?subject=Léa Martin et Karim Benali-Roux', '« Écrire au centre » : une fois par centre, avec le nom des apprentis dans l’objet');

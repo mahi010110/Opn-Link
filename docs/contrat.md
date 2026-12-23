@@ -775,10 +775,12 @@ opn-link·tuteur·v1
 - Une ligne par demi-journée où l'appel a été clos, sur huit semaines au
   plus : `2026-11-17 matin absent`, `justifiee`, ou l'heure de la présence. Le
   motif d'une absence n'y est jamais.
-- La version 2 (`opn-link·tuteur·v2`) s'écrit quand une présence a été notée
-  après la clôture : sa ligne dit `notee` et pas d'heure, puisque personne ne
-  l'a signée. Le reste ne change pas, ni le lien ni sa clé. Sans présence
-  notée, le texte est en version 1.
+- La version 2 (`opn-link·tuteur·v2`) s'écrit quand le formateur a corrigé une
+  de ces demi-journées après la clôture. Sa ligne finit par le nombre de
+  corrections qu'elle a reçues, sur toutes ses feuilles : `2026-11-17 matin
+  absent 1`. Une présence qu'il a notée dit `notee` et pas d'heure, puisque
+  personne ne l'a signée. Le reste ne change pas, ni le lien ni sa clé. Sans
+  correction, le texte est en version 1 et le nombre ne s'écrit pas.
 - Le premier jour est celui dont parlent ces lignes. Avant lui, elles ne
   disent rien, même pas qu'il n'y avait pas cours.
 - À la place du premier jour, `fini` arrête le partage, et aucune ligne ne
@@ -788,11 +790,14 @@ opn-link·tuteur·v1
 La page vérifie que la clé publique donne bien le lien, puis la signature.
 Chaque responsable publie ce que disent les feuilles qu'il a : la page
 rassemble les textes des trente derniers jours, durée de vie de l'événement
-qui les porte. Pour une même demi-journée, une présence l'emporte sur une
-absence, et une absence justifiée sur une absence qui ne l'est pas. Entre
-deux présences, la première heure compte, et une présence signée l'emporte sur
-une présence notée. Les noms et le mail du centre sont ceux du texte le plus
-récent. Un partage arrêté le reste.
+qui les porte. Pour une même demi-journée, le texte qui connaît le plus de
+corrections l'emporte : ceux d'avant disent encore ce que la feuille disait.
+S'ils en connaissent autant, une présence l'emporte sur une absence, et une
+absence justifiée sur une absence qui ne l'est pas. Entre deux présences, la
+première heure compte, et une présence signée l'emporte sur une présence
+notée. Un responsable qui reçoit une feuille corrigée publie donc à nouveau.
+Les noms et le mail du centre sont ceux du texte le plus récent. Un partage
+arrêté le reste.
 
 Vecteurs : la clé secrète de 32 octets valant `51` donne le lien
 `oIrWXfnX9bZ6h4ATdHZSZA` et l'étiquette
@@ -800,8 +805,8 @@ Vecteurs : la clé secrète de 32 octets valant `51` donne le lien
 `coeur/tests/vecteurs/tuteur-v1.txt` dit que Karim Benali était au centre le
 lundi 16 novembre 2026, puis absent le mardi matin.
 `coeur/tests/vecteurs/tuteur-chiffre-v1.txt` est le même texte, chiffré.
-`coeur/tests/vecteurs/tuteur-v2.txt` dit, le mardi soir, que sa présence du
-matin a été notée.
+`coeur/tests/vecteurs/tuteur-v2.txt` dit, le mardi soir, qu'une correction a
+noté sa présence du matin.
 
 ## La feuille de présence
 

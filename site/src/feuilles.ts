@@ -18,6 +18,10 @@ export interface FeuilleGardee extends Creneau {
   /// Les présents et l'heure de leur présence, puis les absents.
   presents: Record<string, number>;
   absents: string[];
+  /// Parmi les présents, ceux que le formateur a notés : ils n'ont pas signé.
+  notees?: string[];
+  /// Combien de corrections parlent de chacun, pour ceux qui en ont.
+  corrections?: Record<string, number>;
   /// Quand sa dernière ligne a été déposée au registre public.
   deposee?: number;
   /// Cet appareil garde aussi la feuille entière.
@@ -57,6 +61,8 @@ export function lireFeuille(coeur: CoeurEntier, code: string, journal: string): 
       longueur: f.longueur,
       presents: Object.fromEntries(lignes.filter((l) => l.etat === 'present').map((l) => [l.cle, l.quand])),
       absents: lignes.filter((l) => l.etat === 'absent').map((l) => l.cle),
+      notees: lignes.filter((l) => l.voie === 'notee').map((l) => l.cle),
+      corrections: Object.fromEntries(lignes.filter((l) => l.corrections).map((l) => [l.cle, l.corrections])),
     };
   } catch {
     return undefined;
@@ -83,11 +89,14 @@ export function dejaGardee(feuilles: FeuilleGardee[], journal: string): boolean 
 export const avecLaFeuille = (feuilles: FeuilleGardee[], f: FeuilleGardee): FeuilleGardee[] =>
   [...feuilles.filter((x) => !laMeme(x, f)), f].filter((x) => x.date >= huitSemainesAvant());
 
-/// Un appel tenu en deux groupes a deux feuilles pour la même demi-journée. La première présence
-/// compte, sinon l'absence justifiée, sinon l'absence. Une présence s'écrit par son heure.
+const SANS_HEURE = ['notee', 'justifiee', 'absent'];
+/// Un appel tenu en deux groupes a deux feuilles pour la même demi-journée. La première présence signée
+/// compte, sinon une présence notée, sinon l'absence justifiée, sinon l'absence. Une présence signée
+/// s'écrit par son heure.
 export function ceQuiCompte(a: string | undefined, b: string): string {
-  const rang = (etat: string) => (etat === 'absent' ? Infinity : etat === 'justifiee' ? Number.MAX_SAFE_INTEGER : Number(etat));
-  return a === undefined || rang(b) < rang(a) ? b : a;
+  if (a === undefined) return b;
+  const [avant, apres] = [SANS_HEURE.indexOf(a), SANS_HEURE.indexOf(b)];
+  return apres < avant || (apres === avant && Number(b) < Number(a)) ? b : a;
 }
 
 /// Ce que disent les feuilles d'un apprenant : de quoi dessiner sa semaine comme sur son téléphone.
@@ -101,7 +110,7 @@ export function ceQueDisentLesFeuilles(
   const siennes = feuilles.filter((f) => cle in f.presents || f.absents.includes(cle));
   return {
     maintenant,
-    presences: siennes.filter((f) => cle in f.presents).map((f) => ({ date: f.date, demi: f.demi, signee: f.presents[cle] })),
+    presences: siennes.filter((f) => cle in f.presents).map((f) => ({ date: f.date, demi: f.demi, signee: f.notees?.includes(cle) ? undefined : f.presents[cle] })),
     appels: siennes.map((f) => ({ date: f.date, demi: f.demi, etat: 'clos' })),
     prochain,
     justifiees,
