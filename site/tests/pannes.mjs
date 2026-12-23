@@ -50,8 +50,8 @@ const aLaVersion = (page, nom) => page.evaluate((nom) => document.documentElemen
 const garde = (page, nom, cle) => page.evaluate((c) => localStorage.getItem(c), `opl_proto_${nom}_${cle}`);
 const ecrireA = (a, lettre) => publierSur(relais, boiteDe(a), coeur.sceller(a.boite(), JSON.stringify(lettre)), 7);
 
-/// À la première visite, le site se garde sur l'appareil, et l'écran « Opn-Link ne s'ouvre pas » se
-/// recharge aussitôt, comme pour une nouvelle version.
+/// À la première visite, le site se garde sur l'appareil, et une page qui ne sait pas tout lire se
+/// recharge aussitôt, comme pour une nouvelle version. Le test l'attend avant de la regarder.
 const compter = () => sessionStorage.setItem('ouvertures', Number(sessionStorage.getItem('ouvertures')) + 1);
 const sEstRechargee = (page) => jusqua(() => page.evaluate(() => sessionStorage.getItem('ouvertures') === '2').catch(() => false), 'la page rechargée d’elle-même');
 
@@ -104,12 +104,11 @@ try {
   // Les clés de Yanis ne se lisent pas : en tirer de neuves lui ferait perdre ses classes.
   const classeDeYanis = x.chezUnApprenant(x.accepter(['Yanis', 'Haddad', yanis]));
   const telYanis = await ouvrir('yanis', undefined, { avant: compter, stockage: { cles: 'opn-link·cles·v99', classes: [classeDeYanis] }, attendues: /WebSocket|Error: encodage|SyntaxError/ });
+  await sEstRechargee(telYanis);
   await telYanis.getByText(OUVERTE).waitFor();
   verifier((await texteDe(telYanis)).includes('Cette version ne sait pas lire ce que garde cet appareil. Rien n’est effacé.'), 'des clés abîmées : l’écran le dit, et que rien n’est effacé');
   verifier((await garde(telYanis, 'yanis', 'cles')) === '"opn-link·cles·v99"' && (await stocke(telYanis, 'yanis', 'classes'))[0].code === x.code, 'ses clés et sa classe sont toujours là, telles quelles');
   await capturer(telYanis, '143-cles-abimees');
-  await sEstRechargee(telYanis);
-  await telYanis.getByText(OUVERTE).waitFor();
   await telYanis.evaluate(([c, t]) => localStorage.setItem(c, t), ['opl_proto_yanis_cles', JSON.stringify(yanis.secrets())]);
   await telYanis.click('[data-geste="reessayer"]');
   await telYanis.getByText('Pas d’appel ouvert').waitFor();
@@ -147,7 +146,8 @@ try {
   // Awa tient un appel qu'une version plus récente a ouvert.
   const appel = x.tenirLAppel(awa, '2026-11-18', 'matin', MERCREDI.getTime(), []);
   const ouvert = { [x.code]: { journal: plusRecent(appel.journal()), secret: appel.secret() } };
-  const telAwa = await ouvrir('awa', awa, { stockage: { classes: [x.chezUnResponsable('chef')], appels: ouvert }, attendues: /WebSocket|journal-abime/ });
+  const telAwa = await ouvrir('awa', awa, { avant: compter, stockage: { classes: [x.chezUnResponsable('chef')], appels: ouvert }, attendues: /WebSocket|journal-abime/ });
+  await sEstRechargee(telAwa);
   await telAwa.getByText(CLASSE).waitFor();
   verifier((await telAwa.locator('[data-geste="lancer"], [data-geste="mesCours"]').count()) === 0 && JSON.stringify(await stocke(telAwa, 'awa', 'appels')) === JSON.stringify(ouvert), 'un appel ouvert ne se lit pas : la classe le dit, et l’app n’en lance pas un autre par-dessus');
 
