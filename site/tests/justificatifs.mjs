@@ -277,6 +277,8 @@ try {
     (await telAwa.locator('.rangee', { hasText: 'justifiée · maladie' }).count()) === 2 && (await telAwa.locator('.rangee', { hasText: 'pas justifiée' }).count()) === 1,
     '« Ses présences » : les deux absences justifiées de Noah, avec leur motif, et celle de jeudi 12 qui ne l’est pas',
   );
+  // La porte de la classe repart une fois par jour, quelques secondes après l'ouverture de l'app.
+  await jusqua(() => surLesRelais().some((e) => e.tags.some(([t, v]) => t === 'x' && v === coeur.etiquette_de_classe(code))), 'la porte de la classe sur les relais');
   const avantDOuvrir = surLesRelais().length;
   await telAwa.click('[data-geste="voir"][data-demi="matin"]');
   const image = telAwa.locator('img.piece');
