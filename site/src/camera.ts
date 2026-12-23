@@ -7,6 +7,7 @@ import type { Coeur } from './coeur';
 const IMAGES_PAR_SECONDE = 5;
 const LARGEUR_LUE = 640;
 
+let ouverture: Promise<MediaStream> | undefined;
 let flux: MediaStream | undefined;
 let video: HTMLVideoElement | undefined;
 let minuterie: ReturnType<typeof setInterval> | undefined;
@@ -19,19 +20,25 @@ export async function viser(coeur: Coeur, lu: (texte: string) => void): Promise<
   rappel = lu;
   if (!flux) {
     try {
-      flux = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+      // Un écran quitté puis rouvert avant qu'elle s'ouvre attend la même : une deuxième resterait allumée.
+      ouverture ??= navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+      flux = await ouverture;
     } catch {
       return false;
+    } finally {
+      ouverture = undefined;
     }
     if (!rappel) {
       couper();
       return false;
     }
-    video = document.createElement('video');
-    video.muted = true;
-    video.playsInline = true;
-    video.srcObject = flux;
-    minuterie = setInterval(() => lire(coeur), 1000 / IMAGES_PAR_SECONDE);
+    if (!video) {
+      video = document.createElement('video');
+      video.muted = true;
+      video.playsInline = true;
+      video.srcObject = flux;
+      minuterie = setInterval(() => lire(coeur), 1000 / IMAGES_PAR_SECONDE);
+    }
   }
   poser();
   return true;
