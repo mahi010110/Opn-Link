@@ -1,47 +1,66 @@
-// Les documents que les responsables envoient à la classe, ou à quelques apprenants : ce que chaque
-// appareil en garde. Un document ne change plus une fois envoyé : pour le corriger, un responsable
-// le retire, et en envoie un autre.
+// Ce que les responsables envoient à la classe, ou à quelques apprenants : des documents et des
+// demandes. Rien ne change plus une fois envoyé : pour corriger, un responsable retire, et envoie de
+// nouveau.
 
 import type { Coeur } from './coeur';
 import { enJour } from './creneaux';
-import type { DocumentGarde } from './etat';
+import type { DemandeGardee, DocumentGarde, Relance } from './etat';
+import { TROIS_SEMAINES_MS } from './lettres';
 import { dateIso, jour, poids } from './vue';
 
-export const estUnDocument = (texte: string): boolean => /^opn-link·(document|retrait)·/.test(texte);
+/// Ce que chaque appareil garde d'un envoi, quelle que soit sa sorte.
+export interface Envoye {
+  id: string;
+  par: string;
+  quand: number;
+  arrivee: number;
+  avant?: string;
+  titre: string;
+  texte: string;
+  retrait?: string;
+  pour?: string[];
+}
+
+export const estUnEnvoi = (texte: string): boolean => /^opn-link·(document|demande|retrait)·/.test(texte);
 
 /// Un document, son retrait, ses signatures, leurs reçus et leurs contreseings portent son
-/// identifiant en troisième ligne.
+/// identifiant en troisième ligne. Une demande et son retrait aussi.
 export const idDe = (texte: string): string => texte.split('\n')[2];
 
-export const changerLe = (documents: DocumentGarde[], id: string, change: (d: DocumentGarde) => DocumentGarde): DocumentGarde[] =>
-  documents.map((d) => (d.id === id ? change(d) : d));
+export const changerLe = <T extends { id: string }>(liste: T[], id: string, change: (x: T) => T): T[] => liste.map((x) => (x.id === id ? change(x) : x));
 
-/// Range un document ou un retrait qui arrive, du fil de la classe ou d'une lettre. Rend la liste à
-/// jour, `true` si elle ne change pas, ou `false` si on ne peut pas encore en juger : on ne connaît
-/// pas son auteur, ou pas le document qu'il retire. Un document qui ne regarde pas cet appareil ne
-/// s'y garde pas.
-export function ranger(
-  coeur: Coeur,
-  code: string,
-  documents: DocumentGarde[],
-  texte: string,
-  responsables: string[],
-  duFil: boolean,
-  meRegarde: (d: DocumentGarde) => boolean = () => true,
-): DocumentGarde[] | boolean {
+/// De quoi juger un texte signé : la classe, et les clés de ses responsables.
+export interface DansLaClasse {
+  coeur: Coeur;
+  code: string;
+  responsables: string[];
+}
+
+export function lireUnDocument({ coeur, code, responsables }: DansLaClasse, texte: string): DocumentGarde {
+  const { id, envoi, par, quand, arrivee, pour_la_classe, a_signer, pour_le_centre, avant, titre, fichier } = coeur.lire_document(code, texte, responsables);
+  return { id, envoi, par, quand, arrivee, aSigner: a_signer, pourLeCentre: pour_le_centre || undefined, avant, titre, fichier, texte, pour: pour_la_classe ? undefined : [] };
+}
+export function lireUneDemande({ coeur, code, responsables }: DansLaClasse, texte: string): DemandeGardee {
+  const { id, par, quand, arrivee, pour_la_classe, avant, titre, texte: precision } = coeur.lire_demande_suivie(code, texte, responsables);
+  return { id, par, quand, arrivee, avant, titre, precision, texte, pour: pour_la_classe ? undefined : [] };
+}
+
+/// Range un envoi ou un retrait qui arrive, du fil de la classe ou d'une lettre. Rend la liste à
+/// jour, `true` si elle ne change pas, ou `false` si on ne peut pas encore en juger : c'est une autre
+/// sorte d'envoi, on ne connaît pas son auteur, ou pas ce qu'il retire. Un envoi qui ne regarde pas
+/// cet appareil ne s'y garde pas.
+export function ranger<T extends Envoye>(ici: DansLaClasse, lire: (ici: DansLaClasse, texte: string) => T, liste: T[], texte: string, duFil: boolean, meRegarde: (x: T) => boolean = () => true): T[] | boolean {
   try {
     if (/^opn-link·retrait·/.test(texte)) {
-      const { retire } = coeur.lire_retrait(code, texte, responsables);
-      const vise = documents.find((d) => d.id === retire);
+      const { retire } = ici.coeur.lire_retrait(ici.code, texte, ici.responsables);
+      const vise = liste.find((x) => x.id === retire);
       if (!vise || vise.retrait) return !!vise;
-      return changerLe(documents, retire, (d) => ({ ...d, retrait: texte }));
+      return changerLe(liste, retire, (x) => ({ ...x, retrait: texte }));
     }
-    const { id, envoi, par, quand, arrivee, pour_la_classe, a_signer, pour_le_centre, avant, titre, fichier } = coeur.lire_document(code, texte, responsables);
-    // Toute la classe a la clé du fil : un document personnel qu'on y trouve y a été mis par un autre.
-    if ((duFil && !pour_la_classe) || documents.some((d) => d.id === id)) return true;
-    const pourLeCentre = pour_le_centre || undefined;
-    const d: DocumentGarde = { id, envoi, par, quand, arrivee, aSigner: a_signer, pourLeCentre, avant: avant || undefined, titre, fichier, texte, pour: pour_la_classe ? undefined : [] };
-    return !meRegarde(d) || [...documents, d];
+    const lu = lire(ici, texte);
+    // Toute la classe a la clé du fil : un envoi personnel qu'on y trouve y a été mis par un autre.
+    if ((duFil && lu.pour) || liste.some((x) => x.id === lu.id)) return true;
+    return !meRegarde(lu) || [...liste, lu];
   } catch {
     return false;
   }
@@ -51,22 +70,32 @@ export function ranger(
 /// document ne regarde que lui.
 export const leSuit = (r: { role: string }, d: { pourLeCentre?: boolean }): boolean => !d.pourLeCentre || r.role === 'centre';
 
+/// Celui qui entre dans la classe après le dernier jour n'est pas en retard.
+export const depuisSonEntree = <T extends { avant?: string }>(liste: T[], entree: string): T[] => liste.map((x) => (x.avant && x.avant < entree ? { ...x, avant: undefined } : x));
+
+/// Les responsables à qui l'apprenant doit renvoyer un texte signé : ils n'ont pas rendu de reçu, et
+/// il ne leur est pas parti depuis qu'un responsable le redemande, ou depuis trois semaines, avant que
+/// les relais l'effacent.
+export function sansRecu<R extends { cle: string }>(responsables: R[], { parties, recues }: { parties: Record<string, number>; recues?: Record<string, number> }, relance?: Relance): R[] {
+  const limite = Math.max(Date.now() - TROIS_SEMAINES_MS, relance?.quand ?? 0);
+  return responsables.filter((r) => !recues?.[r.cle] && (parties[r.cle] ?? 0) < limite);
+}
+
 /// Il est arrivé, et personne ne l'a retiré.
-export const enCours = (d: DocumentGarde, maintenant = Date.now()): boolean => !d.retrait && d.arrivee <= maintenant;
+export const enCours = (x: { arrivee: number; retrait?: string }, maintenant = Date.now()): boolean => !x.retrait && x.arrivee <= maintenant;
 
 /// Le plus pressé d'abord : ce qui est en retard, le dernier jour le plus proche, puis ce qui n'a pas
 /// de date.
-export const parUrgence = (a: DocumentGarde, b: DocumentGarde): number =>
-  (a.avant ?? '9').localeCompare(b.avant ?? '9') || a.arrivee - b.arrivee || a.quand - b.quand;
+export const parUrgence = (a: Envoye, b: Envoye): number => (a.avant ?? '9').localeCompare(b.avant ?? '9') || a.arrivee - b.arrivee || a.quand - b.quand;
 
 /// Le dernier envoi d'abord, et ses documents dans l'ordre choisi.
 export const parEnvoi = (a: DocumentGarde, b: DocumentGarde): number => (a.envoi === b.envoi ? a.quand - b.quand : b.quand - a.quand);
 
 /// Le dernier jour compte encore.
-export const enRetard = (d: DocumentGarde, maintenant = Date.now()): boolean => !!d.avant && d.avant < dateIso(maintenant);
+export const enRetard = (x: { avant?: string }, maintenant = Date.now()): boolean => !!x.avant && x.avant < dateIso(maintenant);
 
 /// « avant ven. 20 nov. », ou rien.
-export const avantLe = (d: { avant?: string }): string => (d.avant ? `avant ${jour(enJour(d.avant).getTime())}` : '');
+export const avantLe = (x: { avant?: string }): string => (x.avant ? `avant ${jour(enJour(x.avant).getTime())}` : '');
 
 /// Ce que dit le texte d'un fichier : son nom, son type, sa taille, et de quoi le retrouver.
 export interface Fichier {

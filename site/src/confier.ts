@@ -1,16 +1,14 @@
-// Les fichiers qu'un responsable confie aux relais, avec un document ou une annonce. Les relais les
-// gardent trente jours. Tant que ce qu'ils accompagnent est en vigueur, un responsable les redonne au
-// bout de trois semaines, pour l'apprenant qui arrive plus tard.
+// Les fichiers confiés aux relais, avec un document, une annonce ou une réponse. Les relais les gardent
+// trente jours. Tant que quelqu'un peut en avoir besoin, l'apprenant qui arrive plus tard ou le
+// responsable qui n'a pas ouvert l'app, ils repartent au bout de trois semaines.
 
-import type { CoeurEntier } from './coeur';
+import type { Coeur } from './coeur';
 import { confierLeFichier, lireLeFichier, surLesRelais } from './fichiers';
-import { TRENTE_JOURS, secondes } from './lettres';
+import { TRENTE_JOURS, TROIS_SEMAINES_MS, secondes } from './lettres';
 import type { Relais } from './relais';
 
-export const TROIS_SEMAINES_MS = 21 * 86_400_000;
-
 /// `parti` apprend quand les relais ont eu un fichier en entier.
-export function fichiersConfies(coeur: CoeurEntier, relais: Relais, parti: (fichier: string, quand: number) => void) {
+export function fichiersConfies(coeur: Coeur, relais: Relais, parti: (fichier: string, quand: number) => void) {
   // Chaque fichier part une seule fois. Un envoi interrompu repart de zéro à l'ouverture suivante.
   const enRoute = new Set<string>();
   const envoyer = async (fichier: string, faire: () => Promise<number | undefined>) => {

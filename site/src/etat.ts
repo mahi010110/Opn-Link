@@ -108,9 +108,75 @@ export interface DocumentGarde {
   publie?: number;
 }
 
+/// Une demande d'un responsable, déjà vérifiée : ce qu'elle dit, et ce qui lui est arrivé depuis sur
+/// cet appareil.
+export interface DemandeGardee {
+  id: string;
+  /// La clé du responsable qui l'a faite.
+  par: string;
+  quand: number;
+  arrivee: number;
+  /// Le dernier jour pour y répondre.
+  avant?: string;
+  titre: string;
+  /// Ce que le titre ne dit pas.
+  precision?: string;
+  /// Le texte signé, et celui de son retrait.
+  texte: string;
+  retrait?: string;
+
+  /// L'apprenant : ce qu'il a répondu. Un responsable l'a relancé, ou lui redemande une réponse.
+  reponse?: ReponseGardee;
+  relance?: Relance;
+  redemande?: Redemande;
+
+  /// Rien si elle est faite à toute la classe. Sinon, chez les responsables, les clés de ceux qu'on a
+  /// choisis.
+  pour?: string[];
+  /// Les responsables : la réponse la plus récente de chacun, par sa clé.
+  reponses?: Record<string, ReponseRecue>;
+  relances?: Relance[];
+  redemandes?: Redemande[];
+}
+
 export interface Relance {
   par: string;
   quand: number;
+}
+
+/// Un responsable redemande une réponse : celle de cette heure-là ne va pas, et il dit pourquoi.
+export interface Redemande extends Relance {
+  /// La clé de l'apprenant.
+  cle: string;
+  reponse: number;
+  mot: string;
+  arrivee: number;
+}
+
+/// L'apprenant : sa réponse à une demande. Sans mot ni fichier, « C'est fait ».
+export interface ReponseGardee {
+  texte: string;
+  quand: number;
+  mot?: string;
+  /// Le texte du fichier, qui porte sa clé. Le fichier est à part (fichiers.ts).
+  fichier?: string;
+  /// Quand les relais ont eu son fichier en entier.
+  publie?: number;
+  /// Quand elle est partie à chaque responsable, puis quand il l'a reçue.
+  parties: Record<string, number>;
+  recues?: Record<string, number>;
+}
+
+/// Le responsable : la réponse d'un apprenant.
+export interface ReponseRecue {
+  quand: number;
+  mot?: string;
+  fichier?: string;
+  /// Le fichier est sur cet appareil.
+  arrive?: boolean;
+  /// Quand est partie la dernière lettre qui la portait, et celle dont le reçu est rendu.
+  partie: number;
+  rendu?: number;
 }
 
 /// L'apprenant : sa signature d'un document, et ce que les responsables lui ont rendu.
@@ -241,9 +307,14 @@ export interface ClasseGardee {
   justifications?: JustificationGardee[];
   /// Les documents reçus ou envoyés, et ceux qui ont été retirés, jusqu'à la fermeture de la classe.
   documents?: DocumentGarde[];
-  /// Le responsable : ce qui part dans trente secondes, le temps d'annuler. Un envoi, un retrait.
+  /// Les demandes reçues ou faites, et celles qui ont été retirées, jusqu'à la fermeture de la classe.
+  /// `demandes`, plus haut, sont celles d'entrer dans la classe.
+  demandesSuivies?: DemandeGardee[];
+  /// Le responsable : ce qui part dans trente secondes, le temps d'annuler. Des documents, une
+  /// demande, et ce qu'il retire.
   envoiEnAttente?: EnvoiEnAttente;
-  retraitEnAttente?: { id: string; part: number };
+  demandeEnAttente?: DemandeEnAttente;
+  retraitsEnAttente?: { id: string; part: number }[];
   /// Les identités vérifiées, la plus récente de chacun, jusqu'à la fermeture de la classe : chez
   /// l'apprenant, la sienne. Chez un responsable, celles qui partent dans trente secondes.
   identites?: IdentiteGardee[];
@@ -267,6 +338,15 @@ export interface EnvoiEnAttente {
   documents: { id: string; titre: string; fichier: string }[];
   aSigner: boolean;
   pourLeCentre?: boolean;
+  pour?: string[];
+  avant?: string;
+  part: number;
+}
+
+/// Une demande préparée. Sans `pour`, elle part à toute la classe.
+export interface DemandeEnAttente {
+  titre: string;
+  precision?: string;
   pour?: string[];
   avant?: string;
   part: number;

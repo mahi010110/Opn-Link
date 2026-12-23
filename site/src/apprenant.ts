@@ -11,7 +11,7 @@ import { couper, poser, viser } from './camera';
 import { type Moment, type Navigation, type Suivi, titreDesClasses } from './classes';
 import { type Contexte, faits, nomDe } from './contexte';
 import { type Creneau, type Demi, arrivee, bornes, enJour, guetterLesArrivees, joursEntre, ouvre, pareil, plusJours, rang, sansCours } from './creneaux';
-import { avantLe, enRetard, estUnDocument, garderDeQuoiLire, leSuit, lireLeTexte, sorteEtPoids } from './documents';
+import { avantLe, enRetard, estUnEnvoi, garderDeQuoiLire, leSuit, lireLeTexte, sorteEtPoids } from './documents';
 import { lesDocumentsRecus } from './documents-recus';
 import { type Erreurs, nomTape } from './entree';
 import { IDENTITE_A_VERIFIER, garderLIdentite, lireIdentite, memeNom } from './identite';
@@ -242,7 +242,7 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
     if (vue.ecran === 'jour' || vue.ecran === 'classe') rendre();
   };
   const leFil = quiAttend((texte: string): boolean => {
-    if (estUnDocument(texte)) return documents.recevoirDuFil(texte);
+    if (estUnEnvoi(texte)) return documents.recevoirDuFil(texte);
     const deLaClasse = lireAnnonce(coeur, classe.fil!, texte, responsables());
     if (deLaClasse) {
       recevoirUneAnnonce(deLaClasse);

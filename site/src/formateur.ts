@@ -9,7 +9,7 @@ import type { Moment, Navigation, Suivi } from './classes';
 import type { Appel } from './coeur';
 import { type ContexteEntier, faits, nomDe } from './contexte';
 import { type Creneau, type Demi, arrivee, bornes, enJour, enTexte, guetterLesArrivees, lireCreneau, lundiDe, nomDeLaSemaine, ouvre, pareil, plusJours, proposerLeProchain, rang, suivant } from './creneaux';
-import { estUnDocument, garderDeQuoiLire } from './documents';
+import { estUnEnvoi, garderDeQuoiLire } from './documents';
 import { DOCUMENTS_AU_CENTRE, lesDocumentsEnvoyes } from './documents-envoyes';
 import { type Ensemble, ecransDesDocuments } from './ecrans-documents';
 import { ecransDesFeuilles } from './ecrans-feuilles';
@@ -374,7 +374,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     changer({ ...classe, noms: nomsAJour(ctx, classe.code, [...(classe.noms ?? []), correction]), nomEnAttente: undefined });
   };
   const leFil = quiAttend((texte: string): boolean => {
-    if (estUnDocument(texte)) return documents.recevoirDuFil(texte);
+    if (estUnEnvoi(texte)) return documents.recevoirDuFil(texte);
     const a = lireUnAppel(coeur, classe.code, classe.fil!, texte, porte.responsables.map((r) => r.cle));
     if (!a) return annonces.recevoir(texte);
     noterUnAppel(a);
@@ -1490,7 +1490,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     const horaires = classe.horairesEnAttente;
     const monNom = classe.nomEnAttente;
     const arretDUnPartage = classe.arretsEnAttente?.length;
-    const envoiDeDocument = classe.envoiEnAttente || classe.retraitEnAttente;
+    const envoiQuiAttend = classe.envoiEnAttente || classe.retraitsEnAttente?.length;
     const correction = classe.correctionsEnAttente?.length;
     const identiteQuiPart = classe.identitesEnAttente?.length;
     repondreAuxResponsables();
@@ -1506,8 +1506,8 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     const decompte = (appel?.close() && !appel.definitive(Date.now() - 2000)) || avant;
     if (decompte && vue.ecran === 'cours') rendre();
     if (passation && vue.ecran === 'membres') rendre();
-    if ((arretDUnPartage || envoiDeDocument || correction || identiteQuiPart) && vue.ecran === 'page') rendre();
-    if (envoiDeDocument && vue.ecran === 'suivi') rendre();
+    if ((arretDUnPartage || envoiQuiAttend || correction || identiteQuiPart) && vue.ecran === 'page') rendre();
+    if (envoiQuiAttend && vue.ecran === 'suivi') rendre();
   }, 1000);
   envoyerLeProchainALHeure();
   passerLaMainALHeure();

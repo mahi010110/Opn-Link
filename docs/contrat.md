@@ -1418,8 +1418,8 @@ n'a pas le secret du fil. En plus :
   chaque tuteur ce que disent les feuilles, ou aux responsables qu'un partage
   est arrêté (`tuteursADire`). Pour chaque document, à qui il est envoyé, qui
   l'a signé et quand, qui a contresigné, les relances, et quand les relais ont
-  eu le fichier en entier (`publie`). L'envoi et le retrait qui partent dans
-  trente secondes (`envoiEnAttente`, `retraitEnAttente`) ;
+  eu le fichier en entier (`publie`). L'envoi et les retraits qui partent dans
+  trente secondes (`envoiEnAttente`, `retraitsEnAttente`) ;
 - chez le chef : les invitations d'adjoint de moins de sept jours
   (`invitations`), les demandes d'adjoint qui attendent son accord
   (`candidats`), la main qu'il passe (`passationEnAttente`) et les horaires

@@ -8,7 +8,7 @@ import type { CoeurEntier } from './coeur';
 import type { ContexteEntier } from './contexte';
 import type { Creneau } from './creneaux';
 import { leSuit } from './documents';
-import type { ClasseGardee, DocumentGarde, IdentiteGardee, MailPrepare, Relance, TuteurGarde } from './etat';
+import type { ClasseGardee, IdentiteGardee, MailPrepare, Redemande, Relance, TuteurGarde } from './etat';
 import type { PreuveDuRegistre } from './feuilles';
 import { envoyer, envoyerPourUnMois } from './lettres';
 import { nomsAJour, passationsDe, porteAJour, union } from './responsables';
@@ -27,13 +27,15 @@ export interface EtatPartage {
   mailDuCentre?: { mail: string; quand: number };
 }
 
-/// Un document tel que les responsables se le disent. Ceux de la classe sont aussi sur son fil, mais
-/// un document personnel, à qui il est envoyé et les relances ne passent que par là.
-export interface DocumentPartage {
+/// Un document ou une demande tels que les responsables se les disent. Ce qui part à la classe est
+/// aussi sur son fil. Le reste, à qui un envoi personnel est destiné, les relances et ce qu'on
+/// redemande ne passent que par là.
+export interface EnvoiPartage {
   texte: string;
   retrait?: string;
   pour?: string[];
   relances?: Relance[];
+  redemandes?: Redemande[];
 }
 
 export interface LettreDeResponsable {
@@ -138,12 +140,13 @@ export const direLaPreuve = (ctx: ContexteEntier, classe: ClasseGardee, { date, 
 // Un relais refuse un événement de plus de 64 Ko, et une lettre scellée s'allonge d'un tiers.
 const LETTRE_AU_PLUS = 40_000;
 
-/// Ce que cet appareil sait de ces documents. Un formateur n'apprend rien de ceux du centre.
-export function direLesDocuments(ctx: ContexteEntier, classe: ClasseGardee, documents: DocumentGarde[]): void {
+/// Ce que cet appareil sait de ces documents ou de ces demandes. Un formateur n'apprend rien des
+/// documents du centre.
+export function direLesEnvois(ctx: ContexteEntier, classe: ClasseGardee, sorte: 'documents' | 'demandes', envois: (EnvoiPartage & { pourLeCentre?: boolean })[]): void {
   for (const pourLeCentre of [false, true]) {
-    const partages = documents.filter((d) => !!d.pourLeCentre === pourLeCentre).map(({ texte, retrait, pour, relances }): DocumentPartage => ({ texte, retrait, pour, relances }));
+    const partages = envois.filter((x) => !!x.pourLeCentre === pourLeCentre).map(({ texte, retrait, pour, relances, redemandes }): EnvoiPartage => ({ texte, retrait, pour, relances, redemandes }));
     for (const lot of enLettres(partages)) {
-      ecrireAChacun(ctx, classe, { v: 1, t: 'documents', documents: lot }, Date.now(), envoyerPourUnMois, (r) => leSuit(r, { pourLeCentre }));
+      ecrireAChacun(ctx, classe, { v: 1, t: sorte, [sorte]: lot }, Date.now(), envoyerPourUnMois, (r) => leSuit(r, { pourLeCentre }));
     }
   }
 }

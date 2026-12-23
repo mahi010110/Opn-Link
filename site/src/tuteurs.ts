@@ -7,15 +7,13 @@ import { nomDe } from './contexte';
 import { type Creneau, enTexte, pareil } from './creneaux';
 import { type ClasseGardee, type MailPrepare, type TuteurGarde, classes, estResponsable } from './etat';
 import { ceQuiCompte } from './feuilles';
-import { boiteLue, envoyerPourUnMois } from './lettres';
+import { TROIS_SEMAINES_MS, boiteLue, envoyerPourUnMois } from './lettres';
 import * as mails from './mail';
 import { direLeMailPrepare, direLeTuteur } from './partage';
 import { dateIso } from './vue';
 
 const ANNULER_MS = 30_000;
 const TRENTE_JOURS = 30 * 86_400;
-// Les relais gardent trente jours ce qu'on publie : au bout de trois semaines, chacun le redit.
-const TROIS_SEMAINES_MS = 21 * 86_400_000;
 // Un lien fait 22 caractères : à dix apprentis pour un tuteur, l'adresse tient encore dans un mail.
 const LIENS_AU_PLUS = 10;
 // Quand redire à un tuteur ce qu'on sait : une heure, ou tout de suite. Ce qui est en route le reste

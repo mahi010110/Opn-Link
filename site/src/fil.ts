@@ -4,13 +4,14 @@
 
 import { type AnnonceDeLaClasse, enVigueur, garderLaVersion, lireAnnonce, noteHtml, relireLesAnnonces, tropLong } from './annonces';
 import type { CoeurEntier } from './coeur';
-import { TROIS_SEMAINES_MS, fichiersConfies } from './confier';
+import { fichiersConfies } from './confier';
 import { type ContexteEntier, faits } from './contexte';
 import { arrivee } from './creneaux';
 import { garderDeQuoiLire, iconeDe, sorteEtPoids } from './documents';
 import type { ClasseGardee } from './etat';
 import { garderLeFichier, lireLeFichier } from './fichiers';
 import { choisir, preparer as preparerLeFichier } from './joindre';
+import { TROIS_SEMAINES_MS } from './lettres';
 import { type Page, charger } from './pages';
 import { publierSurLeFil } from './publier';
 import { codeDe } from './textes';

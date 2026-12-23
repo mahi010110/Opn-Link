@@ -242,7 +242,7 @@ try {
   await avancer(16_000);
   await telAwa.waitForTimeout(1500);
   const retraits = sous(LE_FIL).filter((e) => coeur.dechiffrer_du_fil(fil, e.content).startsWith('opn-link·retrait·') && e.created_at > horloge() / 1000 - 120);
-  verifier(retraits.length === 1 && !(await classeDe('awa')).retraitEnAttente && !(await texteDe(telAwa)).includes('Autorisation de sortie'), 'Inès le lisait, son écran le dit. Awa le retirait aussi : un seul retrait part, et le document quitte « Suivi »');
+  verifier(retraits.length === 1 && !(await classeDe('awa')).retraitsEnAttente.length && !(await texteDe(telAwa)).includes('Autorisation de sortie'), 'Inès le lisait, son écran le dit. Awa le retirait aussi : un seul retrait part, et le document quitte « Suivi »');
   await telInes.click('[data-geste="retour"]');
   await telInes.locator('.semaine').waitFor();
   verifier((await telInes.locator('.touche').count()) === 0, 'Inès n’a plus rien à signer');
@@ -325,6 +325,21 @@ try {
   await telYanis.click('.touche[data-geste="lireEtSigner"]');
   await telYanis.locator('.feuille').waitFor();
   verifier(/Avenant au contrat à signer · en retard · avant ven\. 27 nov\. · redemandé par Awa Diallo/.test(enRetard), 'Awa relance Yanis : l’avenant repart avec son fichier, et Yanis lit qu’il est en retard');
+
+  // Awa en retire trois à la suite, puis garde la convention.
+  const retires = ['Avenant au contrat', 'Convention de stage', 'Attestation de stage'];
+  await telAwa.click('[data-geste="retour"]');
+  for (const titre of retires) {
+    await laLigne(telAwa, titre).click();
+    await telAwa.click('[data-geste="retirer"]');
+    await telAwa.click('[data-geste="retour"]');
+    await avancer(5000);
+  }
+  verifier((await telAwa.locator('[data-geste="annulerRetrait"]').count()) === 3, 'trois retraits à la suite : chacun a ses trente secondes, et son « Annuler »');
+  await laLigne(telAwa, 'Convention de stage').locator('[data-geste="annulerRetrait"]').click();
+  await avancer(31_000);
+  await jusqua(async () => !(await classeDe('awa')).retraitsEnAttente.length, 'les retraits partis');
+  verifier((await Promise.all(retires.map(async (titre) => !!(await leDocument('awa', titre)).retrait))).join() === 'true,false,true', 'Awa a gardé la convention, et les deux autres sont retirés');
 
   const telKarim = await (async () => {
     await avancer(12 * JOUR);

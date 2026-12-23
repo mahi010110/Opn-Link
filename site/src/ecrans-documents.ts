@@ -55,7 +55,7 @@ export function ecransDesDocuments(o: PourLesEcransDesDocuments) {
     const choisis = documents.destinataires({ pour });
     return choisis.length === 1 ? nomDe(choisis[0]) : `${choisis.length} apprenants`;
   };
-  const combien = (d: DocumentGarde) => ({ fait: documents.ontSigne(d).length, total: documents.destinataires(d).length });
+  const combien = (d: DocumentGarde) => ({ fait: documents.ontRepondu(d).length, total: documents.destinataires(d).length });
   const arrivera = (d: DocumentGarde) => (d.arrivee > Date.now() ? `arrivera ${aQuelMoment(d.arrivee)}` : '');
   const avancement = (d: DocumentGarde): string => {
     const { fait, total } = combien(d);
@@ -89,9 +89,9 @@ export function ecransDesDocuments(o: PourLesEcransDesDocuments) {
   };
 
   const ligne = (d: DocumentGarde): string => {
-    const attente = o.classe().retraitEnAttente;
-    if (attente?.id === d.id) {
-      return `<div class="rangee"><div><b>${esc(d.titre)}</b><span class="mono">sera retiré ${dans(attente.part)}</span></div><button class="btn" id="retrait" data-geste="annulerRetrait">${ic('undo')}Annuler</button></div>`;
+    const attente = documents.retrait(d.id);
+    if (attente) {
+      return `<div class="rangee"><div><b>${esc(d.titre)}</b><span class="mono">sera retiré ${dans(attente.part)}</span></div><button class="btn" data-geste="annulerRetrait" data-document="${d.id}">${ic('undo')}Annuler</button></div>`;
     }
     const etat = d.retrait
       ? [`signé par ${combien(d).fait}`]
@@ -187,7 +187,7 @@ export function ecransDesDocuments(o: PourLesEcransDesDocuments) {
       },
       relancer: () => documents.relancer(id),
       retirer: () => documents.retirer(id),
-      annulerRetrait: () => documents.annulerLeRetrait(),
+      annulerRetrait: () => documents.annulerLeRetrait(id),
       pdf: (c: HTMLElement) => pdfDe(c.dataset.cle!),
       contresigner: async () => {
         const { cadreDeSignature } = await charger(() => import('./dessin'));
@@ -204,10 +204,10 @@ export function ecransDesDocuments(o: PourLesEcransDesDocuments) {
     };
 
     const ecranDuDocument = (d: DocumentGarde) => {
-      const [ont, sans] = [documents.ontSigne(d).sort(parNom), documents.sansReponse(d).sort(parNom)];
+      const [ont, sans] = [documents.ontRepondu(d).sort(parNom), documents.sansReponse(d).sort(parNom)];
       const { fait, total } = combien(d);
       const { sorte, taille } = coeur.lire_fichier(d.fichier);
-      const retrait = o.classe().retraitEnAttente?.id === d.id ? o.classe().retraitEnAttente! : undefined;
+      const retrait = documents.retrait(d.id);
       const relance = d.relances?.length ? d.relances.reduce((a, b) => (a.quand > b.quand ? a : b)) : undefined;
       const nomDeLaRelance = relance && o.responsable(relance.par);
       const par = o.responsable(d.par);
@@ -274,7 +274,7 @@ export function ecransDesDocuments(o: PourLesEcransDesDocuments) {
     return {
       rendre: () => {
         const d = documents.un(id);
-        if (!d || (d.retrait && !documents.ontSigne(d).length)) return o.suivi();
+        if (!d || (d.retrait && !documents.ontRepondu(d).length)) return o.suivi();
         if (d.retrait) montre = false;
         direALaSalle(d);
         if (cadre && documents.aContresigner(d).length) return ecranDuContreseing(d, cadre);
@@ -298,7 +298,7 @@ export function ecransDesDocuments(o: PourLesEcransDesDocuments) {
       relancer: (c: HTMLElement) => documents.relancer(c.dataset.document!),
       documentASigner: () => choisir((f) => envoi(true, { fichiers: [f] }), 'application/pdf'),
       documentAGarder: () => choisir((f) => envoi(false, { fichiers: [f] })),
-      annulerRetrait: () => documents.annulerLeRetrait(),
+      annulerRetrait: (c: HTMLElement) => documents.annulerLeRetrait(c.dataset.document!),
       // Annuler rend ce qui allait partir : on corrige, puis on l'envoie de nouveau.
       annulerEnvoi: async () => {
         const { envoiEnAttente: attente } = o.classe();

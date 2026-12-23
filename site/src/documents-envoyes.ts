@@ -3,106 +3,49 @@
 // rend un reçu tout seul, qui ne dit pas si quelqu'un les a ouvertes (règle 3).
 
 import type { CoeurEntier } from './coeur';
-import type { ContexteEntier } from './contexte';
 import { fichiersConfies } from './confier';
-import { arrivee, joursEntre } from './creneaux';
-import { changerLe, enCours, garde, garderDeQuoiLire, idDe, leSuit, parEnvoi, parUrgence, ranger } from './documents';
-import type { ClasseGardee, DocumentGarde, EnvoiEnAttente, Relance } from './etat';
-import { type Lettre, envoyerPourUnMois } from './lettres';
+import { arrivee } from './creneaux';
+import { enCours, garde, garderDeQuoiLire, idDe, leSuit, lireUnDocument, parEnvoi } from './documents';
+import { ANNULER_MS, type PourLesEnvois, lesEnvoyes, lesReponses } from './envoyes';
+import type { DocumentGarde, EnvoiEnAttente, Relance } from './etat';
+import { type Recue, envoyerPourUnMois } from './lettres';
 import { magasin } from './magasin';
-import { type DocumentPartage, direLesDocuments } from './partage';
 import { publierSurLeFil } from './publier';
-import type { Apprenant } from './tuteurs';
-import { dateIso } from './vue';
 
-const ANNULER_MS = 30_000;
 /// Le réglage du chef, tel que l'écrit la porte de la classe.
 export const DOCUMENTS_AU_CENTRE = 'documents-au-centre';
-// « À suivre » montre ce qui manque à trois jours du dernier jour. Sans date, trois jours après l'envoi.
-const TROIS_JOURS = 3;
-
-export interface PourLesDocuments {
-  ctx: ContexteEntier;
-  classe: () => ClasseGardee;
-  porte: () => ReturnType<CoeurEntier['lire_porte']>;
-  apprenants: () => Apprenant[];
-  /// Garde la classe sur cet appareil.
-  noter: (c: ClasseGardee) => void;
-  arrete: () => boolean;
-  /// Les documents ont changé : l'écran, et les fichiers à attendre.
-  aChange: () => void;
-}
 
 export type DocumentsEnvoyes = ReturnType<typeof lesDocumentsEnvoyes>;
 
-type Recue<T extends Lettre['t']> = Extract<Lettre, { t: T }>;
-
-export function lesDocumentsEnvoyes(o: PourLesDocuments) {
+export function lesDocumentsEnvoyes(o: PourLesEnvois) {
   const { coeur, relais, moi } = o.ctx;
   // Les textes signés d'une classe pèsent trop pour localStorage : une signature fait jusqu'à 6 Ko.
   const preuves = magasin<string>('preuves');
-  const tous = (): DocumentGarde[] => o.classe().documents ?? [];
-  const un = (id: string) => tous().find((d) => d.id === id);
   const responsables = () => o.porte().responsables.map((r) => r.cle);
-  const garder = (documents: DocumentGarde[], avec: Partial<ClasseGardee> = {}) => {
-    if (documents.length && !tous().length) garderDeQuoiLire();
-    o.noter({ ...o.classe(), ...avec, documents });
-    o.aChange();
-  };
-  const changer = (id: string, change: (d: DocumentGarde) => DocumentGarde) => garder(changerLe(tous(), id, change));
   const reserves = () => o.porte().reglages.includes(DOCUMENTS_AU_CENTRE);
   /// Un document réservé au centre ne regarde pas un formateur : ni lui, ni ceux qui l'ont signé.
   const meRegarde = (d: { pourLeCentre?: boolean }) => o.porte().responsables.some((r) => r.cle === moi.cle() && leSuit(r, d));
-  const attendre = (avec: Partial<ClasseGardee>) => {
-    o.noter({ ...o.classe(), ...avec });
-    o.aChange();
-  };
 
-  /// Ceux qui doivent l'avoir : les apprenants d'aujourd'hui, ou ceux qu'on a choisis.
-  const destinataires = (d: { pour?: string[] }): Apprenant[] => o.apprenants().filter((a) => !d.pour || d.pour.includes(a.cle));
-  const ontSigne = (d: DocumentGarde) => destinataires(d).filter((a) => d.signatures?.[a.cle]);
-  const sansReponse = (d: DocumentGarde) => destinataires(d).filter((a) => !d.signatures?.[a.cle]);
-  const presse = (d: DocumentGarde, aujourdhui: string): boolean => {
-    const depuis = joursEntre(dateIso(d.arrivee), aujourdhui);
-    return depuis > 0 && (d.avant ? joursEntre(aujourdhui, d.avant) <= TROIS_JOURS : depuis >= TROIS_JOURS);
-  };
-  /// Ceux qu'il faut relancer, le plus pressé d'abord.
-  const aSuivre = () => tous().filter((d) => d.aSigner && enCours(d) && presse(d, dateIso(Date.now())) && sansReponse(d).length).sort(parUrgence);
-  const relanceDuJour = (d: DocumentGarde) => d.relances?.find((r) => dateIso(r.quand) === dateIso(Date.now()));
+  const envoyes = lesEnvoyes<DocumentGarde>(o, {
+    nom: 'documents',
+    dans: (c) => c.documents,
+    avec: (documents) => ({ documents }),
+    lire: lireUnDocument,
+    meRegarde,
+    lettre: (document) => ({ v: 1, t: 'document', code: o.classe().code, document }),
+    premier: garderDeQuoiLire,
+  });
+  const { tous, un, garder, changer, attendre, dire, destinataires, diffuser } = envoyes;
+  const signatures = lesReponses(o, envoyes, {
+    attendUneReponse: (d) => d.aSigner,
+    aRepondu: (d, cle) => !!d.signatures?.[cle],
+    relance: (d, quand) => {
+      const { code } = o.classe();
+      const lettre = moi.ecrire_aux_responsables(code, JSON.stringify({ v: 1, t: 'relance', document: d.id }), quand);
+      return () => ({ v: 1, t: 'relance', code, document: d.texte, lettre });
+    },
+  });
 
-  const recevoirDuFil = (texte: string): boolean => {
-    const documents = ranger(coeur, o.classe().code, tous(), texte, responsables(), true, meRegarde);
-    if (typeof documents === 'boolean') return documents;
-    garder(documents);
-    return true;
-  };
-  /// Ce qu'un autre responsable sait des documents s'ajoute à ce qu'on sait, et ne retire rien.
-  const recevoirDUnResponsable = (recus: DocumentPartage[]) => {
-    let documents = tous();
-    for (const { texte, retrait, pour, relances = [] } of recus) {
-      for (const t of retrait ? [texte, retrait] : [texte]) {
-        const range = ranger(coeur, o.classe().code, documents, t, responsables(), false);
-        if (typeof range !== 'boolean') documents = range;
-      }
-      documents = changerLe(documents, idDe(texte), (d) => ({
-        ...d,
-        pour: d.pour && [...new Set([...d.pour, ...(pour ?? [])])],
-        relances: [...new Map([...(d.relances ?? []), ...relances].map((r) => [`${r.par} ${r.quand}`, r])).values()],
-      }));
-    }
-    garder(documents);
-  };
-
-  /// Un document ou son retrait part à ceux qui doivent l'avoir : sur le fil pour toute la classe,
-  /// sinon dans la boîte de chacun, et les autres responsables l'apprennent à part.
-  const diffuser = (d: DocumentGarde, texte: string) => {
-    const { code, fil } = o.classe();
-    if (!d.pour) return publierSurLeFil(coeur, relais, fil!, texte, d.arrivee);
-    for (const { boite } of destinataires(d)) envoyerPourUnMois(coeur, relais, boite, { v: 1, t: 'document', code, document: texte }, d.arrivee);
-    direLesDocuments(o.ctx, o.classe(), [d]);
-  };
-
-  // Un envoi part à plusieurs personnes : trente secondes pour l'annuler (règle 6).
   const preparer = (envoi: Omit<EnvoiEnAttente, 'part'>) => attendre({ envoiEnAttente: { ...envoi, part: Date.now() + ANNULER_MS } });
   /// Annuler rend ce qui allait partir.
   const annulerLEnvoi = (): EnvoiEnAttente | undefined => {
@@ -118,27 +61,15 @@ export function lesDocumentsEnvoyes(o: PourLesDocuments) {
     const envoi = coeur.nouvel_identifiant();
     const maintenant = Date.now();
     // Les relais rendent le plus récent d'abord : une milliseconde d'écart garde l'ordre choisi.
-    const envoyes = attente.documents.map(({ id, titre, fichier }, n): DocumentGarde => {
+    const nouveaux = attente.documents.map(({ id, titre, fichier }, n): DocumentGarde => {
       const quand = maintenant + n;
       const arrive = arrivee(o.porte(), quand);
       const texte = moi.envoyer_document(code, id, envoi, pour ? 'personnes' : 'classe', usage, avant, titre, fichier, quand, arrive);
       return { id, envoi, par: moi.cle(), quand, arrivee: arrive, aSigner, pourLeCentre, avant, titre, fichier, texte, arrive: true, pour };
     });
-    garder([...tous(), ...envoyes], { envoiEnAttente: undefined });
-    for (const d of envoyes) diffuser(d, d.texte);
+    garder([...tous(), ...nouveaux], { envoiEnAttente: undefined });
+    for (const d of nouveaux) diffuser(d, d.texte);
     confierLesFichiers();
-  };
-
-  const retirer = (id: string) => attendre({ retraitEnAttente: { id, part: Date.now() + ANNULER_MS } });
-  const annulerLeRetrait = () => attendre({ retraitEnAttente: undefined });
-  const retirerALHeure = () => {
-    const attente = o.classe().retraitEnAttente;
-    if (!attente || Date.now() < attente.part) return;
-    const d = un(attente.id);
-    if (!d || d.retrait) return annulerLeRetrait(); // Un autre responsable l'a retiré entre-temps.
-    const retrait = moi.retirer(o.classe().code, d.id, Date.now());
-    garder(changerLe(tous(), d.id, (x) => ({ ...x, retrait })), { retraitEnAttente: undefined });
-    diffuser(un(d.id)!, retrait);
   };
 
   const confies = fichiersConfies(coeur, relais, (fichier, publie) => garder(tous().map((d) => (d.fichier === fichier ? { ...d, publie } : d))));
@@ -150,21 +81,6 @@ export function lesDocumentsEnvoyes(o: PourLesDocuments) {
       const { fil } = o.classe();
       if (!d.pour && fil) publierSurLeFil(coeur, relais, fil, d.texte, d.arrivee);
     });
-
-  /// Redemande à ceux qui n'ont pas signé. Le document repart avec, et la trace reste : qui a
-  /// relancé, et quand.
-  const relancer = (id: string) => {
-    const d = un(id);
-    if (!d || d.retrait || relanceDuJour(d)) return;
-    const { code } = o.classe();
-    const quand = Date.now();
-    const lettre = moi.ecrire_aux_responsables(code, JSON.stringify({ v: 1, t: 'relance', document: id }), quand);
-    for (const { boite } of sansReponse(d)) envoyerPourUnMois(coeur, relais, boite, { v: 1, t: 'relance', code, document: d.texte, lettre });
-    const relance: Relance = { par: moi.cle(), quand };
-    changer(id, (x) => ({ ...x, relances: [...(x.relances ?? []), relance] }));
-    direLesDocuments(o.ctx, o.classe(), [un(id)!]);
-    void entretenir(d);
-  };
 
   // Une signature ne compte que d'un apprenant à qui le document est envoyé. La plus ancienne
   // compte. Sa preuve se garde d'abord : un reçu parti veut dire qu'elle est là. Les relais
@@ -205,7 +121,7 @@ export function lesDocumentsEnvoyes(o: PourLesDocuments) {
     changer(id, (d) => ({ ...d, signatures: { ...d.signatures, [cle]: { ...d.signatures![cle], contresignee } } }));
   };
   /// Ceux dont la signature n'a pas encore de contreseing.
-  const aContresigner = (d: DocumentGarde) => ontSigne(d).filter((a) => !d.signatures![a.cle].contresignee);
+  const aContresigner = (d: DocumentGarde) => signatures.ontRepondu(d).filter((a) => !d.signatures![a.cle].contresignee);
   /// Un seul dessin contresigne toutes ces signatures. Chaque apprenant reçoit le sien, et les autres
   /// responsables qui suivent le document les reçoivent tous.
   const contresigner = async (id: string, maniere: 'dessin' | 'nom', trace: string, { prenom, nom }: { prenom: string; nom: string }) => {
@@ -241,7 +157,8 @@ export function lesDocumentsEnvoyes(o: PourLesDocuments) {
   };
 
   return {
-    un,
+    ...envoyes,
+    ...signatures,
     /// Le chef a réservé au centre les documents à signer.
     reserves,
     /// Cet appareil peut en envoyer un.
@@ -249,29 +166,22 @@ export function lesDocumentsEnvoyes(o: PourLesDocuments) {
     enVigueur: () => tous().filter((d) => !d.retrait).sort(parEnvoi),
     /// Ceux qu'on a retirés après une signature : leurs preuves restent.
     retires: () => tous().filter((d) => d.retrait && garde(d)).sort(parEnvoi),
-    destinataires,
-    ontSigne,
-    sansReponse,
+    relancer: (id: string) => {
+      if (signatures.relancer(id)) void entretenir(un(id)!);
+    },
     aContresigner,
-    aSuivre,
-    relanceDuJour,
-    recevoirDuFil,
-    recevoirDUnResponsable,
     recevoirUneSignature,
     recevoirUnContreseing,
     preparer,
     annulerLEnvoi,
-    retirer,
-    annulerLeRetrait,
-    relancer,
     contresigner,
     preuvesDe,
     /// Dit aux autres responsables tout ce qu'on sait des documents : à un nouvel adjoint, ou après
     /// une longue absence.
-    direTout: () => direLesDocuments(o.ctx, o.classe(), tous()),
+    direTout: () => dire(tous()),
     /// Dit ceux du centre à quelqu'un du centre qui arrive : le chef qui l'accepte ne les a pas
     /// toujours.
-    direCeuxDuCentre: () => direLesDocuments(o.ctx, o.classe(), tous().filter((d) => d.pourLeCentre)),
+    direCeuxDuCentre: () => dire(tous().filter((d) => d.pourLeCentre)),
     manquants: () => tous().filter((d) => garde(d) && !d.arrive).map((d) => d.fichier),
     /// Dit ceux dont le fichier est sur cet appareil.
     fichiersLa: (la: (fichier: string) => boolean) => {
@@ -285,7 +195,7 @@ export function lesDocumentsEnvoyes(o: PourLesDocuments) {
     },
     chaqueSeconde: () => {
       envoyerALHeure();
-      retirerALHeure();
+      envoyes.retirerALHeure();
     },
   };
 }

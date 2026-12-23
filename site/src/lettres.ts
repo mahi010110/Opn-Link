@@ -10,7 +10,7 @@ export type Lettre =
   | { v: 1; t: 'admis'; code: string; porte: string; fil: string; acceptation: string }
   | { v: 1; t: 'classe'; classe: ClasseGardee }
   | { v: 1; t: 'montrer'; code: string; quoi: 'rejoindre' | 'rien'; quand?: number }
-  | { v: 1; t: 'ensemble'; code: string; titre: string; fait: number; total: number; quand: number }
+  | { v: 1; t: 'ensemble'; code: string; quoi?: 'demande'; titre: string; fait: number; total: number; quand: number }
   | { v: 1; t: 'appel'; code?: string; journal: string; secret: string }
   | { v: 1; t: 'presence'; presence: string }
   | { v: 1; t: 'recu'; seance: string; quand: number; par: string }
@@ -32,13 +32,21 @@ export type Lettre =
   | { v: 1; t: 'relance'; code: string; document: string; lettre: string }
   | { v: 1; t: 'signature'; code: string; signature: string; quand: number }
   | { v: 1; t: 'recu-signature'; code: string; recu: string }
-  | { v: 1; t: 'contreseing'; code: string; cle: string; contreseing: string };
+  | { v: 1; t: 'contreseing'; code: string; cle: string; contreseing: string }
+  | { v: 1; t: 'demande-suivie'; code: string; demande: string }
+  | { v: 1; t: 'relance-demande'; code: string; demande: string; lettre: string }
+  | { v: 1; t: 'reponse'; code: string; reponse: string; quand: number }
+  | { v: 1; t: 'recu-reponse'; code: string; lettre: string };
+/// Une lettre d'une sorte.
+export type Recue<T extends Lettre['t']> = Extract<Lettre, { t: T }>;
 
 export const UN_JOUR = 24 * 3600;
 const SEPT_JOURS = 7 * UN_JOUR;
 // Le prochain cours peut être à plusieurs semaines, en alternance : le fil se relit sur huit.
 const HUIT_SEMAINES = 56 * UN_JOUR;
 export const TRENTE_JOURS = 30 * UN_JOUR;
+/// Ce qui sert encore repart au bout de trois semaines : les relais l'effacent au bout de trente jours.
+export const TROIS_SEMAINES_MS = 21 * UN_JOUR * 1000;
 export const secondes = () => Math.floor(Date.now() / 1000);
 
 /// Scelle une lettre pour une boîte et la confie aux relais, qui la gardent sept jours, ou jusqu'à

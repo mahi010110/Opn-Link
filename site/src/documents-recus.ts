@@ -4,12 +4,9 @@
 import type { Coeur } from './coeur';
 import type { Contexte } from './contexte';
 import type { Trace } from './dessin';
-import { changerLe, enCours, garde, garderDeQuoiLire, idDe, leSuit, parEnvoi, parUrgence, ranger } from './documents';
+import { changerLe, depuisSonEntree, enCours, garde, garderDeQuoiLire, idDe, leSuit, lireUnDocument, parEnvoi, parUrgence, ranger, sansRecu } from './documents';
 import type { ClasseGardee, DocumentGarde, SignatureGardee } from './etat';
-import { type Lettre, boiteLue, envoyerPourUnMois } from './lettres';
-
-// Les relais gardent une signature trente jours.
-const TROIS_SEMAINES_MS = 21 * 86_400_000;
+import { type Lettre, type Recue, boiteLue, envoyerPourUnMois } from './lettres';
 
 export interface PourLesDocumentsRecus {
   ctx: Contexte;
@@ -22,8 +19,6 @@ export interface PourLesDocumentsRecus {
 }
 
 export type DocumentsRecus = ReturnType<typeof lesDocumentsRecus>;
-
-type Recue<T extends Lettre['t']> = Extract<Lettre, { t: T }>;
 
 export function lesDocumentsRecus(o: PourLesDocumentsRecus) {
   const { coeur, relais, moi } = o.ctx;
@@ -39,11 +34,9 @@ export function lesDocumentsRecus(o: PourLesDocumentsRecus) {
     changer(id, (d) => ({ ...d, signature: { ...d.signature!, ...change(d.signature!) } }));
 
   const recevoir = (texte: string, duFil: boolean): boolean => {
-    const documents = ranger(coeur, o.classe().code, tous(), texte, responsables(), duFil);
+    const documents = ranger({ coeur, code: o.classe().code, responsables: responsables() }, lireUnDocument, tous(), texte, duFil);
     if (typeof documents === 'boolean') return documents;
-    // Celui qui entre dans la classe après le dernier jour n'est pas en retard.
-    const entree = o.entree();
-    garder(documents.map((d) => (d.avant && d.avant < entree ? { ...d, avant: undefined } : d)));
+    garder(depuisSonEntree(documents, o.entree()));
     return true;
   };
   /// Un responsable redemande un document. Il est dans la lettre : ce téléphone l'a peut-être manqué.
@@ -62,16 +55,14 @@ export function lesDocumentsRecus(o: PourLesDocumentsRecus) {
     }
   };
 
-  // Une signature part à chaque responsable qui suit le document. Elle repart à celui qui n'a pas
-  // rendu de reçu : trois semaines après, avant que les relais l'effacent, ou quand un responsable la
-  // redemande.
+  // Une signature part à chaque responsable qui suit le document, et repart à celui qui n'a pas rendu
+  // de reçu.
   const envoyerLesSignatures = () => {
     const quand = Date.now();
     for (const d of tous()) {
       if (!d.signature) continue;
-      const { texte, parties, recues } = d.signature;
-      const limite = Math.max(quand - TROIS_SEMAINES_MS, d.relance?.quand ?? 0);
-      const attendent = o.porte().responsables.filter((r) => leSuit(r, d) && !recues?.[r.cle] && (parties[r.cle] ?? 0) < limite);
+      const { texte, parties } = d.signature;
+      const attendent = sansRecu(o.porte().responsables.filter((r) => leSuit(r, d)), d.signature, d.relance);
       if (!attendent.length) continue;
       for (const r of attendent) envoyerPourUnMois(coeur, relais, r.boite, { v: 1, t: 'signature', code: o.classe().code, signature: texte, quand });
       noterLaSignature(d.id, () => ({ parties: { ...parties, ...Object.fromEntries(attendent.map((r) => [r.cle, quand])) } }));
