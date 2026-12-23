@@ -116,13 +116,13 @@ export async function lancerRelais(port = 0, { refuser = false, horloge = Date.n
 }
 
 // Un relais mort : il coupe chaque connexion dès qu'elle arrive, et compte les tentatives.
-export async function lancerRelaisMort() {
+export async function lancerRelaisMort(port = 0) {
   let tentatives = 0;
   const serveur = createNetServer((socket) => {
     tentatives++;
     socket.destroy();
   });
-  await new Promise((ok) => serveur.listen(0, '127.0.0.1', ok));
+  await new Promise((ok) => serveur.listen(port, '127.0.0.1', ok));
   return {
     url: `ws://127.0.0.1:${serveur.address().port}`,
     get tentatives() {

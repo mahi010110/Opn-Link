@@ -32,6 +32,7 @@ const ferme = await lancerRelais(0, { refuser: true, horloge });
 const secours = await lancerRelais(0, { horloge });
 const publierAuSecours = (etiquette, contenu) => publierSur(secours, etiquette, contenu);
 const mort = await lancerRelaisMort();
+let tombe;
 const LISTE = { principaux: [principal.url, ferme.url], secours: [secours.url, mort.url] };
 const debut = Date.now();
 // Le réseau d'un téléphone, que le test coupe et rétablit : les mêmes relais, derrière des passerelles.
@@ -170,6 +171,8 @@ try {
   const ancre = lien.split('#')[1];
 
   await principal.fermer();
+  // Un autre test pourrait prendre son port, et répondre à sa place.
+  tombe = await lancerRelaisMort(Number(new URL(principal.url).port));
   const gardesAvantLaPanne = secours.gardes.length;
   const etiquetteDeLaClasse = coeur.etiquette_de_classe(code);
   verifier(
@@ -550,7 +553,7 @@ try {
   verifier((await telInes.locator('.case.faite').count()) === 1, 'le réseau revenu, Inès reçoit la réponse : sa présence est signée, et elle est en règle');
   await telInes.waitForFunction(() => localStorage.getItem('opl_proto_ines_envois') === '[]', null, { timeout: 15_000 });
   const partis = enAttente.map((e) => JSON.parse(e).id).filter((id) => secours.gardes.some((e) => e.id === id));
-  verifier(partis.length === 2, 'la présence gardée part d’elle-même au retour du réseau, rechargement compris');
+  verifier(partis.length === 2, `la présence gardée part d’elle-même au retour du réseau, rechargement compris (${partis.length} envois sur 2)`);
 
   const garde = JSON.parse(await tel.evaluate(() => localStorage.getItem('opl_proto_awa-tel_appels')))[code];
   verifier(/^[0-9a-f]{64}$/.test(coeur.verifier_journal(garde.journal)), 'la feuille close se vérifie seule');
@@ -1341,7 +1344,7 @@ try {
   await reseauDeJulien.fermer();
   await reseauDeNoah.fermer();
   await reseauDeNadia.fermer();
-  for (const r of [principal, ferme, secours, mort]) await r.fermer();
+  for (const r of [principal, tombe, ferme, secours, mort]) await r?.fermer();
   serveur.close();
 }
 

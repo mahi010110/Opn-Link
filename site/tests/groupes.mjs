@@ -189,6 +189,7 @@ try {
   await eteindre('awa');
   await avancer(a('2026-11-18T08:00') - horloge());
   await rallumer('awa');
+  await telAwa.locator('[data-geste="lancer"]').waitFor();
   await jusqua(() => auTuteur(deYanis, '2026-11-17 apres-midi').includes('absent'), 'l’absence de l’après-midi chez le tuteur de Yanis');
   verifier(leSoir.length > 1 && leSoir.every((dit) => dit === 'rien'), 'un appel que personne ne clôt retient les absences jusqu’au lendemain, pas plus');
   verifier(!(await classeDe('awa')).annoncesAppel.length, 'les annonces des autres appels ne se gardent que le jour même');
