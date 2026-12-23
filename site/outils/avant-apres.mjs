@@ -29,6 +29,8 @@
 //   node outils/avant-apres.mjs suivi     l'apprenant qu'un tuteur suit : « Mes présences », « Absence »
 //   node outils/avant-apres.mjs documents l'apprenant : deux documents à signer, lire, signer, « Mes documents »
 //   node outils/avant-apres.mjs suivi-des-documents  le formateur : « À suivre », « Suivi », envoyer, un document et ses réponses
+//   node outils/avant-apres.mjs demandes  « À suivre », « Suivi », une demande et ses réponses, puis l'apprenant qui répond
+//   node outils/avant-apres.mjs documentation  l'onglet du formateur, « Support », puis « Classe » et « Documentation » chez l'apprenant
 //   node outils/avant-apres.mjs joindre   un PDF joint à une annonce : le fil du formateur, « À lire », le PDF ouvert
 //   node outils/avant-apres.mjs reserver  les documents réservés au centre : « Réglages », « Suivi » du chef, puis du centre
 //   node outils/avant-apres.mjs presences le formateur : l'appel clos, « Présences », une feuille, « Corriger »
@@ -151,6 +153,9 @@ async function deposer(relais, etiquette, contenu) {
   ws.close();
 }
 const surLeFil = (relais, fil, annonce) => deposer(relais, coeur.etiquette_du_fil(fil), coeur.chiffrer_pour_le_fil(fil, annonce));
+const confier = async (relais, fichier, octets) => {
+  for (const morceau of coeur.morceaux_du_fichier(fichier, octets)) await deposer(relais, coeur.lire_fichier(fichier).etiquette, morceau);
+};
 const lesRelais = [];
 async function relaisAvec(...annonces) {
   // Les écrans vivent en novembre 2026 : pour un relais à l'heure d'aujourd'hui, leurs envois ont expiré.
@@ -245,7 +250,7 @@ const fichier = coeur.nouveau_fichier('certificat.jpg', 'image/jpeg', photo);
 const justifiee = lea.justifier(code, '2026-11-17', 'apres-midi', 'maladie', fichier, JEUDI - 3600_000);
 const relaisJustificatif = await relaisAvec();
 await deposer(relaisJustificatif, coeur.etiquette_de_boite(awa.boite()), coeur.sceller(awa.boite(), JSON.stringify({ v: 1, t: 'justification', code, justification: justifiee })));
-for (const morceau of coeur.morceaux_du_fichier(fichier, photo)) await deposer(relaisJustificatif, coeur.lire_fichier(fichier).etiquette, morceau);
+await confier(relaisJustificatif, fichier, photo);
 const leaEstAbsente = (enPlus = {}) => ({ classes: [{ code, role: 'apprenant', porte: porteAvecJulien, fil, acceptation, annoncesAppel: absencesDeLea, ...enPlus }] });
 const leaAJustifie = (etat) => leaEstAbsente({ justifications: [{ cle: lea.cle(), ...absencesDeLea[1], motif: 'maladie', quand: JEUDI - 3600_000, justificatif: fichier, ...etat }] });
 const joindreLaPhoto = async (page) => {
@@ -307,26 +312,31 @@ const signer = async (page) => {
 const ARTICLE = '<p>L’apprenant suit tous les cours prévus à son emploi du temps. Sa présence est signée à chaque demi-journée. Une absence se justifie dans les 48 heures.</p>';
 const REGLEMENT = `<section><h1>Règlement intérieur</h1><h2>Article 1. Objet</h2>${ARTICLE.repeat(5)}</section><h2>Article 2. Assiduité</h2>${ARTICLE.repeat(4)}`;
 const CHARTE = `<h1>Charte informatique</h1><h2>Article 1. Les ordinateurs du centre</h2>${ARTICLE.repeat(3)}`;
+const COURS = '<h1>Chapitre 5. Le routage</h1><p>Un routeur relie deux réseaux, et choisit par où passe chaque paquet.</p><h2>La table de routage</h2><p>Chaque ligne dit vers quel réseau elle mène, et par quelle passerelle.</p>';
 const PLANNING = '<h1>Planning du 23 novembre</h1><p>Lundi 23, le cours a lieu en salle B12.</p><p>Mardi 24, pas de cours.</p>';
 async function enPdf(html) {
   const page = await navigateur.newPage();
   await page.setContent(`<style>body { font: 12pt/1.5 sans-serif; } section { break-after: page; }</style>${html}`);
   return Buffer.from(await page.pdf({ format: 'A4', margin: { top: '20mm', right: '20mm', bottom: '20mm', left: '20mm' } }).finally(() => page.close()));
 }
-async function laClasseSigne({ usage = 'a-signer', reglages = [] } = {}) {
+function quatreApprenants() {
   const camarades = [['Noah', 'Petit'], ['Yanis', 'Haddad'], ['Inès', 'Roux']].map(([prenom, nom]) => ({ prenom, nom, a: new coeur.Appareil() }));
+  const membres = [acceptation, ...camarades.map(({ prenom, nom, a }) => awa.accepter(code, a.demander_entree(code, prenom, nom, OUVERTURE - 3000_000), OUVERTURE - 2000_000))];
+  return { camarades, membres };
+}
+async function laClasseSigne({ usage = 'a-signer', reglages = [] } = {}) {
+  const { camarades, membres } = quatreApprenants();
   const sandrine = new coeur.Appareil();
   const responsables = [['Awa', 'Diallo', 'formateur', awa], ['Sandrine', 'Robert', 'centre', sandrine]];
   const laPorte = (reglages) => coeur.signer_porte(code, 'BTS SIO 2', 'Centre Exemple', '9:00-12:30', '13:30-17:00', reglages, responsables.map(([prenom, nom, role, a]) => [prenom, nom, role, a.cle(), a.boite()].join('\t')).join('\n'), awa, OUVERTURE - 1000_000);
   const commun = { code, porte: laPorte(reglages), fil, portePubliee: JEUDI };
-  const membres = [acceptation, ...camarades.map(({ prenom, nom, a }) => awa.accepter(code, a.demander_entree(code, prenom, nom, OUVERTURE - 3000_000), OUVERTURE - 2000_000))];
   const relais = await relaisAvec();
   const envoyer = async (titre, html, sort, avant) => {
     const octets = await enPdf(html);
     const fichier = coeur.nouveau_fichier(`${titre}.pdf`, 'application/pdf', octets);
     const texte = awa.envoyer_document(code, coeur.nouvel_identifiant(), coeur.nouvel_identifiant(), 'classe', sort, avant, titre, fichier, LUNDI, LUNDI);
     await surLeFil(relais, fil, texte);
-    for (const morceau of coeur.morceaux_du_fichier(fichier, octets)) await deposer(relais, coeur.lire_fichier(fichier).etiquette, morceau);
+    await confier(relais, fichier, octets);
     return texte;
   };
   const reglement = await envoyer('Règlement intérieur', REGLEMENT, usage, '2026-11-20');
@@ -349,6 +359,47 @@ async function laClasseSigne({ usage = 'a-signer', reglages = [] } = {}) {
     sandrine: chez('sandrine', sandrine, 'Sandrine', 'Robert', 'adjoint'),
   };
 }
+// Lundi, Awa demande deux choses à la même classe, et dépose des supports. Noah et Yanis ont répondu.
+async function laClasseRepond() {
+  const { camarades, membres } = quatreApprenants();
+  const [noah, yanis] = camarades;
+  const relais = await relaisAvec();
+  const demander = async (titre, avant, precision, quand) => {
+    const id = coeur.nouvel_identifiant();
+    await surLeFil(relais, fil, awa.demander(code, id, 'classe', avant, titre, precision, quand, quand));
+    return id;
+  };
+  const enFichier = async (nom, sorte, octets) => {
+    const fichier = coeur.nouveau_fichier(nom, sorte, octets);
+    await confier(relais, fichier, octets);
+    return fichier;
+  };
+  const attestation = await demander('Attestation de responsabilité civile', '2026-11-20', 'Envoie-moi ton attestation, en photo ou en PDF. Ton assurance te la donne en ligne.', LUNDI);
+  await demander('Taille de ta blouse', undefined, 'S, M, L ou XL, pour les ateliers de janvier.', LUNDI + 600_000);
+  const deNoah = await enFichier('attestation-rc.pdf', 'application/pdf', await enPdf('<h1>Attestation d’assurance</h1><p>Responsabilité civile, du 1er septembre 2026 au 31 août 2027.</p>'));
+  for (const [{ a }, mot, joint, quand] of [
+    [noah, undefined, deNoah, LUNDI + 3600_000],
+    [yanis, 'Mon assurance me l’envoie jeudi, je te la donne vendredi matin.', undefined, LUNDI + 5 * 3600_000],
+  ]) {
+    await deposer(relais, coeur.etiquette_de_boite(awa.boite()), coeur.sceller(awa.boite(), JSON.stringify({ v: 1, t: 'reponse', code, reponse: a.repondre(code, attestation, mot, joint, quand), quand })));
+  }
+  const cours = await enFichier('chapitre-5-le-routage.pdf', 'application/pdf', await enPdf(COURS));
+  const tp = await enFichier('tp-3-adressage.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', Buffer.from('PK\u0003\u0004 TP 3, adressage IP. '.repeat(2_000)));
+  const corrige = await enFichier('corrige-tp-3.pdf', 'application/pdf', await enPdf('<h1>Corrigé du TP 3</h1>'));
+  const supports = [['Planning de l’année', 'https://centre.exemple.fr/planning'], ['Vidéo du cours 4', 'https://drive.exemple.fr/cours/4'], ['TP 3. L’adressage IP', tp], ['Chapitre 5. Le routage', cours]];
+  for (const [n, [titre, contenu]] of supports.entries()) {
+    const quand = LUNDI + n * 60_000;
+    await surLeFil(relais, fil, awa.deposer_support(code, coeur.nouvel_identifiant(), 'classe', titre, contenu, quand, quand));
+  }
+  // Un support réservé aux responsables ne passe pas par le fil : Awa l'a sur son téléphone.
+  const id = coeur.nouvel_identifiant();
+  const reserve = { id, par: awa.cle(), quand: LUNDI, arrivee: LUNDI, titre: 'Corrigé du TP 3', fichier: corrige, pour: [], texte: awa.deposer_support(code, id, 'responsables', 'Corrigé du TP 3', corrige, LUNDI, LUNDI) };
+  const commun = { code, porte, fil, portePubliee: JEUDI };
+  return {
+    lea: { relais, heure: JEUDI, stockage: { classes: [{ ...commun, role: 'apprenant', acceptation }] } },
+    awa: { qui: 'awa', relais, heure: JEUDI, stockage: { cles: awa.secrets(), moi: { prenom: 'Awa', nom: 'Diallo' }, classes: [{ ...commun, role: 'chef', membres, supports: [reserve] }] } },
+  };
+}
 const lire = async (page) => {
   await page.locator('.touche[data-geste="lireEtSigner"]').click({ timeout: 5000 });
   await page.locator('#feuilles > *').first().waitFor();
@@ -367,10 +418,11 @@ const choisirUnFichier = async (page, geste, name, buffer) => {
   const [choix] = await Promise.all([page.waitForEvent('filechooser', { timeout: 5000 }), page.locator(geste).click({ timeout: 5000 })]);
   await choix.setFiles({ name, mimeType: 'application/pdf', buffer });
 };
-const auSuivi = async (page) => {
+const aLOnglet = (onglet) => async (page) => {
   await page.locator('[data-geste="classe"]').click({ timeout: 5000 });
-  await page.locator('[data-onglet="suivi"]').click({ timeout: 2000 });
+  await page.locator(`[data-onglet="${onglet}"]`).click({ timeout: 2000 });
 };
+const auSuivi = aLOnglet('suivi');
 
 // Les vingt-quatre de maquettes/ecrans/bureau-presences.html. Awa a fait l'appel deux jours par semaine,
 // matin et après-midi, d'octobre au mardi 17 novembre. Le registre public a daté toutes ses feuilles, et
@@ -658,12 +710,100 @@ const CAS = {
       ].map((etat) => ({ ...chezAwa, ...etat })),
     };
   },
+  demandes: async () => {
+    const chez = await laClasseRepond();
+    const attestation = await enPdf('<h1>Attestation d’assurance</h1>');
+    const ouvrirLAttestation = (page) => page.locator('[data-geste="ouvrirDemande"]', { hasText: 'Attestation' }).first().click({ timeout: 5000 });
+    const repondre = async (page) => {
+      await ouvrirLAttestation(page);
+      await choisirUnFichier(page, '[data-geste="joindre"]', 'attestation-rc.pdf', attestation);
+      await page.locator('.fichier', { hasText: 'attestation-rc.pdf' }).waitFor({ timeout: 5000 });
+    };
+    return {
+      titre: 'Les demandes',
+      etats: [
+        { nom: '« À suivre », chez le formateur', ...chez.awa },
+        { nom: '« Suivi »', neuf: true, ...chez.awa, geste: auSuivi },
+        {
+          nom: '« Nouvelle demande »',
+          neuf: true,
+          ...chez.awa,
+          geste: async (page) => {
+            await auSuivi(page);
+            await page.locator('[data-geste="nouvelleDemande"]').click({ timeout: 5000 });
+            await page.fill('#titre', 'Photo pour ta carte');
+            await page.fill('#precision', 'De face, sur un fond clair.');
+          },
+        },
+        {
+          nom: 'Une demande, et ce que chacun a répondu',
+          neuf: true,
+          ...chez.awa,
+          geste: async (page) => {
+            await auSuivi(page);
+            await page.locator('.rangee', { hasText: 'Attestation' }).first().click({ timeout: 5000 });
+            await page.locator('.rangee', { hasText: 'Yanis Haddad' }).click({ timeout: 5000 });
+          },
+        },
+        { nom: 'L’écran du jour, chez l’apprenant', ...chez.lea },
+        { nom: '« Demande », chez l’apprenant', neuf: true, ...chez.lea, geste: repondre },
+        {
+          nom: '« Mes documents », la réponse envoyée',
+          neuf: true,
+          ...chez.lea,
+          geste: async (page) => {
+            await repondre(page);
+            await page.locator('.touche[data-geste="envoyer"]').click({ timeout: 5000 });
+            await page.locator('[data-geste="documents"]').click({ timeout: 5000 });
+          },
+        },
+      ],
+    };
+  },
+  documentation: async () => {
+    const chez = await laClasseRepond();
+    const suite = await enPdf(COURS.replace('Chapitre 5. Le routage', 'Chapitre 6. Le pare-feu'));
+    const aLaDocumentation = async (page) => {
+      await page.locator('[data-geste="classe"]').click({ timeout: 5000 });
+      await page.locator('.rangee', { hasText: 'Documentation' }).click({ timeout: 5000 });
+    };
+    return {
+      titre: 'La documentation de la classe',
+      etats: [
+        { nom: '« Classe », chez le formateur', ...chez.awa, geste: (page) => page.locator('[data-geste="classe"]').click({ timeout: 5000 }) },
+        { nom: '« Documentation », chez le formateur', neuf: true, ...chez.awa, geste: aLOnglet('documentation') },
+        {
+          nom: '« Support »',
+          neuf: true,
+          ...chez.awa,
+          geste: async (page) => {
+            await aLOnglet('documentation')(page);
+            await page.locator('[data-geste="deposer"]').click({ timeout: 5000 });
+            await choisirUnFichier(page, '[data-geste="joindre"]', 'chapitre-6-le-pare-feu.pdf', suite);
+            await page.locator('.touche[data-geste="partir"]:not(.attend)').waitFor({ timeout: 5000 });
+          },
+        },
+        { nom: '« Classe », chez l’apprenant', ...chez.lea, geste: (page) => page.locator('[data-geste="classe"]').click({ timeout: 5000 }) },
+        { nom: '« Documentation », chez l’apprenant', neuf: true, ...chez.lea, geste: aLaDocumentation },
+        {
+          nom: 'Un support, ouvert dans l’app',
+          neuf: true,
+          ...chez.lea,
+          geste: async (page) => {
+            await aLaDocumentation(page);
+            await page.locator('.rangee', { hasText: 'Le routage' }).click({ timeout: 5000 });
+            await page.locator('#feuilles > *').first().waitFor();
+          },
+        },
+      ],
+    };
+  },
   joindre: async () => {
     const planning = await enPdf(PLANNING);
     const fichier = coeur.nouveau_fichier('planning.pdf', 'application/pdf', planning);
     const texte = 'La semaine prochaine change : le planning est joint. Les salles sont sur https://centre.exemple.fr/salles.';
     const relais = await relaisAvec(awa.publier_annonce(fil, coeur.nouvel_identifiant(), LUNDI, texte, LUNDI, LUNDI, fichier));
-    for (const morceau of coeur.morceaux_du_fichier(fichier, planning)) await deposer(relais, coeur.lire_fichier(fichier).etiquette, morceau);
+    await confier(relais, fichier, planning);
     return {
       titre: 'Un fichier ou un lien dans une annonce',
       etats: [
