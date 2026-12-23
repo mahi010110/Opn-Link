@@ -2,6 +2,8 @@
 // Un PDF part tel quel. Une photo est refaite, plus petite : elle passe par les relais, et ce que le
 // téléphone y avait écrit, comme le lieu où elle a été prise, n'en fait plus partie (règle 1).
 
+import { propre } from './textes';
+
 export interface FichierJoint {
   nom: string;
   sorte: 'application/pdf' | 'image/jpeg';
@@ -38,7 +40,7 @@ export function choisir(rappel: (fichier: File) => void, accept = 'image/*,appli
 
 // Le cœur refuse un nom vide, trop long, ou avec des caractères de contrôle.
 const nomPropre = (nom: string, extension: string) =>
-  `${nom.replace(/\.[^.]*$/, '').replace(/\p{C}/gu, '').trim().slice(0, 60) || 'document'}.${extension}`;
+  `${propre(nom.replace(/\.[^.]*$/, '').replace(/\p{C}/gu, '')).slice(0, 60) || 'document'}.${extension}`;
 
 const enPhoto = (image: HTMLImageElement, cote: number, qualite: number): Promise<Blob | null> => {
   const echelle = Math.min(1, cote / Math.max(image.naturalWidth, image.naturalHeight));

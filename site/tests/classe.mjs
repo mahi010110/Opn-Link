@@ -106,6 +106,7 @@ async function filmerLeQr(texte) {
 // Le téléphone et l'ordinateur d'Awa ont les mêmes clés : « relier un appareil » viendra plus tard.
 const clesDAwa = new coeur.Appareil().secrets();
 
+const ACCENTS = { prenom: 'Zoé', nom: 'Préau', classe: 'CAP Mécanique 2', centre: 'Centre Hévéa' };
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1';
 
 const appareil = (nom, options, { liste = LISTE, camera = false, ...reste } = {}) =>
@@ -179,7 +180,8 @@ try {
   const telLea = await appareil('lea', TEL, { url: `/index.html#${ancre}`, userAgent: IPHONE, camera: true });
   await telLea.locator('#prenom').waitFor({ timeout: 15_000 });
   verifier(await telLea.getByText('BTS SIO 2').count() === 1 && await telLea.getByText('Centre Exemple · Awa Diallo, formateur').count() === 1, 'le lien ouvre la classe, déjà affichée');
-  await telLea.fill('#prenom', 'Léa');
+  // Certains claviers écrivent un « é » en deux caractères.
+  await telLea.fill('#prenom', 'Léa'.normalize('NFD'));
   await telLea.fill('#nom', 'Martin');
   await capturer(telLea, '04-apprenant-rejoindre');
   await telLea.click('[data-geste="rejoindre"]');
@@ -1318,12 +1320,11 @@ try {
   await pageSansReglage.waitForTimeout(1500);
   const vus = () => [...new Set(contactes)].sort().join(', ');
   verifier(vus() === 'nos.lol, nostr.sathoarder.com', `sans réglage, l’app passe par nostr.sathoarder.com et nos.lol, et pas par les secours (${vus()})`);
-  await pageSansReglage.fill('#prenom', 'Awa');
-  await pageSansReglage.fill('#nom', 'Diallo');
-  await pageSansReglage.fill('#classe', 'BTS SIO 2');
-  await pageSansReglage.fill('#centre', 'Centre Exemple');
+  for (const [champ, texte] of Object.entries(ACCENTS)) await pageSansReglage.fill(`#${champ}`, texte.normalize('NFD'));
   await pageSansReglage.click('[data-geste="creer"]');
   await pageSansReglage.getByText('Inviter des apprenants').waitFor();
+  const [creee] = JSON.parse(await pageSansReglage.evaluate(() => localStorage.getItem('opl_proto_defaut_classes')));
+  verifier(Object.values(ACCENTS).every((texte) => creee.porte.includes(texte)), 'un accent tapé en deux caractères s’écrit en un seul dans la porte, qui se signe');
   await pageSansReglage.waitForTimeout(1500);
   verifier(
     vus() === 'nos.lol, nostr-01.yakihonne.com, nostr-relay.corb.net, nostr.sathoarder.com' && evenementsPour['nos.lol'] <= 3 && evenementsPour['nostr-relay.corb.net'] > 0,

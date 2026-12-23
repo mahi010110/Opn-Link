@@ -7,6 +7,7 @@ import { champsDesHoraires, lireLesHoraires } from './horaires';
 import { codeNormal, envoyer } from './lettres';
 import { oublierLeLien } from './pages';
 import { publierPorte } from './publier';
+import { propre } from './textes';
 import { afficher, champDeTexte, ic } from './vue';
 
 interface Saisie {
@@ -40,7 +41,7 @@ export function creer(ctx: ContexteEntier, retour: () => void, saisie?: Saisie, 
     {
       retour,
       creer: () => {
-        const valeur = (id: string) => document.querySelector<HTMLInputElement>(`#${id}`)?.value.trim() ?? '';
+        const valeur = (id: string) => propre(document.querySelector<HTMLInputElement>(`#${id}`)?.value ?? '');
         const horaires = lireLesHoraires();
         const lue: Saisie = {
           prenom: moi?.prenom ?? valeur('prenom'),

@@ -9,7 +9,7 @@ import { choisir, preparer } from './joindre';
 import type { Page } from './pages';
 import { examiner } from './papier';
 import { ouvrirLePdf } from './pdf';
-import { codeDe } from './textes';
+import { codeDe, propre } from './textes';
 import type { Apprenant } from './tuteurs';
 import { aQuelMoment, afficher, champDeTexte, dateIso, esc, ic, ligneDErreur, poids } from './vue';
 
@@ -71,7 +71,7 @@ const phrase = (code: string) => PHRASES[code] ?? 'Ce PDF ne s’affiche pas en 
 
 const enMajuscule = (texte: string) => texte.charAt(0).toUpperCase() + texte.slice(1);
 /// « reglement-interieur_2026.pdf » devient « Reglement interieur 2026 ».
-const titreDe = (nom: string): string => enMajuscule(nom.replace(/\.[^.]*$/, '').replace(/[-_\s]+/g, ' ').trim());
+const titreDe = (nom: string): string => enMajuscule(propre(nom.replace(/\.[^.]*$/, '').replace(/[-_\s]+/g, ' ')));
 const leJour = (date: string) => enMajuscule(new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }).format(enJour(date)));
 
 function joursProposes(aujourdhui: string): string[] {
@@ -120,9 +120,9 @@ export function envoyer(o: PourEnvoyer, depart: Depart): Page {
   const destinataires = () => o.apprenants().filter((a) => !pour || pour.has(a.cle));
 
   const partir = () => {
-    for (const p of pieces) p.erreurDuTitre = manqueAuTitre(p.titre.trim());
+    for (const p of pieces) p.erreurDuTitre = manqueAuTitre(propre(p.titre));
     if (pieces.some((p) => p.erreurDuTitre || !p.octets)) return o.redessiner();
-    const documents = pieces.map((p) => ({ id: o.coeur.nouvel_identifiant(), titre: p.titre.trim(), fichier: o.coeur.nouveau_fichier(p.nom, p.sorte, p.octets!) }));
+    const documents = pieces.map((p) => ({ id: o.coeur.nouvel_identifiant(), titre: propre(p.titre), fichier: o.coeur.nouveau_fichier(p.nom, p.sorte, p.octets!) }));
     o.partir(
       { documents, aSigner: o.aSigner, pourLeCentre: o.pourLeCentre || undefined, pour: pour && [...pour], avant },
       documents.map((d, n) => [o.coeur.lire_fichier(d.fichier).empreinte, pieces[n].octets!]),

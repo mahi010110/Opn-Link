@@ -293,7 +293,7 @@ try {
   verifier(true, 'Awa quitte la page : la salle ne montre plus rien');
 
   // Un document à garder, pour Léa seule, puis une photo pour tous.
-  await choisirUnFichier(telAwa, '[data-geste="documentAGarder"]', 'certificat-de-scolarité.pdf', certificat);
+  await choisirUnFichier(telAwa, '[data-geste="documentAGarder"]', 'certificat-de-scolarité.pdf'.normalize('NFD'), certificat); // Un Mac écrit ses noms ainsi.
   await telAwa.locator('.touche:not(.attend)').waitFor();
   verifier((await telAwa.getByText('Avant le').count()) === 0, 'un document à garder n’a pas de dernier jour');
   await telAwa.click('[data-geste="choisir"]');

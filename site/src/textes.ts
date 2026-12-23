@@ -36,6 +36,10 @@ export function phrase(code: string, formateur = 'ton formateur'): string {
   }
 }
 
+/// Un nom ou un titre, avant de le garder. Certains claviers, et les noms de fichier d'un Mac, écrivent un
+/// « é » en deux caractères : le même nom aurait deux écritures, et le PDF ne saurait pas dessiner l'accent.
+export const propre = (texte: string): string => texte.normalize('NFC').trim();
+
 /// « Awa, Julien et Sandrine », ou « Awa, Julien ou Sandrine »
 export const enumerer = (noms: string[], avant: 'et' | 'ou' = 'et'): string => (noms.length > 1 ? `${noms.slice(0, -1).join(', ')} ${avant} ${noms[noms.length - 1]}` : noms[0]);
 

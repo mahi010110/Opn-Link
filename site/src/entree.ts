@@ -9,7 +9,7 @@ import { chercherPorte, codeNormal, envoyer, lireLien, lireLienDAdjoint } from '
 import { oublierLeLien, ouvrirLeLien } from './pages';
 import type { Relais } from './relais';
 import { nomCorrige, nomsAJour, nomsDesResponsables } from './responsables';
-import { codeDe, phrase } from './textes';
+import { codeDe, phrase, propre } from './textes';
 import { afficher, champDeTexte, codeAffiche, esc, ic, ligneDErreur } from './vue';
 
 type Porte = ReturnType<Contexte['coeur']['choisir_porte']>;
@@ -157,8 +157,7 @@ export const champDuNom = (erreurs: Erreurs, id: 'prenom' | 'nom', libelle: stri
 
 /// Le prénom et le nom tapés, ou les erreurs à montrer sous les champs.
 export function nomTape(): { prenom: string; nom: string; erreurs?: Erreurs } {
-  const prenom = document.querySelector<HTMLInputElement>('#prenom')!.value.trim();
-  const nom = document.querySelector<HTMLInputElement>('#nom')!.value.trim();
+  const [prenom, nom] = ['#prenom', '#nom'].map((id) => propre(document.querySelector<HTMLInputElement>(id)!.value));
   if (prenom && nom) return { prenom, nom };
   return { prenom, nom, erreurs: { prenom: prenom ? undefined : 'Écris ton prénom.', nom: nom ? undefined : 'Écris ton nom.' } };
 }
