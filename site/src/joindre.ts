@@ -25,14 +25,17 @@ const REGLAGES = [
 // veut le trouver dans la page.
 let champ: HTMLInputElement | undefined;
 
-/// Ouvre l'appareil photo ou les fichiers du téléphone, et rend le fichier choisi.
-export function choisir(rappel: (fichier: File) => void, accept = 'image/*,application/pdf'): void {
+/// Ouvre l'appareil photo ou les fichiers du téléphone, et rend le fichier choisi. `photo` : l'appareil
+/// photo tout de suite, là où il y en a un.
+export function choisir(rappel: (fichier: File) => void, accept = 'image/*,application/pdf', photo = false): void {
   if (!champ) {
     champ = Object.assign(document.createElement('input'), { type: 'file', hidden: true });
     document.documentElement.append(champ);
   }
   const ici = champ;
   ici.accept = accept;
+  if (photo) ici.setAttribute('capture', 'environment');
+  else ici.removeAttribute('capture');
   ici.value = '';
   ici.onchange = () => ici.files?.[0] && rappel(ici.files[0]);
   ici.click();

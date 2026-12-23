@@ -90,7 +90,7 @@ export function envoyer(o: PourEnvoyer, depart: Depart): Page {
     );
 
   const partir = () => {
-    for (const p of pieces) p.erreurDuTitre = manqueAuTitre(propre(p.titre));
+    for (const p of pieces) p.erreurDuTitre = manqueAuTitre(propre(p.titre), { vide: 'Donne-lui un titre.', long: 'Ce titre est trop long.' });
     if (pieces.some((p) => p.erreurDuTitre || !p.octets)) return o.redessiner();
     const documents = pieces.map((p) => ({ id: o.coeur.nouvel_identifiant(), titre: propre(p.titre), fichier: o.coeur.nouveau_fichier(p.nom, p.sorte, p.octets!) }));
     o.partir(

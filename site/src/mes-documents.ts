@@ -1,11 +1,13 @@
-// « Mes documents » : ce que l'apprenant doit signer, ce qu'il a signé, et ce qu'on lui a envoyé à
-// garder. Le PDF d'un document signé se fait sur son téléphone, avec ses preuves.
+// « Mes documents » : ce que l'apprenant doit signer, ce qu'il a signé, ce qu'on lui a envoyé à garder,
+// et ce qu'il a répondu aux demandes. Le PDF d'un document signé se fait sur son téléphone, avec ses
+// preuves.
 
 import type { Contexte } from './contexte';
-import { avantLe, enRetard, sorteEtPoids } from './documents';
+import type { DemandesRecues } from './demandes-recues';
+import { avantLe, enRetard, iconeDe, sorteEtPoids } from './documents';
 import type { DocumentsRecus } from './documents-recus';
 import { enregistrer } from './enregistrer';
-import type { ClasseGardee, DocumentGarde } from './etat';
+import type { ClasseGardee, DemandeGardee, DocumentGarde } from './etat';
 import { lireLeFichier } from './fichiers';
 import { lecteur } from './lecteur';
 import { type Page, charger } from './pages';
@@ -14,26 +16,36 @@ import { afficher, esc, heure, ic, jour, ligneDErreur } from './vue';
 
 export interface PourMesDocuments {
   documents: DocumentsRecus;
+  demandes: DemandesRecues;
   coeur: Contexte['coeur'];
   responsable: (cle: string) => string;
   /// « redemandé par Awa Diallo », ou rien.
   redemande: (d: DocumentGarde) => string;
   signer: (id: string) => void;
   ouvrir: (id: string) => void;
+  ouvrirLaDemande: (id: string) => void;
   faits: () => string;
   retour: () => void;
 }
 
 export function mesDocuments(o: PourMesDocuments): Page {
-  const { documents, coeur } = o;
-  const ligne = (geste: string, icone: string, d: DocumentGarde, etat: string[]) =>
-    `<button class="rangee" data-geste="${geste}" data-document="${d.id}">${ic(icone, 'ic-20')}<div><b>${esc(d.titre)}</b><span class="mono">${esc(etat.filter(Boolean).join(' · '))}</span></div>${ic('chevron-right')}</button>`;
+  const { documents, demandes, coeur } = o;
+  const ligne = (geste: string, icone: string, d: { id: string; titre: string }, etat: string[]) =>
+    `<button class="rangee" data-geste="${geste}" data-envoi="${d.id}">${ic(icone, 'ic-20')}<div><b>${esc(d.titre)}</b><span class="mono">${esc(etat.filter(Boolean).join(' · '))}</span></div>${ic('chevron-right')}</button>`;
+  /// « attestation-rc.pdf · mar. 17 nov. · reçu par Awa Diallo »
+  const envoyee = (d: DemandeGardee) => {
+    const { quand, mot, fichier, recues = {} } = d.reponse!;
+    const f = fichier ? coeur.lire_fichier(fichier) : undefined;
+    const par = Object.keys(recues).sort((a, b) => recues[a] - recues[b])[0];
+    return ligne('ouvrirLaDemande', f ? iconeDe(f.sorte) : 'message-reply', d, [f?.nom ?? (mot ? 'ta réponse' : 'c’est fait'), jour(quand), par ? `reçu par ${o.responsable(par)}` : 'pas encore reçu']);
+  };
   const bloc = (titre: string, lignes: string[]) => (lignes.length ? `<section class="bloc"><p class="etiquette">${titre}</p><div class="liste">${lignes.join('')}</div></section>` : '');
   return {
     rendre: () => {
       const blocs = [
         bloc('À signer', documents.aSigner().map((d) => ligne('signer', 'pen-square', d, [enRetard(d) ? 'en retard' : '', avantLe(d), o.redemande(d)]))),
         bloc('Signés', documents.signes().map((d) => ligne('ouvrir', 'file-text', d, [`signé le ${jour(d.signature!.quand)}`, sorteEtPoids(coeur.lire_fichier(d.fichier))]))),
+        bloc('Envoyés', demandes.repondues().map(envoyee)),
         bloc('Reçus', documents.recus().map((d) => ligne('ouvrir', 'file-text', d, [o.responsable(d.par), sorteEtPoids(coeur.lire_fichier(d.fichier))]))),
       ].join('');
       afficher(
@@ -42,7 +54,7 @@ export function mesDocuments(o: PourMesDocuments): Page {
         `<header class="barre"><h1 class="barre-titre" tabindex="-1">Mes documents</h1></header>
          <main class="page">${blocs || '<p class="mono">Pas encore de document. Ceux que t’enverront les responsables arriveront ici.</p>'}</main>
          <footer class="bas"><div class="gestes"><button class="btn retour" data-geste="retour">${ic('arrow-left', 'ic-20')}Retour</button></div>${o.faits()}</footer>`,
-        { retour: o.retour, signer: (c) => o.signer(c.dataset.document!), ouvrir: (c) => o.ouvrir(c.dataset.document!) },
+        { retour: o.retour, signer: (c) => o.signer(c.dataset.envoi!), ouvrir: (c) => o.ouvrir(c.dataset.envoi!), ouvrirLaDemande: (c) => o.ouvrirLaDemande(c.dataset.envoi!) },
       );
     },
   };

@@ -31,7 +31,7 @@ export interface PourLesEnvois {
 }
 
 /// Ce que les responsables se disent d'un envoi, en plus de son texte.
-interface Partage extends Envoye {
+export interface Partage extends Envoye {
   pourLeCentre?: boolean;
   relances?: Relance[];
   redemandes?: Redemande[];
@@ -139,6 +139,9 @@ export function lesEnvoyes<T extends Partage>(o: PourLesEnvois, sorte: Sorte<T>)
     retirerALHeure,
   };
 }
+
+/// Des envois et leurs réponses, tels que les montrent « Suivi » et la page de chacun.
+export type Suivis<T extends Partage> = Envoyes<T> & Omit<ReturnType<typeof lesReponses<T>>, 'relancer'> & { relancer: (id: string) => void };
 
 /// Ce qu'on attend des apprenants pour une sorte d'envoi.
 interface Attendu<T> {

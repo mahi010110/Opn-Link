@@ -125,10 +125,10 @@ try {
   await jusqua(async () => (await laPorteDe('lea')).reglages.length === 2, 'la nouvelle porte chez Léa');
   verifier((await laPorteDe('julien')).reglages.join() === 'documents-au-centre,reglage-a-venir', 'le réglage part avec la porte de la classe, à côté de celui que l’app ne connaît pas');
   verifier(
-    (await ordiJulien.locator('[data-geste="documentASigner"]').count()) === 0 && (await ordiJulien.locator('[data-geste="documentAGarder"]').count()) === 1 && (await ordiJulien.locator('.touche[data-geste="documentAGarder"]').count()) === 1 && (await laLigne(ordiJulien, 'Règlement intérieur').innerText()).includes('1 sur 2'),
-    'chez Julien, tout de suite : plus de document à signer, « Document à garder » devient la touche, et le règlement reste',
+    (await ordiJulien.locator('[data-geste="documentASigner"]').count()) === 0 && (await ordiJulien.locator('[data-geste="documentAGarder"]').count()) === 1 && (await ordiJulien.locator('.touche').innerText()) === 'Nouvelle demande' && (await laLigne(ordiJulien, 'Règlement intérieur').innerText()).includes('1 sur 2'),
+    'chez Julien, tout de suite : plus de document à signer, « Document à garder » et « Nouvelle demande » restent, et le règlement aussi',
   );
-  await choisirUnFichier(ordiJulien, '.touche[data-geste="documentAGarder"]', 'plan-du-centre.pdf', attestation);
+  await choisirUnFichier(ordiJulien, '[data-geste="documentAGarder"]', 'plan-du-centre.pdf', attestation);
   await ordiJulien.locator('.touche[data-geste="partir"]:not(.attend)').waitFor();
   verifier(!(await texteDe(ordiJulien)).includes('Réservé au centre'), 'un document à garder n’est pas réservé');
   await ordiJulien.click('[data-geste="retour"]');
@@ -232,7 +232,7 @@ try {
   const telKarim = await ouvrir('karim', karim, { classes: [{ ...vide.chezUnResponsable('adjoint'), porte: vide.signerLaPorte(responsables, LUNDI_9, ['documents-au-centre']) }] });
   await auSuivi(telKarim);
   await capturer(telKarim, '138-formateur-suivi-vide-reserve');
-  verifier(/Pas encore de document\. Les documents à signer viennent du centre\. Retour/.test(await texteDe(telKarim)), 'sans document non plus, l’écran d’un formateur ne propose pas d’en faire signer un');
+  verifier(/Rien à suivre pour l’instant\. Demande quelque chose à la classe, ou envoie-lui un document\. Les documents à signer viennent du centre\. Document à garder Retour/.test(await texteDe(telKarim)), 'sans document non plus, l’écran d’un formateur ne propose pas d’en faire signer un');
 } catch (e) {
   await capturerLEchec();
   throw e;

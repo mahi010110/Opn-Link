@@ -1,19 +1,13 @@
 // Les documents, sur le téléphone de l'apprenant : ceux qu'il doit signer, ceux qu'il garde, et la
 // preuve de ses signatures. En ouvrir un ne dit rien à personne (règle 3).
 
-import type { Coeur } from './coeur';
-import type { Contexte } from './contexte';
 import type { Trace } from './dessin';
-import { changerLe, depuisSonEntree, enCours, garde, garderDeQuoiLire, idDe, leSuit, lireUnDocument, parEnvoi, parUrgence, ranger, sansRecu } from './documents';
-import type { ClasseGardee, DocumentGarde, SignatureGardee } from './etat';
-import { type Lettre, type Recue, boiteLue, envoyerPourUnMois } from './lettres';
+import { changerLe, enCours, garde, garderDeQuoiLire, idDe, leSuit, lireUnDocument, parEnvoi, parUrgence } from './documents';
+import type { DocumentGarde } from './etat';
+import type { Lettre, Recue } from './lettres';
+import { type PourLesRecus, lesRecus } from './recus';
 
-export interface PourLesDocumentsRecus {
-  ctx: Contexte;
-  classe: () => ClasseGardee;
-  porte: () => ReturnType<Coeur['lire_porte']>;
-  /// Le jour où l'apprenant est entré dans la classe.
-  entree: () => string;
+export interface PourLesDocumentsRecus extends PourLesRecus {
   /// Les garde sur ce téléphone, et redessine ce qui les montre.
   garder: (documents: DocumentGarde[]) => void;
 }
@@ -21,60 +15,35 @@ export interface PourLesDocumentsRecus {
 export type DocumentsRecus = ReturnType<typeof lesDocumentsRecus>;
 
 export function lesDocumentsRecus(o: PourLesDocumentsRecus) {
-  const { coeur, relais, moi } = o.ctx;
-  const tous = (): DocumentGarde[] => o.classe().documents ?? [];
-  const un = (id: string) => tous().find((d) => d.id === id);
-  const responsables = () => o.porte().responsables.map((r) => r.cle);
+  const { coeur, moi } = o.ctx;
   const garder = (documents: DocumentGarde[]) => {
     if (documents.length && !tous().length) garderDeQuoiLire();
     o.garder(documents);
   };
-  const changer = (id: string, change: (d: DocumentGarde) => DocumentGarde) => garder(changerLe(tous(), id, change));
-  const noterLaSignature = (id: string, change: (s: SignatureGardee) => Partial<SignatureGardee>) =>
-    changer(id, (d) => ({ ...d, signature: { ...d.signature!, ...change(d.signature!) } }));
+  const recus = lesRecus<DocumentGarde>(o, {
+    tous: () => o.classe().documents ?? [],
+    garder,
+    lire: lireUnDocument,
+    enRetour: (d) => d.signature,
+    parti: (d, parties) => ({ ...d, signature: { ...d.signature!, parties } }),
+    leSuit,
+    lettre: (signature, quand) => ({ v: 1, t: 'signature', code: o.classe().code, signature, quand }),
+  });
+  const { tous, un, responsables, changer } = recus;
 
-  const recevoir = (texte: string, duFil: boolean): boolean => {
-    const documents = ranger({ coeur, code: o.classe().code, responsables: responsables() }, lireUnDocument, tous(), texte, duFil);
-    if (typeof documents === 'boolean') return documents;
-    garder(depuisSonEntree(documents, o.entree()));
-    return true;
-  };
   /// Un responsable redemande un document. Il est dans la lettre : ce téléphone l'a peut-être manqué.
   const recevoirUneRelance = ({ document, lettre }: Recue<'relance'>): boolean => {
-    if (!recevoir(document, false)) return false;
-    try {
-      const { de, quand, contenu } = coeur.lire_entre_responsables(o.classe().code, lettre, responsables());
-      const { t, document: id } = JSON.parse(contenu);
-      const d = un(id);
-      if (t !== 'relance' || !d || quand <= (d.relance?.quand ?? 0)) return true;
-      changer(id, (x) => ({ ...x, relance: { par: de, quand } }));
-      aRenvoyer = true;
-      return true;
-    } catch {
-      return false; // Une relance qu'un responsable n'a pas signée ne compte pas.
-    }
+    if (!recus.recevoir(document, false)) return false;
+    const lue = recus.ouvrir(lettre);
+    if (!lue) return false; // Une relance qu'un responsable n'a pas signée ne compte pas.
+    const { de: par, quand, dit } = lue;
+    const d = un(dit.document);
+    if (dit.t !== 'relance' || !d || quand <= (d.relance?.quand ?? 0)) return true;
+    changer(d.id, (x) => ({ ...x, relance: { par, quand } }));
+    recus.renvoyer();
+    return true;
   };
 
-  // Une signature part à chaque responsable qui suit le document, et repart à celui qui n'a pas rendu
-  // de reçu.
-  const envoyerLesSignatures = () => {
-    const quand = Date.now();
-    for (const d of tous()) {
-      if (!d.signature) continue;
-      const { texte, parties } = d.signature;
-      const attendent = sansRecu(o.porte().responsables.filter((r) => leSuit(r, d)), d.signature, d.relance);
-      if (!attendent.length) continue;
-      for (const r of attendent) envoyerPourUnMois(coeur, relais, r.boite, { v: 1, t: 'signature', code: o.classe().code, signature: texte, quand });
-      noterLaSignature(d.id, () => ({ parties: { ...parties, ...Object.fromEntries(attendent.map((r) => [r.cle, quand])) } }));
-    }
-  };
-  // Un reçu attend peut-être dans la boîte : une signature ne repart qu'une fois la boîte lue.
-  let aRenvoyer = true;
-  const chaqueSeconde = () => {
-    if (!aRenvoyer || !boiteLue(relais)) return;
-    aRenvoyer = false;
-    envoyerLesSignatures();
-  };
   /// Un seul dessin signe tous ces documents.
   const signer = (ids: string[], { maniere, trace }: Trace, { prenom, nom }: { prenom: string; nom: string }) => {
     const quand = Date.now();
@@ -84,26 +53,28 @@ export function lesDocumentsRecus(o: PourLesDocumentsRecus) {
       documents = changerLe(documents, id, (d) => ({ ...d, signature: { texte, quand, parties: {} } }));
     }
     garder(documents);
-    envoyerLesSignatures();
+    recus.envoyer();
   };
 
   const recevoirUnRecu = ({ recu }: Recue<'recu-signature'>): boolean => {
-    const signature = un(idDe(recu))?.signature;
+    const id = idDe(recu);
+    const signature = un(id)?.signature;
     if (!signature) return true;
     try {
       const { par, quand } = coeur.lire_recu(o.classe().code, recu, signature.texte, responsables());
-      if (!signature.recues?.[par]) noterLaSignature(idDe(recu), (s) => ({ recues: { ...s.recues, [par]: quand }, recu: s.recu ?? recu }));
+      if (!signature.recues?.[par]) changer(id, (d) => ({ ...d, signature: { ...signature, recues: { ...signature.recues, [par]: quand }, recu: signature.recu ?? recu } }));
       return true;
     } catch {
       return false;
     }
   };
   const recevoirUnContreseing = ({ contreseing }: Recue<'contreseing'>): boolean => {
-    const signature = un(idDe(contreseing))?.signature;
+    const id = idDe(contreseing);
+    const signature = un(id)?.signature;
     if (!signature || signature.contreseing) return true;
     try {
       coeur.lire_contreseing(o.classe().code, contreseing, signature.texte, responsables());
-      noterLaSignature(idDe(contreseing), () => ({ contreseing }));
+      changer(id, (d) => ({ ...d, signature: { ...signature, contreseing } }));
       return true;
     } catch {
       return false;
@@ -123,15 +94,12 @@ export function lesDocumentsRecus(o: PourLesDocumentsRecus) {
       if (!un(id)?.lu) changer(id, (d) => ({ ...d, lu: true }));
     },
     signer,
-    chaqueSeconde,
-    /// La classe a un nouveau responsable : il n'a encore aucune signature.
-    renvoyerLesSignatures: () => {
-      aRenvoyer = true;
-    },
-    recevoirDuFil: (texte: string) => recevoir(texte, true),
+    chaqueSeconde: recus.chaqueSeconde,
+    renvoyer: recus.renvoyer,
+    recevoirDuFil: (texte: string) => recus.recevoir(texte, true),
     /// Rend `true` si la lettre a pu se juger, ou rien si elle ne parle pas d'un document.
     recevoirUneLettre: (l: Lettre): boolean | undefined => {
-      if (l.t === 'document') return recevoir(l.document, false);
+      if (l.t === 'document') return recus.recevoir(l.document, false);
       if (l.t === 'relance') return recevoirUneRelance(l);
       if (l.t === 'recu-signature') return recevoirUnRecu(l);
       if (l.t === 'contreseing') return recevoirUnContreseing(l);

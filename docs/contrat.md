@@ -1134,6 +1134,10 @@ données possible ». Pour l'appel :
   trente jours sur les relais. Le document signé vit chez le centre, ou chez
   le chef, de 5 à 10 ans. Chez les autres, jusqu'à la fermeture de la
   classe ;
+- une demande suivie, les réponses, leurs fichiers, les relances et les reçus
+  restent trente jours sur les relais. Sur les appareils, ils vivent jusqu'à la
+  fermeture de la classe. Une réponse qui en remplace une autre l'efface, avec
+  son fichier ;
 - une justification reste trente jours sur les relais. Sur le téléphone de
   l'apprenant, huit semaines. Chez les responsables, jusqu'à la fermeture de
   la classe ;
@@ -1202,7 +1206,7 @@ destinataire. Elles ne sont pas encore figées.
 | `entree` | l'apprenant, à chaque responsable | sa demande d'entrée |
 | `admis` | le responsable, à l'apprenant | la porte, l'acceptation et le secret du fil |
 | `classe`, `montrer` | le formateur, à ses propres appareils | la porte, les membres et les demandes d'une classe, et ce que la salle montre de quelle classe, avec l'heure |
-| `ensemble` | le formateur, à ses propres appareils | le document que la classe signe ensemble : son titre, combien l'ont signé, sur combien, et l'heure. La salle le montre, sans aucun nom (règle 4) |
+| `ensemble` | le formateur, à ses propres appareils | le document que la classe signe ensemble, ou la demande à laquelle elle répond (`quoi` vaut alors `demande`) : son titre, combien l'ont fait, sur combien, et l'heure. La salle le montre, sans aucun nom (règle 4) |
 | `adjoint` | l'adjoint invité, au chef seul | sa demande, signée comme celle d'un apprenant, et le jeton de l'invitation |
 | `nom` | l'apprenant, à chaque responsable | son nom corrigé (partie « Le nom corrigé ») |
 | `responsables` | un responsable, à chacun des autres | la porte et les passations, puis une lettre entre responsables (partie du même nom) |
@@ -1217,6 +1221,10 @@ destinataire. Elles ne sont pas encore figées.
 | `signature` | l'apprenant, à chaque responsable, ou au centre seul quand le document lui est réservé | le code de la classe, sa signature (partie « La signature d'un document »), et l'heure de l'envoi (`quand`). Une signature renvoyée demande un nouveau reçu |
 | `recu-signature` | l'appareil d'un responsable, à l'apprenant | le code de la classe et le reçu |
 | `contreseing` | un responsable, à l'apprenant et aux autres responsables qui reçoivent la signature | le code de la classe, la clé de l'apprenant et le contreseing de sa signature |
+| `demande-suivie` | un responsable, à chaque apprenant choisi | le code de la classe, et une demande ou son retrait (partie « La demande suivie »). Celles de toute la classe passent par son fil |
+| `relance-demande` | un responsable, à chaque apprenant qui n'a pas répondu, ou à qui il redemande une réponse | le code de la classe, la demande, et une lettre signée comme entre responsables, `relance` |
+| `reponse` | l'apprenant, à chaque responsable | le code de la classe, sa réponse, et l'heure de l'envoi (`quand`). Une réponse renvoyée demande un nouveau reçu |
+| `recu-reponse` | l'appareil d'un responsable, à l'apprenant | le code de la classe, et une lettre signée comme entre responsables, `recu`. Il part quand la réponse et son fichier sont là, sans dire si quelqu'un les a ouverts (règle 3) |
 | `arrive` | un responsable, à l'apprenant | le code de la classe, l'étiquette et l'empreinte du justificatif que son appareil a reçu en entier. L'apprenant ne le croit que si les deux sont les bonnes : l'étiquette se lit sur les relais, l'empreinte seulement dans la justification. Elle ne dit pas si quelqu'un l'a ouvert (règle 3) |
 
 Une feuille gardée ne laisse sa place qu'à un journal qui commence par le sien,
@@ -1282,13 +1290,29 @@ jours sur les relais :
   (`relances`). Au-delà de 40 000 octets, il y a plusieurs lettres. Ceux qui
   sont réservés au centre partent à part, à lui seul. Quand quelqu'un du
   centre arrive dans la classe, un autre du centre les lui dit : le chef qui
-  l'accepte ne les a pas toujours.
+  l'accepte ne les a pas toujours ;
+- `{"v":1,"t":"demandes","demandes":[...]}`, aux autres responsables : ce que
+  l'appareil sait des demandes suivies, comme pour les documents, et les
+  réponses qu'on a redemandées (`redemandes`) : à qui (`cle`), par qui, quand,
+  l'heure de la réponse qui ne va pas (`reponse`), le mot qui dit pourquoi
+  (`mot`), et son arrivée ;
+- `{"v":1,"t":"relance","demande":<identifiant>,"cle":...}`, à l'apprenant de
+  cette clé : un responsable attend toujours sa réponse. Avec `reponse`, `mot`
+  et `arrivee`, il redemande celle de cette heure-là, et dit pourquoi. Une
+  réponse plus récente la rend sans objet ;
+- `{"v":1,"t":"recu","demande":<identifiant>,"cle":...,"reponse":...}`, à
+  l'apprenant de cette clé : l'appareil d'un responsable a reçu la réponse de
+  cette heure-là.
+
+Ce qu'un responsable écrit à un apprenant sur une demande porte sa clé : la
+même lettre, renvoyée à un autre, ne compte pas.
 
 Les relais gardent un document trente jours. Tant que personne ne l'a retiré,
 l'appareil d'un responsable le leur redonne au bout de trois semaines, avec
 son fichier, s'ils n'ont plus que l'ancien. Un apprenant renvoie sa signature
 au responsable dont il n'a pas de reçu, au bout de trois semaines, ou quand on
-la lui redemande.
+la lui redemande. Il en va de même d'une demande à la classe, d'une réponse et de
+son fichier.
 
 La porte voyage autrement : un événement sous l'étiquette de la classe, dont
 le contenu est la porte chiffrée par la clé de la classe (`OPC1.`). Le chef
@@ -1373,7 +1397,8 @@ n'a pas le secret du fil. En plus :
   messages privés écrits et reçus, déjà vérifiés, ceux qu'on n'a pas encore
   ouverts marqués `nouveau` (`messages`), et les documents, avec leur texte
   signé, celui de leur retrait, et si le fichier est sur l'appareil
-  (`documents`) ;
+  (`documents`). Les demandes suivies, avec les mêmes textes
+  (`demandesSuivies`) ;
 - chez l'apprenant : son acceptation, ou sa demande tant qu'il attend, ses
   présences signées avec leur demi-journée, leur réception, et les appels qui
   l'ont refusée tant qu'un autre peut la compter (`presences`), les annonces de
@@ -1387,7 +1412,9 @@ n'a pas le secret du fil. En plus :
   identité vérifiée, la plus récente (`identites`, une liste d'une seule). Pour
   chaque document, s'il l'a lu, ce qui ne sort pas de son téléphone, sa
   signature, quand elle est partie à chaque responsable et quand chacun l'a
-  reçue, et la dernière relance ;
+  reçue, et la dernière relance. Pour chaque demande, sa réponse, de même
+  (`reponse`), quand les relais ont eu le fichier en entier (`publie`), la
+  dernière relance, et la réponse qu'on lui redemande (`redemande`) ;
 - chez les responsables : les acceptations, les demandes et les clés
   laissées dehors, les demi-journées où l'appel a été clos (`cours`), le
   dernier prochain cours annoncé (`prochain`) et celui qui attend la fin des
@@ -1418,8 +1445,12 @@ n'a pas le secret du fil. En plus :
   chaque tuteur ce que disent les feuilles, ou aux responsables qu'un partage
   est arrêté (`tuteursADire`). Pour chaque document, à qui il est envoyé, qui
   l'a signé et quand, qui a contresigné, les relances, et quand les relais ont
-  eu le fichier en entier (`publie`). L'envoi et les retraits qui partent dans
-  trente secondes (`envoiEnAttente`, `retraitsEnAttente`) ;
+  eu le fichier en entier (`publie`). Pour chaque demande suivie, à qui elle est
+  faite, la dernière réponse de chacun (`reponses`), si son fichier est là
+  (`arrive`), quand est partie la lettre qui la portait et celle dont le reçu est
+  rendu (`partie`, `rendu`), les relances, et les réponses redemandées. L'envoi,
+  la demande et les retraits qui partent dans trente secondes (`envoiEnAttente`,
+  `demandeEnAttente`, `retraitsEnAttente`) ;
 - chez le chef : les invitations d'adjoint de moins de sept jours
   (`invitations`), les demandes d'adjoint qui attendent son accord
   (`candidats`), la main qu'il passe (`passationEnAttente`) et les horaires
@@ -1448,8 +1479,8 @@ Le service worker garde le site dans une réserve nommée `opn-link-` suivi de
 l'empreinte des fichiers gardés. Une nouvelle version efface l'ancienne. Chaque
 appareil y garde les écrans d'un apprenant. La page d'un responsable envoie le
 message `responsable` au service worker, qui garde alors aussi le cœur entier
-et ses écrans. Au premier document, ou au premier PDF joint à une annonce, le
-message `documents` lui fait garder de quoi lire un PDF et fabriquer celui
+et ses écrans. Au premier document, ou au premier PDF joint à une annonce ou à
+une réponse, le message `documents` lui fait garder de quoi lire un PDF et fabriquer celui
 d'un document signé. Une nouvelle version les garde à son tour si l'ancienne
 les avait.
 

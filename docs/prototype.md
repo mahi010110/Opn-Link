@@ -32,7 +32,7 @@ Pour une nouvelle discussion, dans un conteneur neuf.
    - `cd ../papier && cargo test` : 65 tests, sur ce qui fabrique les PDF ;
    - `cd ../site && npm run construire && npm run verifier` : le cœur
      d'abord, dont les types de l'interface ont besoin ;
-   - les seize scénarios de « Lancer les tests », plus bas, sans aucun échec ;
+   - les dix-sept scénarios de « Lancer les tests », plus bas, sans aucun échec ;
    - `node outils/planches.mjs` : les captures en planches, à regarder.
 4. Reprendre la suite, dans l'ordre de « La suite » plus bas. Les
    questions qui attendent le mainteneur sont dans
@@ -998,6 +998,7 @@ npm run tuteur                                  # le tuteur et sa page
 npm run documents                               # envoyer, lire, signer, et le PDF signé
 npm run suivi                                   # les jours d'après : relancer, contresigner, retirer
 npm run centre                                  # les documents réservés au centre
+npm run demandes                                # demander, répondre, redemander, retirer
 npm run feuilles                                # les feuilles closes, gardées et datées au registre
 npm run presences                               # « Présences », une feuille, son PDF et celui du mois
 npm run corrections                             # corriger une feuille close
@@ -1010,7 +1011,7 @@ npm run pannes                                  # l'app, une classe ou la salle 
 node outils/planches.mjs                        # les captures en planches
 ```
 
-Les seize scénarios ont chacun leurs relais. Quatre se jouent en même temps sur
+Les dix-sept scénarios ont chacun leurs relais. Quatre se jouent en même temps sur
 une machine à quatre cœurs. `classe` prend moins de trois minutes, les autres
 moins d'une.
 

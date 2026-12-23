@@ -28,8 +28,9 @@ const JOURS_EN_TOUT = 70;
 const AU_MOINS = 3;
 const TITRE_AU_PLUS = 200;
 
-export const manqueAuTitre = (titre: string): string | undefined =>
-  !titre ? 'Donne-lui un titre.' : new TextEncoder().encode(titre).length > TITRE_AU_PLUS ? 'Ce titre est trop long.' : undefined;
+/// Ce que dit l'écran, sous le titre, quand rien ne part.
+export const manqueAuTitre = (titre: string, { vide, long }: { vide: string; long: string }): string | undefined =>
+  !titre ? vide : new TextEncoder().encode(titre).length > TITRE_AU_PLUS ? long : undefined;
 
 export const enMajuscule = (texte: string) => texte.charAt(0).toUpperCase() + texte.slice(1);
 const leJour = (date: string) => enMajuscule(new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }).format(enJour(date)));
@@ -58,7 +59,8 @@ export function choisirAQui(o: PourChoisir, depart: Destination, avecUnJour = tr
       .join('');
   const lesJours = (): string => {
     const groupes = new Map<string, string[]>();
-    for (const d of joursProposes(aujourdhui)) {
+    const arrive = dateIso(o.arrivee());
+    for (const d of joursProposes(aujourdhui).filter((d) => d >= arrive)) {
       const titre = joursEntre(aujourdhui, d) < JOUR_PAR_JOUR ? nomDeLaSemaine(lundiDe(d), aujourdhui) : 'Plus tard';
       groupes.set(titre, [...(groupes.get(titre) ?? []), d]);
     }

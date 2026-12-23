@@ -1,5 +1,5 @@
-// L'écran de la salle : le QR pour rejoindre la classe, celui de l'appel, ou le document que tous
-// signent ensemble. Aucun nom, jamais. Il tourne sur l'ordinateur du formateur, qui reçoit de son
+// L'écran de la salle : le QR pour rejoindre la classe, celui de l'appel, ou ce que tous signent ou
+// remplissent ensemble. Aucun nom, jamais. Il tourne sur l'ordinateur du formateur, qui reçoit de son
 // téléphone l'état de ses classes. Il montre la classe dont le téléphone lance l'appel, ou qu'il
 // montre à la salle.
 
@@ -93,12 +93,12 @@ export function salle(ctx: ContexteEntier): void {
     );
   };
 
-  const ecranEnsemble = ({ titre, fait, total }: Extract<Lettre, { t: 'ensemble' }>) =>
+  const ecranEnsemble = ({ quoi, titre, fait, total }: Extract<Lettre, { t: 'ensemble' }>) =>
     afficher(
       'salle',
       `Ensemble · ${nom()}`,
       `<header class="barre maintenant"><h1 class="barre-titre" tabindex="-1">Ensemble · ${esc(nom())}</h1><span class="mono">${jour(Date.now())}</span></header>
-       <main class="salle-corps" style="grid-template-columns: 1fr"><div><p class="salle-mot">À lire et à signer sur votre téléphone</p><p class="salle-titre">${esc(titre)}</p></div></main>
+       <main class="salle-corps" style="grid-template-columns: 1fr"><div><p class="salle-mot">${quoi === 'demande' ? 'Répondez sur votre téléphone' : 'À lire et à signer sur votre téléphone'}</p><p class="salle-titre">${esc(titre)}</p></div></main>
        <footer class="salle-bas">${paves(fait, total)}<p class="salle-compte">${fait} sur ${total}</p></footer>`,
       {},
     );

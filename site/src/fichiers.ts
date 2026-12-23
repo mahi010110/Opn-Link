@@ -26,6 +26,7 @@ const cites = (c: ClasseGardee): string[] => [
   ...(c.justifications ?? []).flatMap((j) => (j.justificatif && !j.recu ? [j.justificatif] : [])),
   ...(c.documents ?? []).filter(garde).map((d) => d.fichier),
   ...(c.envoiEnAttente?.documents ?? []).map((d) => d.fichier),
+  ...(c.demandesSuivies ?? []).flatMap((d) => [d.reponse, ...Object.values(d.reponses ?? {})].flatMap((r) => r?.fichier ?? [])),
   ...[...(c.annoncesDeLaClasse ?? []).map(jointDe), c.annonceEnAttente?.joint].flatMap((texte) => texte ?? []),
 ];
 
