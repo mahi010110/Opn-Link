@@ -383,6 +383,19 @@ fn chaque_groupe_dit_qui_etait_dans_l_autre() {
         ],
     );
     assert_eq!([&awa, &sandrine].map(|page| page.contains("Comment vérifier")), [false, true], "dit une fois, à la fin");
+    let en_gras = |dit: &str| relu.morceaux(0).iter().any(|(gras, texte)| *gras && texte == dit);
+    assert_eq!(["Absence justifiée", "Autre groupe"].map(en_gras), [true, false], "seule une absence se remarque");
+}
+
+#[test]
+fn l_autre_groupe_est_celui_de_la_meme_demi_journee() {
+    let personnes = classe(&[("Léa", "Martin"), ("Yanis", "Haddad")]);
+    let matin = appel(0, Demi::Matin, &personnes, &[1]);
+    for ailleurs in [appel(0, Demi::ApresMidi, &personnes, &[]), appel(1, Demi::Matin, &personnes, &[])] {
+        let relu = relire(&[&matin, &ailleurs].map(close));
+        let page = texte(&relu, 1);
+        contient(&page, &["\nHaddad\nYanis\nAbsence\nMartin\n", "\n1 présence, 1 absence\n"]);
+    }
 }
 
 #[test]

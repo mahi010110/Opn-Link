@@ -61,6 +61,11 @@ impl Relu {
 
     /// Le texte d'une page que nous avons écrite, comme on le copierait.
     pub fn texte(&self, page: usize) -> String {
+        self.morceaux(page).into_iter().map(|(_, texte)| texte).collect::<Vec<_>>().join("\n")
+    }
+
+    /// Chaque morceau de texte d'une page, et s'il est en gras.
+    pub fn morceaux(&self, page: usize) -> Vec<(bool, String)> {
         let page = self.0.pages()[page].raw();
         let polices: Dict<'_> = page.get::<Dict<'_>>("Resources").unwrap().get("Font").unwrap();
         let sens = |nom: &str| -> BTreeMap<String, char> {
@@ -75,11 +80,11 @@ impl Relu {
         let sens = [sens("F0"), sens("F1")];
         let contenu: Stream<'_> = page.get("Contents").unwrap();
         let ops = String::from_utf8(contenu.decoded().unwrap().to_vec()).unwrap();
-        let ligne = |l: &str| -> Option<String> {
-            let sens = &sens[usize::from(l.strip_prefix("BT /F")?.starts_with('1'))];
+        let morceau = |l: &str| -> Option<(bool, String)> {
+            let gras = l.strip_prefix("BT /F")?.starts_with('1');
             let codes = l.split_once('<')?.1.split_once('>')?.0.as_bytes();
-            Some(codes.chunks(4).map(|c| sens[std::str::from_utf8(c).unwrap()]).collect())
+            Some((gras, codes.chunks(4).map(|c| sens[usize::from(gras)][std::str::from_utf8(c).unwrap()]).collect()))
         };
-        ops.lines().filter_map(ligne).collect::<Vec<_>>().join("\n")
+        ops.lines().filter_map(morceau).collect()
     }
 }
