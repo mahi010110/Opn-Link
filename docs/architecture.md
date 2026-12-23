@@ -386,7 +386,7 @@ d'un vrai centre se découvriront à la première vraie utilisation.
   passerait plus, et serait à couper en deux.
 - Avant 15 ans, il faut l'accord des parents. Ce qui part sur des relais
   publics est presque impossible à effacer.
-- Le poids du site. Le premier chargement d'un apprenant fait 282 Ko
+- Le poids du site. Le premier chargement d'un apprenant fait 284 Ko
   compressés, polices comprises, pour un plafond de 300. Un responsable en
   charge 83 de plus, et le travail sur les PDF ne se charge qu'au premier
   document ou au premier export (mesuré le 23 décembre 2026).

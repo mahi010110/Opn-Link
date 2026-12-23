@@ -32,7 +32,7 @@ Pour une nouvelle discussion, dans un conteneur neuf.
    - `cd ../papier && cargo test` : 65 tests, sur ce qui fabrique les PDF ;
    - `cd ../site && npm run construire && npm run verifier` : le cœur
      d'abord, dont les types de l'interface ont besoin ;
-   - les quinze scénarios de « Lancer les tests », plus bas, sans aucun échec ;
+   - les seize scénarios de « Lancer les tests », plus bas, sans aucun échec ;
    - `node outils/planches.mjs` : les captures en planches, à regarder.
 4. Reprendre la suite, dans l'ordre de « La suite » plus bas. Les
    questions qui attendent le mainteneur sont dans
@@ -894,6 +894,24 @@ Ces scénarios ont montré deux défauts de l'app. « Moi », déjà ouvert, ne 
 pas un réglage que le chef venait de changer. Une caméra pouvait rester allumée
 quand on quittait un écran et qu'on le rouvrait aussitôt.
 
+Le même jour encore, ce que dit l'app quand elle ne peut pas s'ouvrir. Le site en
+ligne reste alors sur « Chargement… », sans rien expliquer :
+
+- « Opn-Link ne s'ouvre pas » : le navigateur est trop ancien, un réglage le
+  bloque, ou cette version ne sait pas relire ce que garde l'appareil. L'écran
+  dit lequel des trois, et rien n'est effacé ;
+- « Cette classe ne s'ouvre pas » : une seule classe est en cause, et les autres
+  marchent. L'app demande la nouvelle version, et se recharge quand elle arrive ;
+- l'écran de la salle le dit aussi quand le téléphone du formateur a une version
+  plus récente que lui, et prend la nouvelle version tout seul ;
+- « Ce navigateur ne garde rien », avant de créer une classe ou d'en rejoindre
+  une : elle s'effacerait en fermant la page ;
+- quand l'appareil n'a plus de place, la ligne de faits le dit. Ce qui n'a pas pu
+  s'écrire reste dans la page, et s'écrit dès que la place revient.
+
+`pannes.mjs` le joue en vingt secondes : 33 vérifications, et 30 défauts posés
+exprès, tous vus.
+
 ## La suite : la première version complète
 
 Le mainteneur ne veut ni bêta ni essai avec une classe (17 novembre 2026) :
@@ -940,8 +958,10 @@ on construit directement la première version complète
 6. Les demandes suivies et la documentation partagée.
 7. Le suivi de la recherche et le tableau de bord, dans l'app pour
    ordinateur.
-8. Plusieurs appareils et la phrase de secours.
-9. Fermer la classe.
+8. Plusieurs appareils et la phrase de secours. « J'ai une phrase de secours » va
+   sur le premier écran, et sur « Opn-Link ne s'ouvre pas ».
+9. Fermer la classe. C'est aussi ce qui rendra de la place sur un appareil plein,
+   et la façon de se défaire d'une classe qui ne s'ouvre plus.
 
 Chaque morceau se livre comme l'appel : le cœur et ses tests, puis les
 écrans des maquettes, puis le scénario joué à plusieurs appareils et ses
@@ -986,10 +1006,11 @@ npm run identite                                # vérifier l'identité de chacu
 npm run identite-preuves                        # l'identité dans les PDF, un nouvel adjoint, la caméra refusée
 npm run ouvertures                              # rouvrir l'app : rien ne se redit, rien ne se perd
 npm run hors-ligne                              # sans réseau, puis avec une nouvelle version
+npm run pannes                                  # l'app, une classe ou la salle ne s'ouvre pas, rien ne se garde
 node outils/planches.mjs                        # les captures en planches
 ```
 
-Les quinze scénarios ont chacun leurs relais. Quatre se jouent en même temps sur
+Les seize scénarios ont chacun leurs relais. Quatre se jouent en même temps sur
 une machine à quatre cœurs. `classe` prend moins de trois minutes, les autres
 moins d'une.
 
@@ -1398,6 +1419,20 @@ Pour deux groupes qui font l'appel en même temps (23 décembre 2026) :
 - quand une partie de la classe n'a pas cours, elle est notée absente
   ([questions-ouvertes.md](questions-ouvertes.md)).
 
+Quand l'app ne s'ouvre pas (23 décembre 2026) :
+
+- l'app ne propose pas d'effacer ce qu'elle ne sait pas relire. Une version plus
+  récente saura peut-être le lire (règle 10) ;
+- une classe qui ne s'ouvre pas passe après les autres, et reste dans « Mes
+  classes » ;
+- un navigateur qui ne garde rien laisse quand même créer une classe ou en
+  rejoindre une, le temps de la page. L'avis le dit avant ;
+- le « mode Isolement » d'un iPhone bloque ce dont le cœur a besoin. L'écran le
+  nomme, parce que rien d'autre ne le dit à la personne ;
+- une page ouverte se recharge seule pour prendre une nouvelle version dans deux
+  cas : l'écran de la salle, et une classe qui ne s'ouvre pas. Ailleurs, elle
+  attend qu'on la rouvre, pour ne pas effacer ce qui s'écrit.
+
 Pour le tuteur (22 décembre 2026) :
 
 - un lien qui se lit, plutôt qu'une boîte aux lettres au tuteur : la page n'a
@@ -1506,7 +1541,7 @@ Pour les messages privés (24 novembre 2026) :
   `deux-classes`, `classe`, `fil`, `messages`, `messages-formateur`,
   `sa-semaine`, `absences`, `justificatif`, `ses-presences`, `tuteurs`,
   `tuteur`, `suivi`, `sans-classe`, `documents`, `suivi-des-documents`,
-  `joindre`, `reserver`, `presences` et `depart` existent. Un écran neuf
+  `joindre`, `reserver`, `presences`, `depart`, `identite` et `pannes` existent. Un écran neuf
   ajoute le sien dans `CAS` : ses états, et le geste qui mène à l'écran. Un
   état marqué `neuf` n'a pas d'avant à montrer.
 - Un contrôle neuf se prouve en cassant exprès ce qu'il garde : le

@@ -777,3 +777,15 @@ refusés.
 - L'étape 5 est finie. La suite est l'étape 6, les demandes et la documentation.
 - Choisis en codant, à valider : la liste est dans [prototype.md](prototype.md),
   partie « Les choix du prototype, à valider ».
+
+## 23 décembre 2026 : quand l'app ne s'ouvre pas
+
+- Un navigateur trop ancien, un réglage qui bloque ou des données illisibles
+  laissaient la page sur « Chargement… ». L'app dit maintenant ce qui ne va pas
+  et quoi faire, et n'efface rien (règles 6 et 10).
+- Un navigateur qui n'écrit rien sur l'appareil, ou un appareil plein, se
+  taisaient aussi : la classe disparaissait en fermant la page. L'app le dit.
+- Une seule classe illisible bloquait toutes les autres. Elle est maintenant
+  seule à ne pas s'ouvrir.
+- Choisis en codant, à valider : la liste est dans [prototype.md](prototype.md),
+  partie « Les choix du prototype, à valider ».

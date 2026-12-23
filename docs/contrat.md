@@ -1339,6 +1339,15 @@ dans la classe de l'apprenant, et `classe-de-la-salle` devient
 efface. `presence`, qui gardait la seule présence du moment, avait été
 remplacée par `presences` le 23 novembre 2026.
 
+L'app n'écrit jamais par-dessus une clé qu'elle ne sait pas relire. Une classe
+illisible reste telle quelle dans `classes`, et les autres s'écrivent à côté. Des
+clés d'appareil, une liste de classes ou un appel illisibles ne passent pas pour
+une absence : l'app le dit au lieu d'en créer d'autres.
+
+Ce que le navigateur refuse d'écrire, faute de place ou de droit, reste en mémoire
+le temps de la page. Chaque écriture suivante essaie de nouveau tout ce qui
+attend.
+
 La page d'un tuteur n'écrit aucune de ces clés, et n'installe pas le service
 worker.
 

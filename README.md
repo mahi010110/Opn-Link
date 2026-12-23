@@ -99,7 +99,7 @@ personne, et l'app pour ordinateur. L'ordre est dans
 - Les formats sont décrits à l'octet près dans
   [docs/contrat.md](docs/contrat.md), chacun avec son vecteur de test et un
   numéro de version. Une version future devra toujours lire les anciennes.
-- Un site léger. Le premier chargement d'un apprenant pèse 282 Ko
+- Un site léger. Le premier chargement d'un apprenant pèse 284 Ko
   compressés, pour un plafond de 300 Ko. Le cœur se compile en deux versions :
   celle d'un apprenant laisse de côté ce que seuls les responsables appellent.
   Leurs écrans, la page du tuteur et ce qui lit un PDF se chargent à part.
@@ -118,14 +118,15 @@ personne, et l'app pour ordinateur. L'ordre est dans
   formats sont vérifiés contre leurs vecteurs. 65 autres tests portent sur ce qui
   fabrique les PDF. Un programme à part fait relire 25 sortes de documents signés
   par poppler, OpenSSL et pyHanko, et les feuilles de présence par veraPDF.
-- Quinze scénarios Playwright jouent la classe de bout en bout, sur plusieurs
-  appareils et des relais locaux : 618 vérifications. Le plus long crée une
+- Seize scénarios Playwright jouent la classe de bout en bout, sur plusieurs
+  appareils et des relais locaux : 651 vérifications. Le plus long crée une
   classe, la rejoint, fait l'appel sur dix appareils, coupe le réseau, décale les
   horloges et essaie de tricher. Les autres jouent le justificatif d'une absence,
   le tuteur, les annonces avec un fichier, les documents à signer et les jours
   d'après, ceux réservés au centre, les feuilles closes et leur PDF, leurs
   corrections, l'appel en deux groupes, l'identité de chacun, les téléphones
-  qu'on rouvre, et le site sans réseau, puis avec une nouvelle version.
+  qu'on rouvre, le site sans réseau, puis avec une nouvelle version, et l'app qui
+  ne peut pas s'ouvrir ou rien garder.
 - Le banc d'essai surveille à chaque écran que le focus ne se perd pas, pour
   qui navigue au clavier ou avec un lecteur d'écran.
 - Chaque vérification nouvelle se prouve en cassant exprès ce qu'elle garde,
@@ -165,7 +166,7 @@ cd ../site && npm run construire && npm run verifier && npm run classe
 ```
 
 `npm run classe` joue le plus long des scénarios, et range ses captures dans
-`site/captures/`. Les quatorze autres sont dans
+`site/captures/`. Les quinze autres sont dans
 [docs/prototype.md](docs/prototype.md), partie « Lancer les tests ».
 `node outils/planches.mjs` réunit les captures en planches. Le site construit est
 dans `site/dist/`, et se publie sur GitHub Pages à chaque arrivée sur `main`.
@@ -203,9 +204,9 @@ sheets exported as PDF/A and dated by a public register, documents to sign,
 identity checks done face to face, class announcements, private messages and
 absence reporting. Data stays on the devices and travels end-to-end encrypted
 through public Nostr relays. The core is written in Rust and compiled to
-WebAssembly; the site is TypeScript without a framework. It is tested by 152 core tests and fifteen Playwright scenarios (618
-checks, up to ten devices at once), and every new check is proven by breaking on
-purpose what it guards.
+WebAssembly; the site is TypeScript without a framework. It is tested by 152 core
+tests and sixteen Playwright scenarios (651 checks, up to ten devices at once),
+and every new check is proven by breaking on purpose what it guards.
 
 ## Licence
 
