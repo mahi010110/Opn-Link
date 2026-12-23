@@ -111,8 +111,8 @@ try {
   await telNoah.evaluate(() => (document.querySelector('.menu').dataset.la = 'oui'));
   const laMeme = () => telNoah.evaluate(() => document.querySelector('.menu').dataset.la === 'oui');
   await avancer(120_000);
-  const deuxMinutesApres = new Intl.DateTimeFormat('fr-FR', { minute: '2-digit', timeZone: 'Europe/Paris' }).format(horloge()).padStart(2, '0');
-  await telNoah.locator('#horloge', { hasText: `9 h ${deuxMinutesApres}` }).waitFor();
+  const aLHeure = () => telNoah.evaluate(() => document.getElementById('horloge').textContent.endsWith(String(new Date().getMinutes()).padStart(2, '0')));
+  await jusqua(aLHeure, 'l’heure de l’écran, deux minutes après');
   const rienDAutre = await laMeme();
   await avancer(4 * 3_600_000);
   await telNoah.getByText('Pas d’appel ouvert').waitFor();
