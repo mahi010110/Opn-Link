@@ -31,6 +31,8 @@
 //   node outils/avant-apres.mjs suivi-des-documents  le formateur : « À suivre », « Suivi », envoyer, un document et ses réponses
 //   node outils/avant-apres.mjs joindre   un PDF joint à une annonce : le fil du formateur, « À lire », le PDF ouvert
 //   node outils/avant-apres.mjs reserver  les documents réservés au centre : « Réglages », « Suivi » du chef, puis du centre
+//   node outils/avant-apres.mjs presences le formateur : l'appel clos, « Présences », une feuille, « Corriger »
+//   node outils/avant-apres.mjs depart    le formateur : la liste de l'appel, « Noter un départ »
 //   node outils/avant-apres.mjs mes-cours « Mes cours » chez le formateur, trois classes, puis « Créer une classe »
 //   node outils/avant-apres.mjs deux-classes  Léa dans deux classes : la barre, « Mes classes », l'appel de l'autre classe
 //   node outils/avant-apres.mjs signer bc08a5f   comparer à un autre commit que celui de GitHub
@@ -38,7 +40,8 @@
 // « Avant », c'est origin/main : la branche main d'un clone neuf peut dater de plusieurs jours.
 // Léa et Awa sont posées dans le stockage, Léa déjà acceptée. Les annonces partent d'un relais local.
 // Un geste qui n'existe pas dans une version laisse l'écran tel quel.
-// Un cas neuf s'ajoute à CAS : ses états, et le geste qui mène à l'écran.
+// Un cas neuf s'ajoute à CAS : ses états, et le geste qui mène à l'écran. Un écran qui n'existait pas du
+// tout est marqué `neuf` : la planche n'en montre que l'après.
 
 import { execSync } from 'node:child_process';
 import { createServer } from 'node:http';
@@ -47,6 +50,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { WebSocket } from 'ws';
+import { promesse, suite } from './registre.mjs';
 import { lancerRelais } from './relais.mjs';
 
 const [cas = 'jour', reference = 'origin/main'] = process.argv.slice(2);
@@ -71,9 +75,15 @@ if (!existsSync(PRETE)) {
   writeFileSync(PRETE, '');
 }
 
-const COEUR = join(SITE, 'dist', 'coeur', 'entier');
-const coeur = await import(pathToFileURL(join(COEUR, 'opn_core.js')).href);
-await coeur.default({ module_or_path: readFileSync(join(COEUR, 'opn_core_bg.wasm')) });
+// Chaque version a son cœur : celui d'avant ne relit pas toujours une feuille écrite par celui d'aujourd'hui.
+async function leCoeurDe(dist) {
+  const dossier = [join(dist, 'coeur', 'entier'), join(dist, 'coeur')].find((d) => existsSync(join(d, 'opn_core.js')));
+  const coeur = await import(pathToFileURL(join(dossier, 'opn_core.js')).href);
+  await coeur.default({ module_or_path: readFileSync(join(dossier, 'opn_core_bg.wasm')) });
+  return coeur;
+}
+const coeur = await leCoeurDe(join(SITE, 'dist'));
+const coeurDAvant = await leCoeurDe(join(AVANT, 'site', 'dist'));
 
 const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.wasm': 'application/wasm', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.png': 'image/png' };
 async function servir(dist) {
@@ -359,8 +369,145 @@ const auSuivi = async (page) => {
   await page.locator('[data-onglet="suivi"]').click({ timeout: 2000 });
 };
 
-// Un cas qui fabrique des PDF est une fonction : les autres n'ont pas à les attendre.
+// Les vingt-quatre de maquettes/ecrans/bureau-presences.html. Awa a fait l'appel deux jours par semaine,
+// matin et après-midi, d'octobre au mardi 17 novembre. Le registre public a daté toutes ses feuilles, et
+// la preuve de ce matin se complète encore.
+const LES_24 = [
+  'Chloé Bernard', 'Rayan Cherif', 'Sarah Colin', 'Emma Dubois', 'Nathan Faure', 'Hugo Fontaine', 'Tom Garcia', 'Manon Girard',
+  'Yanis Haddad', 'Adam Koné', 'Jade Lambert', 'Mathis Leroy', 'Ilyes Mansouri', 'Léa Martin', 'Sofia Mendes', 'Louis Meyer',
+  'Lucas Moreau', 'Zoé Perrin', 'Noah Petit', 'Camille Robin', 'Enzo Rossi', 'Inès Roux', 'Aya Traoré', 'Lina Vidal',
+];
+const JOURS_DE_COURS = ['10-05', '10-06', '10-12', '10-13', '10-19', '10-20', '11-02', '11-03', '11-09', '11-10', '11-16', '11-17'];
+const aParis = (date, h) => new Date(`${date}T${h}:00+0${date < '2026-10-25' ? 2 : 1}:00`).getTime();
+const UN_BLOC = 981_247;
+function dateeAuRegistre(empreinte, bloc) {
+  const depot = coeur.DepotAuRegistre.nouveau(empreinte);
+  depot.ajouter(new Uint8Array(promesse('https://a.pool.opentimestamps.org')));
+  const preuve = depot.preuve();
+  return bloc ? coeur.completer_preuve(preuve, coeur.lire_preuve(preuve).promesses[0].message, new Uint8Array(suite(bloc))) : preuve;
+}
+function laClasseDes24() {
+  const eux = LES_24.map((qui) => qui.split(' ')).map(([prenom, nom]) => ({ prenom, nom, a: nom === 'Martin' ? lea : new coeur.Appareil() }));
+  return {
+    eux,
+    celui: (nom) => eux.find((x) => x.nom === nom).a,
+    inscrits: eux.map(({ prenom, nom, a }) => [prenom, nom, a.cle(), a.boite()].join('\t')).join('\n'),
+    membres: eux.map(({ prenom, nom, a }) => awa.accepter(code, a.demander_entree(code, prenom, nom, OUVERTURE - 3000_000), OUVERTURE - 2000_000)),
+  };
+}
+// Un appel de la classe, tenu par le cœur `c`. Adam arrive en retard quand on le demande.
+function appelDes24(c, { eux, celui, inscrits }, { date, demi, ouvert, manquent, retard }) {
+  const chez = (a) => (c === coeur ? a : c.Appareil.relire(a.secrets()));
+  const appel = c.Appel.ouvrir(code, date, demi, chez(awa), inscrits, ouvert);
+  eux.forEach(({ a }, i) => {
+    const quand = ouvert + 60_000 + i * 7000;
+    if (!manquent(i)) appel.recevoir(chez(a).signer_qr(appel.qr(quand).texte, quand), 'reseau', quand + 1000);
+  });
+  if (retard) appel.noter_retard(celui('Koné').cle(), ouvert + 9 * 60_000, ouvert + 9 * 60_000);
+  return appel;
+}
+const gardeDe = (appel) => ({ journal: appel.journal(), secret: appel.secret() });
+async function laClasseADesFeuilles() {
+  const classe = laClasseDes24();
+  const { celui, membres } = classe;
+  const relais = await relaisAvec();
+  const aSaBoite = (lettre) => deposer(relais, coeur.etiquette_de_boite(awa.boite()), coeur.sceller(awa.boite(), JSON.stringify(lettre)));
+  const seances = JOURS_DE_COURS.flatMap((j) => ['matin', 'apres-midi'].map((demi) => ({ date: `2026-${j}`, demi, ouvert: aParis(`2026-${j}`, demi === 'matin' ? '09:01' : '13:31') }))).slice(0, -1);
+  const clos = (c, n) => {
+    const appel = appelDes24(c, classe, { ...seances[n], manquent: (i) => (i * 5 + n * 3) % 19 === 6, retard: n % 4 === 2 });
+    appel.clore(seances[n].ouvert + 11 * 60_000);
+    return appel;
+  };
+  let dernier;
+  for (const [n, { date, demi, ouvert }] of seances.entries()) {
+    const appel = clos(coeur, n);
+    if (date === '2026-11-16' && demi === 'matin') {
+      appel.corriger(celui('Martin').cle(), true, undefined, aParis(date, '11:00'), undefined, aParis(date, '12:20'));
+      appel.corriger(celui('Mansouri').cle(), true, aParis(date, '09:20'), undefined, 'téléphone sans batterie', aParis(date, '12:22'));
+    }
+    dernier = appel;
+    const longueur = appel.journal().split('\n').length - 1;
+    const quand = ouvert + 12 * 60_000;
+    await aSaBoite({ v: 1, t: 'feuille', code, journal: appel.journal(), porte });
+    const preuve = { v: 1, t: 'preuve', date, demi, longueur, preuve: dateeAuRegistre(appel.empreinte(), date < '2026-11-17' && UN_BLOC) };
+    await aSaBoite({ v: 1, t: 'responsables', code, porte, passations: [], lettre: awa.ecrire_aux_responsables(code, JSON.stringify(preuve), quand) });
+  }
+  const chezAwa = (appel) => awaTientLaClasse(CLOTURE, gardeDe(appel), { membres, cours: ['2026-11-17 matin'], prochain: { date: '2026-11-17', demi: 'apres-midi', quand: CLOTURE } });
+  return {
+    qui: 'awa', relais, heure: CLOTURE + 2 * 60_000, stockage: chezAwa(dernier),
+    avant: { relais: relaisVide, stockage: chezAwa(clos(coeurDAvant, seances.length - 1)) },
+  };
+}
+// Les feuilles arrivent en lettres, et chacune se vérifie : l'onglet se remplit en quelques secondes.
+const auxPresences = async (page) => {
+  await page.locator('[data-geste="classe"]').click({ timeout: 5000 });
+  await page.locator('[data-onglet="presences"]').click({ timeout: 1000 });
+  await page.getByText('11 feuilles').waitFor({ timeout: 30_000 });
+};
+const laFeuilleDu = (quand, qui, geste) => async (page) => {
+  await auxPresences(page);
+  await page.locator(`[data-feuille="${quand}"]`).click({ timeout: 5000 });
+  if (!qui) return;
+  const ligne = page.locator('[data-geste="deplier"]', { hasText: qui });
+  await ligne.click({ timeout: 5000 });
+  if (geste) return geste(page);
+  await ligne.evaluate((e) => e.scrollIntoView({ block: 'start' }));
+};
+
+// Un cas qui fabrique des PDF ou des feuilles est une fonction : les autres n'ont pas à les attendre.
 const CAS = {
+  presences: async () => {
+    const chezAwa = await laClasseADesFeuilles();
+    return {
+      titre: 'Les feuilles de présence, chez le formateur',
+      etats: [
+        { nom: 'L’appel clos', geste: (page) => page.getByText('déposée au registre public').waitFor({ timeout: 10_000 }) },
+        { nom: '« Présences »', geste: auxPresences },
+        {
+          nom: 'Le mois d’avant',
+          neuf: true,
+          geste: async (page) => {
+            await auxPresences(page);
+            await page.locator('#mois-avant').click({ timeout: 5000 });
+            await page.getByText('12 feuilles').waitFor({ timeout: 10_000 });
+          },
+        },
+        { nom: 'Une demi-journée', neuf: true, geste: laFeuilleDu('2026-11-17 matin') },
+        { nom: 'Ce qui prouve une présence', neuf: true, geste: laFeuilleDu('2026-11-17 matin', 'Léa Martin') },
+        {
+          nom: '« Corriger »',
+          neuf: true,
+          geste: laFeuilleDu('2026-11-17 matin', 'Léa Martin', async (page) => {
+            await page.locator('[data-geste="corrigerLaFeuille"]').click({ timeout: 5000 });
+            await page.fill('#depart', '9 h 10');
+            await page.fill('#motif', 'rendez-vous à la mairie');
+          }),
+        },
+        { nom: 'Une feuille corrigée', neuf: true, geste: laFeuilleDu('2026-11-16 matin', 'Ilyes Mansouri') },
+      ].map((etat) => ({ ...chezAwa, ...etat })),
+    };
+  },
+  depart: async () => {
+    const classe = laClasseDes24();
+    const chezAwa = (c) => awaTientLaClasse(OUVERTURE, gardeDe(appelDes24(c, classe, { date: '2026-11-17', demi: 'matin', ouvert: OUVERTURE, manquent: (i) => i > 19, retard: true })), { membres: classe.membres });
+    const gestesDe = (qui) => (page) => page.locator('.rangee', { hasText: qui }).first().click({ timeout: 5000 });
+    return {
+      titre: 'La liste de l’appel, chez le formateur',
+      etats: [
+        { nom: 'La liste de l’appel' },
+        { nom: 'Une personne qui a signé', neuf: true, geste: gestesDe('Léa Martin') },
+        {
+          nom: 'Son départ noté',
+          neuf: true,
+          geste: async (page) => {
+            await gestesDe('Léa Martin')(page);
+            await page.locator('[data-geste="depart"]').click({ timeout: 5000 });
+            await page.getByText('départ noté à').evaluate((e) => e.scrollIntoView({ block: 'center' }));
+          },
+        },
+      ].map((etat) => ({ qui: 'awa', relais: relaisVide, heure: OUVERTURE + 10 * 60_000, stockage: chezAwa(coeur), avant: { stockage: chezAwa(coeurDAvant) }, ...etat })),
+    };
+  },
   documents: async () => {
     const { lea: chezLea } = await laClasseSigne();
     return {
@@ -816,7 +963,7 @@ async function photographier(etat, site, options, theme, fichier) {
   await page.goto(`${site.url}/index.html?appareil=${qui}${etat.ancre ?? ''}`);
   await page.waitForLoadState('networkidle');
   await page.waitForTimeout(1500);
-  await etat.geste?.(page).catch(() => {});
+  await etat.geste?.(page).catch((e) => etat.apres && console.log(`Après, « ${etat.nom} » : le geste s'arrête en route. ${e.message.split('\n')[0]}`));
   await page.waitForTimeout(500);
   await page.screenshot({ path: fichier });
   await contexte.close();
@@ -825,16 +972,17 @@ async function photographier(etat, site, options, theme, fichier) {
 const rangs = [];
 for (const [n, etat] of ETATS.entries()) {
   for (const [version, libelle, site] of VERSIONS) {
+    if (version === 'avant' && etat.neuf) continue;
     const images = await Promise.all(
       ECRANS.flatMap(([ecran, nomEcran, options]) =>
         THEMES.map(async ([theme, nomTheme]) => {
           const fichier = join(SORTIE, `${n}-${version}-${ecran}-${theme}.png`);
-          await photographier(version === 'avant' ? { ...etat, ...etat.avant } : etat, site, options, theme, fichier);
+          await photographier(version === 'avant' ? { ...etat, ...etat.avant } : { ...etat, apres: true }, site, options, theme, fichier);
           return [fichier, `${nomEcran}, ${nomTheme}`];
         }),
       ),
     );
-    rangs.push([`${etat.nom} · ${libelle}`, images]);
+    rangs.push([`${etat.nom} · ${etat.neuf ? 'Nouveau' : libelle}`, images]);
   }
 }
 
