@@ -280,7 +280,7 @@ pub struct Ligne {
     pub cle: String,
     /// `pas-encore`, `present` ou `absent`.
     pub etat: String,
-    /// `reseau`, `qr` ou `ici` pour une présence, sinon vide.
+    /// `reseau`, `qr`, `ici` ou `notee` pour une présence, sinon vide.
     pub voie: String,
     pub quand: f64,
     pub retard: Option<f64>,

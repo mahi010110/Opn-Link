@@ -15,6 +15,7 @@
     "suivi": "node tests/suivi.mjs",
     "centre": "node tests/centre.mjs",
     "feuilles": "node tests/feuilles.mjs",
+    "presences": "node tests/presences.mjs",
     "ouvertures": "node tests/ouvertures.mjs",
     "hors-ligne": "node tests/hors-ligne.mjs",
     "avant-apres": "node outils/avant-apres.mjs"

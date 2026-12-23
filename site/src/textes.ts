@@ -36,4 +36,7 @@ export function phrase(code: string, formateur = 'ton formateur'): string {
   }
 }
 
+/// « Awa, Julien et Sandrine »
+export const enumerer = (noms: string[]): string => (noms.length > 1 ? `${noms.slice(0, -1).join(', ')} et ${noms[noms.length - 1]}` : noms[0]);
+
 export const codeDe = (e: unknown): string => (e instanceof Error ? e.message : String(e));

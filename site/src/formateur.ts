@@ -11,6 +11,7 @@ import { type Creneau, type Demi, arrivee, bornes, enJour, enTexte, guetterLesAr
 import { estUnDocument, garderDeQuoiLire } from './documents';
 import { DOCUMENTS_AU_CENTRE, lesDocumentsEnvoyes } from './documents-envoyes';
 import { type Ensemble, ecransDesDocuments } from './ecrans-documents';
+import { ecransDesFeuilles } from './ecrans-feuilles';
 import { ceQueDisentLesFeuilles, huitSemainesAvant } from './feuilles';
 import { lesFeuillesCloses } from './feuilles-closes';
 import { type ClasseGardee, appelGarde, classes, ecrire, garderAppel, garderClasse } from './etat';
@@ -40,6 +41,7 @@ type Vue =
   | { ecran: 'membres' }
   | { ecran: 'fil' }
   | { ecran: 'suivi' }
+  | { ecran: 'presences' }
   | { ecran: 'nom'; cle: string }
   | { ecran: 'lire'; cle: string; erreur?: string; sansCamera?: boolean }
   | { ecran: 'prochain'; choix: Creneau }
@@ -51,6 +53,15 @@ type Vue =
   | { ecran: 'monNom'; prenom: string; nom: string; erreurs?: Erreurs }
   | { ecran: 'conversation'; cle: string; brouillon: string; erreur?: string; retour: 'cours' | 'messages' }
   | { ecran: 'page'; page: Page };
+
+// La fenêtre « Classe » : ses onglets, ceux qui marchent déjà. Documentation viendra avec son étape.
+const ONGLETS = [
+  ['fil', 'Fil'],
+  ['suivi', 'Suivi'],
+  ['presences', 'Présences'],
+  ['membres', 'Membres'],
+] as const;
+type Onglet = (typeof ONGLETS)[number][0];
 
 const ANNULER_MS = 30_000;
 // « Changer » propose les trois semaines qui viennent : une alternance tient dedans.
@@ -194,10 +205,24 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     noter,
     auxTuteurs: (cles) => ({ tuteursADire: tuteurs.aDire(cles) }),
     arrete: () => arrete,
-    aChange: () => {
+    aChange: async () => {
       relireCeQuiAttend();
-      if (vue.ecran === 'cours' || vue.ecran === 'conversation' || vue.ecran === 'page') rendre();
+      if (vue.ecran === 'presences' || vue.ecran === 'page') await presences.relire();
+      if (['cours', 'conversation', 'presences', 'page'].includes(vue.ecran)) rendre();
     },
+  });
+  const presences = ecransDesFeuilles({
+    ctx,
+    feuilles,
+    classe: () => classe,
+    nomDeLaClasse: () => porte.nom,
+    maintenant: () => creneauDuMoment(),
+    justifiee: (cle, c) => justifications.some((j) => j.cle === cle && pareil(j, c)),
+    retour: () => retour,
+    faits: () => faits(relais),
+    vers: (page) => vers({ ecran: 'page', page }),
+    onglet: () => vers({ ecran: 'presences' }),
+    redessiner: () => rendre(),
   });
   const documents = lesDocumentsEnvoyes({
     ctx,
@@ -538,11 +563,17 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
       vers({ ecran: 'fil' });
     },
     onglet: (c: HTMLElement) => {
-      if (c.dataset.onglet === 'fil') annonces.ouvrir();
-      vers({ ecran: c.dataset.onglet as 'fil' | 'suivi' | 'membres' });
+      const onglet = c.dataset.onglet as Onglet;
+      if (onglet === 'presences') return void presences.ouvrir();
+      if (onglet === 'fil') annonces.ouvrir();
+      vers({ ecran: onglet });
     },
     ...annonces.gestes,
     ...suiviDesDocuments.gestes,
+    ...presences.gestes,
+    voirLaFeuille: () => {
+      if (appel) void presences.ouvrirUne({ date: appel.date(), demi: appel.demi() as Demi }, () => vers({ ecran: 'cours' }));
+    },
     tuteurs: () => vers({ ecran: 'page', page: ecrans.tous(() => vers({ ecran: 'membres' })) }),
     prevenir: (c: HTMLElement) => ecrans.prevenir(c),
     copierLeMail: async (c: HTMLElement) => {
@@ -855,14 +886,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     );
   };
 
-  // La fenêtre « Classe » : ses onglets, ceux qui marchent déjà. Présences et Documentation
-  // viendront avec leurs étapes.
-  const ONGLETS = [
-    ['fil', 'Fil'],
-    ['suivi', 'Suivi'],
-    ['membres', 'Membres'],
-  ] as const;
-  const fenetreClasse = (onglet: (typeof ONGLETS)[number][0], contenu: string, bas: string) =>
+  const fenetreClasse = (onglet: Onglet, contenu: string, bas: string) =>
     afficher(
       'tel',
       ONGLETS.find(([id]) => id === onglet)![1],
@@ -882,6 +906,12 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
   const ecranSuivi = () => {
     const { contenu, touche } = suiviDesDocuments.suivi();
     fenetreClasse('suivi', contenu, `<div class="gestes">${retour}${touche}</div>${faits(relais)}`);
+  };
+
+  const ecranPresences = () => {
+    const { contenu, bas } = presences.onglet();
+    fenetreClasse('presences', contenu, bas);
+    presences.ajuster();
   };
 
   const ecranPasser = (v: Extract<Vue, { ecran: 'passer' }>) => {
@@ -1075,6 +1105,8 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     const cloture = a.cloture_a() ?? maintenant;
     const reste = Math.ceil((cloture + ANNULER_MS - maintenant) / 1000);
     const absents = lignes.filter((l) => l.etat === 'absent');
+    const gardee = feuilles.celleDe(a);
+    const auRegistre = gardee?.deposee ? `Feuille déposée au registre public à ${heure(gardee.deposee)}` : 'La feuille n’est pas encore au registre public';
     afficher(
       'tel',
       'Clos et signé',
@@ -1100,7 +1132,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
            }),
          ])}
        </main>
-       <footer class="bas">${reste > 0 ? `<div class="gestes"><button class="btn retour" data-geste="annuler">${ic('undo', 'ic-20')}Annuler la clôture · ${reste} s</button></div>` : ''}${faits(relais, reste > 0 ? 'La feuille part au registre public dans 30 secondes' : `Feuille close · empreinte ${a.empreinte().slice(0, 12)}`)}</footer>`,
+       <footer class="bas">${reste > 0 || gardee ? `<div class="gestes">${reste > 0 ? `<button class="btn retour" data-geste="annuler">${ic('undo', 'ic-20')}Annuler la clôture · ${reste} s</button>` : `<button class="btn retour" data-geste="voirLaFeuille">${ic('clipboard', 'ic-20')}Voir la feuille</button>`}</div>` : ''}${faits(relais, reste > 0 ? 'La feuille part au registre public dans 30 secondes' : auRegistre)}</footer>`,
       gestes,
     );
   };
@@ -1211,6 +1243,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     if (vue.ecran === 'membres') return ecranMembres();
     if (vue.ecran === 'fil') return ecranFil();
     if (vue.ecran === 'suivi') return ecranSuivi();
+    if (vue.ecran === 'presences') return ecranPresences();
     if (vue.ecran === 'nom' && appel && !appel.close()) return nom(appel, vue.cle);
     if (vue.ecran === 'lire' && appel && !appel.close()) return lireQr(vue);
     const autreDemi = appel && (appel.date() !== dateIso(maintenant) || appel.demi() !== demiJournee(maintenant, porte.apres_midi));

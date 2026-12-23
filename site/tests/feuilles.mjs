@@ -9,8 +9,9 @@
 // npm run construire, puis npm run feuilles.
 
 import { createHash } from 'node:crypto';
+import { promesse } from '../outils/registre.mjs';
 import { lancerRelais } from '../outils/relais.mjs';
-import { TEL, adresses, coeur, horloge, lancerLeNavigateur, pages, promesse, regler, registre, serveur, uneClasse } from './banc.mjs';
+import { TEL, adresses, coeur, horloge, lancerLeNavigateur, pages, regler, registre, serveur, uneClasse } from './banc.mjs';
 import { avancer, boiteDe, capturerLEchec, classeDe, conclure, eteindre, gardesDe, jusqua, ouvrirUnAppareil, publierSur, rallumer, verifier } from './banc.mjs';
 
 const MINUTE = 60_000;
@@ -30,20 +31,9 @@ const classe = uneClasse(
   a('2026-10-12T09:00'),
 );
 const { code, porte } = classe;
-const INSCRITS = [['Léa', 'Martin', lea], ['Noah', 'Petit', noah], ['Yanis', 'Haddad', yanis], ['Inès', 'Roux', ines]];
 const laPorteDe = (chef, matin) => coeur.signer_porte(code, 'BTS SIO 2', 'Centre Exemple', matin, '13:30-17:00', [], [[chef], ...[awa, julien, sandrine].filter((x) => x !== chef).map((x) => [x])].map(([x]) => ['Un', 'Responsable', 'formateur', x.cle(), x.boite()].join('\t')).join('\n'), chef, horloge());
 
-/// Un appel tenu par quelqu'un : qui signe, par quelle voie, et combien de minutes après l'ouverture.
-const tenirLAppel = (par, date, demi, ouverture, presences) => {
-  const debut = a(`${date}T${ouverture}`);
-  const appel = coeur.Appel.ouvrir(code, date, demi, par, INSCRITS.map(([prenom, nom, x]) => [prenom, nom, x.cle(), x.boite()].join('\t')).join('\n'), debut);
-  for (const [qui, voie, minutes] of presences) {
-    const quand = debut + minutes * MINUTE;
-    if (voie === 'ici') appel.signer_ici(qui.cle(), quand);
-    else appel.recevoir(qui.signer_qr(appel.qr(quand).texte, quand), voie, quand + 1000);
-  }
-  return appel;
-};
+const tenirLAppel = (par, date, demi, ouverture, presences) => classe.tenirLAppel(par, date, demi, a(`${date}T${ouverture}`), presences);
 const unAppelClos = (...quoi) => {
   const appel = tenirLAppel(...quoi);
   appel.clore(a(`${quoi[1]}T${quoi[3]}`) + 12 * MINUTE);

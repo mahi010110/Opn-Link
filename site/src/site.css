@@ -88,7 +88,11 @@ button.rangee:first-child {
   color: inherit;
 }
 
-/* Les onglets de la classe : ceux des maquettes, au doigt. Une cible fait 44 px au téléphone. */
+/* Les onglets de la classe : ceux des maquettes, au doigt. Une cible fait 44 px au téléphone. Avec le
+   texte agrandi, ils passent à la ligne. */
+.tel .onglets {
+  flex-wrap: wrap;
+}
 .tel .onglets a {
   display: grid;
   place-items: center;
@@ -105,6 +109,20 @@ button.rangee:first-child {
   max-width: 45rem;
   height: auto;
   border: 1px solid var(--border-strong);
+}
+
+/* Une demi-journée qui a une feuille s'ouvre : sa case a le relief d'un bouton. */
+button.case {
+  color: var(--text-body);
+  background: var(--surface-chrome);
+  border-color: var(--border-strong);
+  box-shadow: var(--bevel-up), var(--shadow-raised);
+  cursor: pointer;
+}
+
+/* Ce qui prouve une présence, sous la ligne qui l'ouvre. */
+.liste > .depliee {
+  margin: 0 12px 12px;
 }
 
 /* « Sa semaine », dans une conversation chez le formateur : la ligne de dix cases à droite du nom. */

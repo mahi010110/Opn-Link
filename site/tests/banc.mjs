@@ -9,6 +9,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { WebSocket } from 'ws';
+import { promesse, suite } from '../outils/registre.mjs';
 import { lancerPasserelle } from '../outils/relais.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -60,18 +61,13 @@ export const site = `http://127.0.0.1:${serveur.address().port}`;
 /// `muet` coupe la communication, et `coupees` compte ces fois-là. `lent` retarde ses réponses, en
 /// millisecondes.
 export const registre = { adresse: '', depots: [], demandes: [], bloc: undefined, muet: false, coupees: 0, lent: 0 };
-const nombre = (n) => (n < 128 ? [n] : [(n & 127) | 128, ...nombre(n >> 7)]);
-const attestation = (sorte, contenu) => [0, ...Buffer.from(sorte, 'hex'), ...nombre(contenu.length), ...contenu];
-/// Quatre octets derrière, un SHA-256, et la promesse d'un serveur : ce qu'il répond à un dépôt.
-export const promesse = (adresse) => [0xf0, 4, ...Buffer.from('pair'), 8, ...attestation('83dfe30d2ef90c8e', [...nombre(adresse.length), ...Buffer.from(adresse)])];
 const reponseDuRegistre = (requete, corps) => {
   if (requete.method === 'POST' && requete.url === '/digest') {
     registre.depots.push({ empreinte: corps.toString('hex'), entetes: requete.headers, quand: horloge() });
     return promesse(registre.adresse);
   }
   registre.demandes.push({ message: requete.url.split('/').pop(), quand: horloge() });
-  // Quatre octets devant, deux SHA-256, et le bloc.
-  return registre.bloc && [0xf1, 4, ...Buffer.from('bloc'), 8, 8, ...attestation('0588960d73d71901', nombre(registre.bloc))];
+  return registre.bloc && suite(registre.bloc);
 };
 const serveurDuRegistre = createServer((requete, reponse) => {
   const morceaux = [];
@@ -180,6 +176,16 @@ export function uneClasse(nom, responsables, apprenants, quand) {
     membres,
     signerLaPorte,
     accepter,
+    /// Un appel ouvert à cette heure : qui signe, par quelle voie, et combien de minutes après.
+    tenirLAppel: (par, date, demi, ouvert, presences) => {
+      const appel = coeur.Appel.ouvrir(code, date, demi, par, apprenants.map(([prenom, nom, a]) => [prenom, nom, a.cle(), a.boite()].join('\t')).join('\n'), ouvert);
+      for (const [a, voie, minutes] of presences) {
+        const signee = ouvert + minutes * 60_000;
+        if (voie === 'ici') appel.signer_ici(a.cle(), signee);
+        else appel.recevoir(a.signer_qr(appel.qr(signee).texte, signee), voie, signee + 1000);
+      }
+      return appel;
+    },
     chezUnApprenant: (acceptation) => ({ ...commun, role: 'apprenant', acceptation }),
     chezUnResponsable: (role) => ({ ...commun, role, membres, demandes: [], dehors: [] }),
   };
@@ -217,14 +223,17 @@ export const seRecouvrent = (page) =>
     const ensemble = ({ r: a }, { r: b }) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
     return cibles.flatMap((x, n) => cibles.slice(n + 1).flatMap((y) => (x.e !== y.e && ensemble(x, y) ? [`${x.e.textContent.trim()} et ${y.e.textContent.trim()}`] : [])));
   });
-/// L'écran à 360 pixels, le texte agrandi à 200 % : tient-il en largeur ?
-export async function agrandir(page, nom) {
+/// L'écran à 360 pixels, le texte agrandi à 200 % : tient-il en largeur ? `rouvrir` le redessine, quand
+/// il se range autrement selon la place.
+export async function agrandir(page, nom, rouvrir = async () => {}) {
   await page.setViewportSize({ width: 360, height: 640 });
   await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
+  await rouvrir();
   await capturer(page, nom);
   const tient = await tientEnLargeur(page);
   await page.evaluate(() => (document.documentElement.style.fontSize = ''));
   await page.setViewportSize(TEL.viewport);
+  await rouvrir();
   return tient;
 }
 /// Attend que ce soit vrai, vingt secondes au plus.
@@ -332,9 +341,9 @@ export async function choisirUnFichier(page, geste, name, buffer, mimeType = 'ap
 }
 /// La réserve du site a de quoi lire un PDF et en faire un, sans réseau.
 export const deQuoiLire = (page) => page.evaluate(async () => (await Promise.all(['pdf/pdf.js', 'pdf/pdf.worker.js', 'papier/opn_papier_bg.wasm'].map((f) => caches.match(f)))).every(Boolean));
-/// Le fichier que l'app enregistre : son nom, et ses octets.
+/// Le fichier que l'app enregistre : son nom, et ses octets. `geste` est la touche, ou ce qu'on fait.
 export async function enregistre(page, geste) {
-  const [t] = await Promise.all([page.waitForEvent('download'), page.click(geste)]);
+  const [t] = await Promise.all([page.waitForEvent('download'), typeof geste === 'string' ? page.click(geste) : geste()]);
   return { nom: t.suggestedFilename(), octets: readFileSync(await t.path()) };
 }
 /// Défile jusqu'à la dernière page du document ouvert, et attend la touche.

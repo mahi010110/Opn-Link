@@ -1,7 +1,8 @@
-// Le PDF d'un document signé, et l'examen d'un PDF avant de l'envoyer. Ce qui écrit dans un PDF pèse
-// plus que le cœur : il se charge la première fois qu'on en a besoin.
+// Le PDF d'un document signé, celui des feuilles de présence, et l'examen d'un PDF avant de l'envoyer.
+// Ce qui écrit dans un PDF pèse plus que le cœur : il se charge la première fois qu'on en a besoin.
 
 import type { Appareil } from './coeur';
+import type { FeuilleEntiere } from './feuilles';
 import { charger } from './pages';
 
 type Papier = typeof import('../dist/papier/opn_papier.js');
@@ -50,6 +51,22 @@ export async function lePdfSigne(classe: { code: string; secrets: string }, p: P
     if (p.recu) dossier.ajouter_le_recu(p.recu);
     if (p.contreseing) dossier.ajouter_le_contreseing(p.contreseing);
     return dossier.en_pdf(pdf, moi.secrets(), Date.now(), fuseau);
+  } finally {
+    dossier.free();
+  }
+}
+
+/// Les feuilles d'une demi-journée, ou celles d'un mois avec leur récapitulatif. `justifiees` : les
+/// absences justifiées, par la clé de chacun.
+export async function lesFeuillesEnPdf(classe: { code: string; secrets: string }, feuilles: (FeuilleEntiere & { justifiees: string[] })[], moi: Appareil): Promise<Uint8Array> {
+  const { DossierDeFeuilles } = await chargerPapier();
+  const dossier = new DossierDeFeuilles(classe.code, classe.secrets);
+  try {
+    for (const f of feuilles) {
+      dossier.ajouter(f.journal, f.empreinte, f.porte, f.justifiees);
+      for (const p of f.preuves) dossier.ajouter_une_preuve(p.texte, p.quand);
+    }
+    return dossier.en_pdf(moi.secrets(), Date.now(), fuseau, (a: string, b: string) => a.localeCompare(b, 'fr'));
   } finally {
     dossier.free();
   }

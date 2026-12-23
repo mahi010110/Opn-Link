@@ -56,18 +56,13 @@ export function absences(sait: CeQueSaitLeTelephone, avecLesJustifiees = false, 
   return toutesLesAbsences(sait, avecLesJustifiees).filter((a) => a.date >= lundi && a.date < plusJours(lundi, 7));
 }
 
-/// La semaine en HTML, comme dans les maquettes. En rangs, un jour par rang : pour le texte agrandi.
-export function semaineHtml(sait: CeQueSaitLeTelephone, enRangs = false): string {
-  const lundi = lundiDe(sait.maintenant.date);
+/// Une semaine en HTML, comme dans les maquettes : une case par demi-journée. En rangs, un jour par
+/// rang : pour le texte agrandi. `saCase` ne rend rien pour un jour qui n'a pas sa place ici.
+export function grilleHtml(lundi: string, aujourdhui: string, saCase: (c: Creneau) => string | undefined, enRangs = false): string {
   const jours = NOMS.map((nom, n) => ({ nom, date: plusJours(lundi, n) }));
-  const uneCase = (date: string, demi: Demi) => {
-    const c = { date, demi };
-    const { etat, texte, dit } = caseDe(c, sait);
-    const ici = pareil(c, sait.maintenant) && etat === 'ailleurs' ? ' ici' : '';
-    return `<span class="case ${etat}${ici}" role="img" aria-label="${esc(`${laDemiJournee(c)} : ${dit}`)}">${esc(texte)}</span>`;
-  };
+  const uneCase = (date: string, demi: Demi) => saCase({ date, demi }) ?? '<span></span>';
   const jour = (j: (typeof jours)[number], coupe: boolean) =>
-    `<span class="jour${j.date === sait.maintenant.date ? ' ici' : ''}" aria-hidden="true">${j.nom}${coupe ? '<br>' : ' '}${enJour(j.date).getDate()}</span>`;
+    saCase({ date: j.date, demi: 'matin' }) === undefined ? '<span></span>' : `<span class="jour${j.date === aujourdhui ? ' ici' : ''}" aria-hidden="true">${j.nom}${coupe ? '<br>' : ' '}${enJour(j.date).getDate()}</span>`;
   if (enRangs) {
     return `<div class="semaine en-rangs"><span></span><span class="rang" aria-hidden="true">Matin</span><span class="rang" aria-hidden="true">Après-midi</span>${jours
       .map((j) => `${jour(j, false)}${uneCase(j.date, 'matin')}${uneCase(j.date, 'apres-midi')}`)
@@ -76,6 +71,19 @@ export function semaineHtml(sait: CeQueSaitLeTelephone, enRangs = false): string
   const rangee = (nom: string, demi: Demi) => `<span class="rang" aria-hidden="true">${nom}</span>${jours.map((j) => uneCase(j.date, demi)).join('')}`;
   return `<div class="semaine"><span></span>${jours.map((j) => jour(j, true)).join('')}${rangee('Matin', 'matin')}${rangee('Après-<br>midi', 'apres-midi')}</div>`;
 }
+
+/// La semaine en cours de quelqu'un.
+export const semaineHtml = (sait: CeQueSaitLeTelephone, enRangs = false): string =>
+  grilleHtml(
+    lundiDe(sait.maintenant.date),
+    sait.maintenant.date,
+    (c) => {
+      const { etat, texte, dit } = caseDe(c, sait);
+      const ici = pareil(c, sait.maintenant) && etat === 'ailleurs' ? ' ici' : '';
+      return `<span class="case ${etat}${ici}" role="img" aria-label="${esc(`${laDemiJournee(c)} : ${dit}`)}">${esc(texte)}</span>`;
+    },
+    enRangs,
+  );
 
 /// Une semaine en petit, dix cases sans texte : « Sa semaine » chez le formateur, et les semaines
 /// de « Mes présences ».
@@ -116,9 +124,9 @@ export function semainesHtml(sait: CeQueSaitLeTelephone, entree: string, ligne: 
     .join('');
 }
 
+/// Une case où le texte agrandi ne tient plus.
+export const deborde = (grille: Element): boolean => [...grille.querySelectorAll<HTMLElement>('.case, .jour')].some((c) => c.scrollWidth > c.clientWidth + 1);
 /// Quand une heure ne tient plus dans sa case, avec le texte agrandi, la semaine passe en rangs.
 export function ajusterLaSemaine(sait: CeQueSaitLeTelephone, semaine = document.querySelector('.semaine')): void {
-  if (!semaine || semaine.matches('.en-rangs')) return;
-  const deborde = [...semaine.querySelectorAll<HTMLElement>('.case, .jour')].some((c) => c.scrollWidth > c.clientWidth + 1);
-  if (deborde) semaine.outerHTML = semaineHtml(sait, true);
+  if (semaine && !semaine.matches('.en-rangs') && deborde(semaine)) semaine.outerHTML = semaineHtml(sait, true);
 }

@@ -22,7 +22,7 @@ import { type PourQui, afficherMoi, afficherNom } from './moi';
 import { type Page, charger } from './pages';
 import { nomCorrige, porteAJour, suivreLaClasse } from './responsables';
 import { type CeQueSaitLeTelephone, absences, ajusterLaSemaine, lAbsenceDuJour, semaineHtml, toutesLesAbsences } from './semaine';
-import { phrase } from './textes';
+import { enumerer, phrase } from './textes';
 import { ecouter } from './voix';
 import { aQuelMoment, afficher, dateIso, demiJournee, esc, heure, horaire, horloge, ic, installable, installer, jour, surIPhone, surLEcranDAccueil } from './vue';
 
@@ -160,10 +160,7 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
 
   const responsables = () => porte.responsables.map((r) => r.cle);
   /// « Awa Diallo et Sandrine Robert » : ceux qui reçoivent ce qu'il envoie.
-  const lesNoms = (qui = porte.responsables) => {
-    const noms = qui.map(nomDuResponsableDe);
-    return noms.length > 1 ? `${noms.slice(0, -1).join(', ')} et ${noms[noms.length - 1]}` : noms[0];
-  };
+  const lesNoms = (qui = porte.responsables) => enumerer(qui.map(nomDuResponsableDe));
   const documents = lesDocumentsRecus({
     ctx,
     classe: () => classe,

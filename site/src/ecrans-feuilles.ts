@@ -1,0 +1,290 @@
+// « Présences », chez les responsables : les feuilles closes d'un mois, une case par demi-journée, puis
+// chaque demi-journée, avec ce qui prouve une présence. Leur PDF se fait ici, à la demande.
+
+import type { Appel } from './coeur';
+import type { ContexteEntier } from './contexte';
+import { nomDe } from './contexte';
+import { type Creneau, enJour, enTexte, lireCreneau, lundiDe, pareil, rang } from './creneaux';
+import { enregistrer } from './enregistrer';
+import type { ClasseGardee } from './etat';
+import type { FeuilleEntiere } from './feuilles';
+import type { FeuillesCloses } from './feuilles-closes';
+import { garderPourLongtemps } from './magasin';
+import { type Page, charger } from './pages';
+import { estComplete } from './registre';
+import { deborde, grilleHtml, laDemiJournee, nomDeLaSemaine } from './semaine';
+import { codeDe, enumerer } from './textes';
+import { afficher, dateIso, esc, heure, ic, jour, ligneDErreur } from './vue';
+
+export interface PourLesEcransDesFeuilles {
+  ctx: ContexteEntier;
+  feuilles: FeuillesCloses;
+  classe: () => ClasseGardee;
+  nomDeLaClasse: () => string;
+  /// La demi-journée de maintenant.
+  maintenant: () => Creneau;
+  /// Cette personne a justifié son absence de cette demi-journée.
+  justifiee: (cle: string, c: Creneau) => boolean;
+  retour: () => string;
+  faits: () => string;
+  /// Ouvre une page, ou revient à l'onglet « Présences ».
+  vers: (page: Page) => void;
+  onglet: () => void;
+  redessiner: () => void;
+}
+
+type Ligne = ReturnType<Appel['lignes']>[number];
+/// Une personne, et la feuille qui compte pour elle.
+type Vu = { l: Ligne; f: FeuilleEntiere };
+
+/// La salle montre un code pendant dix secondes.
+const UN_CODE_MS = 10_000;
+const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? 's' : ''}`;
+const enMajuscule = (texte: string) => texte.charAt(0).toUpperCase() + texte.slice(1);
+/// « 9 h 02 min 14 s »
+const seconde = (ms: number) => `${heure(ms)}\u00a0min\u00a0${String(new Date(ms).getSeconds()).padStart(2, '0')}\u00a0s`;
+const moisDe = (date: string) => date.slice(0, 7);
+/// « novembre », ou « novembre 2025 » quand ce n'est pas l'année de `aCoteDe`.
+const nomDuMois = (mois: string, aCoteDe = ''): string =>
+  new Intl.DateTimeFormat('fr-FR', { month: 'long', ...(mois.slice(0, 4) === aCoteDe.slice(0, 4) ? {} : { year: 'numeric' }) }).format(enJour(`${mois}-01`));
+/// « mardi 17 novembre 2026, matin »
+const enToutesLettres = (c: Creneau): string =>
+  `${new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(enJour(c.date))}, ${c.demi === 'matin' ? 'matin' : 'après-midi'}`;
+
+/// Quand deux groupes ont fait l'appel, la première signature passe devant, puis une présence notée, et
+/// une absence en dernier.
+const ordre = (l: Ligne): number => (l.etat === 'absent' ? Infinity : l.voie === 'notee' ? Number.MAX_SAFE_INTEGER : l.quand);
+/// Combien de personnes étaient là, sur combien. Une présence dans un des deux groupes suffit.
+function compte(feuilles: FeuilleEntiere[]): { la: number; tous: number } {
+  const presents = new Set(feuilles.flatMap((f) => Object.keys(f.presents)));
+  return { la: presents.size, tous: new Set([...presents, ...feuilles.flatMap((f) => f.absents)]).size };
+}
+
+export function ecransDesFeuilles(o: PourLesEcransDesFeuilles) {
+  const { coeur, moi } = o.ctx;
+  // Le mois affiché, ses feuilles, et les mois qui en ont.
+  let mois = '';
+  let duMois: FeuilleEntiere[] = [];
+  let tous: string[] = [];
+  // Un PDF se fait, et pourquoi le dernier n'a pas pu se faire.
+  let prepare = false;
+  let erreur = '';
+
+  /// Les feuilles d'une demi-journée, une par groupe : la mienne d'abord.
+  const cellesDe = (c: Creneau) => duMois.filter((f) => pareil(f, c)).sort((a, b) => Number(b.par === moi.cle()) - Number(a.par === moi.cle()) || a.cloture - b.cloture);
+  const responsable = (f: FeuilleEntiere) => coeur.lire_porte(o.classe().code, f.porte).responsables.find((r) => r.cle === f.par);
+  const tenuPar = (f: FeuilleEntiere) => (f.par === moi.cle() ? 'toi' : esc(nomDe(responsable(f) ?? { prenom: 'un', nom: 'responsable' })));
+
+  // Une lecture après l'autre : une feuille qui arrive pendant qu'on change de mois relit le mois choisi.
+  let lecture = Promise.resolve();
+  /// Lit les feuilles d'un mois. Un mois sans feuille laisse sa place au dernier qui en a.
+  const lire = (quel: () => string) =>
+    (lecture = lecture.then(async () => {
+      const lesMois = await o.feuilles.mois();
+      const choisi = lesMois.includes(quel()) ? quel() : (lesMois[lesMois.length - 1] ?? moisDe(dateIso(Date.now())));
+      const feuilles = await o.feuilles.duMois(choisi);
+      [tous, mois, duMois] = [lesMois, choisi, feuilles];
+    }));
+
+  const exporter = async (feuilles: FeuilleEntiere[], nom: string) => {
+    if (prepare) return;
+    [prepare, erreur] = [true, ''];
+    o.redessiner();
+    try {
+      const { lesFeuillesEnPdf } = await charger(() => import('./papier'));
+      // Un mois de cours occupe un téléphone plusieurs secondes : l'écran le dit d'abord.
+      await new Promise((ok) => setTimeout(ok, 50));
+      const { code } = o.classe();
+      const aEcrire = feuilles.map((f) => ({ ...f, justifiees: f.absents.filter((cle) => o.justifiee(cle, f)) }));
+      const pdf = await lesFeuillesEnPdf({ code, secrets: coeur.secrets_de_la_classe(code) }, aEcrire, moi);
+      enregistrer(pdf, 'application/pdf', `${nom}, ${o.nomDeLaClasse()}`);
+    } catch (e) {
+      erreur = codeDe(e) === 'sans-reseau' ? 'Pas de réseau pour faire ce PDF. Réessaie quand il revient.' : 'Ce PDF n’a pas pu se faire. Les feuilles restent sur cet appareil.';
+    } finally {
+      prepare = false;
+      o.redessiner();
+    }
+  };
+  const bas = (libelle: string, sous = '') =>
+    `${erreur ? ligneDErreur(erreur) : ''}<div class="gestes">${o.retour()}<button class="touche${prepare ? ' attend' : ''}" id="exporter" data-geste="exporter" aria-live="polite" aria-disabled="${prepare}">${
+      prepare ? '<span>Je prépare le PDF…</span>' : `${ic('download', 'ic-24')}<span>${libelle}${sous ? `<small>${sous}</small>` : ''}</span>`
+    }</button></div>${o.faits()}`;
+
+  const semaine = (lundi: string, enRangs = false): string => {
+    const maintenant = o.maintenant();
+    return grilleHtml(
+      lundi,
+      maintenant.date,
+      (c) => {
+        if (moisDe(c.date) !== mois) return undefined;
+        const feuilles = cellesDe(c);
+        if (!feuilles.length) {
+          const passe = rang(c) < rang(maintenant);
+          return `<span class="case${passe ? ' ailleurs' : ''}" role="img" aria-label="${laDemiJournee(c)} : ${passe ? 'pas de feuille' : 'pas encore de feuille'}"></span>`;
+        }
+        const { la, tous: inscrits } = compte(feuilles);
+        return `<button class="case" data-geste="feuille" data-feuille="${enTexte(c)}" aria-label="${laDemiJournee(c)} : ${pluriel(la, 'présence')} sur ${inscrits}">${la}/${inscrits}</button>`;
+      },
+      enRangs,
+    );
+  };
+  const lundis = () => [...new Set(duMois.map((f) => lundiDe(f.date)))].sort().reverse();
+
+  /// L'onglet « Présences » de la classe : un mois à la fois.
+  const onglet = (): { contenu: string; bas: string } => {
+    if (!duMois.length) return { contenu: '<p class="mono">Pas encore de feuille. Elle arrive ici quand un appel est clos.</p>', bas: `<div class="gestes">${o.retour()}</div>${o.faits()}` };
+    const ici = tous.indexOf(mois);
+    const [avant, apres] = [tous[ici - 1], tous[ici + 1]];
+    const enCours = mois === moisDe(o.maintenant().date);
+    const dernier = duMois.map((f) => f.date).sort().pop()!;
+    const cetteSemaine = lundiDe(o.maintenant().date);
+    return {
+      contenu: `<section class="bloc"><h2 class="gros">${enMajuscule(nomDuMois(mois))}</h2>
+        ${avant || apres ? `<div class="note-gestes">${avant ? `<button class="btn" id="mois-avant" data-geste="mois" data-mois="${avant}">${ic('chevron-left')}${enMajuscule(nomDuMois(avant, mois))}</button>` : ''}${apres ? `<button class="btn" id="mois-apres" data-geste="mois" data-mois="${apres}">${enMajuscule(nomDuMois(apres, mois))}${ic('chevron-right')}</button>` : ''}</div>` : ''}</section>
+        ${lundis()
+          .map((lundi) => `<section class="bloc"><p class="etiquette">${lundi === cetteSemaine ? 'Cette semaine · ' : ''}${nomDeLaSemaine(lundi)}</p>${semaine(lundi)}</section>`)
+          .join('')}`,
+      bas: bas(`Exporter ${nomDuMois(mois, mois)}`, `${pluriel(duMois.length, 'feuille')}${enCours ? `, jusqu’au ${jour(enJour(dernier).getTime())}` : ''}`),
+    };
+  };
+  /// Quand un compte ne tient plus dans sa case, avec le texte agrandi, les semaines passent en rangs.
+  const ajuster = () => {
+    const grilles = [...document.querySelectorAll('.semaine:not(.en-rangs)')];
+    if (grilles.some(deborde)) grilles.forEach((grille, n) => (grille.outerHTML = semaine(lundis()[n], true)));
+  };
+
+  const une = (c: Creneau, fermer: () => void): Page => {
+    let depliee = '';
+    // Relire un journal prend un moment : chaque version ne se relit qu'une fois.
+    const relues = new Map<string, { appel: Appel; lignes: Ligne[] }>();
+    const relue = (f: FeuilleEntiere) => {
+      const deja = relues.get(f.empreinte);
+      if (deja) return deja;
+      const appel = coeur.Appel.relire_connue(f.journal, f.empreinte, moi);
+      const neuve = { appel, lignes: appel.lignes() };
+      relues.set(f.empreinte, neuve);
+      return neuve;
+    };
+    /// Chacun une fois, par nom de famille, avec la feuille qui compte pour lui.
+    const tousDe = (feuilles: FeuilleEntiere[]): Vu[] => {
+      const vus = new Map<string, Vu>();
+      for (const f of feuilles) {
+        for (const l of relue(f).lignes) {
+          const avant = vus.get(l.cle);
+          if (!avant || ordre(l) < ordre(avant.l)) vus.set(l.cle, { l, f });
+        }
+      }
+      return [...vus.values()].sort((a, b) => a.l.nom.localeCompare(b.l.nom, 'fr') || a.l.prenom.localeCompare(b.l.prenom, 'fr'));
+    };
+
+    const comment = ({ l, f }: Vu): string => {
+      const voie = { reseau: 'sur son téléphone', qr: 'QR montré, sans réseau', ici: 'sur l’appareil du formateur', notee: `notée par ${tenuPar(f)}` }[l.voie] ?? '';
+      return [
+        l.etat === 'absent' ? (o.justifiee(l.cle, c) ? 'justifiée' : 'pas justifiée') : l.voie === 'notee' ? voie : `${heure(l.quand)} · ${voie}`,
+        l.retard ? `arrivée à ${heure(l.retard)}` : '',
+        l.depart ? `départ à ${heure(l.depart)}` : '',
+        l.corrige ? 'corrigée' : '',
+      ]
+        .filter(Boolean)
+        .join(' · ');
+    };
+    const fait = (dit: string, sous = '') => `<p>${dit}${sous ? `<span class="mono">${sous}</span>` : ''}</p>`;
+    /// Ce qui prouve une présence, et ce qui a été corrigé.
+    const preuves = ({ l, f }: Vu): string[] => {
+      const { appel } = relue(f);
+      const p = appel.preuve_de(l.cle);
+      const recue = f.par === moi.cle() ? 'par toi, sur ton appareil' : `par ${tenuPar(f)}, sur son appareil`;
+      return [
+        ...(p?.signee ? [fait(`Signée à ${seconde(p.signee)}`, 'avec la clé de son téléphone')] : []),
+        ...(p?.code ? [fait(`Code de l’appel : ${p.code.slice(0, 3)} ${p.code.slice(3)}`, p.montre ? `affiché de ${seconde(p.montre)} à ${seconde(p.montre + UN_CODE_MS)}` : '')] : []),
+        ...(p ? [fait(`${p.signee ? 'Reçue' : 'Signée'} à ${seconde(p.recue)}`, recue), fait(`Ligne ${p.ligne} du journal de la feuille`)] : []),
+        ...appel.corrections_de(l.cle).map((x) => fait(`Correction à ${heure(x.quand)} : ${x.present ? 'une présence' : 'une absence'}`, `par ${tenuPar(f)} · « ${esc(x.motif)} »`)),
+      ];
+    };
+    const personne = (vu: Vu): string => {
+      const { cle } = vu.l;
+      const dit = `<div><b>${esc(nomDe(vu.l))}</b><span class="mono">${comment(vu)}</span></div>`;
+      const details = preuves(vu);
+      if (!details.length) return `<div class="rangee">${dit}</div>`;
+      const ouverte = depliee === cle;
+      return `<button class="rangee" data-geste="deplier" data-cle="${cle}" aria-expanded="${ouverte}">${dit}${ic(ouverte ? 'chevron-up' : 'chevron-down')}</button>${ouverte ? `<div class="depliee faits-liste">${details.join('')}</div>` : ''}`;
+    };
+
+    const auRegistre = (f: FeuilleEntiere): string => {
+      const p = f.preuves.find((x) => x.longueur === f.longueur);
+      if (!p) return fait('Pas encore au registre public', f.par === moi.cle() ? 'ton appareil l’y dépose dès qu’il répond' : 'l’appareil qui a tenu l’appel l’y dépose');
+      const deposee = `déposée le ${jour(p.quand)} à ${heure(p.quand)}`;
+      return estComplete(coeur, p.texte) ? fait('Datée au registre public', `${deposee} · preuve complète`) : fait('Déposée au registre public', `${deposee} · la preuve se complète dans les heures qui suivent`);
+    };
+    const cloture = (f: FeuilleEntiere) => {
+      const role = responsable(f)?.role === 'centre' ? 'du centre' : 'formateur';
+      return fait(`Close et signée à ${heure(f.cloture)}`, f.par === moi.cle() ? 'par toi' : `par ${tenuPar(f)}, ${role}`) + auRegistre(f);
+    };
+
+    const ecran = (feuilles: FeuilleEntiere[]) => {
+      const tous = tousDe(feuilles);
+      const [absences, presences] = [tous.filter(({ l }) => l.etat === 'absent'), tous.filter(({ l }) => l.etat === 'present')];
+      const plusieurs = feuilles.length > 1;
+      const bloc = (titre: string, quoi: Vu[]) => (quoi.length ? `<section class="bloc"><p class="etiquette">${titre}${quoi.length > 1 ? 's' : ''}</p><div class="liste">${quoi.map(personne).join('')}</div></section>` : '');
+      afficher(
+        'tel',
+        'Feuille',
+        `<header class="barre"><h1 class="barre-titre" tabindex="-1">Feuille</h1><span class="mono">${esc(o.nomDeLaClasse())}</span></header>
+         <main class="page">
+           <section><h2 class="tres-gros">${pluriel(presences.length, 'présence')}, ${pluriel(absences.length, 'absence')}</h2><p class="mono">${enToutesLettres(c)}<br>${plusieurs ? 'appels tenus' : 'appel tenu'} par ${enumerer(feuilles.map(tenuPar))}</p></section>
+           ${bloc('Absence', absences)}
+           ${bloc('Présence', presences)}
+           <section class="bloc"><p class="etiquette">${plusieurs ? 'Les feuilles' : 'La feuille'}</p><div class="faits-liste">${feuilles.map(cloture).join('')}</div></section>
+         </main>
+         <footer class="bas">${bas('Exporter la feuille')}</footer>`,
+        {
+          retour: fermer,
+          deplier: (b) => {
+            depliee = depliee === b.dataset.cle ? '' : b.dataset.cle!;
+            o.redessiner();
+          },
+          exporter: () => exporter(feuilles, `Feuille de présence, ${enToutesLettres(c)}`),
+        },
+      );
+    };
+    return {
+      rendre: () => {
+        const feuilles = cellesDe(c);
+        if (feuilles.length) ecran(feuilles);
+        else fermer();
+      },
+      fermer: () => {
+        erreur = '';
+      },
+    };
+  };
+
+  return {
+    onglet,
+    ajuster,
+    /// Lit les feuilles, puis montre l'onglet : le dernier mois qui en a.
+    ouvrir: async () => {
+      erreur = '';
+      await lire(() => '');
+      // Le centre ne clôt pas d'appel : c'est ici qu'il a des feuilles à garder.
+      if (duMois.length) garderPourLongtemps();
+      o.onglet();
+    },
+    /// Ouvre la feuille d'une demi-journée. `fermer` revient d'où elle s'est ouverte.
+    ouvrirUne: async (c: Creneau, fermer: () => void) => {
+      await lire(() => moisDe(c.date));
+      o.vers(une(c, fermer));
+    },
+    /// Une feuille ou une preuve est arrivée : ce qui est affiché se relit.
+    relire: () => lire(() => mois),
+    gestes: {
+      feuille: (c: HTMLElement) => o.vers(une(lireCreneau(c.dataset.feuille!), o.onglet)),
+      mois: async (c: HTMLElement) => {
+        erreur = '';
+        await lire(() => c.dataset.mois!);
+        o.redessiner();
+      },
+      exporter: () => exporter(duMois, `Feuilles de présence, ${nomDuMois(mois)}`),
+    },
+  };
+}

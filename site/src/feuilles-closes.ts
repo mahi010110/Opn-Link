@@ -38,6 +38,10 @@ export function lesFeuillesCloses(o: PourLesFeuilles) {
   const entieres = magasin<FeuilleEntiere>('feuilles');
   const toutes = (): FeuilleGardee[] => o.classe().feuilles ?? [];
   const cleDe = (c: Creneau & { par: string }) => `${o.classe().code} ${enTexte(c)} ${c.par}`;
+  const datees = async () => {
+    const { code } = o.classe();
+    return (await entieres.cles()).filter((cle) => cle.startsWith(`${code} `)).map((cle) => ({ cle, date: cle.split(' ')[1] }));
+  };
   const responsable = (cle: string) => o.porte().responsables.some((r) => r.cle === cle);
 
   // Une feuille et sa preuve peuvent arriver ensemble : chacune lit ce qui est gardé et y ajoute, l'une
@@ -193,11 +197,15 @@ export function lesFeuillesCloses(o: PourLesFeuilles) {
     toutes,
     recevoir,
     recevoirUnePreuve,
+    /// La feuille de cet appel, une fois gardée ici.
+    celleDe: (appel: Appel) => toutes().find((f) => f.empreinte === appel.empreinte()),
+    /// Les mois qui ont une feuille ici, dans l'ordre : « 2026-11 ».
+    mois: async () => [...new Set((await datees()).map((f) => f.date.slice(0, 7)))].sort(),
+    duMois: (mois: string) => entieres.lireTout(`${o.classe().code} ${mois}`),
     /// À l'ouverture : une feuille de plus de dix ans s'efface (règle 9).
     oublierLesAnciennes: async () => {
       const limite = plusJours(dateIso(Date.now()), -DIX_ANS);
-      const { code } = o.classe();
-      await entieres.effacer((await entieres.cles()).filter((cle) => cle.startsWith(`${code} `) && cle.split(' ')[1] < limite));
+      await entieres.effacer((await datees()).filter((f) => f.date < limite).map((f) => f.cle));
     },
     chaqueSeconde: (appel?: Appel) => {
       partager(appel);
