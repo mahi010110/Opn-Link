@@ -162,14 +162,18 @@ try {
   await attendreLeNom(telAwa, 'Noah Petit');
   await capturer(telAwa, '178-formateur-identite-part');
   const derniere = await laLigne(telAwa, 'Léa Martin').innerText();
-  verifier((await enTete(telAwa)) === '3 à vérifier sur 4' && /identité vérifiée · part dans \d+\s*s/.test(derniere), `le QR de Léa la vérifie, et l’écran passe à la personne suivante (${derniere.replace(/\s+/g, ' ')})`);
+  const attente = Number(derniere.match(/identité vérifiée · part dans (\d+)\s*s/)?.[1]);
+  verifier((await enTete(telAwa)) === '3 à vérifier sur 4' && attente > 20 && attente <= 30, `le QR de Léa la vérifie, et l’écran passe à la personne suivante (${derniere.replace(/\s+/g, ' ')})`);
   verifier((await telAwa.evaluate(() => document.activeElement.textContent)) === 'Noah Petit' && !(await telAwa.locator('.erreur').count()), 'le focus passe au nom suivant, et l’erreur d’avant est partie');
-  verifier(!lettresPour(lea, 'identite').length && !ditesA(julien).length, 'rien n’est encore parti');
+  await avancer(20_000);
+  await telAwa.waitForTimeout(1200);
+  verifier(!lettresPour(lea, 'identite').length && !ditesA(julien).length, 'vingt secondes après, rien n’est parti');
 
   // Awa annule : la pièce n'allait pas. Le téléphone de Léa est toujours devant la caméra.
   await telAwa.click('[data-geste="annulerIdentite"]');
   await attendreLeNom(telAwa, 'Léa Martin');
-  await avancer(21_000);
+  // Il y reste plus de deux minutes : le premier QR a vieilli, et c'est le dernier lu qui sert.
+  await avancer(130_000);
   await unNouveauQr(telLea);
   await viser(telAwa, telLea);
   await telAwa.waitForTimeout(1200);

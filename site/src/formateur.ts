@@ -923,8 +923,8 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     const ligneDuMembre = (m: (typeof liste)[number]) => {
       const aVerifier = !m.identite && identites.demandees();
       const identite = m.identite ? `identité vérifiée le ${jour(m.identite.quand)}` : aVerifier ? 'identité à vérifier' : '';
-      const dit = [m.corrige ? `avant : ${m.avant}` : '', `depuis le ${jour(m.quand)}`, identite].filter(Boolean).join(' · ');
-      const qui = `<div><b>${esc(nomDe(m))}</b><span class="mono">${esc(dit)}</span></div>`;
+      const dits = [m.corrige ? `avant : ${m.avant}` : '', `depuis le ${jour(m.quand)}`, identite].filter(Boolean);
+      const qui = `<div><b>${esc(nomDe(m))}</b><span class="mono">${dits.map((d) => `<span class="d-un-tenant">${esc(d)}</span>`).join(' · ')}</span></div>`;
       return aVerifier ? `<button class="rangee" data-geste="verifierIdentite" data-cle="${m.cle}">${qui}${ic('chevron-right')}</button>` : `<div class="rangee">${qui}</div>`;
     };
     const chef = chefActuel(ctx, classe);

@@ -33,6 +33,7 @@
 //   node outils/avant-apres.mjs reserver  les documents réservés au centre : « Réglages », « Suivi » du chef, puis du centre
 //   node outils/avant-apres.mjs presences le formateur : l'appel clos, « Présences », une feuille, « Corriger »
 //   node outils/avant-apres.mjs depart    le formateur : la liste de l'appel, « Noter un départ »
+//   node outils/avant-apres.mjs identite  l'identité à vérifier : « Réglages », la liste de l'appel, « Identité », « Membres », « Moi »
 //   node outils/avant-apres.mjs mes-cours « Mes cours » chez le formateur, trois classes, puis « Créer une classe »
 //   node outils/avant-apres.mjs deux-classes  Léa dans deux classes : la barre, « Mes classes », l'appel de l'autre classe
 //   node outils/avant-apres.mjs signer bc08a5f   comparer à un autre commit que celui de GitHub
@@ -50,6 +51,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { WebSocket } from 'ws';
+import { filmer, photoDuDessin, simulerUneCamera } from './camera.mjs';
 import { promesse, suite } from './registre.mjs';
 import { lancerRelais } from './relais.mjs';
 
@@ -508,6 +510,53 @@ const CAS = {
       ].map((etat) => ({ qui: 'awa', relais: relaisVide, heure: OUVERTURE + 10 * 60_000, stockage: chezAwa(coeur), avant: { stockage: chezAwa(coeurDAvant) }, ...etat })),
     };
   },
+  identite: async () => {
+    const classe = laClasseDes24();
+    const responsables = [['Awa', 'Diallo', 'formateur', awa.cle(), awa.boite()], ['Julien', 'Morel', 'formateur', julien.cle(), julien.boite()]].map((r) => r.join('\t')).join('\n');
+    const quiLaDemande = coeur.signer_porte(code, 'BTS SIO 2', 'Centre Exemple', '9:00-12:30', '13:30-17:00', ['identite-a-verifier'], responsables, awa, OUVERTURE - 1000_000);
+    const verifiee = ({ prenom, nom, a }, quand) => ({ cle: a.cle(), prenom, nom, par: awa.cle(), quand, texte: awa.verifier_identite(code, a.montrer_son_telephone(code, quand), prenom, nom, quand) });
+    // Lundi, Awa a vu les treize premiers. Léa est la suivante.
+    const identites = classe.eux.slice(0, 13).map((qui) => verifiee(qui, LUNDI));
+    const maintenant = OUVERTURE + 10 * 60_000;
+    const chezAwa = (c, enPlus) => awaTientLaClasse(OUVERTURE, gardeDe(appelDes24(c, classe, { date: '2026-11-17', demi: 'matin', ouvert: OUVERTURE, manquent: (i) => i > 19 })), { membres: classe.membres, ...enPlus });
+    const chezLea = (enPlus) => ({ ...leaASigne, classes: [{ code, role: 'apprenant', fil, acceptation: classe.membres[13], ...enPlus }] });
+    const qrDeLea = await photoDuDessin(navigateur, coeur.svg_du_qr(lea.montrer_son_telephone(code, maintenant)));
+    const surLeNom = (page) => page.locator('.rangee', { hasText: 'Léa Martin' }).first().click({ timeout: 5000 });
+    const aLIdentite = async (page) => {
+      await surLeNom(page);
+      await page.locator('[data-geste="verifierIdentite"]').first().click({ timeout: 5000 });
+      await page.locator('.viseur video').waitFor({ timeout: 5000 });
+    };
+    const jusquA = (qui) => (page) => page.locator('.rangee', { hasText: qui }).first().evaluate((e) => e.scrollIntoView({ block: 'start' }));
+    const auMoi = (page) => page.locator('[data-geste="moi"]').click({ timeout: 5000 });
+    const awaTientLAppel = { qui: 'awa', filme: true, stockage: chezAwa(coeur, { porte: quiLaDemande, identites }), avant: { stockage: chezAwa(coeurDAvant, { porte: porteAvecJulien }) } };
+    const leaALaClasse = { stockage: chezLea({ porte: quiLaDemande }), avant: { stockage: chezLea({ porte: porteAvecJulien }) } };
+    return {
+      titre: 'L’identité des apprenants, vérifiée face à face',
+      etats: [
+        { nom: '« Réglages », chez le chef', ...awaTientLAppel, geste: puis('reglages') },
+        { nom: 'La liste de l’appel', ...awaTientLAppel, geste: jusquA('Louis Meyer') },
+        { nom: '« Identité », chez le formateur', neuf: true, ...awaTientLAppel, geste: aLIdentite },
+        {
+          nom: 'Le téléphone de Léa vient d’être lu',
+          neuf: true,
+          ...awaTientLAppel,
+          geste: async (page) => {
+            await aLIdentite(page);
+            await filmer(page, qrDeLea);
+            await page.locator('#annuler').waitFor({ timeout: 10_000 });
+            await filmer(page);
+          },
+        },
+        { nom: '« Membres »', ...awaTientLAppel, geste: async (page) => {
+          await ouvrirMembres(page);
+          await jusquA('Jade Lambert')(page);
+        } },
+        { nom: '« Moi », chez Léa', ...leaALaClasse, geste: auMoi },
+        { nom: '« Moi », une fois vérifiée', ...leaALaClasse, stockage: chezLea({ porte: quiLaDemande, identites: [verifiee(classe.eux[13], maintenant - 60_000)] }), geste: auMoi },
+      ].map((etat) => ({ relais: relaisVide, heure: maintenant, ...etat })),
+    };
+  },
   documents: async () => {
     const { lea: chezLea } = await laClasseSigne();
     return {
@@ -941,6 +990,7 @@ async function photographier(etat, site, options, theme, fichier) {
     ...(etat.iphone ? { userAgent: IPHONE } : {}),
   });
   await contexte.clock.setSystemTime(new Date(etat.heure));
+  if (etat.filme) await contexte.addInitScript(simulerUneCamera);
   // Une voix française de l'appareil, simulée : Chromium sans écran n'en a pas.
   if (etat.voix) {
     await contexte.addInitScript(() => {
