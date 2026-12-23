@@ -173,13 +173,14 @@ export function leFilDeLaClasse(o: PourLeFil) {
     const retirer = `<button class="btn" data-geste="retirer" data-annonce="${esc(a.id)}">${ic('trash')}Retirer</button>`;
     return noteHtml(a, nom, role, o.classe().annonceEnAttente ? '' : `${a.auteur === moi.cle() ? modifier : ''}${retirer}`);
   };
-  const leJoint = (): string => {
-    if (!piece) return `<div class="note-gestes"><button class="btn" id="joint" data-geste="joindre">${ic('attachment')}Joindre</button></div>`;
+  /// Le fichier joint, ou de quoi en joindre un, et la touche quand elle se range avec.
+  const leJoint = (publier: string): string => {
+    if (!piece) return `<div class="note-gestes"><button class="btn" id="joint" data-geste="joindre">${ic('attachment')}Joindre</button>${publier}</div>`;
     const { nom, sorte, taille, texte, refus } = piece;
     const etat = refus ? poids(taille) : texte ? sorteEtPoids(piece) : 'Je le prépare…';
-    return `<div class="fichier${refus ? ' faux' : ''}">${ic(iconeDe(sorte), 'ic-24')}<div><b>${esc(nom)}</b><span class="mono">${etat}</span></div><button class="btn" id="joint" data-geste="enlever">Enlever</button></div>${refus ? ligneDErreur(refus) : ''}`;
+    return `<div class="fichier${refus ? ' faux' : ''}">${ic(iconeDe(sorte), 'ic-24')}<div><b>${esc(nom)}</b><span class="mono">${etat}</span></div><button class="btn" id="joint" data-geste="enlever">Enlever</button></div>${refus ? ligneDErreur(refus) : ''}${publier && `<div class="note-gestes">${publier}</div>`}`;
   };
-  const laMienne = (): string => {
+  const laMienne = (publier: string): string => {
     const attente = o.classe().annonceEnAttente;
     if (attente) {
       const quoi = attente.texte === undefined ? 'L’annonce sera retirée' : `Ton annonce${attente.joint ? `, avec ${esc(coeur.lire_fichier(attente.joint).nom)}` : ''}`;
@@ -187,7 +188,7 @@ export function leFilDeLaClasse(o: PourLeFil) {
     }
     return `<div class="bloc"><label class="champ-nom" for="annonce">${modifie ? 'Ton annonce, à modifier' : 'Ton annonce à la classe'}</label>
       <textarea id="annonce" class="champ${erreur ? ' faux' : ''}" rows="3"${erreur ? ' aria-describedby="erreur-annonce"' : ''}>${esc(brouillon)}</textarea>
-      ${erreur ? ligneDErreur(erreur, 'erreur-annonce') : ''}${leJoint()}</div>`;
+      ${erreur ? ligneDErreur(erreur, 'erreur-annonce') : ''}${leJoint(publier)}</div>`;
   };
 
   return {
@@ -216,18 +217,19 @@ export function leFilDeLaClasse(o: PourLeFil) {
       erreur = undefined;
     },
     /// Une annonce écrite en dehors des heures de la classe arrive à l'ouverture suivante : la touche
-    /// le dit.
-    ecran: (): { contenu: string; touche: string; bas: string } => {
+    /// le dit. À côté de l'entrée, elle devient un bouton, sous l'annonce.
+    ecran: (enBouton?: (touche: string) => string): { contenu: string; touche: string; bas: string } => {
       const maintenant = Date.now();
       const arrive = arrivee(o.porte(), maintenant);
       const horsDesHeures = arrive > maintenant;
       const quand = horsDesHeures ? `<small>arrivera ${aQuelMoment(arrive, maintenant)}</small>` : '';
       const attend = !!piece && !piece.texte;
+      const touche = o.classe().annonceEnAttente
+        ? ''
+        : `<button class="touche${attend ? ' attend' : ''}" data-geste="publier"${attend ? ' disabled' : ''}>${ic('megaphone', 'ic-24')}<span>${modifie ? 'Modifier' : 'Publier'}${quand}</span></button>`;
       return {
-        contenu: `${enVigueur(annonces).map(note).join('') || '<p class="mono">Pas encore d’annonce.</p>'}<div style="flex: 1"></div>${laMienne()}`,
-        touche: o.classe().annonceEnAttente
-          ? ''
-          : `<button class="touche${attend ? ' attend' : ''}" data-geste="publier"${attend ? ' disabled' : ''}>${ic('megaphone', 'ic-24')}<span>${modifie ? 'Modifier' : 'Publier'}${quand}</span></button>`,
+        contenu: `${enVigueur(annonces).map(note).join('') || '<p class="mono">Pas encore d’annonce.</p>'}<div style="flex: 1"></div>${laMienne(enBouton?.(touche) ?? '')}`,
+        touche: enBouton ? '' : touche,
         bas: horsDesHeures && !relais.attend ? `<p class="faits"><span>${jour(maintenant)}, ${heure(maintenant)} · rouvre ${aQuelMoment(arrive, maintenant)}</span></p>` : faits(relais),
       };
     },

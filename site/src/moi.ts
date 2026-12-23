@@ -5,7 +5,7 @@
 import { nomDe } from './contexte';
 import { champDuNom, type Erreurs } from './entree';
 import { type Theme, appliquerLeTheme, ecrire, lire } from './etat';
-import { afficher, esc, ic } from './vue';
+import { afficher, esc, ic, monAppareil } from './vue';
 
 type Gestes = Parameters<typeof afficher>[3];
 type Nom = { prenom: string; nom: string };
@@ -20,6 +20,7 @@ export interface PourQui {
   verront: string;
 }
 
+const COMME = { 'mon téléphone': 'le téléphone', 'ma tablette': 'la tablette', 'mon ordinateur': 'l’ordinateur' };
 const retour = `<button class="btn retour" data-geste="retour">${ic('arrow-left', 'ic-20')}Retour</button>`;
 
 /// « Moi » : le nom, avec « Corriger », ou le nom qui attend de partir, avec « Annuler ». Puis
@@ -38,7 +39,7 @@ export function afficherMoi(classe: string, nom: Nom, attente: (Nom & { part: nu
      <main class="page">
        <div class="liste">${ligneDuNom}</div>
        ${identite}
-       <section class="bloc"><p class="etiquette">Thème</p><div class="choix" role="radiogroup" aria-label="Thème">${choix('telephone', 'Comme le téléphone', !choisi)}${choix('clair', 'Clair', choisi === 'clair')}${choix('sombre', 'Sombre', choisi === 'sombre')}</div></section>
+       <section class="bloc"><p class="etiquette">Thème</p><div class="choix" role="radiogroup" aria-label="Thème">${choix('telephone', `Comme ${COMME[monAppareil()]}`, !choisi)}${choix('clair', 'Clair', choisi === 'clair')}${choix('sombre', 'Sombre', choisi === 'sombre')}</div></section>
      </main>
      <footer class="bas"><div class="gestes">${retour}</div>${faits}</footer>`,
     gestes,

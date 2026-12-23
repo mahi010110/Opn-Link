@@ -110,10 +110,11 @@ export function ecransDesFeuilles(o: PourLesEcransDesFeuilles) {
       o.redessiner();
     }
   };
-  const bas = (libelle: string, sous = '') =>
-    `${erreur ? ligneDErreur(erreur) : ''}<div class="gestes">${o.retour()}<button class="touche${prepare ? ' attend' : ''}" id="exporter" data-geste="exporter" aria-live="polite" aria-disabled="${prepare}">${
+  const toucheExporter = (libelle: string, sous = '') =>
+    `<button class="touche${prepare ? ' attend' : ''}" id="exporter" data-geste="exporter" aria-live="polite" aria-disabled="${prepare}">${
       prepare ? '<span>Je prépare le PDF…</span>' : `${ic('download', 'ic-24')}<span>${libelle}${sous ? `<small>${sous}</small>` : ''}</span>`
-    }</button></div>${o.faits()}`;
+    }</button>`;
+  const ligneDeLErreur = () => (erreur ? ligneDErreur(erreur) : '');
 
   const semaine = (lundi: string, enRangs = false): string => {
     const maintenant = o.maintenant();
@@ -136,8 +137,8 @@ export function ecransDesFeuilles(o: PourLesEcransDesFeuilles) {
   const lundis = () => [...new Set(duMois.map((f) => lundiDe(f.date)))].sort().reverse();
 
   /// L'onglet « Présences » de la classe : un mois à la fois.
-  const onglet = (): { contenu: string; bas: string } => {
-    if (!duMois.length) return { contenu: '<p class="mono">Pas encore de feuille. Elle arrive ici quand un appel est clos.</p>', bas: `<div class="gestes">${o.retour()}</div>${o.faits()}` };
+  const onglet = (): { contenu: string; touche?: string; erreur?: string } => {
+    if (!duMois.length) return { contenu: '<p class="mono">Pas encore de feuille. Elle arrive ici quand un appel est clos.</p>' };
     const ici = tous.indexOf(mois);
     const [avant, apres] = [tous[ici - 1], tous[ici + 1]];
     const enCours = mois === moisDe(o.maintenant().date);
@@ -149,7 +150,8 @@ export function ecransDesFeuilles(o: PourLesEcransDesFeuilles) {
         ${lundis()
           .map((lundi) => `<section class="bloc"><p class="etiquette">${lundi === cetteSemaine ? 'Cette semaine · ' : ''}${nomDeLaSemaine(lundi)}</p>${semaine(lundi)}</section>`)
           .join('')}`,
-      bas: bas(`Exporter ${nomDuMois(mois, mois)}`, `${pluriel(duMois.length, 'feuille')}${enCours ? `, jusqu’au ${jour(enJour(dernier).getTime())}` : ''}`),
+      erreur: ligneDeLErreur(),
+      touche: toucheExporter(`Exporter ${nomDuMois(mois, mois)}`, `${pluriel(duMois.length, 'feuille')}${enCours ? `, jusqu’au ${jour(enJour(dernier).getTime())}` : ''}`),
     };
   };
   /// Quand un compte ne tient plus dans sa case, avec le texte agrandi, les semaines passent en rangs.
@@ -292,7 +294,7 @@ export function ecransDesFeuilles(o: PourLesEcransDesFeuilles) {
            ${bloc('Présence', presences)}
            <section class="bloc"><p class="etiquette">${plusieurs ? 'Les feuilles' : 'La feuille'}</p><div class="faits-liste">${feuilles.map(cloture).join('')}</div></section>
          </main>
-         <footer class="bas">${bas('Exporter la feuille')}</footer>`,
+         <footer class="bas">${ligneDeLErreur()}<div class="gestes">${o.retour()}${toucheExporter('Exporter la feuille')}</div>${o.faits()}</footer>`,
         {
           retour: fermer,
           deplier: (b) => {

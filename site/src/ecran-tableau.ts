@@ -110,7 +110,7 @@ export function ecransDuTableau(o: PourLesTableaux) {
       const muets = eux.filter((x) => x.etat === 'muet' && !relance(x.a.cle)).length;
       const bloquent = eux.filter((x) => x.etat === 'bloque' && !o.ecritDepuis(x.a.cle, x.point!.quand)).length;
       const dits = [muets ? `${muets} sans nouvelles` : '', bloquent ? `${bloquent} ${bloquent > 1 ? 'bloquent' : 'bloque'}` : ''].filter(Boolean);
-      return dits.length ? [`<button class="rangee" id="tableau" data-geste="tableau"><div><b>${esc(enTitre(laRecherche(recherches.questionnaire()!)))}</b><span class="mono">${dits.join(' · ')}</span></div>${ic('chevron-right')}</button>`] : [];
+      return dits.length ? [`<button class="rangee" data-geste="tableau"><div><b>${esc(enTitre(laRecherche(recherches.questionnaire()!)))}</b><span class="mono">${dits.join(' · ')}</span></div>${ic('chevron-right')}</button>`] : [];
     },
     /// Sous « Sa semaine », dans sa conversation.
     saRecherche: (cle: string): string => {

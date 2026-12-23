@@ -9,6 +9,9 @@ export interface Page {
   rendre(): void;
   /// L'écran n'est plus là : ce qu'il tenait se relâche. Il peut se rouvrir.
   fermer?(): void;
+  /// On y a tapé quelque chose qui n'est pas parti. À côté de l'entrée, on peut le quitter pour autre
+  /// chose : il revient ensuite.
+  readonly aFinir?: boolean;
 }
 
 /// Le lien qui a ouvert la page a servi : la recharger ne le rejoue pas.

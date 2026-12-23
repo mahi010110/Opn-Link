@@ -19,6 +19,7 @@
     "semaines": "node tests/semaines.mjs",
     "recherche": "node tests/recherche.mjs",
     "recherche-semaines": "node tests/recherche-semaines.mjs",
+    "fenetres": "node tests/fenetres.mjs",
     "feuilles": "node tests/feuilles.mjs",
     "presences": "node tests/presences.mjs",
     "corrections": "node tests/corrections.mjs",

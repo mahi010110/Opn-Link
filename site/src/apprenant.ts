@@ -1141,6 +1141,7 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
 
   return {
     code,
+    porte: () => porte,
     rendre,
     revenir: () => quitter({ ecran: 'jour' }),
     aLEntree: () => vue.ecran === 'jour',

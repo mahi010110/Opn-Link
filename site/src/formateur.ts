@@ -17,6 +17,7 @@ import { ecransDuTableau } from './ecran-tableau';
 import { ecransDesFeuilles } from './ecrans-feuilles';
 import { ecransDuSuivi } from './ecrans-suivi';
 import { verifierDesIdentites } from './ecran-identite';
+import { aLOrdinateur, dAilleurs, dessiner, reprendre, yALaPlace } from './fenetres';
 import { ceQueDisentLesFeuilles, huitSemainesAvant } from './feuilles';
 import { lesFeuillesCloses } from './feuilles-closes';
 import { lEntretien } from './entretien';
@@ -44,10 +45,10 @@ import { lesSupports } from './supports';
 import { codeDe, enumerer, phrase } from './textes';
 import { ecransDesTuteurs } from './ecrans-tuteurs';
 import { type Apprenant, lesTuteurs } from './tuteurs';
-import { aQuelMoment, afficher, codeAffiche, dateIso, demiJournee, esc, heure, heureCourte, horaire, horloge, ic, jour, paves } from './vue';
+import { aQuelMoment, afficher, codeAffiche, dateIso, demiJournee, esc, heure, heureCourte, horaire, horloge, ic, jour, monAppareil, paves } from './vue';
 
 type Vue =
-  | { ecran: 'cours'; copie?: string }
+  | { ecran: 'cours' }
   | { ecran: 'inviter'; montre: boolean; copie?: boolean }
   | { ecran: 'accepter'; dehors: Set<string> }
   | { ecran: 'membres' }
@@ -62,7 +63,7 @@ type Vue =
   | { ecran: 'passer'; vers: string }
   | { ecran: 'moi' }
   | { ecran: 'monNom'; prenom: string; nom: string; erreurs?: Erreurs }
-  | { ecran: 'conversation'; cle: string; brouillon: string; erreur?: string; retour: Vue | 'messages' }
+  | { ecran: 'conversation'; cle: string; erreur?: string; retour: Vue | 'messages' }
   | { ecran: 'page'; page: Page };
 
 // La fenêtre « Classe » et ses onglets.
@@ -74,6 +75,10 @@ const ONGLETS = [
   ['membres', 'Membres'],
 ] as const;
 type Onglet = (typeof ONGLETS)[number][0];
+const estUnOnglet = (v: Vue): v is Extract<Vue, { ecran: Onglet }> => ONGLETS.some(([id]) => id === v.ecran);
+const iconeDeLAppareil = (): string => (monAppareil() === 'mon ordinateur' ? 'laptop' : 'smartphone');
+/// La touche d'un onglet, en simple bouton : à côté de l'entrée, celle du bas est à ce qui est dû.
+const enBouton = (touche: string): string => touche.replace('class="touche', 'class="btn').replace(' ic-24', '');
 
 const ANNULER_MS = 30_000;
 // « Changer » propose les trois semaines qui viennent : une alternance tient dedans.
@@ -129,6 +134,16 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
   let appel = garde ? coeur.Appel.relire(garde.journal, garde.secret ?? undefined, moi) : undefined;
   let repondues = garde?.repondues ?? [];
   let vue: Vue = { ecran: 'cours' };
+  // Avec plusieurs fenêtres, la classe reste ouverte à côté de l'entrée, à cet onglet, tant qu'on n'ouvre
+  // pas autre chose.
+  let onglet: Onglet = 'suivi';
+  const seVoit = (...ecrans: Vue['ecran'][]): boolean =>
+    ecrans.includes(vue.ecran) || (yALaPlace('entree') && (ecrans.includes('cours') || (vue.ecran === 'cours' && ecrans.includes(onglet))));
+  // Le mail qu'on vient de copier depuis l'entrée, les messages qu'on n'a pas fini d'écrire, et ce qu'on
+  // tapait dans la fenêtre de droite quand l'entrée en a ouvert une autre à sa place.
+  let copie: string | undefined;
+  const brouillons = new Map<string, string>();
+  const aReprendre: Vue[] = [];
   let arrete = false;
   const arrets: (() => void)[] = [];
   let messages = classe.messages ?? [];
@@ -211,7 +226,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     const ajour = a.par !== moi.cle() && a.date === dateIso(Date.now()) && garderLAppel(autresAppels(), a);
     if (!ajour) return;
     noter({ ...classe, annoncesAppel: ajour });
-    if (['cours', 'conversation', 'page'].includes(vue.ecran)) rendre();
+    if (seVoit('cours', 'conversation', 'page')) rendre();
   };
   const tuteurs = lesTuteurs({ ctx, classe: () => classe, porte: () => porte, apprenants, monNom: nomFormateur, finDeLAttente, noter, changer });
   const ecrans = ecransDesTuteurs({
@@ -237,10 +252,11 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     },
     arrete: () => arrete,
     aChange: async () => {
-      if (vue.ecran === 'presences' || vue.ecran === 'page') await presences.relire();
-      if (['cours', 'conversation', 'presences', 'page'].includes(vue.ecran)) rendre();
+      if (seVoit('presences', 'page')) await presences.relire();
+      if (seVoit('cours', 'conversation', 'presences', 'page')) rendre();
     },
   });
+  const faitsDesPresences = () => faits(relais, classe.correctionsEnAttente?.length ? 'La correction part dans 30 secondes' : undefined);
   const presences = ecransDesFeuilles({
     ctx,
     feuilles,
@@ -251,7 +267,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     tuteur: (cle) => !!tuteurs.de(cle),
     autresResponsables: () => autresResponsables(),
     retour: () => retour,
-    faits: () => faits(relais, classe.correctionsEnAttente?.length ? 'La correction part dans 30 secondes' : undefined),
+    faits: () => faitsDesPresences(),
     vers: (page) => vers({ ecran: 'page', page }),
     onglet: () => vers({ ecran: 'presences' }),
     redessiner: () => rendre(),
@@ -266,7 +282,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     aChange: () => {
       void suivreLesFichiers();
       relireCeQuiAttend();
-      if (['cours', 'suivi', 'documentation', 'conversation', 'page'].includes(vue.ecran)) rendre();
+      if (seVoit('cours', 'suivi', 'documentation', 'conversation', 'page')) rendre();
     },
   };
   const documents = lesDocumentsEnvoyes(pourLesEnvois);
@@ -291,7 +307,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
       return { nom: r ? nomDe(nomActuel(r)) : 'Un responsable', role: r?.role ?? '' };
     },
     redessiner: () => {
-      if (vue.ecran === 'fil') rendre();
+      if (seVoit('fil')) rendre();
     },
   });
   const suivi = ecransDuSuivi({
@@ -324,7 +340,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     ecritDepuis: (cle, quand) => messages.some((m) => m.de === moi.cle() && m.pour === cle && m.quand > quand),
     saSemaine: (cle) => saSemaine(cle),
     sesPresences: (cle) => ouvrirSesPresences(cle),
-    ecrire: (cle) => vers({ ecran: 'conversation', cle, brouillon: '', retour: vue }),
+    ecrire: (cle) => vers({ ecran: 'conversation', cle, retour: vue }),
     faits: () => faits(relais),
     vers: (page) => vers({ ecran: 'page', page }),
     redessiner: () => rendre(),
@@ -478,7 +494,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     const v = vue;
     const c = correspondants().find((x) => x.cle === v.cle);
     if (!c) return vers({ ecran: 'cours' });
-    const texte = v.brouillon.trim();
+    const texte = (brouillons.get(v.cle) ?? '').trim();
     const erreur = phraseDuMessage(texte);
     if (erreur) return vers({ ...v, erreur });
     const quand = Date.now();
@@ -486,7 +502,8 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     envoyerUnMessage(coeur, relais, c.boite, classe.code, moi.ecrire_message(classe.code, c.cle, undefined, texte, quand, arrive), arrive);
     messages = [...messages, { de: moi.cle(), pour: c.cle, quand, arrivee: arrive, texte }];
     noter({ ...classe, messages });
-    vers({ ...v, brouillon: '', erreur: undefined });
+    brouillons.delete(v.cle);
+    vers({ ...v, erreur: undefined });
   };
 
   const adjoints = () => {
@@ -531,7 +548,6 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     sauverLAppel();
     envoyer(coeur, relais, moi.boite(), { v: 1, t: 'appel', code: classe.code, journal: appel.journal(), secret: appel.secret()! });
     annoncer();
-    vue = { ecran: 'cours' };
     rendre();
   };
 
@@ -556,7 +572,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
       if (appel.recevoir(presence, voie, Date.now()) === 'nouvelle') {
         versLaSalle();
         // Sa présence arrive pendant qu'on ouvre ses gestes : ils changeraient sous le doigt.
-        if (vue.ecran === 'nom' && vue.cle === cle) vue = { ecran: 'cours' };
+        if (vue.ecran === 'nom' && vue.cle === cle) quitter({ ecran: 'cours' });
       }
     } catch (e) {
       // Déjà comptée, par le QR de son écran ou à la main, elle ne se refuse pas une fois l'appel clos.
@@ -595,11 +611,15 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
   const quitter = (pour: Vue) => {
     if (vue.ecran === 'inviter' && vue.montre && pour.ecran !== 'inviter') montrer('rien');
     if (vue.ecran === 'lire' && pour.ecran !== 'lire') couper();
-    if (vue.ecran === 'page' && !(pour.ecran === 'page' && pour.page === vue.page)) vue.page.fermer?.();
-    vue = pour;
+    if (vue.ecran === 'page' && !(pour.ecran === 'page' && pour.page === vue.page)) {
+      if (vue.page.aFinir && dAilleurs()) aReprendre.push(vue);
+      else vue.page.fermer?.();
+    }
+    [vue, copie] = [pour, undefined];
   };
   const vers = (v: Vue) => {
     quitter(v);
+    nav.prendre();
     rendre();
   };
 
@@ -638,7 +658,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
       },
       tuteur: () => tuteurs.de(cle)?.mail,
       ouvrirLeTuteur: () => vers({ ecran: 'page', page: ecrans.un(cle, () => vers({ ecran: 'page', page })) }),
-      entreprise: (a, copie) => ecrans.entreprise(cle, a, copie),
+      entreprise: (a, copie) => ecrans.entreprise(cle, a, copie, 'mail'),
       prevenir: ecrans.prevenir,
       copierLeMail: ecrans.copierLeMail,
       faits: () => faits(relais),
@@ -679,6 +699,10 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
       vers({ ecran: 'cours' });
     },
     classe: () => {
+      if (yALaPlace('entree')) {
+        aReprendre.length = 0;
+        return vers({ ecran: 'cours' });
+      }
       annonces.ouvrir();
       vers({ ecran: 'fil' });
     },
@@ -698,8 +722,8 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     tuteurs: () => vers({ ecran: 'page', page: ecrans.tous(() => vers({ ecran: 'membres' })) }),
     prevenir: (c: HTMLElement) => ecrans.prevenir(c),
     copierLeMail: async (c: HTMLElement) => {
-      const copie = await ecrans.copierLeMail(c);
-      if (copie && vue.ecran === 'cours') vers({ ecran: 'cours', copie });
+      copie = await ecrans.copierLeMail(c);
+      if (copie && seVoit('cours')) rendre();
     },
     nommer: () => vers({ ecran: 'adjoint', jeton: nouveauJeton(), role: 'formateur', montre: false, retour: { ecran: 'membres' } }),
     montrerInvitation: () => {
@@ -749,7 +773,6 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     retour: () => {
       if (vue.ecran === 'conversation' || vue.ecran === 'adjoint') {
         if (vue.retour !== 'messages') return vers(vue.retour);
-        vue = { ecran: 'cours' };
         return nav.messages();
       }
       vers({ ecran: vue.ecran === 'monNom' ? 'moi' : vue.ecran === 'passer' ? 'membres' : 'cours' });
@@ -828,7 +851,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     },
     mesCours: () => nav.mesCours(),
     messages: () => nav.messages(true),
-    conversation: (c: HTMLElement) => vers({ ecran: 'conversation', cle: c.dataset.cle!, brouillon: '', retour: { ecran: 'cours' } }),
+    conversation: (c: HTMLElement) => vers({ ecran: 'conversation', cle: c.dataset.cle!, retour: { ecran: 'cours' } }),
     tableau: () => {
       const depart: Vue = { ecran: vue.ecran === 'suivi' ? 'suivi' : 'cours' };
       vers({ ecran: 'page', page: tableaux.tableau(() => vers(depart)) });
@@ -856,9 +879,19 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     },
   };
 
-  const MENU = `<nav class="menu" aria-label="Entrées"><a href="#" data-geste="classe">Classe</a><a href="#" data-geste="messages">Messages</a><a href="#" data-geste="mesCours">Mes cours</a><a href="#" data-geste="moi">Moi</a></nav>`;
-  const barre = (maintenant: number, ouvert: boolean) =>
-    `<header class="barre${ouvert ? ' maintenant' : ''}"><h1 class="barre-titre" tabindex="-1">${esc(porte.centre)}</h1>${horloge(maintenant)}</header>`;
+  // À l'ordinateur, le centre, l'heure et les entrées sont en haut de la page, au-dessus des fenêtres.
+  const barre = (maintenant: number, ouvert: boolean, sous = porte.nom) => {
+    const enCours = ouvert ? ' maintenant' : '';
+    if (!aLOrdinateur()) {
+      const mesCours = yALaPlace('cote') ? '' : '<a href="#" data-geste="mesCours">Mes cours</a>';
+      return `<header class="barre${enCours}"><h1 class="barre-titre" tabindex="-1">${esc(porte.centre)}</h1>${horloge(maintenant)}</header>
+        <nav class="menu" aria-label="Entrées"><a href="#" data-geste="classe">Classe</a><a href="#" data-geste="messages">Messages</a>${mesCours}<a href="#" data-geste="moi">Moi</a></nav>`;
+    }
+    return `<header class="haut"><h1 class="barre-titre">${esc(porte.centre)}</h1><span class="mono">${horloge(maintenant)} · ${esc(nomFormateur())}</span><button class="btn" data-geste="messages">Messages</button><button class="btn" data-geste="moi">Moi</button></header>
+      <header class="barre${enCours}"><h2 class="barre-titre" tabindex="-1">Le cours</h2>${sous && `<span class="mono">${esc(sous)}</span>`}</header>`;
+  };
+  // Le nom de la classe : dans la barre du cours à l'ordinateur, dans la réponse ailleurs.
+  const etLaClasse = (quoi: string) => (aLOrdinateur() ? quoi : `${esc(porte.nom)} · ${quoi}`);
   const retour = `<button class="btn retour" data-geste="retour">${ic('arrow-left', 'ic-20')}Retour</button>`;
   const creneauDuMoment = (): Creneau => ({ date: dateIso(Date.now()), demi: demiJournee(Date.now(), porte.apres_midi) });
   const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? 's' : ''}`;
@@ -890,7 +923,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     afficher(
       'tel',
       porte.nom,
-      `${barre(maintenant, false)}${MENU}
+      `${barre(maintenant, false, '')}
        <main class="page">
          <section class="reponse">${ic('users', 'ic-32')}<div>
            <h2 class="tres-gros">${esc(porte.nom)}</h2>
@@ -975,41 +1008,46 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
            ${estChef() ? `<button class="btn" data-geste="reglages">${ic('settings-2')}Réglages</button>` : ''}
          </div>
          ${estChef() && adjoints().length && !attente ? `<section class="bloc"><p class="etiquette">La fin</p><div class="note-gestes"><button class="btn" data-geste="passer">${ic('switch')}Passer la main</button></div></section>` : ''}`,
-      `<div class="gestes">${retour}</div>${faits(relais)}`,
     );
   };
 
-  const fenetreClasse = (onglet: Onglet, contenu: string, bas: string) =>
+  /// Un onglet de la classe. À côté de l'entrée, il n'a pas de « Retour », et ses gestes sont en haut.
+  const fenetreClasse = (onglet: Onglet, contenu: string, { touche = '', boutons = '', erreur = '', bas = faits(relais) } = {}) => {
+    const aCote = yALaPlace('entree');
+    const outils = aCote && (touche || boutons) ? `<div class="outils">${enBouton(touche)}${boutons}${erreur}</div>` : '';
+    const enBas = boutons && !aCote ? `<div class="note-gestes">${boutons}</div>` : '';
     afficher(
       'tel',
       ONGLETS.find(([id]) => id === onglet)![1],
-      `<header class="barre"><h1 class="barre-titre" tabindex="-1">Classe</h1><span class="mono">${esc(porte.nom)}</span></header>
+      `<header class="barre"><h1 class="barre-titre" tabindex="-1">Classe</h1><span class="mono">${esc(porte.nom)}${aCote ? ` · ${pluriel(membres().length, 'apprenant')}` : ''}</span></header>
        <nav class="onglets" aria-label="Dans la classe">${ONGLETS.map(([id, nom]) => `<a href="#" data-geste="onglet" data-onglet="${id}"${id === onglet ? ' class="ici" aria-current="page"' : ''}>${nom}</a>`).join('')}</nav>
-       <main class="page">${contenu}</main>
-       <footer class="bas">${bas}</footer>`,
+       ${outils}
+       <main class="page">${contenu}${enBas}</main>
+       <footer class="bas">${aCote ? '' : `${erreur}<div class="gestes">${retour}${touche}</div>`}${bas}</footer>`,
       gestes,
     );
+  };
 
   const ecranFil = () => {
-    const { contenu, touche, bas } = annonces.ecran();
-    fenetreClasse('fil', contenu, `<div class="gestes">${retour}${touche}</div>${bas}`);
+    const { contenu, touche, bas } = annonces.ecran(yALaPlace('entree') ? enBouton : undefined);
+    fenetreClasse('fil', contenu, { touche, bas });
     annonces.suivreLaSaisie();
   };
 
   const ecranSuivi = () => {
-    const { contenu, touche } = suivi.onglet();
-    fenetreClasse('suivi', contenu, `<div class="gestes">${retour}${touche}</div>${faits(relais)}`);
+    const { contenu, touche, boutons } = suivi.onglet();
+    fenetreClasse('suivi', contenu, { touche, boutons });
   };
 
   const ecranDocumentation = () => {
     const { contenu, touche } = documentation.onglet();
-    fenetreClasse('documentation', contenu, `<div class="gestes">${retour}${touche}</div>${faits(relais)}`);
+    fenetreClasse('documentation', contenu, { touche });
     documentation.suivreLaSaisie();
   };
 
   const ecranPresences = () => {
-    const { contenu, bas } = presences.onglet();
-    fenetreClasse('presences', contenu, bas);
+    const { contenu, touche, erreur } = presences.onglet();
+    fenetreClasse('presences', contenu, { touche, erreur, bas: faitsDesPresences() });
     presences.ajuster();
   };
 
@@ -1082,7 +1120,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     const ont = lignes.filter((l) => l.etat === 'present').sort((x, y) => y.quand - x.quand);
     const [presents, inscrits] = a.compte();
     const aVerifier = new Set(identites.aVerifier().map((x) => x.cle));
-    const comment = (l: (typeof lignes)[number]) => (l.voie === 'ici' ? 'sur ton téléphone · ' : l.voie === 'qr' ? 'QR lu · ' : '');
+    const comment = (l: (typeof lignes)[number]) => (l.voie === 'ici' ? `sur ${monAppareil().replace('m', 't')} · ` : l.voie === 'qr' ? 'QR lu · ' : '');
     const notees = (l: (typeof lignes)[number]) => {
       const dit = [l.retard && `retard noté à ${heureCourte(l.retard)}`, l.depart && `départ noté à ${heureCourte(l.depart)}`, aVerifier.has(l.cle) && 'identité à vérifier'].filter(Boolean).join(' · ');
       return dit && `<span class="mono">${dit}</span>`;
@@ -1090,10 +1128,10 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     afficher(
       'tel',
       'L’appel',
-      `${barre(maintenant, true)}${MENU}
+      `${barre(maintenant, true)}
        <main class="page">
          <section class="bloc">
-           <div><h2 class="tres-gros" tabindex="-1">${presents} sur ${inscrits}</h2><p class="mono">${esc(porte.nom)} · l’appel est ouvert</p></div>
+           <div><h2 class="tres-gros" tabindex="-1">${presents} sur ${inscrits}</h2><p class="mono">${etLaClasse('l’appel est ouvert')}</p></div>
            ${paves(presents, inscrits)}
          </section>
          ${manquent.length ? `<section class="bloc"><p class="etiquette">Pas encore signé</p><div class="liste">${manquent
@@ -1122,7 +1160,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
          ${
            signe
              ? noter('depart', 'logout', 'Noter un départ', l.depart)
-             : `<button class="rangee" data-geste="ici">${ic('smartphone', 'ic-24')}<div><b>Signer sur mon téléphone</b><span class="mono">sans téléphone</span></div>${ic('chevron-right')}</button>
+             : `<button class="rangee" data-geste="ici">${ic(iconeDeLAppareil(), 'ic-24')}<div><b>Signer sur ${monAppareil()}</b><span class="mono">sans téléphone</span></div>${ic('chevron-right')}</button>
          <button class="rangee" data-geste="lireQr">${ic('qr-code', 'ic-24')}<div><b>Lire son QR</b><span class="mono">sans réseau</span></div>${ic('chevron-right')}</button>
          ${noter('retard', 'clock', 'Noter un retard', l.retard)}`
          }
@@ -1150,7 +1188,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
            <p class="viseur-mot">${v.sansCamera ? 'La caméra ne s’ouvre pas' : 'Vise le QR de son téléphone'}</p>
          </div>
          ${v.erreur ? `<p class="erreur" role="alert">${ic('info-box')}<span>${esc(phraseDuQr(v.erreur, nomFormateur()))}</span></p>` : ''}
-         ${v.sansCamera ? `<div class="liste"><button class="rangee" data-geste="ici">${ic('smartphone', 'ic-24')}<div><b>Signer sur mon téléphone</b><span class="mono">à la place de son QR</span></div>${ic('chevron-right')}</button></div>` : ''}
+         ${v.sansCamera ? `<div class="liste"><button class="rangee" data-geste="ici">${ic(iconeDeLAppareil(), 'ic-24')}<div><b>Signer sur ${monAppareil()}</b><span class="mono">à la place de son QR</span></div>${ic('chevron-right')}</button></div>` : ''}
        </main>
        <footer class="bas"><div class="gestes">${retour}</div>${faits(relais)}</footer>`,
       gestes,
@@ -1174,7 +1212,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     const quoi = noms.length > 1 ? `les feuilles ${de(enumerer(noms))} ne sont pas encore là` : `la feuille ${de(noms[0])} n’est pas encore là`;
     return `<div class="rangee"><div><b>${pluriel(absences, 'absence')} à confirmer</b><span class="mono">${esc(quoi)}</span></div></div>`;
   };
-  const apres = (a: Appel, maintenant: number, copie = '') => {
+  const apres = (a: Appel, maintenant: number) => {
     const lignes = a.lignes();
     const absents = lignes.filter((l) => l.etat === 'absent');
     const c: Creneau = { date: a.date(), demi: a.demi() as Demi };
@@ -1188,11 +1226,11 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     afficher(
       'tel',
       'Clos et signé',
-      `${barre(maintenant, false)}${MENU}
+      `${barre(maintenant, false)}
        <main class="page">
          <section class="reponse">${ic('checkbox-on', 'ic-32')}<div>
            <h2 class="tres-gros" tabindex="-1">Clos et signé</h2>
-           <p class="mono">${esc(porte.nom)} · ${heure(cloture)} · ${pluriel(lignes.length - absents.length, 'présent')}, ${pluriel(absents.length, 'absent')}</p>
+           <p class="mono">${etLaClasse(`${heure(cloture)} · ${pluriel(lignes.length - absents.length, 'présent')}, ${pluriel(absents.length, 'absent')}`)}</p>
          </div></section>
          ${ligneDuProchain(maintenant, reste > 0)}
          ${aSuivre([
@@ -1279,7 +1317,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
   };
   const ecranConversation = (v: Extract<Vue, { ecran: 'conversation' }>) => {
     const c = correspondants().find((x) => x.cle === v.cle);
-    if (!c) return avant(Date.now());
+    if (!c) return vers({ ecran: 'cours' });
     const lus = marquerLus(messages, v.cle);
     if (lus) {
       messages = lus;
@@ -1293,46 +1331,74 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
       haut: c.role ? '' : `<div class="liste">${saSemaine(c.cle)}${tableaux.saRecherche(c.cle)}</div>`,
       bulles: bullesHtml(avec(messages, v.cle, maintenant), moi.cle(), reponseA, maintenant),
       libelle: 'Ton message',
-      brouillon: v.brouillon,
+      brouillon: brouillons.get(v.cle) ?? '',
       erreur: v.erreur,
       arrive,
       horsDesHeures: relais.attend ? '' : `<p class="faits"><span>${jour(maintenant)}, ${heure(maintenant)} · rouvre ${aQuelMoment(arrive, maintenant)}</span></p>`,
       faits: faits(relais),
       gestes,
       saisie: (texte) => {
-        if (vue.ecran === 'conversation') vue = { ...vue, brouillon: texte, erreur: undefined };
+        brouillons.set(v.cle, texte);
+        if (vue.ecran === 'conversation') vue = { ...vue, erreur: undefined };
       },
     });
   };
 
-  const rendre = () => {
-    if (arrete || !nav.affichee()) return;
+  const entree = () => {
     const maintenant = Date.now();
-    if (vue.ecran === 'conversation') return ecranConversation(vue);
-    if (vue.ecran === 'page') return vue.page.rendre();
-    if (vue.ecran === 'moi') return afficherMoi(porte.nom, nomActuel(maLigne()), classe.nomEnAttente, POUR_LA_CLASSE, faits(relais), gestes);
-    if (vue.ecran === 'monNom') return afficherNom(porte.nom, vue, vue.erreurs ?? {}, POUR_LA_CLASSE, faits(relais), gestes);
-    if (vue.ecran === 'prochain') return ecranProchain(vue);
-    if (vue.ecran === 'adjoint') return ecranAdjoint(vue);
-    if (vue.ecran === 'passer') return ecranPasser(vue);
-    if (vue.ecran === 'inviter') return inviter(vue);
-    if (vue.ecran === 'accepter') return ecranAccepter(vue);
-    if (vue.ecran === 'membres') return ecranMembres();
-    if (vue.ecran === 'fil') return ecranFil();
-    if (vue.ecran === 'suivi') return ecranSuivi();
-    if (vue.ecran === 'presences') return ecranPresences();
-    if (vue.ecran === 'documentation') return ecranDocumentation();
-    if (vue.ecran === 'nom' && appel && !appel.close()) return nom(appel, vue.cle);
-    if (vue.ecran === 'lire' && appel && !appel.close()) return lireQr(vue);
     const autreDemi = appel && (appel.date() !== dateIso(maintenant) || appel.demi() !== demiJournee(maintenant, porte.apres_midi));
     if (!appel || (appel.close() && autreDemi)) return avant(maintenant);
-    if (appel.close()) return apres(appel, maintenant, vue.ecran === 'cours' ? vue.copie : undefined);
-    return liste(appel, maintenant);
+    return appel.close() ? apres(appel, maintenant) : liste(appel, maintenant);
+  };
+  const lesOnglets: Record<Onglet, () => void> = { fil: ecranFil, suivi: ecranSuivi, presences: ecranPresences, documentation: ecranDocumentation, membres: ecranMembres };
+  const fenetre = (v: Exclude<Vue, { ecran: 'cours' }>) => {
+    switch (v.ecran) {
+      case 'conversation':
+        return ecranConversation(v);
+      case 'page':
+        return v.page.rendre();
+      case 'moi':
+        return afficherMoi(porte.nom, nomActuel(maLigne()), classe.nomEnAttente, POUR_LA_CLASSE, faits(relais), gestes);
+      case 'monNom':
+        return afficherNom(porte.nom, v, v.erreurs ?? {}, POUR_LA_CLASSE, faits(relais), gestes);
+      case 'prochain':
+        return ecranProchain(v);
+      case 'adjoint':
+        return ecranAdjoint(v);
+      case 'passer':
+        return ecranPasser(v);
+      case 'inviter':
+        return inviter(v);
+      case 'accepter':
+        return ecranAccepter(v);
+      case 'nom':
+        return nom(appel!, v.cle);
+      case 'lire':
+        return lireQr(v);
+      default:
+        return lesOnglets[v.ecran]();
+    }
+  };
+  const rendre = () => {
+    if (arrete) return;
+    // Un appel clos n'a plus de gestes pour une personne.
+    if ((vue.ecran === 'nom' || vue.ecran === 'lire') && (!appel || appel.close())) quitter({ ecran: 'cours' });
+    if (yALaPlace('entree') && estUnOnglet(vue)) [onglet, vue] = [vue.ecran, { ecran: 'cours' }];
+    const aCote = nav.aCote(entree);
+    if (!nav.affichee()) return;
+    if (vue.ecran === 'cours' && aReprendre.length) {
+      vue = aReprendre.pop()!;
+      reprendre();
+    }
+    if (vue.ecran !== 'cours') fenetre(vue);
+    else if (aCote) dessiner('repos', lesOnglets[onglet]);
+    else entree();
   };
 
-  // Un redessin pendant qu'on tape son nom remettrait celui d'avant dans les champs.
+  // Un redessin pendant qu'on tape son nom remettrait celui d'avant dans les champs. Côte à côte, seules
+  // les parties qui changent se réécrivent, et l'entrée continue de dire où en est le cours.
   const redessiner = () => {
-    if (!['lire', 'monNom'].includes(vue.ecran)) rendre();
+    if (yALaPlace('entree') || !['lire', 'monNom'].includes(vue.ecran)) rendre();
   };
 
   // Ce que la classe dit de maintenant : l'appel ouvert, puis le cours de maintenant, connu par son
@@ -1398,7 +1464,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
       noter({ ...classe, justifications, tuteursADire: tuteurs.aDire([j.cle]) });
       if (j.justificatif && coeur.lire_fichier(j.justificatif).sorte === 'application/pdf') garderDeQuoiLire();
       void suivreLesFichiers();
-      if (vue.ecran === 'conversation') rendre();
+      if (seVoit('conversation')) rendre();
     } else if (l.t === 'message' && l.code === classe.code) {
       const m = lireMessage(coeur, classe.code, l.message, moi.cle(), correspondants().map((c) => c.cle));
       if (!m) return false;
@@ -1406,7 +1472,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
       messages = [...messages, m.de === moi.cle() ? m : { ...m, nouveau: true }];
       noter({ ...classe, messages });
       nav.messagesChangent();
-      if (vue.ecran === 'conversation') rendre();
+      if (seVoit('conversation')) rendre();
     } else if (l.t === 'signature' && l.code === classe.code) {
       return documents.recevoirUneSignature(l);
     } else if (l.t === 'contreseing' && l.code === classe.code) {
@@ -1456,7 +1522,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     } else {
       return true;
     }
-    if (vue.ecran === 'cours' || vue.ecran === 'accepter' || vue.ecran === 'membres' || vue.ecran === 'page') rendre();
+    if (seVoit('cours', 'accepter', 'membres', 'page')) rendre();
     return true;
   });
   arrets.push(recevoir(coeur, relais, moi, laBoite.lire));
@@ -1471,7 +1537,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     feuilles.chaqueSeconde(appel);
     const annonce = classe.annonceEnAttente;
     annonces.envoyerALHeure();
-    if (annonce && vue.ecran === 'fil') rendre();
+    if (annonce && seVoit('fil')) rendre();
     const avant = classe.prochainEnAttente;
     const passation = classe.passationEnAttente;
     const monNom = classe.nomEnAttente;
@@ -1489,12 +1555,12 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     passerLaMainALHeure();
     reglages.partirALHeure();
     envoyerMonNomALHeure();
-    if (monNom && vue.ecran === 'moi') rendre();
+    if (monNom && seVoit('moi')) rendre();
     const decompte = (appel?.close() && !appel.definitive(Date.now() - 2000)) || avant;
-    if (decompte && vue.ecran === 'cours') rendre();
-    if (passation && vue.ecran === 'membres') rendre();
-    if ((arretDUnPartage || envoiQuiAttend || correction || identiteQuiPart || reglageQuiPart) && vue.ecran === 'page') rendre();
-    if (envoiQuiAttend && (vue.ecran === 'suivi' || vue.ecran === 'documentation')) rendre();
+    if (decompte && seVoit('cours')) rendre();
+    if (passation && seVoit('membres')) rendre();
+    if ((arretDUnPartage || envoiQuiAttend || correction || identiteQuiPart || reglageQuiPart) && seVoit('page')) rendre();
+    if (envoiQuiAttend && seVoit('suivi', 'documentation')) rendre();
   }, 1000);
   envoyerLeProchainALHeure();
   passerLaMainALHeure();
@@ -1511,13 +1577,15 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
 
   return {
     code,
+    porte: () => porte,
+    entreeACote: true,
     rendre,
     revenir: () => quitter({ ecran: 'cours' }),
     aLEntree: () => vue.ecran === 'cours',
     moment,
     actualiser: redessiner,
     correspondances: () => correspondants().map(({ boite: _, ...correspondant }) => ({ correspondant, fil: avec(messages, correspondant.cle) })),
-    conversation: (cle: string) => vers({ ecran: 'conversation', cle, brouillon: '', retour: 'messages' }),
+    conversation: (cle: string) => vers({ ecran: 'conversation', cle, retour: 'messages' }),
     arreter: () => {
       arrete = true;
       if (vue.ecran === 'lire' && nav.affichee()) couper();

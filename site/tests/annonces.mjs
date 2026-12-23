@@ -9,7 +9,7 @@
 
 import { lancerRelais } from '../outils/relais.mjs';
 import { ORDI, TEL, adresses, choisirUnFichier, coeur, deQuoiLire, defilerJusqua, ditsALaVoix, enregistre, horloge, lancerLeNavigateur, pages, regler, serveur, uneClasse } from './banc.mjs';
-import { agrandir, avancer, capturer, capturerLEchec, classeDe, conclure, enPdf, eteindre, gardesDe, jusqua, ouvrirUnAppareil, rallumer, rendreAuRelais, reseau, seRecouvrent, simulerUneVoix, texteDe, tropPetits, verifier } from './banc.mjs';
+import { aLaClasse, agrandir, avancer, capturer, capturerLEchec, classeDe, conclure, enPdf, eteindre, gardesDe, jusqua, ouvrirUnAppareil, rallumer, rendreAuRelais, reseau, seRecouvrent, simulerUneVoix, texteDe, tropPetits, verifier } from './banc.mjs';
 
 const HEURE = 3_600_000;
 const JOUR = 24 * HEURE;
@@ -49,10 +49,13 @@ const empreintesDe = async (nom) => [...(await gardesDe(nom, 'fichiers')).keys()
 const sous = (etiquette) => relais.gardes.filter((e) => e.tags.some(([t, v]) => t === 'x' && v === etiquette));
 const LE_FIL = coeur.etiquette_du_fil(classe.fil);
 
-const auFil = (page) => page.click('[data-geste="classe"]');
+const auFil = async (page) => {
+  await aLaClasse(page);
+  if (await page.locator('.plan').count()) await page.click('[data-onglet="fil"]');
+};
 const laNote = (page, texte) => page.locator('article.note', { hasText: texte });
 const publier = async (page) => {
-  await page.click('.touche[data-geste="publier"]:not(.attend)');
+  await page.click('[data-geste="publier"]:not(.attend)');
   await page.getByText(/part à la classe dans \d+\s*s/).waitFor();
 };
 const attendre30s = async (page) => {

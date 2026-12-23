@@ -98,6 +98,7 @@ export function attenteDAdjoint(ctx: ContexteEntier, code: string, nav: Navigati
   const finDeLEcoute = recevoir(coeur, relais, moi, laBoite.lire);
   return {
     code,
+    porte: () => porte,
     rendre,
     revenir: () => {},
     aLEntree: () => true,

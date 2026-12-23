@@ -23,12 +23,13 @@ const PERTE = {
 };
 
 /// La ligne de faits, en bas de l'écran : ce qui est parti, ce qui attend, et ce qui ne se garde pas.
-export function faits(relais: Relais, texte = 'Tout est parti'): string {
+/// Deux fenêtres côte à côte disent une seule fois ce qui leur est commun.
+export function faits(relais: Relais, texte?: string): string {
   const refus = neSeGardePas();
-  const perte = refus ? `<p class="faits"><span class="attend">${PERTE[refus]}</span></p>` : '';
+  const perte = refus ? `<p class="faits commun"><span class="attend">${PERTE[refus]}</span></p>` : '';
   const n = relais.attend;
-  if (!n) return `${perte}<p class="faits"><span>${texte}</span></p>`;
-  return `${perte}<p class="faits"><span class="attend">${relais.ouvert ? '' : 'Pas de réseau · '}${n} envoi${n > 1 ? 's attendent' : ' attend'}</span></p>`;
+  if (n) return `${perte}<p class="faits commun"><span class="attend">${relais.ouvert ? '' : 'Pas de réseau · '}${n} envoi${n > 1 ? 's attendent' : ' attend'}</span></p>`;
+  return `${perte}<p class="faits${texte ? '' : ' commun'}"><span>${texte ?? 'Tout est parti'}</span></p>`;
 }
 
 /// Avant d'entrer dans une classe, ou d'en créer une, dans un navigateur qui ne garde rien.

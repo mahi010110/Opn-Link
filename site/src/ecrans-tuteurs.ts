@@ -121,6 +121,9 @@ export function ecransDesTuteurs(o: PourLesEcrans) {
     };
 
     return {
+      get aFinir() {
+        return !!(saisi.mail || saisi.centre) && !tuteurs.de(cle);
+      },
       rendre: () => {
         const a = tuteurs.apprenants().find((x) => x.cle === cle);
         if (!a) return revenir();
@@ -144,6 +147,7 @@ export function ecransDesTuteurs(o: PourLesEcrans) {
     const saisi = { centre: o.mailDuCentre() ?? '' };
     let erreur = '';
     return {
+      aFinir: true,
       rendre: () => {
         afficher(
           'tel',
@@ -170,20 +174,21 @@ export function ecransDesTuteurs(o: PourLesEcrans) {
     };
   };
 
-  // Le même id avant et après : le focus reste sur le bouton qui change de geste.
-  const id = (cle: string, c: Creneau) => `entreprise-${cle}-${c.date}-${c.demi}`;
   /// Prévenir l'entreprise d'une absence, si l'apprenant a un tuteur : le geste, puis le mail préparé.
-  /// Une messagerie sur le web n'ouvre pas les liens de mail : le texte se copie.
-  const entreprise = (cle: string, c: Creneau, copie = ''): { prepare?: string; bouton: string } | undefined => {
+  /// Une messagerie sur le web n'ouvre pas les liens de mail : le texte se copie. `prefixe` : l'entrée et la
+  /// page d'un apprenant peuvent montrer la même absence côte à côte.
+  const entreprise = (cle: string, c: Creneau, copie = '', prefixe = 'entreprise'): { prepare?: string; bouton: string } | undefined => {
     if (!tuteurs.de(cle)) return undefined;
     const m = tuteurs.mailPrepare(cle, c);
-    const bouton = (geste: string, texte: string) => `<button class="btn" id="${id(cle, c)}" data-geste="${geste}" data-cle="${cle}" data-date="${c.date}" data-demi="${c.demi}">${texte}</button>`;
+    // Le même id avant et après : le focus reste sur le bouton qui change de geste.
+    const id = `${prefixe}-${cle}-${c.date}-${c.demi}`;
+    const bouton = (geste: string, texte: string) => `<button class="btn" id="${id}" data-geste="${geste}" data-cle="${cle}" data-date="${c.date}" data-demi="${c.demi}">${texte}</button>`;
     if (!m) return { bouton: bouton('prevenir', `${ic('mail')}Prévenir l’entreprise`) };
     const quand = dateIso(m.quand) === dateIso(Date.now()) ? `à ${heure(m.quand)}` : jour(m.quand);
     const par = o.responsable(m.par);
     return {
       prepare: `mail préparé ${quand}${par ? ` par ${par}` : ''}`,
-      bouton: bouton('copierLeMail', `${ic('copy')}${copie === id(cle, c) ? 'Mail copié' : 'Copier le mail'}`),
+      bouton: bouton('copierLeMail', `${ic('copy')}${copie === id ? 'Mail copié' : 'Copier le mail'}`),
     };
   };
   const absenceDe = (c: HTMLElement): [string, Creneau] => [c.dataset.cle!, { date: c.dataset.date!, demi: c.dataset.demi as Demi }];

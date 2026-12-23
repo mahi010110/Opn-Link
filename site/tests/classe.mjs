@@ -1234,7 +1234,7 @@ try {
   verifier(
     (await telSandrine.locator('[data-geste="choisir"]').count()) === 10 &&
       (await telSandrine.locator('[data-geste="creer"]').count()) === 0 &&
-      (await telSandrine.getByText('Dix classes au plus sur ce téléphone.').count()) === 1,
+      (await telSandrine.getByText('Dix classes au plus sur cet appareil.').count()) === 1,
     '« Mes cours » liste les dix classes, sans « Créer une classe »',
   );
   await telSandrine.goto('about:blank');

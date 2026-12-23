@@ -46,7 +46,8 @@ const perdre = (etiquette) => {
 const surLeFil = (texte) => publierSur(relais, LE_FIL, coeur.chiffrer_pour_le_fil(fil, texte));
 const ecrireA = (cles, lettre) => publierSur(relais, boiteDe(cles), coeur.sceller(cles.boite(), JSON.stringify({ v: 1, code, ...lettre })));
 
-const laLigne = (page, titre) => page.locator('.rangee', { hasText: titre }).first();
+// Sur un écran large, « À suivre » est à côté, et nomme aussi ces documents.
+const laLigne = (page, titre) => page.locator('main .rangee', { hasText: titre }).first();
 
 try {
   const unPdf = (titre) => enPdf(navigateur, `<h1>${titre}</h1><p>L’apprenant suit tous les cours prévus à son emploi du temps.</p>`);

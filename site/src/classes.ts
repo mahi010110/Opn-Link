@@ -1,6 +1,7 @@
 // Les classes de ce téléphone. Chacune a son suivi, qui lit ses lettres, ses annonces et sa porte
 // même quand une autre est à l'écran. Une seule s'affiche : la classe du moment, choisie avec
-// l'heure, les horaires et les cours passés, ou celle qu'on choisit dans « Mes cours ».
+// l'heure, les horaires et les cours passés, ou celle qu'on choisit dans « Mes cours ». Chez un
+// responsable, une tablette ou un ordinateur montre plusieurs fenêtres à la fois (fenetres.ts).
 
 import { apprenant } from './apprenant';
 import type { Coeur } from './coeur';
@@ -26,6 +27,10 @@ export interface Moment {
 /// Le suivi d'une classe : ce que l'écran de la classe offre au reste de l'app.
 export interface Suivi {
   readonly code: string;
+  /// Son nom et son centre. Rien si cette version de l'app ne sait pas lire la classe.
+  porte(): { nom: string; centre: string } | undefined;
+  /// Son écran d'entrée se montre à côté de la fenêtre ouverte, s'il y a la place.
+  entreeACote?: true;
   rendre(): void;
   /// Remet la classe à son écran d'entrée, sans dessiner.
   revenir(): void;
@@ -38,15 +43,18 @@ export interface Suivi {
   correspondances?(): Correspondance[];
   /// Chez un responsable : ouvre la conversation avec quelqu'un de la classe.
   conversation?(cle: string): void;
-  /// Cette version de l'app ne sait pas lire la classe.
-  illisible?: true;
 }
 
 /// Ce que l'app offre au suivi d'une classe.
 export interface Navigation {
-  /// Sa classe est à l'écran : lui seul dessine.
+  /// Sa classe est à l'écran : lui seul dessine. Avec plusieurs fenêtres, celle de droite est la sienne.
   affichee(): boolean;
-  /// Le téléphone suit plusieurs classes.
+  /// Dessine son écran d'entrée à côté de la fenêtre ouverte. Rend faux s'il n'y a qu'une fenêtre, ou si
+  /// une autre classe est à l'écran.
+  aCote(entree: () => void): boolean;
+  /// La fenêtre de droite devient la sienne : on y ouvre quelque chose de sa classe.
+  prendre(): void;
+  /// Le téléphone suit plusieurs classes, et leur liste n'est pas à côté.
   plusieurs(): boolean;
   mesCours(): void;
   /// Quelque chose a changé qui peut faire de sa classe la classe du moment.
@@ -65,7 +73,7 @@ const suivis = new Map<string, Suivi>();
 
 // Les écrans des responsables se chargent à part : un apprenant ne les télécharge pas, et son
 // premier chargement tient sous 300 Ko (docs/regles.md, partie 4).
-type EcransDesResponsables = typeof import('./formateur') & typeof import('./creer') & typeof import('./adjoint') & { ctx: ContexteEntier };
+type EcransDesResponsables = typeof import('./formateur') & typeof import('./creer') & typeof import('./adjoint') & typeof import('./fenetres') & { ctx: ContexteEntier };
 let responsables: EcransDesResponsables | undefined;
 export async function chargerLesEcransDesResponsables(contexte: Contexte): Promise<EcransDesResponsables> {
   if (!aLeCoeurEntier(contexte)) {
@@ -74,13 +82,16 @@ export async function chargerLesEcransDesResponsables(contexte: Contexte): Promi
     location.reload();
     return new Promise(() => {});
   }
-  const [formateur, creer, adjoint] = await charger(() => Promise.all([import('./formateur'), import('./creer'), import('./adjoint')])).catch(attendreLeReseau);
-  responsables ??= { ...formateur, ...creer, ...adjoint, ctx: contexte };
+  const [formateur, creer, adjoint, fenetres] = await charger(() =>
+    Promise.all([import('./formateur'), import('./creer'), import('./adjoint'), import('./fenetres')]),
+  ).catch(attendreLeReseau);
+  responsables ??= { ...formateur, ...creer, ...adjoint, ...fenetres, ctx: contexte };
   return responsables;
 }
 // La classe à l'écran, ou la dernière, quand « Mes cours » ou « Créer une classe » la recouvre.
 let affichee: string | undefined;
-let aLEcran: 'classe' | 'mes-cours' | 'messages' | 'ailleurs' = 'classe';
+let aLEcran: 'classe' | 'mes-cours' | 'messages' | 'creer' | 'ailleurs' = 'classe';
+let ecranCreer = () => {};
 let minuteEcoulee: ReturnType<typeof setInterval> | undefined;
 
 /// « Mes cours » chez un formateur ou le centre, « Mes classes » chez un apprenant.
@@ -107,7 +118,7 @@ export function plein(contexte: Contexte): boolean {
     'tel',
     'Dix classes',
     `<header class="barre"><h1 class="barre-titre">Dix classes</h1></header>
-     <main class="page"><section class="reponse">${ic('info-box', 'ic-32')}<div><h2 class="tres-gros" tabindex="-1">Dix classes au plus</h2><p class="mono">Ce téléphone en suit déjà ${CLASSES_AU_PLUS}. Une classe fermée libère sa place.</p></div></section></main>
+     <main class="page"><section class="reponse">${ic('info-box', 'ic-32')}<div><h2 class="tres-gros" tabindex="-1">Dix classes au plus</h2><p class="mono">Cet appareil en suit déjà ${CLASSES_AU_PLUS}. Une classe fermée libère sa place.</p></div></section></main>
      <footer class="bas"><div class="gestes"><button class="btn retour" data-geste="retour">${ic('arrow-left', 'ic-20')}Retour</button></div></footer>`,
     { retour: () => ouvrirLesClasses(contexte) },
   );
@@ -118,7 +129,16 @@ function suivre(classe: ClasseGardee): Suivi {
   const code = classe.code;
   const nav: Navigation = {
     affichee: () => aLEcran === 'classe' && affichee === code,
-    plusieurs: () => suivis.size > 1,
+    aCote: (entree) => {
+      if (affichee !== code || !yALaPlace('entree')) return false;
+      responsables!.dessiner('entree', entree);
+      dessinerLaColonne();
+      return true;
+    },
+    prendre: () => {
+      if (affichee === code && yALaPlace('entree')) aLEcran = 'classe';
+    },
+    plusieurs: () => suivis.size > 1 && !yALaPlace('cote'),
     mesCours: ouvrirMesCours,
     aChange: reconsiderer,
     relancer: () => relancer(code),
@@ -151,7 +171,7 @@ function classeIllisible(code: string, nav: Navigation): Suivi {
       { mesCours: nav.mesCours, reessayer: () => location.reload() },
     );
   };
-  return { code, illisible: true, rendre, revenir: () => {}, aLEntree: () => true, moment: () => ({ urgence: -1 }), actualiser: () => {}, arreter: () => {} };
+  return { code, porte: () => undefined, rendre, revenir: () => {}, aLEntree: () => true, moment: () => ({ urgence: -1 }), actualiser: () => {}, arreter: () => {} };
 }
 
 /// Ouvre les classes du téléphone, et montre celle demandée, ou la classe du moment.
@@ -172,50 +192,91 @@ export function ouvrirLesClasses(contexte: Contexte, code?: string): void {
   if (!minuteEcoulee) {
     document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && reconsiderer());
     minuteEcoulee = setInterval(suivreLHeure, 1000);
+    addEventListener('resize', disposer);
   }
   if (!suivis.size) {
     affichee = undefined;
     aLEcran = 'ailleurs';
+    disposer();
     return sansClasse(contexte);
   }
-  montrer(code && suivis.has(code) ? code : classeDuMoment());
+  montrer(code && suivis.has(code) ? code : duMoment().suivi.code);
 }
 
 function montrer(code: string): void {
-  if (affichee !== code) suivis.get(affichee ?? '')?.revenir();
+  const suivi = devenir(code);
+  suivi.revenir();
+  suivi.rendre();
+  dessinerLaColonne();
+}
+
+/// Cette classe passe à l'écran, à la place de celle qui y était.
+function devenir(code: string): Suivi {
+  if (affichee !== code) {
+    suivis.get(affichee ?? '')?.revenir();
+    responsables?.oublier();
+  }
   affichee = code;
   aLEcran = 'classe';
   ecrire('derniere-classe', code);
-  const suivi = suivis.get(code)!;
-  suivi.revenir();
-  suivi.rendre();
+  disposer();
+  return suivis.get(code)!;
+}
+
+const yALaPlace = (place: 'cote' | 'entree'): boolean => !!responsables?.yALaPlace(place);
+
+/// Autant de fenêtres que l'écran en tient, chez un responsable qui suit une classe.
+function disposer(): void {
+  const suivi = suivis.get(affichee ?? '');
+  responsables?.disposer(!suivi ? [] : suivi.entreeACote ? ['cote', 'entree', 'ouverte'] : ['cote', 'ouverte'], dessiner);
+}
+
+function dessiner(): void {
+  if (aLEcran === 'mes-cours' && yALaPlace('cote')) aLEcran = 'classe';
+  dessinerLaColonne();
+  suivis.get(affichee ?? '')?.rendre();
+  if (aLEcran === 'mes-cours') ecranMesCours();
+  else if (aLEcran === 'messages') ecranMessages();
+  else if (aLEcran === 'creer') ecranCreer();
+}
+
+function dessinerLaColonne(): void {
+  if (yALaPlace('cote')) responsables!.dessiner('cote', ecranMesCours);
 }
 
 // La classe du moment : un appel ouvert, puis un cours aujourd'hui qui n'est pas fini, puis le
 // prochain cours le plus proche. À égalité, la dernière classe montrée.
-const rangees = (): { suivi: Suivi; moment: Moment }[] => {
-  const derniere = lire<string>('derniere-classe');
+interface Rangee {
+  suivi: Suivi;
+  moment: Moment;
+}
+const rangees = (aEgalite: (a: Suivi, b: Suivi) => number): Rangee[] => {
   const tard = (m: Moment) => m.prochain ?? Number.MAX_SAFE_INTEGER;
   return [...suivis.values()]
     .map((suivi) => ({ suivi, moment: suivi.moment() }))
-    .sort((a, b) => b.moment.urgence - a.moment.urgence || tard(a.moment) - tard(b.moment) || Number(b.suivi.code === derniere) - Number(a.suivi.code === derniere));
+    .sort((a, b) => b.moment.urgence - a.moment.urgence || tard(a.moment) - tard(b.moment) || aEgalite(a.suivi, b.suivi));
 };
-const classeDuMoment = (): string => rangees()[0].suivi.code;
+const duMoment = (): Rangee => {
+  const derniere = lire<string>('derniere-classe');
+  return rangees((a, b) => Number(b.code === derniere) - Number(a.code === derniere))[0];
+};
 
 // Un appel s'ouvre dans une autre classe pendant qu'on regarde l'écran d'entrée d'une classe où
 // rien ne presse : l'app montre celle de l'appel. Au milieu d'un geste, elle ne bouge pas.
 function reconsiderer(): void {
-  if (aLEcran !== 'classe' || !affichee) return;
+  dessinerLaColonne();
+  if (aLEcran !== 'classe' || !affichee || document.activeElement?.matches('textarea, input:not([type="radio"])')) return;
   const actuelle = suivis.get(affichee);
   if (!actuelle?.aLEntree()) return;
-  const meilleure = rangees()[0];
+  const meilleure = duMoment();
   if (meilleure.suivi.code !== affichee && meilleure.moment.urgence > actuelle.moment().urgence) montrer(meilleure.suivi.code);
 }
 
 function actualiser(): void {
+  dessinerLaColonne();
   if (aLEcran === 'mes-cours') ecranMesCours();
   else if (aLEcran === 'messages') ecranMessages();
-  else if (aLEcran === 'classe') suivis.get(affichee ?? '')?.actualiser();
+  if (aLEcran === 'classe' || yALaPlace('entree')) suivis.get(affichee ?? '')?.actualiser();
 }
 
 // Les écrans disent ce qui presse, ce qui est en retard, et ce qui arrive à l'ouverture de la classe.
@@ -237,8 +298,15 @@ function relancer(code: string): void {
   else if (aLEcran === 'classe' && affichee === code) ouvrirLesClasses(ctx!, classe ? code : undefined);
 }
 
+/// Ce qui n'est pas d'une classe s'ouvre à la place de ce qu'on y avait ouvert.
+function ouvrir(quoi: 'mes-cours' | 'messages' | 'creer'): void {
+  suivis.get(affichee ?? '')?.revenir();
+  aLEcran = quoi;
+}
+
 function ouvrirMesCours(): void {
-  aLEcran = 'mes-cours';
+  if (yALaPlace('cote')) return montrer(affichee!);
+  ouvrir('mes-cours');
   ecranMesCours();
 }
 
@@ -252,37 +320,48 @@ function quand(ms: number): string {
   return `${jour(ms)}, ${heure}`;
 }
 
-// « Mes cours » range les classes par l'heure du prochain cours, pas par nom (conception, partie 4).
+// « Mes cours » range les classes par l'heure du prochain cours (conception, partie 4), et par nom celles
+// qui n'en ont pas : une ligne ne change pas de place quand on la choisit. À côté de la classe, une
+// colonne : la liste seule, et de quoi en créer une.
 function ecranMesCours(): void {
-  const { coeur, relais } = ctx!;
+  const enColonne = yALaPlace('cote');
   const titre = titreDesClasses();
-  const lignes = rangees().map(({ suivi, moment }) => {
-    if (suivi.illisible) return `<button class="rangee" data-geste="choisir" data-code="${suivi.code}"><div><b>Une classe</b><span class="mono">ne s’ouvre pas</span></div>${ic('chevron-right')}</button>`;
-    const classe = classes().find((c) => c.code === suivi.code)!;
-    const porte = coeur.lire_porte(classe.code, classe.porte);
+  const chevron = enColonne ? '' : ic('chevron-right');
+  const nomDe = (s: Suivi) => s.porte()?.nom ?? '';
+  const lignes = rangees((a, b) => nomDe(a).localeCompare(nomDe(b), 'fr')).map(({ suivi, moment }) => {
+    const ici = suivi.code === affichee ? ' ici' : '';
+    const ligne = (nom: string, sous: string) =>
+      `<button class="rangee${ici}" data-geste="choisir" data-code="${suivi.code}"${ici ? ' aria-current="true"' : ''}><div><b>${esc(nom)}</b><span class="mono">${esc(sous)}</span></div>${chevron}</button>`;
+    const porte = suivi.porte();
+    if (!porte) return ligne('Une classe', 'ne s’ouvre pas');
     const maintenant = moment.urgence === 2 || (moment.urgence === 1 && (moment.prochain ?? 0) <= Date.now());
     const etat = moment.attente ? 'demande envoyée' : maintenant ? 'maintenant' : moment.prochain ? quand(moment.prochain) : '';
-    const ici = suivi.code === affichee;
-    return `<button class="rangee${ici ? ' ici' : ''}" data-geste="choisir" data-code="${suivi.code}"${ici ? ' aria-current="true"' : ''}><div><b>${esc(porte.nom)}</b><span class="mono">${esc([etat, porte.centre].filter(Boolean).join(' · '))}</span></div>${ic('chevron-right')}</button>`;
+    return ligne(porte.nom, [etat, porte.centre].filter(Boolean).join(' · '));
   });
-  const responsable = classes().some(estResponsable);
-  const pourCreer = classes().length < CLASSES_AU_PLUS
-    ? `<div class="note-gestes"><button class="btn" data-geste="creer">${ic('plus')}Créer une classe</button></div>`
-    : `<p class="mono">Dix classes au plus sur ce téléphone.</p>`;
+  const boutonCreer = `<button class="btn" data-geste="creer">${ic('plus')}Créer une classe</button>`;
+  const plein = classes().length >= CLASSES_AU_PLUS && '<p class="mono">Dix classes au plus sur cet appareil.</p>';
+  const pourCreer = classes().some(estResponsable) ? plein || (enColonne ? boutonCreer : `<div class="note-gestes">${boutonCreer}</div>`) : '';
+  const barre = `<header class="barre"><h1 class="barre-titre" tabindex="-1">${titre}</h1></header>`;
   afficher(
     'tel',
     titre,
-    `<header class="barre"><h1 class="barre-titre" tabindex="-1">${titre}</h1></header>
+    enColonne
+      ? `${barre}<div class="fen-corps serre">${lignes.join('')}</div>${pourCreer && `<div class="cote-bas">${pourCreer}</div>`}`
+      : `${barre}
      <main class="page">
        <div class="liste">${lignes.join('')}</div>
-       ${responsable ? pourCreer : ''}
+       ${pourCreer}
      </main>
-     <footer class="bas"><div class="gestes"><button class="btn retour" data-geste="retour">${ic('arrow-left', 'ic-20')}Retour</button></div>${faits(relais)}</footer>`,
+     <footer class="bas"><div class="gestes"><button class="btn retour" data-geste="retour">${ic('arrow-left', 'ic-20')}Retour</button></div>${faits(ctx!.relais)}</footer>`,
     {
       choisir: (c) => ouvrirLesClasses(ctx!, c.dataset.code),
       creer: () => {
-        aLEcran = 'ailleurs';
-        chargerLesEcransDesResponsables(ctx!).then((r) => r.creer(r.ctx, ouvrirMesCours));
+        const depuis = aLEcran === 'mes-cours' ? ouvrirMesCours : () => montrer(affichee!);
+        ouvrir('creer');
+        chargerLesEcransDesResponsables(ctx!).then((r) => {
+          ecranCreer = () => r.creer(r.ctx, depuis);
+          if (aLEcran === 'creer') ecranCreer();
+        });
       },
       retour: () => ouvrirLesClasses(ctx!, affichee),
     },
@@ -291,7 +370,7 @@ function ecranMesCours(): void {
 
 // « Messages » chez un responsable : toutes ses classes, rangées par ce qui attend une réponse.
 function ouvrirMessages(depuisLeMenu: boolean): void {
-  aLEcran = 'messages';
+  ouvrir('messages');
   ecranMessages(depuisLeMenu);
 }
 
@@ -304,13 +383,7 @@ function ecranMessages(depuisLeMenu = false): void {
     depuisLeMenu,
     gestes: {
       ecrire: (c) => {
-        const suivi = suivis.get(c.dataset.code!);
-        if (!suivi?.conversation) return;
-        if (affichee !== suivi.code) suivis.get(affichee ?? '')?.revenir();
-        affichee = suivi.code;
-        aLEcran = 'classe';
-        ecrire('derniere-classe', suivi.code);
-        suivi.conversation(c.dataset.cle!);
+        if (suivis.get(c.dataset.code!)?.conversation) devenir(c.dataset.code!).conversation!(c.dataset.cle!);
       },
       retour: () => ouvrirLesClasses(ctx!, affichee),
     },

@@ -93,6 +93,7 @@ export function leQuestionnaire(o: PourLeQuestionnaire): Page {
   };
 
   return {
+    aFinir: true,
     rendre: () => {
       const repart = recherche === o.actuel.recherche ? undefined : o.repart();
       const quand = repart && repart > dateIso(Date.now()) ? ` le ${jour(enJour(repart).getTime())}` : '';

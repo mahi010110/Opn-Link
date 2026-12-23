@@ -49,7 +49,8 @@ const demandesDe = async (nom) => (await classeDe(nom)).demandesSuivies ?? [];
 const laDemande = async (nom, titre) => (await demandesDe(nom)).find((d) => d.titre === titre);
 const leSupport = async (nom, titre) => (await classeDe(nom)).supports?.find((s) => s.titre === titre);
 const sesFichiers = async (nom) => [...(await gardesDe(nom, 'fichiers')).values()];
-const laLigne = (page, titre) => page.locator('.rangee', { hasText: titre }).first();
+// Sur un écran large, « À suivre » est à côté, et nomme aussi ces documents.
+const laLigne = (page, titre) => page.locator('main .rangee', { hasText: titre }).first();
 const depliee = (page, nom) => page.locator('.rangee', { hasText: nom }).locator('+ .depliee');
 const aSuivre = async (page) => (await page.locator('.rangee', { has: page.locator('[data-geste="relancer"]') }).allInnerTexts()).map((t) => t.replace(/\s+/g, ' '));
 /// Laisse à un appareil le temps de tout relire, puis de regarder ce qu'il faut redonner.
@@ -132,7 +133,7 @@ try {
   await auSuivi(ordiJulien);
   await laLigne(ordiJulien, ATTESTATION).click();
   await ordiJulien.getByText(/Relance le jeu\. 19 nov\., 10\sh\s\d\d, par Awa Diallo\./).waitFor();
-  verifier(relances === '1,1,1,0' && (await ordiJulien.locator('[data-geste="relancer"]').count()) === 0, 'Awa relance les trois autres, une fois par jour pour tous les responsables, et rien ne part à Léa');
+  verifier(relances === '1,1,1,0' && (await ordiJulien.locator('.touche[data-geste="relancer"]').count()) === 0 && !(await aSuivre(ordiJulien)).some((t) => t.includes(ATTESTATION)), 'Awa relance les trois autres, une fois par jour pour tous les responsables, et rien ne part à Léa');
   await laLigne(ordiJulien, 'Léa Martin').getByText('attestation-rc.pdf').waitFor();
   await laLigne(ordiJulien, 'Léa Martin').click();
   await depliee(ordiJulien, 'Léa Martin').getByText('le fichier arrive').waitFor();

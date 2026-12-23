@@ -121,6 +121,9 @@ export function deposer(o: PourDeposer, depart?: DepartDuSupport): Page {
   };
 
   return {
+    get aFinir() {
+      return !!(titre || lien || piece);
+    },
     rendre: () => {
       // Trop lourd, il ne reste que son lien : le champ est là sans qu'on le demande.
       if (piece?.code === 'fichier-trop-lourd') lien ??= '';

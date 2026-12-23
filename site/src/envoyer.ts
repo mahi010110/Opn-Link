@@ -120,6 +120,7 @@ export function envoyer(o: PourEnvoyer, depart: Depart): Page {
   };
 
   return {
+    aFinir: true,
     rendre: () => {
       afficher(
         'tel',

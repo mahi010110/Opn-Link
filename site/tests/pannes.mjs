@@ -236,7 +236,7 @@ try {
 
   // L'ordinateur de Julien n'a plus de place.
   const ordiJulien = await ouvrir('julien', julien, { stockage: { classes: [x.chezUnResponsable('adjoint')], moi: { prenom: 'Julien', nom: 'Morel' } } }, ORDI);
-  await ordiJulien.locator('[data-geste="classe"]').waitFor();
+  await ordiJulien.locator('[data-onglet="fil"]').waitFor();
   await ordiJulien.evaluate(() => {
     for (let n = 1 << 22; n; n >>= 1) {
       try {
@@ -247,17 +247,15 @@ try {
     }
   });
   const PLEIN = 'Plus de place sur cet appareil · la suite ne se garde pas';
-  await ordiJulien.click('[data-geste="classe"]');
+  await ordiJulien.click('[data-onglet="fil"]');
   await ordiJulien.fill('#annonce', 'Le cours de demain commence à 10 h.');
   await ordiJulien.click('[data-geste="publier"]');
   await ordiJulien.locator('[data-geste="annulerAnnonce"]').waitFor();
   verifier((await texteDe(ordiJulien)).includes(PLEIN), 'plus de place sur l’ordinateur : ce que Julien fait reste à l’écran, et la ligne de faits le dit');
   await capturer(ordiJulien, '152-plus-de-place');
-  await ordiJulien.click('[data-geste="retour"]');
   await ordiJulien.click('[data-geste="moi"]');
   await ordiJulien.locator('input[value="sombre"]').check({ force: true });
   await ordiJulien.click('[data-geste="retour"]');
-  await ordiJulien.click('[data-geste="classe"]');
   await avancer(31_000);
   await ordiJulien.locator('article.note', { hasText: 'Le cours de demain commence à 10 h.' }).waitFor();
   verifier(!(await stocke(ordiJulien, 'julien', 'classes'))[0].annoncesDeLaClasse?.length, 'rien ne s’est écrit sur l’appareil, et l’annonce est partie quand même');

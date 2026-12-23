@@ -121,5 +121,5 @@ export function corriger(o: PourUneCorrection): Page {
       radio.onchange = () => changer(() => ([present, erreurs] = [radio.value === 'true', {}]));
     }
   };
-  return { rendre };
+  return { aFinir: true, rendre };
 }

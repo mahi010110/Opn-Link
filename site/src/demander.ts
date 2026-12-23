@@ -32,6 +32,9 @@ export function demander(o: PourDemander, depart?: DemandeEnAttente): Page {
   };
 
   return {
+    get aFinir() {
+      return !!(titre || precision);
+    },
     rendre: () => {
       afficher(
         'tel',

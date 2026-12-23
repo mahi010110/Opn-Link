@@ -125,7 +125,7 @@ try {
   await jusqua(async () => (await laPorteDe('lea')).reglages.length === 2, 'la nouvelle porte chez Léa');
   verifier((await laPorteDe('julien')).reglages.join() === 'documents-au-centre,reglage-a-venir', 'le réglage part avec la porte de la classe, à côté de celui que l’app ne connaît pas');
   verifier(
-    (await ordiJulien.locator('[data-geste="documentASigner"]').count()) === 0 && (await ordiJulien.locator('[data-geste="documentAGarder"]').count()) === 1 && (await ordiJulien.locator('.touche').innerText()) === 'Nouvelle demande' && (await laLigne(ordiJulien, 'Règlement intérieur').innerText()).includes('1 sur 2'),
+    (await ordiJulien.locator('[data-geste="documentASigner"]').count()) === 0 && (await ordiJulien.locator('[data-geste="documentAGarder"]').count()) === 1 && (await ordiJulien.locator('[data-geste="nouvelleDemande"]').count()) === 1 && (await laLigne(ordiJulien, 'Règlement intérieur').innerText()).includes('1 sur 2'),
     'chez Julien, tout de suite : plus de document à signer, « Document à garder » et « Nouvelle demande » restent, et le règlement aussi',
   );
   await choisirUnFichier(ordiJulien, '[data-geste="documentAGarder"]', 'plan-du-centre.pdf', attestation);

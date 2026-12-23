@@ -213,7 +213,6 @@ try {
   const sonAutrePorte = autre.signerLaPorte([['Karim', 'Benali', karim]], LUNDI_9 + 1, [PLUS_RECENT]);
   const ordiKarim = await ouvrir('karim', karim, { classes: [{ ...autre.chezUnResponsable('chef'), porte: sonAutrePorte }], moi: { prenom: 'Karim', nom: 'Benali' } }, { options: ORDI });
   const telZoe = await ouvrir('zoe', zoe, { classes: [{ ...autre.chezUnApprenant(autre.membres[0]), porte: sonAutrePorte }] });
-  await ordiKarim.click('[data-geste="classe"]');
   await ordiKarim.click('[data-onglet="membres"]');
   await ordiKarim.click('[data-geste="reglages"]');
   await ordiKarim.getByText('Mets à jour Opn-Link pour le lire.').waitFor();
@@ -232,7 +231,6 @@ try {
     localStorage.setItem(cle, JSON.stringify([{ ...c, porte, questionnaireEteint: undefined }]));
   }, ['opl_proto_karim_classes', sansSuivi]);
   await ordiKarim.reload();
-  await ordiKarim.click('[data-geste="classe"]');
   await ordiKarim.click('[data-onglet="membres"]');
   await ordiKarim.click('[data-geste="reglages"]');
   await suivi.getByText('éteint').waitFor();

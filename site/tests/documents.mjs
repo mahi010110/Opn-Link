@@ -15,7 +15,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { lancerRelais } from '../outils/relais.mjs';
 import { DIST, ORDI, TEL, adresses, choisirUnFichier, coeur, deQuoiLire, enregistre, horloge, lancerLeNavigateur, lireJusquAuBout, pages, regler, serveur, uneClasse } from './banc.mjs';
-import { agrandir, avancer, boiteDe, capturer, capturerLEchec, classeDe, conclure, enPdf, gardesDe, jusqua, ouvrirUnAppareil, pagesDuPdf, pdfEcrit, publierSur, reseau, stocke, texteDe, tropPetits, verifier } from './banc.mjs';
+import { agrandir, auSuivi, avancer, boiteDe, capturer, capturerLEchec, classeDe, conclure, enPdf, gardesDe, jusqua, ouvrirUnAppareil, pagesDuPdf, pdfEcrit, publierSur, reseau, stocke, texteDe, tropPetits, verifier } from './banc.mjs';
 
 const papier = await import(pathToFileURL(join(DIST, 'papier', 'opn_papier.js')).href);
 await papier.default({ module_or_path: readFileSync(join(DIST, 'papier', 'opn_papier_bg.wasm')) });
@@ -225,8 +225,7 @@ try {
   // Julien, sur son ordinateur, a les mêmes documents et les mêmes signatures, sans qu'Awa y soit
   // pour rien.
   const ordiJulien = await ouvrir('julien', julien, { classes: [classe.chezUnResponsable('adjoint')], moi: { prenom: 'Julien', nom: 'Morel' } }, { options: ORDI });
-  await ordiJulien.click('[data-geste="classe"]');
-  await ordiJulien.click('[data-onglet="suivi"]');
+  await auSuivi(ordiJulien);
   await ordiJulien.getByText('1 sur 4').nth(1).waitFor();
   await capturer(ordiJulien, '89-formateur-suivi-ordinateur');
   await jusqua(() => deQuoiLire(ordiJulien), 'de quoi lire un PDF, gardé chez Julien');
@@ -340,15 +339,16 @@ try {
 
   // Le soir, un document part, et attend l'ouverture de la classe pour se montrer.
   const SORTIE = 'Autorisation de sortie';
-  const laTouche = async (page) => (await page.locator('.touche').innerText()).replace(/\s+/g, ' ');
+  const leGeste = async (page, geste) => (await page.locator(geste).innerText()).replace(/\s+/g, ' ');
+  const publier = () => leGeste(ordiJulien, '[data-geste="publier"]');
   await ordiJulien.click('[data-onglet="fil"]');
-  const avantLeSoir = await laTouche(ordiJulien);
+  const avantLeSoir = await publier();
   await avancer(9 * HEURE);
-  await jusqua(async () => (await laTouche(ordiJulien)) === 'Publier arrivera demain à 8 h', 'la touche de Julien, une fois la classe fermée');
-  verifier(avantLeSoir === 'Publier', 'la classe ferme : sur le fil resté ouvert chez Julien, la touche dit maintenant « arrivera demain à 8 h »');
+  await jusqua(async () => (await publier()) === 'Publier arrivera demain à 8 h', '« Publier » chez Julien, une fois la classe fermée');
+  verifier(avantLeSoir === 'Publier', 'la classe ferme : sur le fil resté ouvert chez Julien, « Publier » dit maintenant « arrivera demain à 8 h »');
   await choisirUnFichier(telAwa, '[data-geste="documentASigner"]', `${SORTIE}.pdf`, charte);
   await telAwa.locator('.touche[data-geste="partir"]:not(.attend)').waitFor();
-  const leSoir = await laTouche(telAwa);
+  const leSoir = await leGeste(telAwa, '.touche');
   await telAwa.click('.touche[data-geste="partir"]');
   await telAwa.getByText('part à la classe dans').waitFor();
   await avancer(31_000);
@@ -364,7 +364,7 @@ try {
   await telLea.locator('[data-geste="signer"]', { hasText: SORTIE }).waitFor();
   verifier(true, 'le lendemain à 8 h, il apparaît tout seul sous « À signer »');
   await telAwa.locator('[data-geste="montrer"]').waitFor();
-  await jusqua(async () => (await laTouche(ordiJulien)) === 'Publier', 'la touche de Julien, une fois la classe ouverte');
+  await jusqua(async () => (await publier()) === 'Publier', '« Publier » chez Julien, une fois la classe ouverte');
   verifier(!(await texteDe(telAwa)).includes('arrivera'), 'chez Awa et Julien aussi, l’écran suit l’ouverture : plus rien n’« arrivera demain »');
 
   // Les horaires ont changé depuis l'envoi : un document, une annonce et deux messages attendent des

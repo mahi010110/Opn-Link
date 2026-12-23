@@ -51,14 +51,34 @@ export const demiJournee = (ms: number, apresMidi: string): 'matin' | 'apres-mid
   return d.getHours() * 60 + d.getMinutes() < h * 60 + m - 60 ? 'matin' : 'apres-midi';
 };
 
-type Geste = (cible: HTMLElement) => void;
-let gestes: Record<string, Geste> = {};
+export type Gestes = Record<string, (cible: HTMLElement) => void>;
+/// Un écran écrit : son titre, son HTML sans l'heure, et ses gestes.
+export interface Ecrit {
+  titre: string;
+  html: string;
+  gestes: Gestes;
+}
+const RIEN: Ecrit = { titre: '', html: '', gestes: {} };
+let ecrit = RIEN;
+
+/// Les fenêtres côte à côte, quand il y a la place (fenetres.ts) : chaque écran s'écrit dans la sienne, et
+/// un geste va à celle d'où il vient.
+export interface CoteACote {
+  ecrire(titre: string, html: string, gestes: Gestes): void;
+  toucher(cible: HTMLElement): void;
+}
+let coteACote: CoteACote | undefined;
+export function brancher(fenetres?: CoteACote): void {
+  [coteACote, ecrit] = [fenetres, RIEN];
+}
 
 document.addEventListener('click', (e) => {
   const lien = (e.target as Element).closest('a[href="#"]');
   if (lien) e.preventDefault();
   const cible = (e.target as Element).closest<HTMLElement>('[data-geste]');
-  if (cible && !cible.hasAttribute('disabled')) gestes[cible.dataset.geste!]?.(cible);
+  if (!cible || cible.hasAttribute('disabled')) return;
+  if (coteACote) coteACote.toucher(cible);
+  else ecrit.gestes[cible.dataset.geste!]?.(cible);
 });
 
 // L'erreur d'un champ s'en va dès qu'on le corrige, sans réécrire l'écran sous le clavier.
@@ -75,15 +95,10 @@ const HORLOGE = /(id="horloge">)([^<]*)/;
 /// Le jour et l'heure, dans la barre d'un écran.
 export const horloge = (ms: number): string => `<span class="mono" id="horloge">${jour(ms)} · ${heure(ms)}</span>`;
 
-let affiche = '';
-
 const TITRE = ':is(h1, h2)[tabindex]';
-// Le champ caché de joindre.ts vit à côté de l'écran : il ne prend pas le focus.
-const prenables = () => [...document.body.querySelectorAll<HTMLInputElement>('a[href], button:not([disabled]), input, textarea')];
 
-// De quoi retrouver, dans l'écran redessiné, l'élément qui avait le focus.
-function repereDuFocus(): string | undefined {
-  const e = document.activeElement;
+/// De quoi retrouver un élément dans l'écran redessiné.
+export function repereDe(e: Element | null): string | undefined {
   if (!e || e === document.body) return undefined;
   if (e.matches(TITRE)) return TITRE;
   if (e.id) return `#${CSS.escape(e.id)}`;
@@ -91,44 +106,74 @@ function repereDuFocus(): string | undefined {
   return reperes.length ? e.localName + reperes.map((a) => `[${a.name}="${CSS.escape(a.value)}"]`).join('') : undefined;
 }
 
-/// Écrit un écran. Une fenêtre qui s'ouvre change le titre de la page, et le focus va au sien. La
-/// même fenêtre redessinée garde sa place, et le focus reste sur ce qu'on touchait, un champ avec
-/// son curseur, ou passe au voisin de ce qui a disparu. Un écran qui n'a pas changé reste tel quel,
-/// et l'heure y avance seule : un relais qui se reconnecte, ou une minute qui passe, redessinait
-/// sinon la page sous le doigt.
-export function afficher(classe: string, titre: string, html: string, nouveauxGestes: Record<string, Geste>): void {
-  gestes = nouveauxGestes;
-  const sansHeure = html.replace(HORLOGE, '$1');
-  if (document.body.className === classe && affiche === sansHeure) {
-    const heureIci = document.getElementById('horloge');
-    if (heureIci) heureIci.textContent = html.match(HORLOGE)![2];
-    return;
-  }
-  const titreDeLaPage = `${titre} · Opn-Link`;
-  const ouvre = document.title !== titreDeLaPage;
-  const repere = ouvre ? TITRE : repereDuFocus();
-  const place = ouvre ? -1 : prenables().findIndex((e) => e === document.activeElement);
-  const { selectionStart: debut, selectionEnd: fin } = prenables()[place] ?? {};
-  const defile = ouvre ? 0 : (document.querySelector('main')?.scrollTop ?? 0);
-  affiche = sansHeure;
-  document.body.className = classe;
-  document.body.innerHTML = html;
-  document.title = titreDeLaPage;
-  document.querySelector('main')?.scrollTo(0, defile);
-  const cible = (repere && document.querySelector<HTMLInputElement>(repere)) || prenables()[Math.min(place, prenables().length - 1)];
+/// Le curseur de celui qui a le focus, à lui rendre une fois l'écran redessiné.
+export const curseur = (): [number, number] | undefined => {
+  const { selectionStart: debut, selectionEnd: fin } = document.activeElement as HTMLInputElement;
+  return typeof debut === 'number' ? [debut, fin!] : undefined;
+};
+export function rendreLeFocus(cible: HTMLElement | null | undefined, ou?: [number, number]): void {
   cible?.focus({ preventScroll: true });
-  if (typeof debut === 'number') cible?.setSelectionRange?.(debut, fin!);
+  if (ou) (cible as HTMLInputElement | undefined)?.setSelectionRange?.(...ou);
 }
 
-const ecrit = new WeakMap<Element, string>();
+/// Réécrit des parties de la page. Une fenêtre qui s'ouvre donne le focus à son titre. La même,
+/// redessinée, le laisse sur ce qu'on touchait, un champ avec son curseur, ou le passe au voisin de ce
+/// qui a disparu.
+export function reecrire(zones: Element[], ouvre: boolean, ecrire: () => void): void {
+  // Le champ caché de joindre.ts vit à côté de l'écran : il ne prend pas le focus.
+  const prenables = () => zones.flatMap((z) => [...z.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input, textarea')]);
+  const tenu = zones.some((z) => z.contains(document.activeElement)) ? document.activeElement : null;
+  const repere = ouvre ? TITRE : repereDe(tenu);
+  const place = ouvre ? -1 : prenables().findIndex((e) => e === tenu);
+  const ou = tenu ? curseur() : undefined;
+  ecrire();
+  const la = repere && zones.map((z) => z.querySelector<HTMLElement>(repere)).find(Boolean);
+  rendreLeFocus(la || prenables()[Math.min(place, prenables().length - 1)], ou);
+}
+
+export const sansHeure = (html: string): string => html.replace(HORLOGE, '$1');
+/// Le même écran, redessiné : il reste tel quel, et l'heure y avance seule. Un relais qui se reconnecte,
+/// ou une minute qui passe, redessinait sinon la page sous le doigt.
+export function dejaEcrit(avant: Ecrit, html: string): boolean {
+  if (avant.html !== sansHeure(html)) return false;
+  const heureIci = document.getElementById('horloge');
+  const suite = html.match(HORLOGE);
+  if (heureIci && suite) heureIci.textContent = suite[2];
+  return true;
+}
+
+export const titreDeLaPage = (titre: string): string => `${titre} · Opn-Link`;
+
+/// L'appareil qu'on a en main.
+export const monAppareil = (): 'mon téléphone' | 'ma tablette' | 'mon ordinateur' =>
+  matchMedia('(pointer: fine)').matches ? 'mon ordinateur' : Math.min(screen.width, screen.height) < 600 ? 'mon téléphone' : 'ma tablette';
+
+/// Écrit un écran. Une fenêtre qui s'ouvre change le titre de la page ; la même, redessinée, garde sa
+/// place.
+export function afficher(classe: string, titre: string, html: string, gestes: Gestes): void {
+  if (coteACote && classe === 'tel') return coteACote.ecrire(titre, html, gestes);
+  const meme = document.body.className === classe && dejaEcrit(ecrit, html);
+  ecrit = { titre, html: sansHeure(html), gestes };
+  if (meme) return;
+  const ouvre = document.title !== titreDeLaPage(titre);
+  const defile = ouvre ? 0 : (document.querySelector('main')?.scrollTop ?? 0);
+  reecrire([document.body], ouvre, () => {
+    document.body.className = classe;
+    document.body.innerHTML = html;
+    document.title = titreDeLaPage(titre);
+    document.querySelector('main')?.scrollTo(0, defile);
+  });
+}
+
+const remplis = new WeakMap<Element, string>();
 /// Réécrit une partie de l'écran, si elle a changé, et rend si elle l'a été. Le focus y reste. Un
 /// écran où un geste dure, lire ou dessiner, s'écrit une fois : le réécrire en entier arrêterait le geste.
 export function remplacer(id: string, html: string): boolean {
   const ici = document.getElementById(id);
-  if (!ici || ecrit.get(ici) === html) return false;
+  if (!ici || remplis.get(ici) === html) return false;
   const tenu = ici.contains(document.activeElement) ? document.activeElement!.id : '';
   ici.innerHTML = html;
-  ecrit.set(ici, html);
+  remplis.set(ici, html);
   if (tenu) (document.getElementById(tenu) ?? ici.querySelector<HTMLElement>('button, input'))?.focus({ preventScroll: true });
   return true;
 }

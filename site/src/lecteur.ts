@@ -38,9 +38,12 @@ export interface ALire {
 
 const toucheEnregistrer = (_: boolean, pages?: number): string => (pages ? `<button class="touche" data-geste="enregistrer">${ic('download', 'ic-24')}<span>Enregistrer</span></button>` : '');
 
-const ETROIT = '(max-width: 600px)';
-// Au téléphone, une page A4 dessinée sur la largeur est trop petite pour se lire : « Agrandir » la
-// dessine deux fois et demie plus large, et elle défile dans son cadre.
+// Une page A4 dessinée sur moins de 480 pixels a des lettres de moins de 9 pixels : au téléphone, et à
+// côté du cours sur une tablette, c'est le texte qui s'ouvre. Jusqu'à 600 pixels, « Agrandir » dessine
+// la page deux fois et demie plus large, et elle défile dans son cadre.
+const LISIBLE = 480;
+const ETROIT = 600;
+const largeur = () => document.querySelector('main')!.clientWidth;
 const AGRANDI = 2.5;
 // La largeur d'une page dessinée, en points : assez pour agrandir l'écran avec deux doigts sans que
 // le texte se brouille. Une toile de plus de 16 millions de points reste blanche sur un iPhone.
@@ -58,7 +61,7 @@ export function lecteur(o: ALire): Page {
   let contenu: Uint8Array | undefined;
   let adresse = '';
   let fini = !!o.lu;
-  let enTexte = matchMedia(ETROIT).matches;
+  let enTexte: boolean | undefined;
   let agrandi = false;
   let defile = 0;
   let seTaire: (() => void) | undefined;
@@ -199,7 +202,7 @@ export function lecteur(o: ALire): Page {
     return [
       pages.some((p) => p.blocs.length) && peutEcouter() ? `<button class="btn" id="ecouter" data-geste="ecouter">${ic('volume-2')}${seTaire ? 'Arrêter' : 'Écouter'}</button>` : '',
       pages.some((p) => p.simple) ? `<button class="btn" id="voir" data-geste="page">${ic(enTexte ? 'eye' : 'file-text')}${enTexte ? 'Voir la page' : 'Voir le texte'}</button>` : '',
-      dessinees && matchMedia(ETROIT).matches ? `<button class="btn" id="agrandir" data-geste="agrandir">${agrandi ? 'Réduire' : 'Agrandir'}</button>` : '',
+      dessinees && largeur() <= ETROIT ? `<button class="btn" id="agrandir" data-geste="agrandir">${agrandi ? 'Réduire' : 'Agrandir'}</button>` : '',
     ].join('');
   };
   const completer = () => {
@@ -266,6 +269,7 @@ export function lecteur(o: ALire): Page {
           if (etat === 'ouvert') defile = main.scrollTop;
           suivre();
         };
+        enTexte ??= largeur() < LISIBLE;
         taille.disconnect();
         taille.observe(main);
         guetter();

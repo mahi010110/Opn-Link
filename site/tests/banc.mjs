@@ -105,7 +105,7 @@ export const adresses = new Set();
 
 /// Le focus ne se perd pas (docs/regles.md) : une fenêtre qui s'ouvre le donne à son titre, ou au
 /// champ qu'elle attend, et une liste où l'on revient, à la ligne dépliée. Un écran redessiné le laisse
-/// à ce qu'on touchait, ou à son voisin.
+/// à ce qu'on touchait, ou à son voisin. Une fenêtre qui change à côté ne le prend pas.
 const surveillerLeFocus = () => {
   const { get, set } = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
   Object.defineProperty(Element.prototype, 'innerHTML', {
@@ -113,12 +113,14 @@ const surveillerLeFocus = () => {
     get,
     set(html) {
       const [titre, avant] = [document.title, document.activeElement];
+      const fenetre = this.matches('[data-place]');
+      const aCote = fenetre && avant !== document.body && !this.contains(avant);
       set.call(this, html);
-      if (this !== document.body) return;
+      if (this !== document.body && !fenetre) return;
       queueMicrotask(() => {
         const ouvre = document.title !== titre;
         const ou = document.activeElement;
-        const perdu = ouvre ? !ou.matches(':is(h1, h2)[tabindex], input, [aria-expanded="true"]') : avant !== document.body && ou === document.body;
+        const perdu = ouvre && !fenetre ? !ou.matches(':is(h1, h2)[tabindex], input, [aria-expanded="true"]') : avant !== document.body && (ou === document.body || (!ouvre && aCote && avant.isConnected && ou !== avant));
         if (perdu) console.error(`« ${document.title} » ${ouvre ? 's’ouvre' : 'se redessine'}, et le focus passe de « ${avant.textContent.trim().slice(0, 40)} » (${avant.localName}) à ${ou.localName}`);
       });
     },
@@ -201,9 +203,10 @@ export async function avancer(ms) {
   await Promise.all(Object.values(pages).map(async ({ page, contexte }) => contexte.clock.setSystemTime((await page.evaluate(() => Date.now())) + ms)));
 }
 
-/// Prend l'écran en photo. Aucun geste n'y est caché : une ligne qui s'ouvre le montre à son bout.
+/// Prend l'écran en photo. Aucun geste n'y est caché : une ligne qui s'ouvre le montre à son bout, sauf
+/// dans « Mes cours » rangé en colonne, où tout s'ouvre à côté.
 export async function capturer(page, nom) {
-  const cachees = await page.evaluate(() => [...document.querySelectorAll('button.rangee:not([role]), a.rangee')].filter((e) => !e.lastElementChild?.matches('.ic')).map((e) => e.textContent.trim()));
+  const cachees = await page.evaluate(() => [...document.querySelectorAll('button.rangee:not([role]), a.rangee')].filter((e) => !e.lastElementChild?.matches('.ic') && !e.closest('.cote')).map((e) => e.textContent.trim()));
   if (cachees.length) echecs.push(`${nom} : une ligne s'ouvre sans le montrer (${cachees.join(', ')})`);
   // Une icône se charge la première fois qu'elle apparaît.
   await page.evaluate(() => {
@@ -229,10 +232,14 @@ export const tropPetits = (page) =>
       .filter(([, r]) => r.width > 0 && (r.width < 43.5 || r.height < 43.5))
       .map(([t, r]) => `${t} ${Math.round(r.width)} × ${Math.round(r.height)}`),
   );
-/// Les gestes qui se recouvrent : le doigt ouvrirait l'un pour l'autre.
+/// Les gestes qui se recouvrent : le doigt ouvrirait l'un pour l'autre. Ce qui a défilé hors de sa
+/// fenêtre ne compte pas.
 export const seRecouvrent = (page) =>
   page.evaluate(() => {
-    const cibles = [...document.querySelectorAll('button, a')].flatMap((e) => [...e.getClientRects()].map((r) => ({ e, r })));
+    const cibles = [...document.querySelectorAll('button, a')].flatMap((e) => {
+      const { top, bottom } = e.closest('.page, .fen-corps')?.getBoundingClientRect() ?? { top: 0, bottom: innerHeight };
+      return [...e.getClientRects()].filter((r) => r.top < bottom && r.bottom > top).map((r) => ({ e, r: { left: r.left, right: r.right, top: Math.max(r.top, top), bottom: Math.min(r.bottom, bottom) } }));
+    });
     const ensemble = ({ r: a }, { r: b }) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
     return cibles.flatMap((x, n) => cibles.slice(n + 1).flatMap((y) => (x.e !== y.e && ensemble(x, y) ? [`${x.e.textContent.trim()} et ${y.e.textContent.trim()}`] : [])));
   });
@@ -395,9 +402,15 @@ export async function lireEtSigner(page) {
   await page.click('.touche[data-geste="valider"]');
   await page.locator('.semaine').waitFor();
 }
+/// Un responsable ouvre la classe. Sur un écran large, elle est déjà à côté du cours.
+export async function aLaClasse(page) {
+  await page.locator('.menu, .plan').first().waitFor();
+  const classe = page.locator('[data-geste="classe"]');
+  if (await classe.count()) await classe.click();
+}
 /// Un responsable ouvre « Suivi ».
 export async function auSuivi(page) {
-  await page.click('[data-geste="classe"]');
+  await aLaClasse(page);
   await page.click('[data-onglet="suivi"]');
 }
 /// Il envoie un document à signer depuis « Suivi », à toute la classe ou à une personne, et les
@@ -433,7 +446,7 @@ export async function demander(page, titre, pour) {
 }
 /// Un responsable ouvre « Documentation ».
 export async function aLaDocumentation(page) {
-  await page.click('[data-geste="classe"]');
+  await aLaClasse(page);
   await page.click('[data-onglet="documentation"]');
 }
 /// Un support déposé, chez un responsable. Celui qui attend de partir a sa ligne aussi.

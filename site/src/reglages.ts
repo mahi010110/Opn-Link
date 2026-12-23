@@ -201,6 +201,7 @@ export function lesReglages(o: PourLesReglages) {
       ouvrir();
     };
     return {
+      aFinir: true,
       rendre: () => {
         afficher(
           'tel',

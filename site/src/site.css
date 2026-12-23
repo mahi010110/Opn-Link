@@ -113,18 +113,26 @@ button.rangee:first-child {
 
 /* Les onglets de la classe : ceux des maquettes, au doigt. Une cible fait 44 px au téléphone. Avec le
    texte agrandi, ils passent à la ligne. */
-.tel .onglets {
+.onglets {
   flex-wrap: wrap;
 }
-.tel .onglets a {
+.onglets a {
   display: grid;
   place-items: center;
+}
+.tel .onglets a,
+.tab .onglets a {
   min-width: var(--control-h-touch);
   min-height: var(--control-h-touch);
   padding: 0 14px;
   font-size: var(--text-14);
 }
-/* Au téléphone, les cinq tiennent sur une ligne et se partagent la largeur. */
+/* Au téléphone, les cinq tiennent sur une ligne et se partagent la largeur. À la tablette aussi, dans leur
+   fenêtre. */
+.tab .onglets a {
+  flex: 1 0 auto;
+  padding: 0 3px;
+}
 @media (max-width: 480px) {
   .tel .onglets a {
     flex: 1 0 auto;
@@ -187,6 +195,79 @@ button.case {
 
 .mono > .ic {
   vertical-align: middle;
+}
+
+/* Plusieurs fenêtres côte à côte (fenetres.ts) : chacune défile, et la barre du bas est à toutes. */
+body.tab,
+body.ordi {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  padding-right: env(safe-area-inset-right);
+  padding-left: env(safe-area-inset-left);
+}
+.tab > .plan,
+.ordi > .plan {
+  flex: 1;
+  grid-template-rows: minmax(0, 1fr);
+}
+@media (max-width: 720px), (max-height: 500px) {
+  .tab > .plan {
+    gap: 8px;
+    padding: 8px;
+  }
+}
+.cote > .fen-corps {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.ordi > .barre .btn,
+.ordi .onglets a {
+  min-height: var(--control-h);
+}
+/* Les morceaux de chaque fenêtre dans la barre commune : « Retour » à gauche, une seule touche, à droite.
+   Celle de la fenêtre ouverte passe devant celle de l'entrée. */
+[data-partie="gestes"] {
+  display: contents;
+}
+[data-partie="gestes"] .touche {
+  margin-left: auto;
+}
+.gestes > [data-place="ouverte"]:has(.touche) + [data-place="entree"] {
+  display: none;
+}
+.les-faits {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 24px;
+}
+.les-faits > [data-place="entree"] ~ [data-place="ouverte"] .commun {
+  display: none;
+}
+/* Ce qu'on envoie depuis un onglet de la classe, à côté de l'entrée : un bouton, avec ce que disait la
+   touche. */
+.btn > span > small {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: var(--text-11);
+  font-weight: var(--weight-medium);
+}
+.btn.attend {
+  color: var(--text-muted);
+  background: var(--surface-chrome);
+  box-shadow: none;
+  cursor: default;
+}
+.fen > .outils {
+  padding: 12px 16px 0;
+}
+.outils > .erreur {
+  flex-basis: 100%;
+}
+.fen > .bas {
+  padding-bottom: 8px;
 }
 
 /* Un lien écrit dans une annonce ou un message : l'adresse entière, sur une cible de 44 px au doigt.

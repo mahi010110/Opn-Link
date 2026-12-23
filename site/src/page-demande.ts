@@ -145,6 +145,9 @@ export function pageDUneDemande(o: PourUneDemande, id: string): Page {
   };
 
   return {
+    get aFinir() {
+      return !!aRefaire?.mot;
+    },
     rendre: () => {
       const d = demandes.un(id);
       if (!d || (d.retrait && !Object.keys(d.reponses ?? {}).length)) return o.suivi();

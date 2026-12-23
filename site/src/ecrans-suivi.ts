@@ -107,7 +107,7 @@ export function ecransDuSuivi(o: PourLeSuivi) {
     `<div class="rangee"><div><b>${esc(titre)}</b><span class="mono">part ${pour ? `à ${esc(quelques(pour))}` : 'à la classe'} ${dans(part)}</span></div><button class="btn" data-geste="${geste}">${ic('undo')}Annuler</button></div>`;
 
   /// L'onglet « Suivi » : ce qui part, les demandes, les documents, et les gestes pour en envoyer.
-  const onglet = (): { contenu: string; touche: string } => {
+  const onglet = (): { contenu: string; touche: string; boutons: string } => {
     const { envoiEnAttente, demandeEnAttente } = o.classe();
     const enVigueur = documents.enVigueur();
     const partent = [
@@ -126,8 +126,8 @@ export function ecransDuSuivi(o: PourLeSuivi) {
       contenu: `${o.ouEnEstChacun()}
         ${partent ? `<div class="liste">${partent}</div>` : ''}
         ${blocs || partent ? blocs : '<p class="mono">Rien à suivre pour l’instant. Demande quelque chose à la classe, ou envoie-lui un document.</p>'}
-        ${peutFaireSigner ? '' : '<p class="mono">Les documents à signer viennent du centre.</p>'}
-        ${envoiEnAttente ? '' : `<div class="note-gestes">${boutons}</div>`}`,
+        ${peutFaireSigner ? '' : '<p class="mono">Les documents à signer viennent du centre.</p>'}`,
+      boutons: envoiEnAttente ? '' : boutons,
       touche: demandeEnAttente ? '' : `<button class="touche" data-geste="nouvelleDemande">${ic('plus', 'ic-24')}<span>Nouvelle demande</span></button>`,
     };
   };
