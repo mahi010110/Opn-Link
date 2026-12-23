@@ -133,6 +133,17 @@ export interface SignatureRecue {
   contresignee?: Relance;
 }
 
+/// L'identité d'un apprenant, vérifiée face à face par un responsable. Elle vaut pour le nom qu'elle porte.
+export interface IdentiteGardee {
+  cle: string;
+  prenom: string;
+  nom: string;
+  par: string;
+  quand: number;
+  /// Le texte signé.
+  texte: string;
+}
+
 /// Chez les responsables, celui qui suit un apprenant dans son entreprise : son adresse, et la clé du
 /// lien qu'il a reçu. Un partage arrêté n'a plus ni l'une ni l'autre.
 export interface TuteurGarde {
@@ -233,6 +244,10 @@ export interface ClasseGardee {
   /// Le responsable : ce qui part dans trente secondes, le temps d'annuler. Un envoi, un retrait.
   envoiEnAttente?: EnvoiEnAttente;
   retraitEnAttente?: { id: string; part: number };
+  /// Les identités vérifiées, la plus récente de chacun, jusqu'à la fermeture de la classe : chez
+  /// l'apprenant, la sienne. Chez un responsable, celles qui partent dans trente secondes.
+  identites?: IdentiteGardee[];
+  identitesEnAttente?: (IdentiteGardee & { part: number })[];
   /// Chez les responsables, les tuteurs des apprenants, et le mail du centre, où ils écrivent.
   tuteurs?: TuteurGarde[];
   mailDuCentre?: { mail: string; quand: number };

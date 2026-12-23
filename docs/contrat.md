@@ -378,6 +378,8 @@ opn-link·identite·v1
   nouveau. La plus récente de chacun compte.
 - Elle ne garde rien de la pièce d'identité : ni photo, ni numéro, ni date de
   naissance.
+- Elle part trente secondes après, le temps d'annuler, à l'apprenant et aux
+  autres responsables. Le tuteur ne la reçoit pas.
 
 Vecteur : `coeur/tests/vecteurs/identite-v1.txt`, Awa vérifie Léa le 17
 novembre 2026 à 9 h 05. Le QR est dans `coeur/tests/vecteurs.rs`.
@@ -1072,6 +1074,11 @@ données possible ». Pour l'appel :
 - le mail du centre vit jusqu'à la fermeture de la classe, ou jusqu'à ce qu'un
   responsable le retire. Qui a préparé un mail pour une entreprise, et quand,
   se garde huit semaines, comme la feuille ;
+- une identité vérifiée reste trente jours sur les relais, et se redit à un
+  nouvel adjoint. Sur les appareils, la plus récente de chacun vit jusqu'à la
+  fermeture de la classe. Chez le centre, ou chez le chef, elle vit ensuite
+  avec les feuilles et les documents qu'elle accompagne. Le QR d'un téléphone
+  ne se garde pas ;
 - la lettre qui porte une feuille close aux autres responsables, et celle qui
   porte sa preuve, restent trente jours sur les relais. Chacun garde huit
   semaines ce que dit la feuille, pour les écrans de tous les jours. La feuille
@@ -1111,6 +1118,7 @@ destinataire. Elles ne sont pas encore figées.
 | `justification` | l'apprenant, à chaque responsable | le code de la classe, et la justification signée (partie « La justification d'une absence ») |
 | `suivi` | un responsable, à l'apprenant | le code de la classe, et une lettre signée comme entre responsables : un tuteur voit ses présences, ou ne les voit plus |
 | `correction` | le responsable qui a corrigé sa feuille, à l'apprenant dont elle parle | le code de la classe, et une lettre signée comme entre responsables : ce que la feuille dit de lui maintenant |
+| `identite` | le responsable qui l'a vérifiée, à l'apprenant | le code de la classe, et la vérification signée (partie « L'identité vérifiée »). « Moi » le dit, et le PDF que l'apprenant fait la porte |
 | `document` | un responsable, à chaque apprenant choisi | le code de la classe, et un document ou son retrait (partie « Le document envoyé »). Ceux de toute la classe passent par son fil |
 | `relance` | un responsable, à chaque apprenant qui n'a pas signé | le code de la classe, le document, et une lettre signée comme entre responsables, `{"v":1,"t":"relance","document":<identifiant>}` |
 | `signature` | l'apprenant, à chaque responsable, ou au centre seul quand le document lui est réservé | le code de la classe, sa signature (partie « La signature d'un document »), et l'heure de l'envoi (`quand`). Une signature renvoyée demande un nouveau reçu |
@@ -1170,6 +1178,10 @@ jours sur les relais :
   Elle ne part pas pour une feuille de plus de huit semaines, ni pour une
   absence quand la feuille d'un autre groupe a vu l'apprenant la même
   demi-journée ;
+- `{"v":1,"t":"identites","identites":[...]}`, aux autres responsables : des
+  identités vérifiées, chacune dans son texte signé. Au-delà de 40 000
+  octets, il y a plusieurs lettres. Toutes se redisent à un nouvel adjoint, et
+  après plus de sept jours sans ouvrir l'app ;
 - `{"v":1,"t":"documents","documents":[...]}`, aux autres responsables : ce
   que l'appareil sait des documents. Pour chacun, son texte signé (`texte`),
   celui de son retrait (`retrait`), les clés de ceux à qui il est envoyé si
@@ -1278,7 +1290,8 @@ n'a pas le secret du fil. En plus :
   (`corrections`), ses absences justifiées, avec le texte du justificatif,
   quand il est parti en entier (`parti`) et si un responsable l'a reçu (`recu`)
   (`justifications`), le dernier prochain cours vérifié (`prochain`), si un
-  tuteur voit ses présences (`tuteur`), et son dernier nom corrigé (`nom`). Pour
+  tuteur voit ses présences (`tuteur`), son dernier nom corrigé (`nom`), et son
+  identité vérifiée, la plus récente (`identites`, une liste d'une seule). Pour
   chaque document, s'il l'a lu, ce qui ne sort pas de son téléphone, sa
   signature, quand elle est partie à chaque responsable et quand chacun l'a
   reçue, et la dernière relance ;
@@ -1302,6 +1315,9 @@ n'a pas le secret du fil. En plus :
   qui s'écrivent dans trente secondes (`correctionsEnAttente`). Les absences que
   les apprenants ont justifiées, avec le texte du justificatif et si l'appareil
   l'a reçu (`arrive`), jusqu'à la fermeture de la classe (`justifications`).
+  Les identités vérifiées, la plus récente de chacun, avec le nom qu'elle
+  porte, qui l'a signée, quand, et son texte (`identites`), et celles qui
+  partent dans trente secondes (`identitesEnAttente`).
   Quand tout ce que sait l'appareil a été écrit aux autres (`partageLe`). Le
   tuteur de chaque apprenant (`tuteurs`), le mail du centre (`mailDuCentre`),
   les mails préparés pour une entreprise (`mailsPrepares`), les partages qui

@@ -22,8 +22,9 @@ export interface PourQui {
 
 const retour = `<button class="btn retour" data-geste="retour">${ic('arrow-left', 'ic-20')}Retour</button>`;
 
-/// « Moi » : le nom, avec « Corriger », ou le nom qui attend de partir, avec « Annuler ». Puis le thème.
-export function afficherMoi(classe: string, nom: Nom, attente: (Nom & { part: number }) | undefined, pourQui: PourQui, faits: string, gestes: Gestes): void {
+/// « Moi » : le nom, avec « Corriger », ou le nom qui attend de partir, avec « Annuler ». Puis
+/// l'identité, chez l'apprenant, et le thème.
+export function afficherMoi(classe: string, nom: Nom, attente: (Nom & { part: number }) | undefined, pourQui: PourQui, faits: string, gestes: Gestes, identite = ''): void {
   const choisi = lire<Theme>('theme');
   const choix = (valeur: string, libelle: string, coche: boolean) =>
     `<label><input type="radio" name="theme" value="${valeur}"${coche ? ' checked' : ''}><span class="rond"></span>${libelle}</label>`;
@@ -36,6 +37,7 @@ export function afficherMoi(classe: string, nom: Nom, attente: (Nom & { part: nu
     `<header class="barre"><h1 class="barre-titre" tabindex="-1">Moi</h1><span class="mono">${esc(classe)}</span></header>
      <main class="page">
        <div class="liste">${ligneDuNom}</div>
+       ${identite}
        <section class="bloc"><p class="etiquette">Thème</p><div class="choix" role="radiogroup" aria-label="Thème">${choix('telephone', 'Comme le téléphone', !choisi)}${choix('clair', 'Clair', choisi === 'clair')}${choix('sombre', 'Sombre', choisi === 'sombre')}</div></section>
      </main>
      <footer class="bas"><div class="gestes">${retour}</div>${faits}</footer>`,

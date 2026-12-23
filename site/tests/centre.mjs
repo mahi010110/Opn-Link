@@ -34,7 +34,7 @@ const lettresDe = (cles) => relais.gardes.filter((e) => e.tags.some(([t, v]) => 
 const parlentDe = (cles, id) => lettresDe(cles).filter((l) => l.includes(id));
 const signaturesChez = (cles, id) => parlentDe(cles, id).filter((l) => JSON.parse(l).t === 'signature').length;
 const laPorteDe = async (nom) => coeur.lire_porte(code, (await classeDe(nom)).porte);
-const reserver = (page) => page.locator('[role="switch"][data-geste="reserver"]');
+const reserver = (page) => page.locator('[role="switch"][data-reglage="documents-au-centre"]');
 const auxReglages = async (page) => {
   await page.click('[data-geste="classe"]');
   await page.click('[data-onglet="membres"]');
@@ -112,7 +112,7 @@ try {
 
   // Awa l'allume : l'écran change avec le geste, sans attendre le réseau.
   const aussitot = await telAwa.evaluate(() => {
-    const bouton = () => document.querySelector('[data-geste="reserver"]');
+    const bouton = () => document.querySelector('[data-reglage="documents-au-centre"]');
     bouton().click();
     return bouton().getAttribute('aria-checked');
   });

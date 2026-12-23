@@ -159,9 +159,10 @@ export function ecransDesDocuments(o: PourLesEcransDesDocuments) {
       o.redessiner();
       try {
         const [preuves, octets, { lePdfSigne }] = await Promise.all([documents.preuvesDe(id, cle), lireLeFichier(coeur.lire_fichier(d.fichier).empreinte), charger(() => import('./papier'))]);
-        const { code, porte } = o.classe();
+        const { code, porte, identites } = o.classe();
         const classe = { code, secrets: coeur.secrets_de_la_classe(code) };
-        const signe = await lePdfSigne(classe, { ...preuves!, porte, acceptation: o.acceptation(cle), document: d.texte }, octets!, moi);
+        const identite = identites?.find((i) => i.cle === cle)?.texte;
+        const signe = await lePdfSigne(classe, { ...preuves!, porte, acceptation: o.acceptation(cle), identite, document: d.texte }, octets!, moi);
         const qui = documents.destinataires(d).find((a) => a.cle === cle);
         enregistrer(signe, 'application/pdf', `${d.titre}, ${qui ? nomDe(qui) : 'signé'}`);
       } catch (e) {

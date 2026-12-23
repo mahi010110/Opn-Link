@@ -332,6 +332,7 @@ vie, écrite dans le contrat.
 | Une annonce | jusqu'à ce qu'un responsable la retire, au plus jusqu'à la fermeture de la classe |
 | Un message privé, une demande, le suivi, la documentation | jusqu'à la fermeture de la classe |
 | Une feuille de présence, un document signé | chez le centre (ou le chef), de 5 à 10 ans ; chez les autres, jusqu'à la fermeture de la classe |
+| Une identité vérifiée | avec les feuilles et les documents signés qu'elle accompagne ; rien n'est gardé de la pièce d'identité |
 | Un justificatif médical | au plus 7 jours sur les relais, effacé du téléphone de l'apprenant une fois reçu ; chez les responsables, jusqu'à la fermeture de la classe |
 | L'adresse du tuteur, la clé de son lien | jusqu'à l'arrêt du partage, au plus jusqu'à la fermeture de la classe |
 | Un fichier en morceaux sur les relais | 30 jours au plus sur les relais ; sur les appareils, jusqu'à la fermeture de la classe |

@@ -13,12 +13,15 @@ import { estUnDocument, garderDeQuoiLire } from './documents';
 import { DOCUMENTS_AU_CENTRE, lesDocumentsEnvoyes } from './documents-envoyes';
 import { type Ensemble, ecransDesDocuments } from './ecrans-documents';
 import { ecransDesFeuilles } from './ecrans-feuilles';
+import { verifierDesIdentites } from './ecran-identite';
 import { ceQueDisentLesFeuilles, huitSemainesAvant } from './feuilles';
 import { lesFeuillesCloses } from './feuilles-closes';
 import { type AnnonceGardee, type ClasseGardee, appelGarde, classes, ecrire, garderAppel, garderClasse } from './etat';
 import { balayer, fichiersAttendus, lireLeFichier } from './fichiers';
 import { leFilDeLaClasse } from './fil';
 import { type Horaires, champsDesHoraires, lireLesHoraires } from './horaires';
+import { IDENTITE_A_VERIFIER } from './identite';
+import { lesIdentites } from './identites';
 import { type Erreurs, nomTape } from './entree';
 import { type Lettre, boiteLue, ecouterLaPorte, ecouterLeFil, envoyer, envoyerPourUnMois, envoyerUnMessage, quiAttend, recevoir } from './lettres';
 import { garderPourLongtemps } from './magasin';
@@ -147,6 +150,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     ...membres().map((m) => ({ code: classe.code, classe: porte.nom, cle: m.cle, boite: m.boite, nom: nomDe(nomActuel(m)) })),
   ];
   const nomDeLaCle = (cle: string) => correspondants().find((c) => c.cle === cle)?.nom ?? 'Quelqu’un';
+  const autresResponsables = () => porte.responsables.filter((r) => r.cle !== moi.cle()).map((r) => nomDe(nomActuel(r)));
   const lien = () => lienDeLaClasse(coeur, classe.code, porte.responsables[0].cle);
 
   const apprenants = retenir(
@@ -188,6 +192,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
   const toutRedire = () => {
     ecrireAuxResponsables(ctx, classe);
     documents.direTout();
+    identites.direTout();
     noter({ ...classe, partageLe: Date.now() });
   };
   // Les appels que d'autres responsables tiennent aujourd'hui. En deux groupes, une absence ici est
@@ -238,7 +243,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     maintenant: () => creneauDuMoment(),
     justifiee: (cle, c) => justifications.some((j) => j.cle === cle && pareil(j, c)),
     tuteur: (cle) => !!tuteurs.de(cle),
-    autresResponsables: () => porte.responsables.filter((r) => r.cle !== moi.cle()).map((r) => nomDe(nomActuel(r))),
+    autresResponsables: () => autresResponsables(),
     retour: () => retour,
     faits: () => faits(relais, classe.correctionsEnAttente?.length ? 'La correction part dans 30 secondes' : undefined),
     vers: (page) => vers({ ecran: 'page', page }),
@@ -258,6 +263,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
       if (vue.ecran === 'cours' || vue.ecran === 'suivi' || vue.ecran === 'page') rendre();
     },
   });
+  const identites = lesIdentites({ ctx, classe: () => classe, porte: () => porte, apprenants, noter });
   const annonces = leFilDeLaClasse({
     ctx,
     classe: () => classe,
@@ -311,7 +317,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     if (!suivie) return false;
     changer(suivie);
     prendreLaMain();
-    rendre();
+    redessiner();
     return true;
   });
   const sauverLAppel = () => {
@@ -643,11 +649,12 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     reglages: () => {
       if (estChef()) vers({ ecran: 'reglages' });
     },
-    // Un réglage vaut tout de suite, pour les documents à venir, et se défait du même geste.
-    reserver: () => {
+    // Un réglage vaut tout de suite, et se défait du même geste.
+    basculer: (c: HTMLElement) => {
       if (!estChef()) return;
-      const autres = porte.reglages.filter((r) => r !== DOCUMENTS_AU_CENTRE);
-      const nouvelle = signerLaPorte({ reglages: documents.reserves() ? autres : [...autres, DOCUMENTS_AU_CENTRE] });
+      const reglage = c.dataset.reglage!;
+      const autres = porte.reglages.filter((r) => r !== reglage);
+      const nouvelle = signerLaPorte({ reglages: autres.length < porte.reglages.length ? autres : [...autres, reglage] });
       publierPorte(coeur, relais, classe.code, nouvelle);
       changer({ ...classe, porte: nouvelle, portePubliee: Date.now() });
     },
@@ -685,6 +692,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
         invitations: (classe.invitations ?? []).filter((i) => i.jeton !== candidat.jeton),
       });
       documents.direTout();
+      identites.direTout();
       rendre();
     },
     nom: (c: HTMLElement) => vers({ ecran: 'nom', cle: c.dataset.cle! }),
@@ -726,6 +734,23 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     },
     lireQr: () => {
       if (vue.ecran === 'nom') ouvrirLaCamera(vue.cle);
+    },
+    verifierIdentite: (c: HTMLElement) => {
+      const depart: Vue = { ecran: vue.ecran === 'membres' ? 'membres' : 'cours' };
+      const page = verifierDesIdentites({
+        coeur,
+        identites,
+        apprenants,
+        code: classe.code,
+        classe: () => porte.nom,
+        premier: c.dataset.cle!,
+        autresResponsables,
+        enCours: () => !!appel && !appel.close(),
+        faits: (texte) => faits(relais, texte),
+        redessiner: () => rendre(),
+        retour: () => vers(depart),
+      });
+      vers({ ecran: 'page', page });
     },
     clore: () => {
       if (!appel) return;
@@ -893,8 +918,15 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
   // Une personne ne voit que les gestes de son rôle : nommer un adjoint reste au chef.
   const ecranMembres = () => {
     const liste = membres()
-      .map((m) => ({ ...nomActuel(m), avant: nomDe(m), corrige: nomDe(nomActuel(m)) !== nomDe(m), quand: m.quand }))
+      .map((m) => ({ ...nomActuel(m), cle: m.cle, avant: nomDe(m), corrige: nomDe(nomActuel(m)) !== nomDe(m), quand: m.quand, identite: identites.de(m.cle) }))
       .sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
+    const ligneDuMembre = (m: (typeof liste)[number]) => {
+      const aVerifier = !m.identite && identites.demandees();
+      const identite = m.identite ? `identité vérifiée le ${jour(m.identite.quand)}` : aVerifier ? 'identité à vérifier' : '';
+      const dit = [m.corrige ? `avant : ${m.avant}` : '', `depuis le ${jour(m.quand)}`, identite].filter(Boolean).join(' · ');
+      const qui = `<div><b>${esc(nomDe(m))}</b><span class="mono">${esc(dit)}</span></div>`;
+      return aVerifier ? `<button class="rangee" data-geste="verifierIdentite" data-cle="${m.cle}">${qui}${ic('chevron-right')}</button>` : `<div class="rangee">${qui}</div>`;
+    };
     const chef = chefActuel(ctx, classe);
     const attente = classe.passationEnAttente;
     const suivis = tuteurs.tous().length;
@@ -908,9 +940,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
              return `<div class="rangee" data-responsable="${r.cle}"><div><b>${esc(nomDe(nomActuel(r)))}</b><span class="mono">${esc(r.role)} · ${r.cle === chef ? 'chef' : 'adjoint'}${corrige}${devient}</span></div>${annuler}</div>`;
            })
            .join('')}</div></section>
-         ${liste.length ? `<section class="bloc"><p class="etiquette">${pluriel(liste.length, 'apprenant')}</p><div class="liste">${liste
-           .map((m) => `<div class="rangee"><div><b>${esc(nomDe(m))}</b><span class="mono">${m.corrige ? `avant : ${esc(m.avant)} · ` : ''}depuis le ${jour(m.quand)}</span></div></div>`)
-           .join('')}</div></section>` : ''}
+         ${liste.length ? `<section class="bloc"><p class="etiquette">${pluriel(liste.length, 'apprenant')}</p><div class="liste">${liste.map(ligneDuMembre).join('')}</div></section>` : ''}
          ${suivis ? `<div class="liste"><button class="rangee" id="tuteurs" data-geste="tuteurs"><div><b>${pluriel(suivis, 'tuteur')}</b></div>${ic('chevron-right')}</button></div>` : ''}
          <div class="note-gestes">
            <button class="btn" data-geste="inviter">${ic('qr-code')}Inviter des apprenants</button>
@@ -981,16 +1011,23 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     }
   };
 
-  // Les réglages ne montrent que ce qui marche déjà. Les autres interrupteurs de la maquette
-  // (l'identité, le suivi) viendront avec leurs fonctions, et « les archives » avec le bureau.
+  // Les réglages ne montrent que ce qui marche déjà. L'interrupteur du suivi de recherche viendra avec
+  // sa fonction, et « les archives » avec le bureau.
+  const interrupteur = (reglage: string, titre: string, etats: { allume: string; eteint: string }) => {
+    const allume = porte.reglages.includes(reglage);
+    return `<button class="rangee" role="switch" aria-checked="${allume}" data-geste="basculer" data-reglage="${reglage}"><div>${titre}<span class="mono">${allume ? `allumé · ${etats.allume}` : `éteint · ${etats.eteint}`}</span></div><span class="inter${allume ? ' allume' : ''}"></span></button>`;
+  };
+  const verifierLIdentite = () =>
+    interrupteur(IDENTITE_A_VERIFIER, '<b>Vérifier l’identité des apprenants</b>', {
+      allume: 'une fois chacun, face à face, avec sa pièce d’identité',
+      eteint: 'personne ne montre de pièce d’identité',
+    });
   const reserver = () => {
     const titre = '<b>Réserver au centre les documents à signer</b>';
-    const allume = documents.reserves();
-    if (!allume && !porte.responsables.some((r) => r.role === 'centre')) {
+    if (!documents.reserves() && !porte.responsables.some((r) => r.role === 'centre')) {
       return `<div class="rangee"><div>${titre}<span class="mono">quand le centre sera dans la classe</span></div><button class="btn" data-geste="inviterLeCentre">${ic('plus')}Inviter le centre</button></div>`;
     }
-    const etat = allume ? 'allumé · lui seul les envoie et voit qui a signé' : 'éteint · tous les responsables les envoient';
-    return `<button class="rangee" role="switch" aria-checked="${allume}" data-geste="reserver"><div>${titre}<span class="mono">${etat}</span></div><span class="inter${allume ? ' allume' : ''}"></span></button>`;
+    return interrupteur(DOCUMENTS_AU_CENTRE, titre, { allume: 'lui seul les envoie et voit qui a signé', eteint: 'tous les responsables les envoient' });
   };
   const ecranReglages = () => {
     const attente = classe.horairesEnAttente;
@@ -1004,7 +1041,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
       'Réglages',
       `<header class="barre"><h1 class="barre-titre" tabindex="-1">Réglages</h1><span class="mono">${esc(porte.nom)} · chef</span></header>
        <main class="page">
-         <div class="liste">${reserver()}${ligne}</div>
+         <div class="liste">${verifierLIdentite()}${reserver()}${ligne}</div>
          <p class="mono">Seul le chef voit cet écran.</p>
        </main>
        <footer class="bas"><div class="gestes">${retour}</div>${faits(relais)}</footer>`,
@@ -1065,9 +1102,10 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     const manquent = lignes.filter((l) => l.etat !== 'present');
     const ont = lignes.filter((l) => l.etat === 'present').sort((x, y) => y.quand - x.quand);
     const [presents, inscrits] = a.compte();
+    const aVerifier = new Set(identites.aVerifier().map((x) => x.cle));
     const comment = (l: (typeof lignes)[number]) => (l.voie === 'ici' ? 'sur ton téléphone · ' : l.voie === 'qr' ? 'QR lu · ' : '');
     const notees = (l: (typeof lignes)[number]) => {
-      const dit = [l.retard && `retard noté à ${heureCourte(l.retard)}`, l.depart && `départ noté à ${heureCourte(l.depart)}`].filter(Boolean).join(' · ');
+      const dit = [l.retard && `retard noté à ${heureCourte(l.retard)}`, l.depart && `départ noté à ${heureCourte(l.depart)}`, aVerifier.has(l.cle) && 'identité à vérifier'].filter(Boolean).join(' · ');
       return dit && `<span class="mono">${dit}</span>`;
     };
     afficher(
@@ -1108,6 +1146,11 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
              : `<button class="rangee" data-geste="ici">${ic('smartphone', 'ic-24')}<div><b>Signer sur mon téléphone</b><span class="mono">sans téléphone</span></div>${ic('chevron-right')}</button>
          <button class="rangee" data-geste="lireQr">${ic('qr-code', 'ic-24')}<div><b>Lire son QR</b><span class="mono">sans réseau</span></div>${ic('chevron-right')}</button>
          ${noter('retard', 'clock', 'Noter un retard', l.retard)}`
+         }
+         ${
+           identites.aVerifier().some((x) => x.cle === cle)
+             ? `<button class="rangee" data-geste="verifierIdentite" data-cle="${cle}">${ic('contact', 'ic-24')}<div><b>Vérifier son identité</b><span class="mono">sa pièce d’identité, puis son téléphone</span></div>${ic('chevron-right')}</button>`
+             : ''
          }
        </div></main>
        <footer class="bas"><div class="gestes">${retour}</div>${faits(relais)}</footer>`,
@@ -1396,6 +1439,11 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
         documents.recevoirDUnResponsable(lettre.contenu.documents);
         return true;
       }
+      if (lettre.contenu.t === 'identites') {
+        identites.recevoir(lettre.contenu.identites, lettre.porte);
+        redessiner();
+        return true;
+      }
       if (lettre.contenu.t === 'preuve') {
         feuilles.recevoirUnePreuve(lettre);
         return true;
@@ -1403,7 +1451,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
       if (lettre.contenu.t === 'mail') {
         const { cle, date, demi } = lettre.contenu;
         tuteurs.garderLeMail({ cle, date, demi, par: lettre.de, quand: lettre.quand });
-        rendre();
+        redessiner();
         return true;
       }
       const fusion = fusionner(ctx, classe, lettre);
@@ -1444,9 +1492,11 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     const arretDUnPartage = classe.arretsEnAttente?.length;
     const envoiDeDocument = classe.envoiEnAttente || classe.retraitEnAttente;
     const correction = classe.correctionsEnAttente?.length;
+    const identiteQuiPart = classe.identitesEnAttente?.length;
     repondreAuxResponsables();
     tuteurs.chaqueSeconde();
     documents.chaqueSeconde();
+    identites.envoyerALHeure();
     envoyerLeProchainALHeure();
     passerLaMainALHeure();
     changerLesHorairesALHeure();
@@ -1456,13 +1506,14 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     const decompte = (appel?.close() && !appel.definitive(Date.now() - 2000)) || avant;
     if (decompte && vue.ecran === 'cours') rendre();
     if (passation && vue.ecran === 'membres') rendre();
-    if ((arretDUnPartage || envoiDeDocument || correction) && vue.ecran === 'page') rendre();
+    if ((arretDUnPartage || envoiDeDocument || correction || identiteQuiPart) && vue.ecran === 'page') rendre();
     if (envoiDeDocument && vue.ecran === 'suivi') rendre();
   }, 1000);
   envoyerLeProchainALHeure();
   passerLaMainALHeure();
   changerLesHorairesALHeure();
   envoyerMonNomALHeure();
+  identites.envoyerALHeure();
   annonces.envoyerALHeure();
   annonces.reprendre();
   void feuilles.oublierLesAnciennes();

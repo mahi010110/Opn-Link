@@ -8,7 +8,7 @@ import type { CoeurEntier } from './coeur';
 import type { ContexteEntier } from './contexte';
 import type { Creneau } from './creneaux';
 import { leSuit } from './documents';
-import type { ClasseGardee, DocumentGarde, MailPrepare, Relance, TuteurGarde } from './etat';
+import type { ClasseGardee, DocumentGarde, IdentiteGardee, MailPrepare, Relance, TuteurGarde } from './etat';
 import type { PreuveDuRegistre } from './feuilles';
 import { envoyer, envoyerPourUnMois } from './lettres';
 import { nomsAJour, passationsDe, porteAJour, union } from './responsables';
@@ -141,24 +141,29 @@ const LETTRE_AU_PLUS = 40_000;
 /// Ce que cet appareil sait de ces documents. Un formateur n'apprend rien de ceux du centre.
 export function direLesDocuments(ctx: ContexteEntier, classe: ClasseGardee, documents: DocumentGarde[]): void {
   for (const pourLeCentre of [false, true]) {
-    for (const lot of enLettres(documents.filter((d) => !!d.pourLeCentre === pourLeCentre))) {
+    const partages = documents.filter((d) => !!d.pourLeCentre === pourLeCentre).map(({ texte, retrait, pour, relances }): DocumentPartage => ({ texte, retrait, pour, relances }));
+    for (const lot of enLettres(partages)) {
       ecrireAChacun(ctx, classe, { v: 1, t: 'documents', documents: lot }, Date.now(), envoyerPourUnMois, (r) => leSuit(r, { pourLeCentre }));
     }
   }
 }
 
+/// Des identités vérifiées, chacune déjà signée.
+export function direLesIdentites(ctx: ContexteEntier, classe: ClasseGardee, identites: IdentiteGardee[]): void {
+  for (const lot of enLettres(identites.map((i) => i.texte))) ecrireAChacun(ctx, classe, { v: 1, t: 'identites', identites: lot }, Date.now(), envoyerPourUnMois);
+}
+
 /// En autant de lettres qu'il faut.
-function enLettres(documents: DocumentGarde[]): DocumentPartage[][] {
-  const lots: DocumentPartage[][] = [];
+function enLettres<T>(choses: T[]): T[][] {
+  const lots: T[][] = [];
   let poids = LETTRE_AU_PLUS;
-  for (const { texte, retrait, pour, relances } of documents) {
-    const partage: DocumentPartage = { texte, retrait, pour, relances };
-    const pese = new TextEncoder().encode(JSON.stringify(partage)).length;
+  for (const chose of choses) {
+    const pese = new TextEncoder().encode(JSON.stringify(chose)).length;
     if (poids + pese > LETTRE_AU_PLUS) {
       lots.push([]);
       poids = 0;
     }
-    lots[lots.length - 1].push(partage);
+    lots[lots.length - 1].push(chose);
     poids += pese;
   }
   return lots;

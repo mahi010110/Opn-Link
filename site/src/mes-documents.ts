@@ -75,9 +75,9 @@ export function ouvrirUnDocument(o: PourOuvrir): Page {
   };
   const enregistrerLeSigne = async (octets: Uint8Array) => {
     const { signature, recu, contreseing } = { ...o.documents.un(o.id)!.signature!, signature: o.documents.un(o.id)!.signature!.texte };
-    const { code, porte, acceptation } = o.classe();
+    const { code, porte, acceptation, identites } = o.classe();
     const { lePdfSigne } = await charger(() => import('./papier'));
-    enregistrer(await lePdfSigne({ code, secrets: coeur.secrets_de_la_classe(code) }, { porte, acceptation: acceptation!, document: d.texte, signature, recu, contreseing }, octets, moi), sorte, `${d.titre}, signé`);
+    enregistrer(await lePdfSigne({ code, secrets: coeur.secrets_de_la_classe(code) }, { porte, acceptation: acceptation!, identite: identites?.[0]?.texte, document: d.texte, signature, recu, contreseing }, octets, moi), sorte, `${d.titre}, signé`);
   };
 
   return lecteur({

@@ -18,6 +18,8 @@
     "presences": "node tests/presences.mjs",
     "corrections": "node tests/corrections.mjs",
     "groupes": "node tests/groupes.mjs",
+    "identite": "node tests/identite.mjs",
+    "identite-preuves": "node tests/identite-preuves.mjs",
     "ouvertures": "node tests/ouvertures.mjs",
     "hors-ligne": "node tests/hors-ligne.mjs",
     "avant-apres": "node outils/avant-apres.mjs"

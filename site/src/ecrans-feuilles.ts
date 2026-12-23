@@ -98,9 +98,10 @@ export function ecransDesFeuilles(o: PourLesEcransDesFeuilles) {
       const { lesFeuillesEnPdf } = await charger(() => import('./papier'));
       // Un mois de cours occupe un téléphone plusieurs secondes : l'écran le dit d'abord.
       await new Promise((ok) => setTimeout(ok, 50));
-      const { code } = o.classe();
+      const { code, porte, identites = [] } = o.classe();
+      const classe = { code, secrets: coeur.secrets_de_la_classe(code), porte, identites: identites.map((i) => i.texte) };
       const aEcrire = feuilles.map((f) => ({ ...f, justifiees: f.absents.filter((cle) => o.justifiee(cle, f)) }));
-      const pdf = await lesFeuillesEnPdf({ code, secrets: coeur.secrets_de_la_classe(code) }, aEcrire, moi);
+      const pdf = await lesFeuillesEnPdf(classe, aEcrire, moi);
       enregistrer(pdf, 'application/pdf', `${nom}, ${o.nomDeLaClasse()}`);
     } catch (e) {
       erreur = codeDe(e) === 'sans-reseau' ? 'Pas de réseau pour faire ce PDF. Réessaie quand il revient.' : 'Ce PDF n’a pas pu se faire. Les feuilles restent sur cet appareil.';

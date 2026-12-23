@@ -28,6 +28,7 @@ export async function examiner(pdf: Uint8Array): Promise<{ pages: number; avecCa
 export interface Preuves {
   porte: string;
   acceptation: string;
+  identite?: string;
   document: string;
   signature: string;
   recu?: string;
@@ -48,6 +49,7 @@ export async function lePdfSigne(classe: { code: string; secrets: string }, p: P
   const { DossierDeSignature } = await chargerPapier();
   const dossier = new DossierDeSignature(classe.code, classe.secrets, p.porte, p.acceptation, p.document, p.signature);
   try {
+    if (p.identite) dossier.ajouter_l_identite(p.identite);
     if (p.recu) dossier.ajouter_le_recu(p.recu);
     if (p.contreseing) dossier.ajouter_le_contreseing(p.contreseing);
     return dossier.en_pdf(pdf, moi.secrets(), Date.now(), fuseau);
@@ -57,11 +59,16 @@ export async function lePdfSigne(classe: { code: string; secrets: string }, p: P
 }
 
 /// Les feuilles d'une demi-journée, ou celles d'un mois avec leur récapitulatif. `justifiees` : les
-/// absences justifiées, par la clé de chacun.
-export async function lesFeuillesEnPdf(classe: { code: string; secrets: string }, feuilles: (FeuilleEntiere & { justifiees: string[] })[], moi: Appareil): Promise<Uint8Array> {
+/// absences justifiées, par la clé de chacun. `identites` : celles qu'on a vérifiées dans la classe.
+export async function lesFeuillesEnPdf(
+  classe: { code: string; secrets: string; porte: string; identites: string[] },
+  feuilles: (FeuilleEntiere & { justifiees: string[] })[],
+  moi: Appareil,
+): Promise<Uint8Array> {
   const { DossierDeFeuilles } = await chargerPapier();
   const dossier = new DossierDeFeuilles(classe.code, classe.secrets);
   try {
+    dossier.ajouter_les_identites(classe.porte, classe.identites);
     for (const f of feuilles) {
       dossier.ajouter(f.journal, f.empreinte, f.porte, f.justifiees);
       for (const p of f.preuves) dossier.ajouter_une_preuve(p.texte, p.quand);

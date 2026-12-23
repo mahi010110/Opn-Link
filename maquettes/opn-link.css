@@ -588,7 +588,7 @@ body.tel {
 .viseur {
   position: relative;
   flex: 1 !important;
-  min-height: 132px;
+  min-height: 8.25rem;
   overflow: hidden;
   background: var(--titlebar-bg);
   border: 1px solid var(--border-strong);
@@ -1038,8 +1038,8 @@ body.salle {
   flex: none;
   display: grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
+  width: 1.5rem;
+  height: 1.5rem;
   color: var(--text-body);
   border: 1px solid var(--border-strong);
 }

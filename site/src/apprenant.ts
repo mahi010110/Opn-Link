@@ -14,6 +14,7 @@ import { type Creneau, type Demi, arrivee, bornes, enJour, guetterLesArrivees, j
 import { avantLe, enRetard, estUnDocument, garderDeQuoiLire, leSuit, lireLeTexte, sorteEtPoids } from './documents';
 import { lesDocumentsRecus } from './documents-recus';
 import { type Erreurs, nomTape } from './entree';
+import { IDENTITE_A_VERIFIER, garderLIdentite, lireIdentite, memeNom } from './identite';
 import { type AnnonceGardee, type ClasseGardee, type CorrectionRecue, type DocumentGarde, type PresenceGardee, classes, ecrire, garderClasse, lire, oublierClasse } from './etat';
 import type { FichierJoint } from './joindre';
 import { texteADire } from './liens';
@@ -60,6 +61,7 @@ const POUR_LES_RESPONSABLES: PourQui = {
 };
 const ANNULER_MS = 30_000;
 const SEPT_JOURS_MS = 7 * 86_400_000;
+const QR_DU_TELEPHONE_MS = 10_000;
 
 export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
   const { coeur, relais, moi } = ctx;
@@ -267,7 +269,7 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
     const suivie = suivreLaClasse(ctx, classe, texte);
     if (!suivie) return false;
     prendreLaPorte(suivie);
-    if (vue.ecran === 'jour') rendre();
+    redessiner();
     return true;
   });
   const prendreLaPorte = (nouvelle: ClasseGardee) => {
@@ -796,8 +798,33 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
     );
   };
 
-  const ecranMoi = () => afficherMoi(porte.nom, monNom(), classe.nomEnAttente, POUR_LES_RESPONSABLES, faits(relais), gestes);
-  const ecranNom = (v: Extract<Vue, { ecran: 'nom' }>) => afficherNom(porte.nom, v, v.erreurs ?? {}, POUR_LES_RESPONSABLES, faits(relais), gestes);
+  const identite = () => classe.identites?.find((i) => memeNom(i, monNom()));
+  const demandeLIdentite = () => porte.reglages.includes(IDENTITE_A_VERIFIER);
+  /// Le QR de ce téléphone, signé à l'instant : la photo d'un QR d'avant ne sert à personne.
+  const montrerMonTelephone = () => {
+    const cadre = document.getElementById('telephone');
+    if (!cadre) return;
+    const quand = Math.floor(maintenant() / QR_DU_TELEPHONE_MS) * QR_DU_TELEPHONE_MS;
+    if (cadre.dataset.quand === `${quand}`) return;
+    const qr = moi.montrer_son_telephone(classe.code, quand);
+    [cadre.dataset.quand, cadre.dataset.telephone, cadre.innerHTML] = [`${quand}`, qr, coeur.svg_du_qr(qr)];
+  };
+  const monIdentite = () => {
+    const i = identite();
+    if (i) return `<div class="liste"><div class="rangee"><div><b>Identité vérifiée</b><span class="mono">${jour(i.quand)}, ${heure(i.quand)} · par ${esc(nomDeLaCle(i.par))}</span></div></div></div>`;
+    if (!demandeLIdentite()) return '';
+    return `<section class="bloc"><p class="etiquette">Ton identité</p>
+      <p class="lu">Le centre demande de la vérifier une fois. Montre ta pièce d’identité et ce QR à ${esc(enumerer(porte.responsables.map(nomDuResponsableDe), 'ou'))}.</p>
+      <div class="qr" id="telephone" role="img" aria-label="Le QR de ton téléphone"></div></section>`;
+  };
+  const ecranMoi = () => {
+    afficherMoi(porte.nom, monNom(), classe.nomEnAttente, POUR_LES_RESPONSABLES, faits(relais), gestes, monIdentite());
+    montrerMonTelephone();
+  };
+  const ecranNom = (v: Extract<Vue, { ecran: 'nom' }>) => {
+    const deNouveau = demandeLIdentite() && identite() ? ' Il faudra vérifier de nouveau ton identité.' : '';
+    afficherNom(porte.nom, v, v.erreurs ?? {}, { ...POUR_LES_RESPONSABLES, verront: POUR_LES_RESPONSABLES.verront + deNouveau }, faits(relais), gestes);
+  };
 
   // Une annonce, signée de son auteur, tel que la classe le voit.
   const annonceHtml = (a: AnnonceDeLaClasse) => {
@@ -969,6 +996,14 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
       }
       garder();
       if (vue.ecran !== 'jour' && vue.ecran !== 'page') return true;
+    } else if (l.t === 'identite' && l.code === classe.code) {
+      const i = lireIdentite(coeur, classe.code, l.identite, responsables());
+      if (!i) return false; // Une vérification qu'un responsable n'a pas signée ne compte pas.
+      const identites = i.cle === moi.cle() ? garderLIdentite(classe.identites, i) : undefined;
+      if (!identites) return true;
+      classe = { ...classe, identites };
+      garder();
+      if (vue.ecran !== 'moi') return true;
     } else if (l.t === 'message' && l.code === classe.code) {
       // Un apprenant ne lit que les messages des responsables de la porte : jamais ceux d'un autre apprenant.
       const m = lireMessage(coeur, classe.code, l.message, moi.cle(), responsables());
@@ -1000,7 +1035,10 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
   const chaqueSeconde = setInterval(() => {
     const avant = classe.nomEnAttente;
     envoyerLeNomALHeure();
-    if (avant && vue.ecran === 'moi') rendre();
+    if (vue.ecran === 'moi' && nav.affichee()) {
+      if (avant) rendre();
+      else montrerMonTelephone();
+    }
     documents.chaqueSeconde();
     if (quelqueChoseArrive([...messages, ...annoncesDeLaClasse, ...documents.tous()])) redessiner();
   }, 1000);
