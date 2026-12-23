@@ -572,6 +572,8 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
       justifications = garderLaJustification(justifications, lireJustification(coeur, classe.code, signee)!) ?? justifications;
     }
     garder();
+    // Celui qu'il retire ou remplace quitte son téléphone, même si personne ne l'a encore reçu.
+    if (lire('fichiers')) void fichiers().then((f) => f.balayer(coeur));
     envoyerLesJustificatifs();
     return undefined;
   };

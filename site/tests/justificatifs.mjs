@@ -374,6 +374,21 @@ try {
     'Noah retire ses justificatifs : ils s’effacent chez Awa, chez Julien et chez lui, et les deux absences restent justifiées',
   );
 
+  // Sans réseau, personne n'a encore reçu ce qu'il joint : retiré, le fichier quitte quand même son
+  // téléphone.
+  reseauDeNoah.couper();
+  await tel.click('[data-geste="ouvrir"][data-date="2026-11-17"][data-demi="matin"]');
+  await joindre(tel, 'petite.jpg', 'image/jpeg', petitePhoto);
+  await tel.click('.touche[data-geste="envoyer"]');
+  await tel.locator('[data-geste="ouvrir"]').first().waitFor();
+  await jusqua(async () => (await fichiersDe('noah')).size === 1, 'le fichier joint sans réseau, gardé chez Noah');
+  await remplacer('matin');
+  await jusqua(async () => !(await fichiersDe('noah')).size, 'le fichier retiré sans réseau, effacé chez Noah');
+  reseauDeNoah.retablir();
+  await tel.getByText('Tout est parti').waitFor();
+  await jusqua(async () => !(await justifications('awa')).some((j) => j.justificatif) && !(await fichiersDe('awa')).size, 'rien de ce fichier chez Awa');
+  verifier(true, 'joint puis retiré sans réseau, un fichier s’efface aussitôt de son téléphone, et n’arrive pas chez Awa');
+
   // Yanis, un vrai apprenant de la classe, joint une page web. Elle ne compte pas : l'app ne montre
   // que des photos et des PDF.
   const page = Buffer.from('<script>alert(1)</script>');
