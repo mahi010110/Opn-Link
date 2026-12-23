@@ -17,7 +17,8 @@ const LARGEURS: [f32; 3] = [150.0, 90.0, 168.0];
 const TAILLE: f32 = 9.0;
 const TAILLE_D_UNE_CORRECTION: f32 = 8.5;
 
-pub(super) fn ecrire(pages: &mut Pages, lue: &Lue<'_>, seule: bool, h: Horloge<'_>) {
+/// `finit` : aucune autre page ne dit comment vérifier le fichier.
+pub(super) fn ecrire(pages: &mut Pages, lue: &Lue<'_>, finit: bool, h: Horloge<'_>) {
     let mut f = Feuillet::nouveau(pages, [LARGEUR, HAUTEUR], format!("{}, {}", lue.porte.nom, lue.moment()));
     f.paragraphe(18.0, Forte, 0.0, "Feuille de présence");
     f.paragraphe(12.0, Forte, 0.0, &majuscule(&lue.moment()));
@@ -37,11 +38,16 @@ pub(super) fn ecrire(pages: &mut Pages, lue: &Lue<'_>, seule: bool, h: Horloge<'
     }
 
     let presences = lue.inscrits.iter().filter(|m| est_la(m)).count();
-    let absences = lue.inscrits.len() - presences;
+    let ailleurs = lue.ailleurs.len();
+    let absences = lue.inscrits.len() - presences - ailleurs;
     if !f.faire_place(48.0) {
         f.y -= 6.0;
     }
-    f.paragraphe(10.0, Forte, 0.0, &format!("{}, {}", pluriel(presences, "présence"), pluriel(absences, "absence")));
+    let mut compte = format!("{}, {}", pluriel(presences, "présence"), pluriel(absences, "absence"));
+    if ailleurs > 0 {
+        compte += &format!(", {} dans l'autre groupe", pluriel(ailleurs, "personne"));
+    }
+    f.paragraphe(10.0, Forte, 0.0, &compte);
     f.paragraphe(
         8.5,
         Normale,
@@ -56,7 +62,7 @@ pub(super) fn ecrire(pages: &mut Pages, lue: &Lue<'_>, seule: bool, h: Horloge<'
     );
     f.bloc("Signature du formateur", &[signee]);
     f.bloc("Date au registre public OpenTimestamps", &au_registre(lue, h));
-    if seule {
+    if finit {
         comment_verifier(&mut f);
     }
     f.finir();
@@ -98,26 +104,28 @@ struct Dite {
     /// La ligne du journal où est sa signature.
     ligne: Option<usize>,
     duree: String,
-    la: bool,
+    absence: bool,
     corrections: Vec<String>,
 }
 
 impl Dite {
     fn de(lue: &Lue<'_>, m: &EtatMembre, h: Horloge<'_>) -> Dite {
         let la = est_la(m);
-        let (signature, comment) = match m.presence {
-            EtatPresence::Present { quand, voie } => match voie {
-                Voie::Reseau => (h.seconde(quand), Some("sur son téléphone")),
-                Voie::QrLu => (h.seconde(quand), Some("QR montré, sans réseau")),
-                Voie::Ici => (h.seconde(quand), Some("sur l'appareil du formateur")),
-                Voie::Notee => ("Pas signée".into(), Some("présence notée par le formateur")),
+        let ailleurs = lue.ailleurs(m);
+        let (signature, comment) = match (m.presence, ailleurs) {
+            (EtatPresence::Present { quand, voie }, _) => match voie {
+                Voie::Reseau => (h.seconde(quand), "sur son téléphone".into()),
+                Voie::QrLu => (h.seconde(quand), "QR montré, sans réseau".into()),
+                Voie::Ici => (h.seconde(quand), "sur l'appareil du formateur".into()),
+                Voie::Notee => ("Pas signée".into(), "présence notée par le formateur".into()),
             },
-            _ if lue.justifiee(m) => ("Absence justifiée".into(), None),
-            _ => ("Absence".into(), None),
+            (_, Some(par)) => ("Autre groupe".into(), format!("appel tenu par {par}")),
+            _ if lue.justifiee(m) => ("Absence justifiée".into(), String::new()),
+            _ => ("Absence".into(), String::new()),
         };
         let retard = m.retard.map(|q| format!("arrivée à {}", h.heure(q)));
         let depart = m.depart.map(|q| format!("départ à {}", h.heure(q)));
-        let comment: Vec<String> = comment.map(str::to_owned).into_iter().chain(retard).chain(depart).collect();
+        let comment: Vec<String> = [Some(comment).filter(|c| !c.is_empty()), retard, depart].into_iter().flatten().collect();
         let signee = lue.feuille.preuve_de(&m.cle);
         let mut corrections: Vec<String> = lue.feuille.corrections_de(&m.cle).iter().map(|c| correction(lue, c, h)).collect();
         if let (Some(p), false) = (&signee, la) {
@@ -130,7 +138,7 @@ impl Dite {
             comment: comment.join(", "),
             ligne: signee.filter(|_| la).map(|p| p.ligne),
             duree: lue.minutes_de(m, h).map(duree).unwrap_or_default(),
-            la,
+            absence: !la && ailleurs.is_none(),
             corrections,
         }
     }
@@ -190,7 +198,7 @@ fn ligne(f: &mut Feuillet<'_>, d: &Dite) {
         } else {
             t.paragraphe(MARGE, y, LARGEURS[0], TAILLE, Forte, &nom);
         }
-        t.paragraphe(MARGE + COLONNES[1], y, LARGEURS[1], TAILLE, if d.la { Normale } else { Forte }, &d.signature);
+        t.paragraphe(MARGE + COLONNES[1], y, LARGEURS[1], TAILLE, if d.absence { Forte } else { Normale }, &d.signature);
         t.gris(GRIS);
         t.paragraphe(MARGE + COLONNES[2], y, LARGEURS[2], TAILLE, Normale, &d.comment);
         if let Some(ligne) = d.ligne {

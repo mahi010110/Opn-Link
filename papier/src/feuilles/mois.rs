@@ -64,8 +64,7 @@ pub(super) fn ecrire(
     h: Horloge<'_>,
     par_nom: &dyn Fn(&EtatMembre, &EtatMembre) -> Ordering,
 ) {
-    let moment = |l: &Lue<'_>| (l.jour, l.feuille.demi());
-    let demis: Vec<&[Lue<'_>]> = lues.chunk_by(|a, b| moment(a) == moment(b)).collect();
+    let demis: Vec<&[Lue<'_>]> = lues.chunk_by(|a, b| a.demi_journee() == b.demi_journee()).collect();
     // Un nom corrigé en cours de mois s'écrit comme sur la dernière feuille.
     let mut personnes: Vec<&EtatMembre> = Vec::new();
     for m in lues.iter().rev().flat_map(|l| &l.inscrits) {
@@ -100,7 +99,7 @@ pub(super) fn ecrire(
         f.dessiner(|t, y| {
             t.gris(GRIS);
             for (rang, demi) in demis.iter().enumerate() {
-                let (jour, sorte) = moment(&demi[0]);
+                let (jour, sorte) = demi[0].demi_journee();
                 let meme_jour = |r: Option<usize>| r.and_then(|r| demis.get(r)).is_some_and(|d| d[0].jour == jour);
                 if !meme_jour(rang.checked_sub(1)) {
                     // Le jour s'écrit au-dessus de ses deux demi-journées.

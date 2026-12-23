@@ -53,6 +53,8 @@ struct Lue<'a> {
     horaires: Option<(i64, i64)>,
     /// Dans l'ordre des lignes qu'ils datent.
     depots: Vec<Depot>,
+    /// Ceux qui manquent ici et que l'autre groupe a vus, avec qui a tenu l'autre appel.
+    ailleurs: Vec<(ClePublique, String)>,
 }
 
 /// Lit `9:00-12:30`.
@@ -112,7 +114,23 @@ impl<'a> Lue<'a> {
             feuille,
             porte,
             depots,
+            ailleurs: Vec::new(),
         })
+    }
+
+    fn demi_journee(&self) -> (Jour, Demi) {
+        (self.jour, self.feuille.demi())
+    }
+
+    fn vus_ailleurs(&self, lues: &[Lue<'_>]) -> Vec<(ClePublique, String)> {
+        let autres: Vec<_> = lues.iter().filter(|l| l.demi_journee() == self.demi_journee()).collect();
+        let qui = |m: &EtatMembre| autres.iter().find(|l| l.inscrits.iter().any(|x| x.cle == m.cle && est_la(x))).map(|l| l.formateur());
+        self.inscrits.iter().filter(|m| !est_la(m)).filter_map(|m| Some((m.cle.clone(), qui(m)?))).collect()
+    }
+
+    /// Qui a tenu l'appel de l'autre groupe, où cette personne était.
+    fn ailleurs(&self, m: &EtatMembre) -> Option<&str> {
+        self.ailleurs.iter().find(|(cle, _)| *cle == m.cle).map(|(_, par)| par.as_str())
     }
 
     /// « mardi 17 novembre 2026, matin »
@@ -151,7 +169,7 @@ impl<'a> Lue<'a> {
     }
 }
 
-/// Fabrique le PDF de la feuille d'une demi-journée, ou de celles d'un même mois. `ranger` compare deux
+/// Fabrique le PDF d'une demi-journée, une feuille par groupe, ou d'un même mois. `ranger` compare deux
 /// noms, comme on les range en français.
 pub fn feuilles_de_presence(
     classe: &SecretsDeClasse,
@@ -164,8 +182,10 @@ pub fn feuilles_de_presence(
     let par_nom = |a: &EtatMembre, b: &EtatMembre| ranger(&a.nom, &b.nom).then_with(|| ranger(&a.prenom, &b.prenom));
     let mut lues = feuilles.iter().map(|f| Lue::relire(classe, f)).collect::<Result<Vec<_>, _>>()?;
     lues.sort_by_key(|l| (l.jour, l.feuille.demi() == Demi::ApresMidi, l.feuille.lignes()[0].quand));
-    for lue in &mut lues {
+    let ailleurs: Vec<_> = lues.iter().map(|l| l.vus_ailleurs(&lues)).collect();
+    for (lue, ailleurs) in lues.iter_mut().zip(ailleurs) {
         lue.inscrits.sort_by(par_nom);
+        lue.ailleurs = ailleurs;
     }
     let porte = lues.iter().map(|l| &l.porte).max_by_key(|p| p.quand).ok_or(opn_core::Erreur::ChampInvalide)?;
     if lues.iter().any(|l| l.jour.son_mois() != lues[0].jour.son_mois()) {
@@ -174,18 +194,20 @@ pub fn feuilles_de_presence(
 
     let mut pages = Pages::default();
     let mut signets = Vec::new();
-    let titre = match &lues[..] {
-        [seule] => format!("Feuille de présence, {}, {}", seule.porte.nom, seule.moment()),
-        _ => {
-            let titre = mois::titre(&lues);
-            signets.push((titre.clone(), 0));
-            mois::ecrire(&mut pages, &lues, porte, horloge, &par_nom);
-            format!("{titre}, {}", porte.nom)
-        }
+    let une_seule = lues.iter().all(|l| l.demi_journee() == lues[0].demi_journee());
+    let titre = if une_seule {
+        format!("Feuille de présence, {}, {}", porte.nom, lues[0].moment())
+    } else {
+        let titre = mois::titre(&lues);
+        signets.push((titre.clone(), 0));
+        mois::ecrire(&mut pages, &lues, porte, horloge, &par_nom);
+        format!("{titre}, {}", porte.nom)
     };
-    for lue in &lues {
-        signets.push((majuscule(&lue.moment()), pages.combien()));
-        demi_journee::ecrire(&mut pages, lue, lues.len() == 1, horloge);
+    for (rang, lue) in lues.iter().enumerate() {
+        let groupes = lues.iter().filter(|l| l.demi_journee() == lue.demi_journee()).count();
+        let par = if groupes > 1 { format!(", {}", lue.formateur()) } else { String::new() };
+        signets.push((majuscule(&lue.moment()) + &par, pages.combien()));
+        demi_journee::ecrire(&mut pages, lue, une_seule && rang + 1 == lues.len(), horloge);
     }
 
     let nom = nom_du_responsable(porte, &appareil.publique());

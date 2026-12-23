@@ -73,10 +73,10 @@ fn porte(classe: &SecretsDeClasse, matin: &str, quand: u64) -> String {
 
 /// L'appel d'une demi-journée, encore ouvert, et l'heure où commence le cours. `absents` compte dans
 /// l'ordre de la liste.
-fn appel(classe: &SecretsDeClasse, jour: u64, demi: Demi, absents: &[usize]) -> (Feuille, u64) {
+fn appel(classe: &SecretsDeClasse, par: &CleAppareil, jour: u64, demi: Demi, absents: &[usize]) -> (Feuille, u64) {
     let debut = LE_17 + jour * JOUR - 17 * JOUR + if demi == Demi::Matin { 540 } else { 810 } * MINUTE;
     let inscrits: Vec<Membre> = (0..INSCRITS.len()).map(membre).collect();
-    let mut feuille = Feuille::ouvrir(classe, &format!("2026-11-{jour:02}"), demi, &awa(), &inscrits, debut - 2 * MINUTE).unwrap();
+    let mut feuille = Feuille::ouvrir(classe, &format!("2026-11-{jour:02}"), demi, par, &inscrits, debut - 2 * MINUTE).unwrap();
     for rang in (0..INSCRITS.len()).filter(|rang| !absents.contains(rang)) {
         let quand = debut + rang as u64 * 11_300;
         // La neuvième n'a pas son téléphone, et celui de la troisième n'a pas de réseau.
@@ -109,7 +109,7 @@ fn close(feuille: &Feuille, porte: &str, justifiees: &[usize], depots: Vec<(Stri
 }
 
 fn celle_du_17(classe: &SecretsDeClasse) -> FeuilleClose {
-    let (mut feuille, neuf_heures) = appel(classe, 17, Demi::Matin, &[7, 17, 19, 21]);
+    let (mut feuille, neuf_heures) = appel(classe, &awa(), 17, Demi::Matin, &[7, 17, 19, 21]);
     let (nathan, tom) = (membre(5).cle, membre(7).cle);
     for (qui, minutes) in [(10, 41), (3, 130)] {
         let quand = neuf_heures + minutes * MINUTE;
@@ -125,7 +125,8 @@ fn celle_du_17(classe: &SecretsDeClasse) -> FeuilleClose {
     close(&feuille, &porte(classe, "9:00-12:30", LE_17 - 30 * JOUR), &[17], depots)
 }
 
-/// Le reste de novembre : des semaines de cinq jours, sauf un vendredi après-midi.
+/// Le reste de novembre : des semaines de cinq jours, sauf un vendredi après-midi. Le matin du 26, la
+/// classe est en deux groupes, et Jade n'est dans aucun des deux.
 fn les_autres(classe: &SecretsDeClasse) -> Vec<FeuilleClose> {
     let mut feuilles = Vec::new();
     for jour in (2..=27).filter(|jour| (jour - 2) % 7 < 5) {
@@ -133,14 +134,20 @@ fn les_autres(classe: &SecretsDeClasse) -> Vec<FeuilleClose> {
             if [(17, Demi::Matin), (20, Demi::ApresMidi)].contains(&(jour, demi)) {
                 continue;
             }
-            let absents: Vec<usize> = (0..INSCRITS.len()).filter(|rang| (rang * 7 + jour as usize * 5 + 15).is_multiple_of(41)).collect();
-            let (mut feuille, debut) = appel(classe, jour, demi, &absents);
-            feuille.clore(&awa(), debut + 20 * MINUTE).unwrap();
             // L'horaire du matin change le 16.
             let porte =
                 if jour < 16 { porte(classe, "8:30-12:00", LE_17 - 40 * JOUR) } else { porte(classe, "9:00-12:30", LE_17 - 30 * JOUR) };
-            let depot = deposer(&feuille, BLOC);
-            feuilles.push(close(&feuille, &porte, if jour % 2 == 0 { &absents } else { &[] }, vec![depot]));
+            let groupes: Vec<(CleAppareil, Vec<usize>)> = if (jour, demi) == (26, Demi::Matin) {
+                vec![(awa(), (0..12).collect()), (sandrine(), (11..INSCRITS.len()).collect())]
+            } else {
+                vec![(awa(), (0..INSCRITS.len()).filter(|rang| (rang * 7 + jour as usize * 5 + 15).is_multiple_of(41)).collect())]
+            };
+            for (par, absents) in groupes {
+                let (mut feuille, debut) = appel(classe, &par, jour, demi, &absents);
+                feuille.clore(&par, debut + 20 * MINUTE).unwrap();
+                let depot = deposer(&feuille, BLOC);
+                feuilles.push(close(&feuille, &porte, if jour % 2 == 0 { &absents } else { &[] }, vec![depot]));
+            }
         }
     }
     feuilles

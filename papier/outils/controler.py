@@ -321,9 +321,11 @@ def essayer_une_feuille(dossier, nom, *options):
     lu = programme()
     if not tout_est_bon(lu) or "Léa Martin : présence signée le 17/11/2026 à 09 h 02 min 26 s, ligne 13\n" not in lu.stdout:
         trouves.append(f"le programme de la notice ne retrouve pas la feuille : {lu.stdout}{lu.stderr}")
-    comptes = [tuple(map(int, c)) for p in pages for c in re.findall(r"\n(\d+) présences?, (\d+) absences?\n", p)]
+    # Un journal ne sait rien de l'autre groupe : pour lui, qui n'est pas là est une absence.
+    compte = r"\n(\d+) présences?, (\d+) absences?(?:, (\d+) personnes? dans l'autre groupe)?\n"
+    comptes = [(int(la), int(absents) + int(autres or 0)) for p in pages for la, absents, autres in re.findall(compte, p)]
     ecrits = [(j.count(" : présence "), len(re.findall(" : absence[,\n]", j))) for j in lu.stdout.split(". Appel tenu par ")[1:]]
-    if sorted(comptes) != sorted(ecrits) or len(comptes) != (39 if options else 1):
+    if sorted(comptes) != sorted(ecrits) or len(comptes) != (40 if options else 1):
         trouves.append(f"les pages et les journaux ne comptent pas pareil : {comptes}, {ecrits}")
     dits = dict(re.findall(r"  (\S+\.ots) date .*\n +(.*)", lu.stdout))
     for preuve in (n for n in pieces if n.endswith(".ots")):

@@ -910,8 +910,11 @@ close, ou celles d'un mois. Il ne voyage pas.
   retard et un départ notés la raccourcissent.
 - Celles d'un mois commencent par un récapitulatif : une colonne par
   demi-journée, puis les présences, les absences et la durée de chacun. Un
-  fichier ne porte qu'un mois. Deux groupes qui ont fait l'appel la même
-  demi-journée ont deux pages et une seule colonne.
+  fichier ne porte qu'un mois.
+- Deux groupes qui ont fait l'appel la même demi-journée ont chacun leur page, et
+  une seule colonne dans le récapitulatif. Sur la page d'un groupe, une personne
+  que l'autre appel a vue est écrite « Autre groupe », avec qui a tenu cet autre
+  appel. Elle ne compte pas parmi les absences.
 - Les heures sont celles du fuseau de l'appareil, que la page nomme.
 - Un caractère que la police n'a pas s'écrit « ? ». Le journal joint le garde.
 - Les pièces jointes : le journal de chaque feuille à l'octet près
@@ -922,9 +925,9 @@ close, ou celles d'un mois. Il ne voyage pas.
   n'y est pas.
 - Le sceau est celui d'un document signé, avec la clé de l'appareil qui exporte.
 
-Le fichier ne se fabrique que si chaque journal se vérifie en entier, a bien
-l'empreinte qu'on lui connaît, et si chaque preuve du registre date une de ses
-lignes.
+Le fichier ne se fabrique que si chaque journal a toujours l'empreinte qu'il
+avait quand l'appareil l'a vérifié en entier, et si chaque preuve du registre date
+une de ses lignes.
 
 ## Les durées de vie
 

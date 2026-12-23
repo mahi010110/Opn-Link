@@ -118,6 +118,29 @@ fn d_une_traite(relu: &Relu, page: usize) -> String {
     texte(relu, page).replace('\n', " ")
 }
 
+/// Chaque titre du sommaire, et la page où il mène.
+fn sommaire(relu: &Relu) -> Vec<(String, usize)> {
+    let pages: Vec<_> = relu.0.pages().iter().map(|p| p.raw().obj_id()).collect();
+    let sommaire: Dict<'_> = relu.catalogue().get("Outlines").unwrap();
+    let mut signet: Option<Dict<'_>> = sommaire.get("First");
+    let mut lus = Vec::new();
+    while let Some(s) = signet {
+        let ecrit: Vec<u16> =
+            s.get::<Chaine<'_>>("Title").unwrap().as_bytes()[2..].chunks(2).map(|c| u16::from_be_bytes([c[0], c[1]])).collect();
+        let visee = s.get::<Array<'_>>("Dest").unwrap().iter::<Dict<'_>>().next().unwrap().obj_id();
+        lus.push((String::from_utf16(&ecrit).unwrap(), pages.iter().position(|p| *p == visee).unwrap()));
+        signet = s.get("Next");
+    }
+    assert_eq!(sommaire.get::<i32>("Count"), Some(lus.len() as i32));
+    lus
+}
+
+/// Ce que le fichier dit de lui-même.
+fn description(relu: &Relu) -> String {
+    let description: Stream<'_> = relu.catalogue().get("Metadata").unwrap();
+    String::from_utf8(description.decoded().unwrap().to_vec()).unwrap()
+}
+
 fn contient(texte: &str, attendus: &[&str]) {
     for attendu in attendus {
         assert!(texte.contains(attendu), "il manque {attendu:?} dans :\n{texte}");
@@ -246,50 +269,83 @@ fn le_mois_tient_dans_une_grille_puis_chaque_demi_journee_a_sa_page() {
     contient(&texte(&relu, 2), &["\nRoux\nInès\n"]);
     assert_eq!([1, 2, 3].map(|page| texte(&relu, page).contains("Ancien nom")), [true, false, false], "chaque feuille a sa porte");
 
-    let sommaire: Dict<'_> = relu.catalogue().get("Outlines").unwrap();
-    assert_eq!(sommaire.get::<i32>("Count"), Some(4));
-    let mut signet: Option<Dict<'_>> = sommaire.get("First");
-    let (mut titres, mut vises) = (Vec::new(), Vec::new());
-    while let Some(s) = signet {
-        let ecrit: Vec<u16> =
-            s.get::<Chaine<'_>>("Title").unwrap().as_bytes()[2..].chunks(2).map(|c| u16::from_be_bytes([c[0], c[1]])).collect();
-        titres.push(String::from_utf16(&ecrit).unwrap());
-        vises.push(s.get::<Array<'_>>("Dest").unwrap().iter::<Dict<'_>>().next().unwrap().obj_id());
-        signet = s.get("Next");
-    }
     let attendus = [
-        "Présences de novembre 2026",
-        "Lundi 2 novembre 2026, matin",
-        "Lundi 16 novembre 2026, après-midi",
-        "Mardi 17 novembre 2026, matin",
+        ("Présences de novembre 2026".into(), 0),
+        ("Lundi 2 novembre 2026, matin".into(), 1),
+        ("Lundi 16 novembre 2026, après-midi".into(), 2),
+        ("Mardi 17 novembre 2026, matin".into(), 3),
     ];
-    assert_eq!(titres, attendus);
-    assert_eq!(vises, relu.0.pages().iter().map(|p| p.raw().obj_id()).collect::<Vec<_>>(), "chacun mène à sa page");
+    assert_eq!(sommaire(&relu), attendus);
+}
+
+/// La même matinée en deux groupes, où chacun est inscrit : Awa voit Léa et Noah, Sandrine voit Yanis et
+/// Léa, et personne ne voit Inès.
+fn deux_groupes(personnes: &[(CleAppareil, Membre)]) -> [Feuille; 2] {
+    let membres: Vec<Membre> = personnes.iter().map(|(_, m)| m.clone()).collect();
+    let mut second = Feuille::ouvrir(&CLASSE, "2026-11-17", Demi::Matin, &sandrine(), &membres, NEUF_HEURES).unwrap();
+    signer(&mut second, &personnes[2].0, Voie::Reseau, NEUF_HEURES + 3 * MINUTE);
+    signer(&mut second, &personnes[0].0, Voie::Reseau, NEUF_HEURES + 4 * MINUTE);
+    second.clore(&sandrine(), NEUF_HEURES + 20 * MINUTE).unwrap();
+    [appel(0, Demi::Matin, personnes, &[2, 3]), second]
 }
 
 #[test]
 fn deux_groupes_a_la_meme_heure_ne_font_qu_une_colonne() {
-    let personnes = classe(&[("Léa", "Martin"), ("Noah", "Petit"), ("Yanis", "Haddad")]);
-    // Léa est inscrite dans les deux groupes, et ne vient que dans le second.
-    let premier = appel(0, Demi::Matin, &personnes[..2], &[0]);
-    let mut second = ouvrir(0, Demi::Matin, &[personnes[0].1.clone(), personnes[2].1.clone()]);
-    signer(&mut second, &personnes[0].0, Voie::Reseau, NEUF_HEURES + 1_000);
-    second.clore(&awa(), NEUF_HEURES + 20 * MINUTE).unwrap();
-
-    let relu = relire(&[close(&premier), close(&second)]);
+    let personnes = classe(&[("Léa", "Martin"), ("Noah", "Petit"), ("Yanis", "Haddad"), ("Inès", "Roux")]);
+    let [premier, second] = deux_groupes(&personnes);
+    let relu = relire(&[&appel(0, Demi::ApresMidi, &personnes, &[]), &second, &premier].map(close));
     contient(
         &texte(&relu, 0),
         &[
-            "\n1 demi-journée, 3 h 30 de cours, le mardi 17 novembre 2026.\n",
-            "\nma\n17\nm\nPrésences\n",
-            "\nHaddad Yanis\nA\n0\n1\n0 min\n",
-            "\nMartin Léa\nP\n1\n0\n3 h 30\n",
-            "\nPetit Noah\nP\n1\n0\n3 h 30\n",
+            "\n2 demi-journées, 7 h de cours, le mardi 17 novembre 2026.\n",
+            "\nma\n17\nm\na\nPrésences\n",
+            "\nHaddad Yanis\nP\nP\n2\n0\n7 h\n",
+            "\nMartin Léa\nP\nP\n2\n0\n7 h\n",
+            "\nPetit Noah\nP\nP\n2\n0\n7 h\n",
+            "\nRoux Inès\nA\nP\n1\n1\n3 h 30\n",
         ],
     );
-    assert_eq!(relu.0.pages().len(), 3);
+    let attendus = [
+        ("Présences de novembre 2026".into(), 0),
+        ("Mardi 17 novembre 2026, matin, Awa Diallo".into(), 1),
+        ("Mardi 17 novembre 2026, matin, Sandrine Robert".into(), 2),
+        ("Mardi 17 novembre 2026, après-midi".into(), 3),
+    ];
+    assert_eq!(sommaire(&relu), attendus);
     let noms: Vec<String> = relu.pieces().into_iter().map(|(_, nom, _)| nom).collect();
-    assert_eq!(noms, ["2026-11-17-matin-2.txt", "2026-11-17-matin.txt", "porte-1.txt", "verifier.txt"]);
+    assert_eq!(noms, ["2026-11-17-apres-midi.txt", "2026-11-17-matin-2.txt", "2026-11-17-matin.txt", "porte-1.txt", "verifier.txt"]);
+}
+
+#[test]
+fn chaque_groupe_dit_qui_etait_dans_l_autre() {
+    let personnes = classe(&[("Léa", "Martin"), ("Noah", "Petit"), ("Yanis", "Haddad"), ("Inès", "Roux")]);
+    let relu = relire(&deux_groupes(&personnes).map(|feuille| FeuilleClose {
+        // Un justificatif d'Yanis ne change rien : il était dans l'autre groupe.
+        justifiees: vec![personnes[2].1.cle.clone(), personnes[3].1.cle.clone()],
+        ..close(&feuille)
+    }));
+    assert_eq!(relu.0.pages().len(), 2, "une demi-journée exportée seule n'a pas de grille");
+    contient(&description(&relu), &[">Feuille de présence, BTS SIO 2, mardi 17 novembre 2026, matin</rdf:li>"]);
+    let [awa, sandrine] = [0, 1].map(|page| texte(&relu, page));
+    contient(
+        &awa,
+        &[
+            "\nHaddad\nYanis\nAutre groupe\nappel tenu par Sandrine Robert\nMartin\nLéa\n9 h 00 min 00 s\nsur son téléphone\n",
+            "\nPetit\nNoah\n9 h 00 min 01 s\nsur son téléphone\n",
+            "\nRoux\nInès\nAbsence justifiée\n",
+            "\n2 présences, 1 absence, 1 personne dans l'autre groupe\n",
+        ],
+    );
+    contient(
+        &sandrine,
+        &[
+            "\nHaddad\nYanis\n9 h 03 min 00 s\nsur son téléphone\n",
+            "\nMartin\nLéa\n9 h 04 min 00 s\nsur son téléphone\n",
+            "\nPetit\nNoah\nAutre groupe\nappel tenu par Awa Diallo\nRoux\nInès\nAbsence justifiée\n",
+            "\n2 présences, 1 absence, 1 personne dans l'autre groupe\n",
+        ],
+    );
+    assert_eq!([&awa, &sandrine].map(|page| page.contains("Comment vérifier")), [false, true], "dit une fois, à la fin");
 }
 
 #[test]
@@ -402,10 +458,8 @@ fn le_fichier_se_dit_une_archive_et_porte_son_sceau() {
     let octets = fabriquer(&[close(&appel(0, Demi::Matin, &personnes, &[]))]).unwrap();
     let relu = Relu::nouveau(&octets);
     let racine = relu.catalogue();
-    let description: Stream<'_> = racine.get("Metadata").unwrap();
-    let description = String::from_utf8(description.decoded().unwrap().to_vec()).unwrap();
     contient(
-        &description,
+        &description(&relu),
         &[
             "<pdfaid:part>3</pdfaid:part><pdfaid:conformance>B</pdfaid:conformance>",
             ">Feuille de présence, BTS SIO 2, mardi 17 novembre 2026, matin</rdf:li>",
