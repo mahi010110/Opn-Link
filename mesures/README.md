@@ -13,6 +13,7 @@ Opn-Link », qui ouvre les adresses mesurées.
 npm install
 node sonde-relais.mjs       # les 7 relais : écrire, relire, taille, rafale, une classe de 30
 node sonde-morceaux.mjs     # un fichier de 1 Mo en morceaux par 4 relais
+node sonde-pages.mjs        # combien d'événements 4 relais rendent d'un coup, et la suite
 node sonde-fichiers.mjs     # les serveurs Blossom
 node sonde-horodatage.mjs   # OpenTimestamps : dépôt, et ce qu'autorisent ses réponses
 ```

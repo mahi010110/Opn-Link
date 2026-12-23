@@ -1,0 +1,85 @@
+[
+  {
+    "hote": "nostr.sathoarder.com",
+    "demandes": 2000,
+    "page": {
+      "eose": true,
+      "recus": 500,
+      "duPlusRecent": true,
+      "plusAncien": 1798027642
+    },
+    "sansLimite": {
+      "eose": true,
+      "recus": 500,
+      "duPlusRecent": true,
+      "plusAncien": 1798027642
+    },
+    "suivante": {
+      "eose": true,
+      "recus": 500,
+      "duPlusRecent": true,
+      "plusAncien": 1797999244,
+      "nouveaux": 499
+    },
+    "notices": []
+  },
+  {
+    "hote": "nos.lol",
+    "demandes": 2000,
+    "page": {
+      "eose": true,
+      "recus": 500,
+      "duPlusRecent": true,
+      "plusAncien": 1798045565
+    },
+    "sansLimite": {
+      "eose": true,
+      "recus": 500,
+      "duPlusRecent": true,
+      "plusAncien": 1798045565
+    },
+    "suivante": {
+      "eose": true,
+      "recus": 500,
+      "duPlusRecent": true,
+      "plusAncien": 1798044000,
+      "nouveaux": 499
+    },
+    "notices": []
+  },
+  {
+    "hote": "nostr-relay.corb.net",
+    "demandes": 2000,
+    "page": {
+      "eose": true,
+      "recus": 2000,
+      "duPlusRecent": true,
+      "plusAncien": 1797909621
+    },
+    "notices": []
+  },
+  {
+    "hote": "nostr-01.yakihonne.com",
+    "demandes": 2000,
+    "page": {
+      "eose": true,
+      "recus": 500,
+      "duPlusRecent": true,
+      "plusAncien": 1798038848
+    },
+    "sansLimite": {
+      "eose": true,
+      "recus": 500,
+      "duPlusRecent": true,
+      "plusAncien": 1798038848
+    },
+    "suivante": {
+      "eose": true,
+      "recus": 500,
+      "duPlusRecent": true,
+      "plusAncien": 1798029978,
+      "nouveaux": 499
+    },
+    "notices": []
+  }
+]

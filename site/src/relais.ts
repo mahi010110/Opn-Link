@@ -44,6 +44,15 @@ interface Ecoute {
   rappel: (e: EvenementNostr) => void;
 }
 
+/// Une page d'une écoute, demandée à un relais. La première reste ouverte, pour ce qui arrive ensuite.
+/// `jusqua` borne les suivantes, en secondes.
+interface Demande {
+  ecoute: string;
+  jusqua?: number;
+  recus: number;
+  plusAncien: number;
+}
+
 interface Recherche {
   filtre: Record<string, unknown>;
   trouves: Map<string, EvenementNostr>;
@@ -63,6 +72,9 @@ const RECHERCHE_AU_PLUS_MS = 20_000;
 const ECARTE_MS = 10 * 60 * 1000;
 const PRINCIPAUX_VOULUS = 2;
 const ENVOIS_GARDES = 300;
+// Un relais rend d'abord les plus récents, et s'arrête à 500 (docs/mesures.md). Une page plus courte que
+// celle-ci est la dernière.
+const PAGE_PLEINE = 100;
 
 class Connexion {
   ws?: WebSocket;
@@ -71,6 +83,7 @@ class Connexion {
   ecarteeJusqua = 0;
   /// Les écoutes dont ce relais a rendu tout ce qu'il gardait.
   readonly lues = new Set<string>();
+  readonly demandes = new Map<string, Demande>();
   private depuis = 0;
   private reprise?: ReturnType<typeof setTimeout>;
 
@@ -101,6 +114,7 @@ class Connexion {
       this.ouverte = true;
       this.depuis = Date.now();
       this.lues.clear();
+      this.demandes.clear();
       this.relais.ouverte(this);
     };
     ws.onmessage = (m) => {
@@ -216,7 +230,7 @@ export class Relais {
   }
 
   ouverte(c: Connexion): void {
-    for (const [id, e] of this.ecoutes) c.envoyer(JSON.stringify(['REQ', id, e.filtre]));
+    for (const id of this.ecoutes.keys()) this.demander(c, id);
     for (const [id, r] of this.recherches) c.envoyer(JSON.stringify(['REQ', id, r.filtre]));
     const maintenant = Date.now() / 1000;
     for (const e of this.envois.values()) if (e.expire > maintenant && !e.acceptePar.has(c.url)) c.envoyer(`["EVENT",${e.texte}]`);
@@ -235,24 +249,49 @@ export class Relais {
 
   message(c: Connexion, [sorte, a, b, raison]: [string, string, unknown, unknown]): void {
     const recherche = this.recherches.get(a);
+    const demande = c.demandes.get(a);
     if (recherche && sorte === 'EVENT') {
       const e = b as EvenementNostr;
       recherche.trouves.set(e.id, e);
     } else if (recherche && (sorte === 'EOSE' || sorte === 'CLOSED')) {
       if (sorte === 'EOSE') recherche.repondu = true;
       this.plusAttendu(recherche, c);
-    } else if (sorte === 'EOSE') {
-      c.lues.add(a);
+    } else if (demande && sorte === 'EOSE') {
+      this.pageLue(c, a, demande);
     } else if (sorte === 'OK') {
       // Un relais qui a déjà l'événement répond « duplicate: », parfois avec false.
       if (b === true || String(raison).startsWith('duplicate:')) this.accepte(a, c);
       else c.ecarter();
-    } else if (sorte === 'EVENT') {
+    } else if (demande && sorte === 'EVENT') {
       const e = b as EvenementNostr;
+      demande.recus++;
+      demande.plusAncien = Math.min(demande.plusAncien, e.created_at);
       if (this.vus.has(e.id)) return;
       this.vus.add(e.id);
-      this.ecoutes.get(a)?.rappel(e);
+      this.ecoutes.get(demande.ecoute)?.rappel(e);
     }
+  }
+
+  private demander(c: Connexion, ecoute: string, jusqua?: number): void {
+    if (!c.ouverte) return;
+    const { filtre } = this.ecoutes.get(ecoute)!;
+    const id = `${ecoute}${++this.compteur}`;
+    c.demandes.set(id, { ecoute, jusqua, recus: 0, plusAncien: Infinity });
+    c.envoyer(JSON.stringify(['REQ', id, jusqua === undefined ? filtre : { ...filtre, until: jusqua }]));
+  }
+
+  private abandonner(c: Connexion, id: string): void {
+    c.demandes.delete(id);
+    c.envoyer(JSON.stringify(['CLOSE', id]));
+  }
+
+  private pageLue(c: Connexion, id: string, { ecoute, jusqua = Infinity, recus, plusAncien }: Demande): void {
+    if (jusqua !== Infinity) this.abandonner(c, id);
+    // Un relais qui rend plus récent que ce qu'on demande rendrait la même page sans fin.
+    if (recus < PAGE_PLEINE || plusAncien > jusqua) c.lues.add(ecoute);
+    // La seconde du plus ancien peut continuer sur la page suivante. Si elle remplit toute une page,
+    // on passe à celle d'avant.
+    else this.demander(c, ecoute, plusAncien === jusqua ? plusAncien - 1 : plusAncien);
   }
 
   private accepte(id: string, c: Connexion): void {
@@ -366,7 +405,8 @@ export class Relais {
     this.ecoutes.set(id, { filtre, rappel });
     for (const c of this.toutes) {
       c.lues.delete(id);
-      c.envoyer(JSON.stringify(['REQ', id, filtre]));
+      for (const [demande, d] of [...c.demandes]) if (d.ecoute === id) this.abandonner(c, demande);
+      this.demander(c, id);
     }
   }
 

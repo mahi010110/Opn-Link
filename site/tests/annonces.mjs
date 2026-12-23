@@ -288,6 +288,19 @@ try {
   await jusqua(async () => (await classeDe('julien')).jointsPartis[duTableau.etiquette] > horloge() - HEURE, 'Julien voit que c’est fait');
   verifier(redonnes === sous(duTableau.etiquette).length - redonnes && recents(duTableau.etiquette) === redonnes, 'trois semaines après, Awa redonne la photo aux relais, une fois, et Julien voit que c’est fait');
   await avancer(12 * JOUR);
+  // Le fil a reçu depuis plus de messages qu'un relais n'en rend d'un coup. La première page s'arrête dans
+  // la seconde d'une annonce, et plus bas, une seule seconde en remplit une entière.
+  relais.auPlus = 100;
+  const seconde = Math.floor(horloge() / 1000) - 3600;
+  const auFilDe = (quand, contenu = 'illisible') => JSON.parse(coeur.evenement_nostr(LE_FIL, seconde + 30 * 86_400, contenu, quand));
+  const bavardage = (combien, quand) => Array.from({ length: combien }, (_, n) => auFilDe(quand(n)));
+  const deJeudi = awa.publier_annonce(classe.fil, coeur.nouvel_identifiant(), seconde * 1000, 'Jeudi, le cours commence à 10 h.', seconde * 1000, seconde * 1000);
+  await rendreAuRelais(relais, [
+    ...bavardage(150, () => seconde - 60),
+    auFilDe(seconde, coeur.chiffrer_pour_le_fil(classe.fil, deJeudi)),
+    ...bavardage(20, () => seconde),
+    ...bavardage(99, (n) => seconde + 1 + n),
+  ]);
   // Les morceaux arrivent bien après les annonces, et après la première lecture du stockage.
   relais.lectureMs = 800;
   const deKarim = classe.accepter(['Karim', 'Benali', karim], horloge());
@@ -298,9 +311,11 @@ try {
   await jusqua(async () => (await empreintesDe('karim')).length === 2, 'la photo et le planning chez Karim');
   relais.lectureMs = 0;
   verifier(true, 'Karim arrive en décembre, cinq semaines après : les annonces lui viennent d’un coup, il ouvre la photo, et l’autre fichier arrive aussi');
+  await telKarim.click('[data-geste="retour"]');
+  await laNote(telKarim, 'Jeudi, le cours commence à 10 h.').waitFor();
+  verifier((await laNote(telKarim, 'Le groupe B aussi.').count()) === 1, 'le relais ne rend que cent messages à la fois : le téléphone demande la suite, et toutes les annonces arrivent');
 
   // Chacun ne garde que ce qui sert : la photo enlevée et le planning retiré, plus aucun fichier.
-  await telKarim.click('[data-geste="retour"]');
   await auFil(telAwa);
   await laNote(telAwa, 'Lundi et mardi changent').locator('[data-geste="modifier"]').click();
   await telAwa.click('[data-geste="enlever"]');

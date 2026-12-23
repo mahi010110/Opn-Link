@@ -37,6 +37,11 @@ relais (base GeoLite, par le service du RIPE).
 - bucket.coracle.social échoue par moments à ouvrir la connexion.
 - relay.froth.zone répond, mais refuse toute écriture (« relay experienced an
   error »).
+- À une demande, nostr.sathoarder.com, nos.lol et nostr-01.yakihonne.com
+  rendent 500 événements au plus, les plus récents, même quand on en demande
+  2 000. nostr-relay.corb.net a rendu les 2 000. Les trois premiers donnent la
+  suite quand on redemande ce qui est plus ancien que le dernier reçu. Mesuré
+  le 23 décembre 2026.
 
 Ce qu'on en tire :
 
@@ -44,6 +49,9 @@ Ce qu'on en tire :
   Europe, puis nostr-relay.corb.net et nostr-01.yakihonne.com en secours
   (décidé le 15 novembre 2026) ;
 - une classe entière qui signe en même temps depuis la même adresse passe ;
+- l'app demande la suite tant qu'un relais rend une page pleine. Sans ça, un
+  téléphone qui suit dix classes, ou un responsable qui reçoit beaucoup de
+  fichiers, manquerait les plus anciens sans le savoir ;
 - comme OpenContact, l'app écarte d'elle-même un relais qui refuse ses
   messages.
 

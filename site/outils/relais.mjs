@@ -5,8 +5,9 @@
 // Avec { refuser: true }, il sert les lectures et refuse toute écriture, comme relay.froth.zone
 // le 15 novembre 2026 (docs/mesures.md). Un test qui vit à une autre date lui donne son horloge :
 // sinon une annonce qui dure un jour paraît expirée dès le lendemain du jour simulé. Avec
-// { reponseMs }, il prend son temps pour répondre, comme un relais à l'autre bout d'Internet, et
-// « lectureMs », sur ce qu'il rend, retarde ce qu'il gardait : un test le change en cours de route.
+// { reponseMs }, il prend son temps pour répondre, comme un relais à l'autre bout d'Internet. Un test
+// change deux choses en cours de route : « lectureMs » retarde ce que le relais gardait, et « auPlus »
+// est le nombre d'événements qu'il rend à une demande.
 //
 // node outils/relais.mjs [port]  le lance seul ; sinon les tests appellent lancerRelais().
 
@@ -22,6 +23,7 @@ const correspond = (filtre, e) =>
   (!filtre.ids || filtre.ids.includes(e.id)) &&
   (!filtre.kinds || filtre.kinds.includes(e.kind)) &&
   (!filtre.since || e.created_at >= filtre.since) &&
+  (!filtre.until || e.created_at <= filtre.until) &&
   (!filtre['#x'] || e.tags.some((t) => t[0] === 'x' && filtre['#x'].includes(t[1])));
 
 export async function lancerRelais(port = 0, { refuser = false, horloge = Date.now, reponseMs = 0 } = {}) {
@@ -82,9 +84,9 @@ export async function lancerRelais(port = 0, { refuser = false, horloge = Date.n
         siens.set(id, filtres);
         const rendre = () => {
           const maintenant = horloge() / 1000;
-          for (const e of gardes.toReversed()) {
-            if (expiration(e) > maintenant && filtres.some((f) => correspond(f, e))) ws.send(JSON.stringify(['EVENT', id, e]));
-          }
+          const rendus = gardes.toReversed().filter((e) => expiration(e) > maintenant && filtres.some((f) => correspond(f, e)));
+          rendus.sort((a, b) => b.created_at - a.created_at);
+          for (const e of rendus.slice(0, relais.auPlus)) ws.send(JSON.stringify(['EVENT', id, e]));
           ws.send(JSON.stringify(['EOSE', id]));
         };
         if (relais.lectureMs) setTimeout(rendre, relais.lectureMs);
@@ -102,6 +104,7 @@ export async function lancerRelais(port = 0, { refuser = false, horloge = Date.n
     refuses,
     connexions,
     lectureMs: 0,
+    auPlus: 500,
     fermer: () => new Promise((ok) => {
       if (arrete) return ok();
       arrete = true;
