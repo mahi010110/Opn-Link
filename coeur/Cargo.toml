@@ -45,3 +45,7 @@ opt-level = "z"
 lto = true
 codegen-units = 1
 panic = "abort"
+
+# Le code d'une classe s'ouvre un cinquième plus vite, et le cœur n'en pèse pas plus.
+[profile.release.package.sha2]
+opt-level = 3

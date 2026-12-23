@@ -197,6 +197,14 @@ impl Presence {
     }
 
     pub fn lire(texte: &str) -> Result<Self, Erreur> {
+        let presence = Self::sans_verifier(texte)?;
+        presence.verifier_signature()?;
+        Ok(presence)
+    }
+
+    /// Une présence que la feuille vérifie en la recevant, ou qu'elle a déjà vérifiée : une signature
+    /// prend une milliseconde sur un ordinateur, et une feuille en a une par personne.
+    pub(crate) fn sans_verifier(texte: &str) -> Result<Self, Erreur> {
         let morceaux: Vec<&str> = texte.trim().split('.').collect();
         let [prefixe, seance, code, fenetre, heure, cle, signature] = morceaux[..] else {
             return Err(Erreur::QrInconnu);
@@ -204,16 +212,14 @@ impl Presence {
         if prefixe != PRESENCE {
             return Err(Erreur::QrInconnu);
         }
-        let presence = Presence {
+        Ok(Presence {
             seance: IdSeance::lire(seance)?,
             cle: ClePublique::lire(cle)?,
             code: lire_code(code)?,
             fenetre: if fenetre == "-" { None } else { Some(fenetre.parse().map_err(|_| Erreur::Encodage)?) },
             heure: heure.parse().map_err(|_| Erreur::Encodage)?,
             signature: Signature::lire(signature)?,
-        };
-        presence.verifier_signature()?;
-        Ok(presence)
+        })
     }
 }
 

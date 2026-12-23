@@ -256,7 +256,7 @@ impl Evenement {
                     .collect::<Result<_, Erreur>>()?,
             },
             ["presence", voie, presence] => {
-                Evenement::Presence { voie: Voie::lire(voie)?, presence: PresenceSignee::lire(presence).map_err(abime)? }
+                Evenement::Presence { voie: Voie::lire(voie)?, presence: PresenceSignee::sans_verifier(presence).map_err(abime)? }
             }
             ["ici", membre] => Evenement::Ici { membre: ClePublique::lire(membre).map_err(abime)? },
             ["retard", membre, heure] => Evenement::Retard { membre: ClePublique::lire(membre).map_err(abime)?, heure: nombre(heure)? },
@@ -842,12 +842,16 @@ mod tests {
     const NEUF_HEURES: u64 = 1_763_366_400_000;
     const MINUTE: u64 = 60_000;
 
-    /// Un appel clos à 9 h 12, où un retard a été noté.
-    fn close(entete: &'static str) -> (Feuille, CleAppareil, ClePublique) {
+    fn ouverte() -> (Feuille, CleAppareil, CleAppareil) {
         let [awa, lea] = [(); 2].map(|_| CleAppareil::nouvelle().unwrap());
         let membre = Membre { prenom: "Léa".into(), nom: "Martin".into(), cle: lea.publique(), boite: lea.boite() };
         let classe = CodeDeClasse::lire("RJ4KP 7MX2D W8QHN").unwrap().secrets();
-        let mut feuille = Feuille::ouvrir(&classe, "2026-11-17", Demi::Matin, &awa, &[membre], NEUF_HEURES).unwrap();
+        (Feuille::ouvrir(&classe, "2026-11-17", Demi::Matin, &awa, &[membre], NEUF_HEURES).unwrap(), awa, lea)
+    }
+
+    /// Un appel clos à 9 h 12, où un retard a été noté.
+    fn close(entete: &'static str) -> (Feuille, CleAppareil, ClePublique) {
+        let (mut feuille, awa, lea) = ouverte();
         feuille.entete = entete;
         feuille.noter_retard(&lea.publique(), NEUF_HEURES + 5 * MINUTE, NEUF_HEURES + 5 * MINUTE).unwrap();
         feuille.clore(&awa, NEUF_HEURES + 12 * MINUTE).unwrap();
@@ -867,6 +871,27 @@ mod tests {
             ecrire(&mut feuille, &awa, &lea, vue.clone());
             assert_eq!(feuille.etat()[0].retard, retard, "{entete}");
         }
+    }
+
+    /// Le formateur écrit son journal : seule la signature de l'apprenant prouve sa présence.
+    #[test]
+    fn une_presence_que_l_apprenant_n_a_pas_signee_ne_se_relit_pas() {
+        let (feuille, awa, lea) = ouverte();
+        let t = NEUF_HEURES + MINUTE;
+        let qr = feuille.qr(t).unwrap();
+        let vraie = PresenceSignee::depuis_qr(&lea, &qr, t).unwrap();
+        let fausse = PresenceSignee { signature: PresenceSignee::depuis_qr(&awa, &qr, t).unwrap().signature, ..vraie.clone() };
+        let close_avec = |presence: PresenceSignee| {
+            let mut feuille = feuille.clone();
+            feuille.ajouter(Evenement::Presence { voie: Voie::Reseau, presence }, t, None).unwrap();
+            feuille.clore(&awa, NEUF_HEURES + 12 * MINUTE).unwrap();
+            feuille
+        };
+        assert!(Feuille::relire(&close_avec(vraie).journal(), None).is_ok());
+        let triche = close_avec(fausse);
+        assert_eq!(Feuille::relire(&triche.journal(), None).err(), Some(Erreur::JournalAbime));
+        // Une feuille connue ne se vérifie pas deux fois : son empreinte suffit.
+        assert!(Feuille::relire_connue(&triche.journal(), &triche.empreinte()).is_ok());
     }
 
     /// Le formateur signe ce qu'il veut avec sa clé : qui relit refait les vérifications.

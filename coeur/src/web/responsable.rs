@@ -386,7 +386,7 @@ impl Appel {
             "qr" => Voie::QrLu,
             _ => return Err(Erreur::ChampInvalide),
         };
-        recu(self.feuille.recevoir(&Presence::lire(presence)?, voie, heure(maintenant))?)
+        recu(self.feuille.recevoir(&Presence::sans_verifier(presence)?, voie, heure(maintenant))?)
     }
 
     pub fn signer_ici(&mut self, cle: &str, maintenant: f64) -> Result<String, Erreur> {
