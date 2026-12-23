@@ -18,6 +18,7 @@ use crate::feuille::{self, Correction, EtatPresence, Feuille, Recu, Voie};
 use crate::fichier::Fichier;
 use crate::fil::SecretDuFil;
 use crate::identite::{Identite, Telephone};
+use crate::recherche::{Point, Question, Questionnaire, Recherche};
 use crate::registre::{Depot, PreuveDuRegistre};
 use crate::responsables::{EntreResponsables, Passation};
 use crate::retrait::Retrait;
@@ -213,6 +214,45 @@ pub struct ReponseJs {
 pub fn lire_reponse(code: &str, texte: &str) -> Result<ReponseJs, Erreur> {
     let r = Reponse::lire(&secrets(code)?, texte)?;
     Ok(ReponseJs { demande: r.demande, de: r.de.texte(), quand: r.quand as f64, texte: r.texte, fichier: r.fichier.map(|f| f.texte()) })
+}
+
+/// Le réglage de la porte qui allume le suivi de la recherche, avec son questionnaire. `recherche`
+/// vaut `alternance` ou `stage`.
+#[wasm_bindgen]
+pub fn regler_la_recherche(recherche: &str, semaines: u8, depuis: &str, questions: Vec<String>) -> Result<String, Erreur> {
+    let questions = questions.iter().map(|q| Question::lire(q)).collect::<Result<_, _>>()?;
+    Questionnaire { recherche: Recherche::lire(recherche)?, semaines, depuis: depuis.into(), questions }.reglage()
+}
+
+/// Le point d'un apprenant sur sa recherche.
+#[wasm_bindgen(getter_with_clone)]
+pub struct PointJs {
+    pub de: String,
+    /// Le lundi où commence la période.
+    pub periode: String,
+    pub quand: f64,
+    /// `avance`, `bloque` ou `trouve`.
+    pub avancee: String,
+    /// Les questions, comme dans le questionnaire, et ses réponses, dans le même ordre.
+    pub questions: Vec<String>,
+    pub reponses: Vec<String>,
+    /// Le texte du fichier joint.
+    pub preuve: Option<String>,
+}
+
+/// Relit un point, et vérifie que l'apprenant qu'il porte l'a signé.
+#[wasm_bindgen]
+pub fn lire_point(code: &str, texte: &str) -> Result<PointJs, Erreur> {
+    let p = Point::lire(&secrets(code)?, texte)?;
+    Ok(PointJs {
+        de: p.de.texte(),
+        periode: p.periode,
+        quand: p.quand as f64,
+        avancee: p.avancee.texte().into(),
+        questions: p.reponses.iter().map(|r| r.question.texte()).collect::<Result<_, _>>()?,
+        reponses: p.reponses.into_iter().map(|r| r.reponse).collect(),
+        preuve: p.preuve.map(|f| f.texte()),
+    })
 }
 
 /// Un code de classe neuf, tel qu'on l'affiche.

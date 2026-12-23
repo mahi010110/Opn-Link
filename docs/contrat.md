@@ -200,6 +200,8 @@ opn-link·porte·v2
   document envoyé »).
 - `identite-a-verifier` demande aux responsables de vérifier l'identité de
   chaque apprenant (partie « L'identité vérifiée »).
+- `recherche:<questionnaire>` suit la recherche de stage ou d'alternance (partie
+  « Le suivi de la recherche »). C'est le seul réglage qui porte une valeur.
 - Un réglage que l'app ne connaît pas vient d'une version plus récente. Il
   reste dans la porte quand le chef la signe de nouveau.
 - Le lien du QR de la classe porte la clé du chef. L'app suit ses
@@ -894,6 +896,63 @@ classe le mardi 17 novembre 2026 à 9 h 10, un faux PDF de 31 octets,
 lien du corrigé pour les responsables le dimanche 22 novembre à 21 h 14. Il
 arrive le lundi à 8 h.
 
+## Le suivi de la recherche
+
+Le chef l'allume pour sa classe. Le questionnaire est un réglage de la porte :
+`recherche:`, puis ce texte en base64url. Il n'a pas de signature à lui, le chef
+signe la porte.
+
+```
+opn-link·questionnaire·v1
+<recherche>
+<semaines>
+<depuis>
+<sorte> <question>   (une ligne par question)
+```
+
+- `<recherche>` vaut `alternance` ou `stage`.
+- Il revient toutes les `<semaines>` semaines, de 1 à 52. L'app propose 1, 2
+  ou 4.
+- `<depuis>` est le lundi où le suivi commence (`2026-11-16`). Les périodes se
+  comptent de là. Rien ne part sur les relais quand l'une commence : chaque
+  appareil la connaît.
+- `<sorte>` vaut `nombre` ou `texte`. La question tient sur une ligne, 200
+  octets au plus, et il y en a dix au plus.
+- « Où en es-tu » n'est pas dans la liste : elle est toujours posée.
+- Un questionnaire que l'app ne sait pas lire vient d'une version plus récente.
+  Il reste dans la porte, et l'app fait comme si le suivi était éteint.
+
+À chaque période, l'apprenant fait le point :
+
+```
+opn-link·point·v1
+<étiquette de la classe>
+<clé de l'apprenant>
+<période>
+<heure>
+<avancée>
+<texte du fichier>
+<sorte> <réponse> <question>   (une ligne par question)
+<signature de l'apprenant>
+```
+
+- `<période>` est le lundi où elle commence. Pour une même période, le point le
+  plus récent compte.
+- `<avancée>` vaut `avance`, `bloque` ou `trouve`.
+- Le fichier est ce qu'il joint s'il le veut, ou `-`. Un responsable ne prend
+  qu'une photo (`image/jpeg`) ou un PDF (`application/pdf`).
+- Les questions sont écrites avec leurs réponses : elles gardent leur sens quand
+  le chef change le questionnaire. Un nombre s'écrit en chiffres. Un texte
+  s'écrit en base64url, ou `-` s'il est vide. Les réponses ne dépassent pas 8 Ko
+  ensemble.
+- Il part scellé dans la boîte de chaque responsable, et nulle part ailleurs.
+
+Vecteurs : `coeur/tests/vecteurs/questionnaire-v1.txt`, le questionnaire tout
+prêt, chaque semaine à partir du lundi 16 novembre 2026. `point-v1.txt` : Léa y
+répond ce lundi à 9 h 20, 4 candidatures, 1 réponse, 0 entretien, et ça avance.
+`point-trouve-v1.txt` : le lundi 7 décembre à 18 h 05, elle a trouvé, et joint un
+faux PDF de 49 octets, « %PDF-1.7 Contrat d’apprentissage de Léa Martin ».
+
 ## Ce que lit un tuteur
 
 Un tuteur ouvre une page depuis un mail, sans app ni compte. Il y lit les
@@ -1140,6 +1199,9 @@ données possible ». Pour l'appel :
   restent trente jours sur les relais. Sur les appareils, ils vivent jusqu'à la
   fermeture de la classe. Une réponse qui en remplace une autre l'efface, avec
   son fichier ;
+- un point sur la recherche, le fichier joint et le reçu restent trente jours sur
+  les relais. Sur les appareils, ils vivent jusqu'à la fermeture de la classe. Un
+  point qui en remplace un autre l'efface, avec son fichier ;
 - un support et son fichier restent trente jours sur les relais, et y repartent
   tant que la classe dure. Sur les appareils, ils vivent jusqu'à la fermeture
   de la classe. Quand un responsable le retire, son fichier s'efface partout.

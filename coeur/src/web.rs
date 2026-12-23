@@ -26,6 +26,7 @@ use crate::identite::{Identite, Telephone};
 use crate::justification::{Justification, Motif};
 use crate::lettre;
 use crate::message::MessagePrive;
+use crate::recherche::{Avancee, Point, Question, Questionnaire, Repondu};
 use crate::responsables::{CorrectionDeNom, EntreResponsables, Passation};
 use crate::retrait::Retrait;
 use crate::signature_de_document::{RecuDeSignature, SignatureDeDocument, Trace};
@@ -192,6 +193,32 @@ impl Appareil {
         let fichier = fichier.map(|t| Fichier::lire(&t)).transpose()?;
         Reponse::signer(&secrets(code)?, &self.0, demande, texte.as_deref(), fichier.as_ref(), heure(maintenant))
     }
+
+    /// Fait le point sur sa recherche, pour la période qui commence ce lundi-là. `avancee` vaut `avance`,
+    /// `bloque` ou `trouve`. Chaque réponse est à la place de sa question, telle que le questionnaire
+    /// l'écrit.
+    #[allow(clippy::too_many_arguments)]
+    pub fn faire_le_point(
+        &self,
+        code: &str,
+        periode: &str,
+        avancee: &str,
+        questions: Vec<String>,
+        reponses: Vec<String>,
+        preuve: Option<String>,
+        maintenant: f64,
+    ) -> Result<String, Erreur> {
+        if questions.len() != reponses.len() {
+            return Err(Erreur::ChampInvalide);
+        }
+        let preuve = preuve.map(|t| Fichier::lire(&t)).transpose()?;
+        let reponses = questions
+            .iter()
+            .zip(reponses)
+            .map(|(question, reponse)| Ok(Repondu { question: Question::lire(question)?, reponse }))
+            .collect::<Result<Vec<_>, Erreur>>()?;
+        Point::signer(&secrets(code)?, &self.0, periode, Avancee::lire(avancee)?, &reponses, preuve.as_ref(), heure(maintenant))
+    }
 }
 
 /// L'étiquette de la classe, que voient les relais.
@@ -240,6 +267,20 @@ pub struct ResponsableJs {
     pub boite: String,
 }
 
+/// Ce que le chef demande à la classe sur sa recherche.
+#[wasm_bindgen(getter_with_clone)]
+#[derive(Clone)]
+pub struct QuestionnaireJs {
+    /// `alternance` ou `stage`.
+    pub recherche: String,
+    /// Il revient toutes les tant de semaines.
+    pub semaines: u8,
+    /// Le lundi où le suivi commence.
+    pub depuis: String,
+    /// `nombre Candidatures envoyées`, ou `texte Ce qui te bloque`.
+    pub questions: Vec<String>,
+}
+
 /// Ce que dit la porte d'une classe.
 #[wasm_bindgen(getter_with_clone)]
 pub struct PorteJs {
@@ -250,6 +291,8 @@ pub struct PorteJs {
     pub quand: f64,
     /// Les réglages allumés, un mot chacun.
     pub reglages: Vec<String>,
+    /// Celui du suivi de la recherche, s'il est allumé.
+    pub questionnaire: Option<QuestionnaireJs>,
     pub texte: String,
     pub responsables: Vec<ResponsableJs>,
 }
@@ -273,6 +316,12 @@ impl From<Porte> for PorteJs {
             matin: p.matin,
             apres_midi: p.apres_midi,
             quand: p.quand as f64,
+            questionnaire: Questionnaire::des_reglages(&p.reglages).map(|q| QuestionnaireJs {
+                recherche: q.recherche.texte().into(),
+                semaines: q.semaines,
+                depuis: q.depuis,
+                questions: q.questions.iter().filter_map(|x| x.texte().ok()).collect(),
+            }),
             reglages: p.reglages,
             texte: p.texte,
         }

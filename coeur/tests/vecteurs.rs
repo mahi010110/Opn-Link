@@ -244,10 +244,16 @@ const REPONSE: &str = include_str!("vecteurs/reponse-v1.txt");
 const REPONSE_FAITE: &str = include_str!("vecteurs/reponse-faite-v1.txt");
 const SUPPORT: &str = include_str!("vecteurs/support-v1.txt");
 const SUPPORT_EN_LIEN: &str = include_str!("vecteurs/support-lien-v1.txt");
+const QUESTIONNAIRE: &str = include_str!("vecteurs/questionnaire-v1.txt");
+const POINT: &str = include_str!("vecteurs/point-v1.txt");
+const POINT_TROUVE: &str = include_str!("vecteurs/point-trouve-v1.txt");
 // Le dimanche 15 novembre 2026 à 21 h 14, heure de Paris, et le lundi à 8 h. Léa dit que c'est fait le
 // mardi à 9 h 14, puis envoie son attestation à midi.
 const DEMANDEE: u64 = 1_794_773_640_000;
 const DEMANDE_ARRIVEE: u64 = 1_794_812_400_000;
+/// Le lundi 16 novembre 2026 à 9 h 20, et le lundi 7 décembre à 18 h 05.
+const POINT_FAIT: u64 = 1_794_817_200_000;
+const TROUVE: u64 = 1_796_663_100_000;
 const JULIEN_CLE: &str = "BHQxsY8FWshzset9dNhxatHj3waQiwDML5ARU_jrZCgYSGfA_asznGxJCjmucE0ptbTC8SRDUKKQWWIs9JtCEVU";
 
 #[test]
@@ -594,4 +600,32 @@ fn les_supports_de_la_documentation() {
     assert_eq!((corrige.pour, corrige.titre.as_str()), (Lecteurs::Responsables, "TP 3, le corrigé"));
     assert_eq!(corrige.contenu, Contenu::Lien("https://drive.exemple.fr/d/tp-3-corrige?usp=sharing".into()));
     assert_eq!(corrige.signer(&classe, &julien()).unwrap(), SUPPORT_EN_LIEN);
+}
+
+#[test]
+fn le_suivi_de_la_recherche() {
+    let nombre = |q: &str| Question::Nombre(q.into());
+    let questions = [nombre("Candidatures envoyées"), nombre("Réponses reçues"), nombre("Entretiens")];
+    let questionnaire = Questionnaire::des_reglages(&[QUESTIONNAIRE.into()]).unwrap();
+    assert_eq!((questionnaire.recherche, questionnaire.semaines), (Recherche::Alternance, 1));
+    assert_eq!((questionnaire.depuis.as_str(), &questionnaire.questions[..]), ("2026-11-16", &questions[..]));
+    assert_eq!(questionnaire.reglage().unwrap(), QUESTIONNAIRE);
+
+    let classe = CodeDeClasse::lire(CODE).unwrap().secrets();
+    let relu = |p: &Point| Point::signer(&classe, &lea(), &p.periode, p.avancee, &p.reponses, p.preuve.as_ref(), p.quand).unwrap();
+    let dit = |p: &Point| p.reponses.iter().map(|r| (r.question.clone(), r.reponse.clone())).collect::<Vec<_>>();
+    let point = Point::lire(&classe, POINT).unwrap();
+    assert_eq!((&point.de, point.periode.as_str(), point.quand), (&lea().publique(), "2026-11-16", POINT_FAIT));
+    assert_eq!((point.avancee, point.preuve.is_none()), (Avancee::Avance, true));
+    assert_eq!(dit(&point), questions.into_iter().zip(["4", "1", "0"].map(String::from)).collect::<Vec<_>>());
+    assert_eq!(relu(&point), POINT);
+
+    let trouve = Point::lire(&classe, POINT_TROUVE).unwrap();
+    assert_eq!((trouve.periode.as_str(), trouve.quand, trouve.avancee), ("2026-12-07", TROUVE, Avancee::Trouve));
+    let ecrit = |q: &str, r: &str| (Question::Texte(q.into()), String::from(r));
+    let entreprise = ecrit("L’entreprise", "Atelier Exemple, à Lyon.\nJe commence en janvier.");
+    assert_eq!(dit(&trouve), [(nombre("Entretiens"), "2".into()), entreprise, ecrit("Ce qui te bloque", "")]);
+    let contrat = trouve.preuve.as_ref().unwrap();
+    assert_eq!((contrat.nom.as_str(), contrat.taille), ("contrat.pdf", 49));
+    assert_eq!(relu(&trouve), POINT_TROUVE);
 }
