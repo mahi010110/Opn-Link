@@ -27,10 +27,11 @@ export function lesDemandesRecues(o: PourLesDemandesRecues) {
   });
   const { tous, un, responsables, changer } = recues;
 
-  /// Sa réponse ne va pas : un responsable lui en redemande une.
+  /// Sa réponse ne va pas : un responsable lui en redemande une. Un téléphone neuf ne sait plus ce
+  /// qu'il avait répondu.
   const aRefaire = (d: DemandeGardee) => {
     const r = d.redemande;
-    return r && d.reponse && r.arrivee <= Date.now() && r.reponse >= d.reponse.quand ? r : undefined;
+    return r && r.arrivee <= Date.now() && r.reponse >= (d.reponse?.quand ?? 0) ? r : undefined;
   };
 
   // Les relais gardent un fichier trente jours. Tant qu'un responsable ne l'a pas reçu, il leur revient.
