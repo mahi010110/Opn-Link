@@ -1,8 +1,9 @@
 //! Signe un PDF au nom de personnes inventées, pour voir le résultat dans un lecteur de PDF :
 //!
-//!     cargo run --example signer -- reglement.pdf signe.pdf [contresigne] [reserve]
+//!     cargo run --example signer -- reglement.pdf signe.pdf [contresigne] [reserve] [verifiee]
 //!
-//! Réservé au centre, le document vient de lui, et lui seul reçoit la signature.
+//! Réservé au centre, le document vient de lui, et lui seul reçoit la signature. `verifiee` : Awa a vérifié
+//! l'identité de Léa.
 
 use opn_core::*;
 use opn_papier::{Horloge, Original, Preuves, document_signe};
@@ -12,7 +13,9 @@ const CELUI_DU_CENTRE: &str = "220,360;260,250;330,120;350,170;370,280;390,360 2
 
 fn main() {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
-    let [entree, sortie, suite @ ..] = &arguments[..] else { panic!("signer <entrée.pdf> <sortie.pdf> [contresigne] [reserve]") };
+    let [entree, sortie, suite @ ..] = &arguments[..] else {
+        panic!("signer <entrée.pdf> <sortie.pdf> [contresigne] [reserve] [verifiee]")
+    };
     let demande = |mot: &str| suite.iter().any(|s| s == mot);
     let pdf = std::fs::read(entree).expect("le PDF à signer");
     match Original::lire(&pdf) {
@@ -73,9 +76,15 @@ fn main() {
         let (prenom, nom) = if reserve { ("Sandrine", "Robert") } else { ("Awa", "Diallo") };
         SignatureDeDocument::contresigner(&classe, &signature, suit, prenom, nom, trace, le_17_novembre + 600_000).unwrap()
     });
+    let identite = demande("verifiee").then(|| {
+        let a_9_h_05 = le_17_novembre - 300_000;
+        let telephone = Telephone::lire(&classe, &Telephone::qr(&classe, &lea, a_9_h_05).unwrap(), a_9_h_05).unwrap();
+        Identite::signer(&classe, "Léa", "Martin", &telephone, &awa, a_9_h_05).unwrap()
+    });
     let preuves = Preuves {
         porte: &porte,
         acceptation: &acceptation,
+        identite: identite.as_deref(),
         document: &texte,
         signature: &signature,
         recu: Some(&recu),

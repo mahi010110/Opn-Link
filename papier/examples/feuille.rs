@@ -3,10 +3,11 @@
 //!     cargo run --example feuille -- feuille.pdf [mois]
 //!
 //! Sans `mois`, celle du mardi 17 novembre 2026 au matin, avec un retard, un départ, une absence
-//! justifiée et des corrections. Les blocs que citent les preuves du registre public sont inventés aussi.
+//! justifiée et des corrections. Le centre demande de vérifier les identités, et il en reste deux à faire.
+//! Les blocs que citent les preuves du registre public sont inventés aussi.
 
 use opn_core::*;
-use opn_papier::{FeuilleClose, Horloge, feuilles_de_presence};
+use opn_papier::{FeuilleClose, Horloge, Identites, feuilles_de_presence};
 
 const INSCRITS: [(&str, &str); 24] = [
     ("Chloé", "Bernard"),
@@ -60,6 +61,10 @@ fn membre(rang: usize) -> Membre {
 }
 
 fn porte(classe: &SecretsDeClasse, matin: &str, quand: u64) -> String {
+    porte_reglee(classe, matin, &[], quand)
+}
+
+fn porte_reglee(classe: &SecretsDeClasse, matin: &str, reglages: &[&str], quand: u64) -> String {
     let responsable = |prenom: &str, nom: &str, role, cle: CleAppareil| Responsable {
         prenom: prenom.into(),
         nom: nom.into(),
@@ -68,7 +73,23 @@ fn porte(classe: &SecretsDeClasse, matin: &str, quand: u64) -> String {
         boite: cle.boite(),
     };
     let tous = [responsable("Awa", "Diallo", Role::Formateur, awa()), responsable("Sandrine", "Robert", Role::Centre, sandrine())];
-    Porte::signer(classe, "BTS SIO 2", "Centre Exemple", matin, "13:30-17:00", &[], &tous, &awa(), quand).unwrap()
+    Porte::signer(classe, "BTS SIO 2", "Centre Exemple", matin, "13:30-17:00", reglages, &tous, &awa(), quand).unwrap()
+}
+
+/// Awa vérifie presque tout le monde pendant le premier appel, et Sandrine deux personnes l'après-midi.
+fn identites(classe: &SecretsDeClasse) -> Identites {
+    let verifier = |rang: usize| {
+        let (par, minutes) = if [3, 21].contains(&rang) { (sandrine(), 900) } else { (awa(), 545 + rang as u64) };
+        let (quand, membre) = (LE_17 + minutes * MINUTE, membre(rang));
+        // Camille a donné son nom d'usage, et sa pièce en porte un autre.
+        let nom = if rang == 14 { "Mercier-Petit" } else { &membre.nom };
+        let qr = Telephone::qr(classe, &cle(0x40 + rang as u8), quand - 4_000).unwrap();
+        Identite::signer(classe, &membre.prenom, nom, &Telephone::lire(classe, &qr, quand).unwrap(), &par, quand).unwrap()
+    };
+    Identites {
+        porte: porte_reglee(classe, "9:00-12:30", &["identite-a-verifier"], LE_17),
+        textes: (0..INSCRITS.len()).filter(|rang| ![17, 19].contains(rang)).map(verifier).collect(),
+    }
 }
 
 /// L'appel d'une demi-journée, encore ouvert, et l'heure où commence le cours. `absents` compte dans
@@ -177,7 +198,7 @@ fn main() {
     let paris = Horloge { fuseau: &|_| (60, "heure de Paris".into()) };
     let ranger = |a: &str, b: &str| a.to_lowercase().cmp(&b.to_lowercase());
     let maintenant = if mois { LE_17 + 11 * JOUR } else { LE_17 + 1_000 * MINUTE };
-    let pdf = feuilles_de_presence(&classe, &feuilles, &sandrine(), maintenant, paris, &ranger).unwrap();
+    let pdf = feuilles_de_presence(&classe, &feuilles, Some(&identites(&classe)), &sandrine(), maintenant, paris, &ranger).unwrap();
     std::fs::write(sortie, &pdf).unwrap();
     println!("{sortie} : {} octets, feuilles : {}", pdf.len(), feuilles.len());
 }

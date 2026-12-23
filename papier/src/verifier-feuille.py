@@ -1,4 +1,4 @@
-import base64, glob, hashlib, hmac, io, time
+import base64, glob, hashlib, hmac, io, os, time
 from cryptography.hazmat.primitives.asymmetric import ec, utils
 from cryptography.hazmat.primitives.hashes import SHA256
 
@@ -39,7 +39,7 @@ def code(secret, fenetre):
 
 
 def lire_les_portes():
-    """Le nom de chaque responsable, d'après sa clé."""
+    """Le nom de chaque responsable, d'après sa clé, et ce qui désigne la classe."""
     responsables = {}
     for nom in sorted(glob.glob("porte-*.txt")):
         signe, signature = open(nom, "rb").read().rstrip(b"\n").rsplit(b"\n", 1)
@@ -49,7 +49,21 @@ def lire_les_portes():
         verifier(champs[premier + 3], signature.decode(), signe)
         responsables |= {champs[i + 3]: f"{champs[i]} {champs[i + 1]}" for i in range(premier, len(champs), 5)}
         print(f"{nom} : {champs[2]}, {champs[3]}. Matin {champs[4]}, après-midi {champs[5]}.")
-    return responsables
+    return responsables, champs[1]
+
+
+def lire_les_identites(responsables, classe):
+    """Chacune est signée deux fois : par le téléphone de la personne, et par le responsable qui l'a en face."""
+    print("\nidentites.txt")
+    for texte in open("identites.txt", encoding="utf-8", newline="").read().split("\n\n"):
+        signe, signature = texte.rsplit("\n", 1)
+        version, sa_classe, prenom, nom, cle, montre, du_telephone, par, quand = signe.split("\n")
+        assert (version, sa_classe) == ("opn-link·identite·v1", classe), "ce n'est pas une identité de cette classe"
+        assert par in responsables, "une identité que n'a pas vérifiée un responsable"
+        verifier(par, signature, signe.encode())
+        verifier(cle, du_telephone, f"opn-link·telephone·v1\n{classe}\n{cle}\n{montre}".encode())
+        assert abs(int(quand) - int(montre)) <= 120_000, "un téléphone montré à une autre heure"
+        print(f"  {prenom} {nom} : identité vérifiée par {responsables[par]} le {heure(quand)}")
 
 
 def lire_un_journal(nom, responsables):
@@ -167,8 +181,10 @@ def lire_une_preuve(nom, empreintes):
         print("    Pas encore inscrite quand le PDF a été fait : l'outil « ots » la complète.")
 
 
-responsables = lire_les_portes()
-for journal in sorted(set(glob.glob("*.txt")) - set(glob.glob("porte-*.txt")) - {"verifier.txt"}):
+responsables, classe = lire_les_portes()
+if os.path.exists("identites.txt"):
+    lire_les_identites(responsables, classe)
+for journal in sorted(set(glob.glob("*.txt")) - set(glob.glob("porte-*.txt")) - {"identites.txt", "verifier.txt"}):
     empreintes = lire_un_journal(journal, responsables)
     for preuve in sorted(glob.glob(journal[:-4] + ".*.ots")):
         lire_une_preuve(preuve, empreintes)

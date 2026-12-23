@@ -3,6 +3,7 @@
 //! les preuves du registre public.
 
 mod demi_journee;
+mod identites;
 mod jointes;
 mod mois;
 
@@ -20,6 +21,9 @@ use crate::page::Polices;
 use crate::pieces;
 use crate::sceau::{Titulaire, poser_la_case, sceller};
 use crate::signe::nom_du_responsable;
+
+pub use identites::Identites;
+use identites::Verifiees;
 
 /// Une feuille close, et ce qui l'accompagne.
 pub struct FeuilleClose {
@@ -169,11 +173,25 @@ impl<'a> Lue<'a> {
     }
 }
 
+/// Chaque personne de ces feuilles, une fois. Un nom corrigé entre deux feuilles s'écrit comme sur la
+/// dernière.
+fn personnes<'a>(lues: &'a [Lue<'_>], par_nom: &dyn Fn(&EtatMembre, &EtatMembre) -> Ordering) -> Vec<&'a EtatMembre> {
+    let mut toutes: Vec<&EtatMembre> = Vec::new();
+    for m in lues.iter().rev().flat_map(|l| &l.inscrits) {
+        if toutes.iter().all(|p| p.cle != m.cle) {
+            toutes.push(m);
+        }
+    }
+    toutes.sort_by(|a, b| par_nom(a, b));
+    toutes
+}
+
 /// Fabrique le PDF d'une demi-journée, une feuille par groupe, ou d'un même mois. `ranger` compare deux
 /// noms, comme on les range en français.
 pub fn feuilles_de_presence(
     classe: &SecretsDeClasse,
     feuilles: &[FeuilleClose],
+    identites: Option<&Identites>,
     appareil: &CleAppareil,
     maintenant: u64,
     horloge: Horloge<'_>,
@@ -192,6 +210,10 @@ pub fn feuilles_de_presence(
         return Err(opn_core::Erreur::ChampInvalide.into());
     }
 
+    let personnes = personnes(&lues, &par_nom);
+    let identites = identites.map(|i| Verifiees::lire(classe, i, &personnes)).transpose()?;
+    let phrases = identites.as_ref().map(|i| i.phrases(horloge)).unwrap_or_default();
+
     let mut pages = Pages::default();
     let mut signets = Vec::new();
     let une_seule = lues.iter().all(|l| l.demi_journee() == lues[0].demi_journee());
@@ -200,14 +222,15 @@ pub fn feuilles_de_presence(
     } else {
         let titre = mois::titre(&lues);
         signets.push((titre.clone(), 0));
-        mois::ecrire(&mut pages, &lues, porte, horloge, &par_nom);
+        mois::ecrire(&mut pages, &lues, &personnes, porte, &phrases, horloge);
         format!("{titre}, {}", porte.nom)
     };
     for (rang, lue) in lues.iter().enumerate() {
         let groupes = lues.iter().filter(|l| l.demi_journee() == lue.demi_journee()).count();
         let par = if groupes > 1 { format!(", {}", lue.formateur()) } else { String::new() };
         signets.push((majuscule(&lue.moment()) + &par, pages.combien()));
-        demi_journee::ecrire(&mut pages, lue, une_seule && rang + 1 == lues.len(), horloge);
+        let fin = (une_seule && rang + 1 == lues.len()).then_some(&phrases[..]);
+        demi_journee::ecrire(&mut pages, lue, fin, horloge);
     }
 
     let nom = nom_du_responsable(porte, &appareil.publique());
@@ -219,7 +242,7 @@ pub fn feuilles_de_presence(
     poser_la_case(&mut e, sceau, toutes[0], &titulaire, "Feuille de présence faite dans Opn-Link", maintenant);
     let signets = ecrire_les_signets(&mut e, &signets, &toutes);
     let archive = archive::ecrire(&mut e, &titre, &porte.centre, maintenant);
-    let jointes = pieces::poser(&mut e, jointes::toutes(&lues));
+    let jointes = pieces::poser(&mut e, jointes::toutes(&lues, identites.as_ref()));
     let (noms, fiches): (Vec<_>, Vec<_>) = jointes.iter().map(|(nom, fiche)| (format!("({nom}) {fiche}"), fiche.to_string())).unzip();
     e.poser(
         racine,

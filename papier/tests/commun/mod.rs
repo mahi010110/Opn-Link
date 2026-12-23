@@ -24,6 +24,12 @@ pub fn awa() -> CleAppareil {
     cle(0x11)
 }
 
+/// L'identité de quelqu'un, vérifiée devant son téléphone.
+pub fn identite(qui: &CleAppareil, [prenom, nom]: [&str; 2], par: &CleAppareil, quand: u64) -> String {
+    let telephone = Telephone::lire(&CLASSE, &Telephone::qr(&CLASSE, qui, quand).unwrap(), quand).unwrap();
+    Identite::signer(&CLASSE, prenom, nom, &telephone, par, quand).unwrap()
+}
+
 /// Le PDF fabriqué, relu par la bibliothèque.
 pub struct Relu(pub Pdf);
 

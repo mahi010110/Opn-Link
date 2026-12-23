@@ -1,10 +1,8 @@
 //! Le mois d'un coup d'œil : une personne par ligne, une demi-journée par colonne.
 
-use std::cmp::Ordering;
-
 use opn_core::{ClePublique, Demi, EtatMembre, EtatPresence, Porte, Voie};
 
-use super::jointes::comment_verifier;
+use super::jointes::conclure;
 use super::{Lue, duree, est_la, pluriel};
 use crate::feuillet::{Feuillet, GRIS, MARGE, Pages};
 use crate::horloge::Horloge;
@@ -57,22 +55,8 @@ pub(super) fn titre(lues: &[Lue<'_>]) -> String {
     format!("Présences {de}{mois}")
 }
 
-pub(super) fn ecrire(
-    pages: &mut Pages,
-    lues: &[Lue<'_>],
-    porte: &Porte,
-    h: Horloge<'_>,
-    par_nom: &dyn Fn(&EtatMembre, &EtatMembre) -> Ordering,
-) {
+pub(super) fn ecrire(pages: &mut Pages, lues: &[Lue<'_>], personnes: &[&EtatMembre], porte: &Porte, identites: &[String], h: Horloge<'_>) {
     let demis: Vec<&[Lue<'_>]> = lues.chunk_by(|a, b| a.demi_journee() == b.demi_journee()).collect();
-    // Un nom corrigé en cours de mois s'écrit comme sur la dernière feuille.
-    let mut personnes: Vec<&EtatMembre> = Vec::new();
-    for m in lues.iter().rev().flat_map(|l| &l.inscrits) {
-        if personnes.iter().all(|p| p.cle != m.cle) {
-            personnes.push(m);
-        }
-    }
-    personnes.sort_by(|a, b| par_nom(a, b));
 
     let mut f = Feuillet::nouveau(pages, [HAUTEUR, LARGEUR], format!("{}, {}", porte.nom, lues[0].jour.son_mois()));
     f.paragraphe(18.0, Forte, 0.0, &titre(lues));
@@ -142,7 +126,7 @@ pub(super) fn ecrire(
         f.y -= RANGEE;
         f.filet(entiere);
     }
-    comment_verifier(&mut f);
+    conclure(&mut f, identites);
     f.finir();
 }
 

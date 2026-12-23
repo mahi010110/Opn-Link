@@ -198,6 +198,8 @@ opn-link·porte·v2
   la même sans cette ligne : une app plus ancienne la lit encore.
 - `documents-au-centre` réserve au centre les documents à signer (partie « Le
   document envoyé »).
+- `identite-a-verifier` demande aux responsables de vérifier l'identité de
+  chaque apprenant (partie « L'identité vérifiée »).
 - Un réglage que l'app ne connaît pas vient d'une version plus récente. Il
   reste dans la porte quand le chef la signe de nouveau.
 - Le lien du QR de la classe porte la clé du chef. L'app suit ses
@@ -771,28 +773,29 @@ qu'il garde.
   nombre et leur empreinte sont dans le texte du document. Le reste s'ajoute à
   la suite, comme le permet le format (ISO 32000-1, partie 7.5.6).
 - Une page de signature vient après la dernière. Elle dit le titre, la classe
-  et le centre, qui a signé et quand, avec sa trace, quel responsable a reçu la
-  signature, qui a contresigné, et comment tout vérifier.
-  Un caractère que sa police n'a pas s'y écrit « ? » ; les textes joints le
-  gardent.
+  et le centre, qui a signé et quand, avec sa trace, quel responsable a reçu
+  la signature, qui a contresigné, et comment tout vérifier. Quand un
+  responsable a vérifié l'identité de l'apprenant, elle dit qui et quand, avec
+  le nom de la pièce d'identité s'il est différent. Un caractère que sa police
+  n'a pas s'y écrit « ? » ; les textes joints le gardent.
 - La trace va aussi dans la case de signature du PDF, s'il en a une. Une case
   seule est à l'apprenant. Quand il y en a plusieurs, leur nom dit à qui elles
   sont : l'apprenant, ou le centre pour un contreseing. Celle de l'entreprise
   ou d'un parent reste vide, comme celle dont le nom ne dit rien.
 - Les textes signés sont joints au PDF, à l'octet près : `porte.txt`,
-  `acceptation.txt`, `document.txt`, `signature.txt`, puis `recu.txt` et
-  `contreseing.txt` s'il y en a. `verifier.txt` explique comment les vérifier
-  sans Opn-Link, avec un programme d'une page. Le code de la classe n'y est
-  pas.
+  `acceptation.txt`, `document.txt`, `signature.txt`, puis `identite.txt`,
+  `recu.txt` et `contreseing.txt` s'il y en a. `verifier.txt` explique comment
+  les vérifier sans Opn-Link, avec un programme d'une page. Le code de la
+  classe n'y est pas.
 - L'appareil qui fabrique le fichier y pose un sceau PAdES
   (`ETSI.CAdES.detached`, ECDSA P-256 avec SHA-256), avec sa clé et un
   certificat qu'elle signe elle-même. Un lecteur de PDF voit ainsi que rien n'a
   changé depuis. Il ne sait pas à qui est la clé : les textes joints le disent.
 
 Il ne se fabrique que si les textes vont ensemble : la clé qui a signé est
-celle qu'un responsable a acceptée, le document est à signer, et le PDF est
-bien celui qu'il annonce. Un PDF chiffré, certifié ou abîmé ne peut pas
-recevoir de page. L'app le dit avant l'envoi.
+celle qu'un responsable a acceptée, et celle de l'identité vérifiée, le
+document est à signer, et le PDF est bien celui qu'il annonce. Un PDF chiffré,
+certifié ou abîmé ne peut pas recevoir de page. L'app le dit avant l'envoi.
 
 ## Ce que lit un tuteur
 
@@ -993,14 +996,22 @@ close, ou celles d'un mois. Il ne voyage pas.
   une seule colonne dans le récapitulatif. Sur la page d'un groupe, une personne
   que l'autre appel a vue est écrite « Autre groupe », avec qui a tenu cet autre
   appel. Elle ne compte pas parmi les absences.
+- Les identités vérifiées se disent une fois, à la fin de la demi-journée ou sous
+  le récapitulatif du mois : qui a vérifié qui, jour par jour, avec le nom de la
+  pièce d'identité s'il est différent. Quand le centre le demande, la page nomme
+  aussi ceux qu'il reste à vérifier. S'il ne le demande pas et que personne ne
+  l'est, elle n'en parle pas. Une identité qui ne se vérifie pas n'y est pas.
 - Les heures sont celles du fuseau de l'appareil, que la page nomme.
 - Un caractère que la police n'a pas s'écrit « ? ». Le journal joint le garde.
 - Les pièces jointes : le journal de chaque feuille à l'octet près
   (`2026-11-17-matin.txt`, puis `2026-11-17-matin-2.txt` pour un deuxième
-  groupe), ses preuves du registre public (`2026-11-17-matin.1.ots`), et la porte
-  de la classe à la clôture (`porte-1.txt`). `verifier.txt` explique comment les
-  vérifier sans Opn-Link, avec un petit programme en Python. Le code de la classe
-  n'y est pas.
+  groupe), ses preuves du registre public (`2026-11-17-matin.1.ots`), et la
+  porte de la classe à la clôture (`porte-1.txt`). `identites.txt` a les
+  identités vérifiées des personnes de ces feuilles, séparées par une ligne
+  vide, et la porte d'aujourd'hui les accompagne : elle seule nomme un
+  responsable arrivé après l'appel. `verifier.txt` explique comment les
+  vérifier sans Opn-Link, avec un petit programme en Python. Le code de la
+  classe n'y est pas.
 - Le sceau est celui d'un document signé, avec la clé de l'appareil qui exporte.
 
 Le fichier ne se fabrique que si chaque journal a toujours l'empreinte qu'il

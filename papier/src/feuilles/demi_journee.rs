@@ -2,7 +2,7 @@
 
 use opn_core::{Correction, CorrectionDePresence, EtatMembre, EtatPresence, Voie};
 
-use super::jointes::comment_verifier;
+use super::jointes::conclure;
 use super::{Lue, duree, est_la, majuscule, pluriel};
 use crate::feuillet::{Feuillet, GRIS, MARGE, Pages};
 use crate::horloge::{Horloge, heure_ronde};
@@ -17,8 +17,8 @@ const LARGEURS: [f32; 3] = [150.0, 90.0, 168.0];
 const TAILLE: f32 = 9.0;
 const TAILLE_D_UNE_CORRECTION: f32 = 8.5;
 
-/// `finit` : aucune autre page ne dit comment vérifier le fichier.
-pub(super) fn ecrire(pages: &mut Pages, lue: &Lue<'_>, finit: bool, h: Horloge<'_>) {
+/// `fin` : ce qui se dit des identités, quand aucune autre page ne finit le fichier.
+pub(super) fn ecrire(pages: &mut Pages, lue: &Lue<'_>, fin: Option<&[String]>, h: Horloge<'_>) {
     let mut f = Feuillet::nouveau(pages, [LARGEUR, HAUTEUR], format!("{}, {}", lue.porte.nom, lue.moment()));
     f.paragraphe(18.0, Forte, 0.0, "Feuille de présence");
     f.paragraphe(12.0, Forte, 0.0, &majuscule(&lue.moment()));
@@ -62,8 +62,8 @@ pub(super) fn ecrire(pages: &mut Pages, lue: &Lue<'_>, finit: bool, h: Horloge<'
     );
     f.bloc("Signature du formateur", &[signee]);
     f.bloc("Date au registre public OpenTimestamps", &au_registre(lue, h));
-    if finit {
-        comment_verifier(&mut f);
+    if let Some(identites) = fin {
+        conclure(&mut f, identites);
     }
     f.finir();
 }

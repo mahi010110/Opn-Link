@@ -8,7 +8,7 @@ use opn_core::{CleAppareil, ClePublique, CodeDeClasse, SecretsDeClasse};
 use wasm_bindgen::prelude::*;
 
 use crate::erreur::Erreur;
-use crate::feuilles::{FeuilleClose, feuilles_de_presence};
+use crate::feuilles::{FeuilleClose, Identites, feuilles_de_presence};
 use crate::horloge::Horloge;
 use crate::original::{Original, Signataire};
 use crate::signe::{Preuves, document_signe};
@@ -58,6 +58,7 @@ pub struct DossierDeSignature {
     classe: SecretsDeClasse,
     porte: String,
     acceptation: String,
+    identite: Option<String>,
     document: String,
     signature: String,
     recu: Option<String>,
@@ -77,7 +78,12 @@ impl DossierDeSignature {
         signature: String,
     ) -> Result<DossierDeSignature, Erreur> {
         let classe = SecretsDeClasse::lire(&CodeDeClasse::lire(code)?, secrets)?;
-        Ok(DossierDeSignature { classe, porte, acceptation, document, signature, recu: None, contreseing: None })
+        Ok(DossierDeSignature { classe, porte, acceptation, identite: None, document, signature, recu: None, contreseing: None })
+    }
+
+    /// L'identité de l'apprenant, vérifiée par un responsable.
+    pub fn ajouter_l_identite(&mut self, texte: String) {
+        self.identite = Some(texte);
     }
 
     pub fn ajouter_le_recu(&mut self, texte: String) {
@@ -94,6 +100,7 @@ impl DossierDeSignature {
         let preuves = Preuves {
             porte: &self.porte,
             acceptation: &self.acceptation,
+            identite: self.identite.as_deref(),
             document: &self.document,
             signature: &self.signature,
             recu: self.recu.as_deref(),
@@ -109,13 +116,15 @@ impl DossierDeSignature {
 pub struct DossierDeFeuilles {
     classe: SecretsDeClasse,
     feuilles: Vec<FeuilleClose>,
+    identites: Option<Identites>,
 }
 
 #[wasm_bindgen]
 impl DossierDeFeuilles {
     #[wasm_bindgen(constructor)]
     pub fn nouveau(code: &str, secrets: &str) -> Result<DossierDeFeuilles, Erreur> {
-        Ok(DossierDeFeuilles { classe: SecretsDeClasse::lire(&CodeDeClasse::lire(code)?, secrets)?, feuilles: Vec::new() })
+        let classe = SecretsDeClasse::lire(&CodeDeClasse::lire(code)?, secrets)?;
+        Ok(DossierDeFeuilles { classe, feuilles: Vec::new(), identites: None })
     }
 
     /// Ajoute une feuille que l'appareil a déjà vérifiée : son journal, l'empreinte gardée ce jour-là, la
@@ -133,6 +142,12 @@ impl DossierDeFeuilles {
         }
     }
 
+    /// Les identités vérifiées de la classe, et sa porte d'aujourd'hui. Seules celles des personnes de ces
+    /// feuilles sont jointes.
+    pub fn ajouter_les_identites(&mut self, porte: String, textes: Vec<String>) {
+        self.identites = Some(Identites { porte, textes });
+    }
+
     /// Les feuilles en PDF. `fuseau(quand)` dit l'heure du navigateur, et `ranger(a, b)` compare deux noms
     /// comme les écrans : un nombre négatif quand le premier passe devant.
     pub fn en_pdf(&self, appareil: &str, maintenant: f64, fuseau: &Function, ranger: &Function) -> Result<Vec<u8>, Erreur> {
@@ -141,6 +156,7 @@ impl DossierDeFeuilles {
             let rendu = ranger.call2(&JsValue::NULL, &a.into(), &b.into()).ok().and_then(|r| r.as_f64()).unwrap_or_default();
             rendu.partial_cmp(&0.0).unwrap_or(Ordering::Equal)
         };
-        feuilles_de_presence(&self.classe, &self.feuilles, &CleAppareil::relire(appareil)?, maintenant.max(0.0) as u64, horloge, &ranger)
+        let (appareil, maintenant) = (CleAppareil::relire(appareil)?, maintenant.max(0.0) as u64);
+        feuilles_de_presence(&self.classe, &self.feuilles, self.identites.as_ref(), &appareil, maintenant, horloge, &ranger)
     }
 }

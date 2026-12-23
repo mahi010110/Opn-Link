@@ -4,7 +4,7 @@
 
 mod commun;
 
-use commun::{CLASSE, LE_17_NOVEMBRE, Relu, awa, cle, paris};
+use commun::{CLASSE, LE_17_NOVEMBRE, Relu, awa, cle, identite, paris};
 use hayro_syntax::object::{Array, Dict, MaybeRef, Name, Object, Stream, String as Chaine};
 use opn_core::*;
 use opn_papier::{Erreur, Horloge, Original, Preuves, Refus, Signataire, document_signe};
@@ -161,7 +161,7 @@ fn contresigner(signature: &str, qui: &CleAppareil) -> String {
 impl Dossier {
     fn preuves(&self) -> Preuves<'_> {
         let [porte, acceptation, document, signature] = &self.textes;
-        Preuves { porte, acceptation, document, signature, recu: None, contreseing: None }
+        Preuves { porte, acceptation, identite: None, document, signature, recu: None, contreseing: None }
     }
 
     fn tout(&self) -> Preuves<'_> {
@@ -389,6 +389,28 @@ fn la_page_dit_qui_a_signe_quand_et_comment_le_verifier() {
     assert!(!sans.contains("Contresigné") && !sans.contains("Reçu par"));
 }
 
+#[test]
+fn une_identite_verifiee_se_dit_et_se_joint() {
+    let pdf = convention(Forme::Table);
+    let d = dossier(&pdf);
+    let a_9_h_05 = LE_17_NOVEMBRE - 300_000;
+    let fabrique = |identite: &str| {
+        let relu = Relu::nouveau(&fabriquer(&pdf, Preuves { identite: Some(identite), ..d.tout() }).unwrap());
+        (relu.texte(2).split_whitespace().collect::<Vec<_>>().join(" "), relu.pieces())
+    };
+    let verifiee = identite(&lea(), ["Léa", "Martin"], &awa(), a_9_h_05);
+    let (page, pieces) = fabrique(&verifiee);
+    let dite = " à 9 h 12, heure de Paris. Identité vérifiée face à face par Awa Diallo le mardi 17 novembre 2026 à 9 h 05, heure de Paris";
+    assert!(page.contains(&format!("{dite}. ")), "{page}");
+    let piece = pieces.iter().find(|(_, nom, _)| nom == "identite.txt").unwrap();
+    assert_eq!(piece.2, verifiee.as_bytes());
+    let notice = String::from_utf8(pieces.last().unwrap().2.clone()).unwrap();
+    assert!(notice.contains("\n- identite.txt : Awa Diallo a vérifié l'identité de Léa Martin, face à face.\n"), "{notice}");
+    // Léa a corrigé son nom entre sa signature et la vérification.
+    let (page, _) = fabrique(&identite(&lea(), ["Léa", "Martin-Dupont"], &awa(), a_9_h_05));
+    assert!(page.contains(&format!("{dite} (sur la pièce : Léa Martin-Dupont). ")), "{page}");
+}
+
 /// Les éléments DER écrits à la suite : leur balise, leur contenu, et leurs octets entiers.
 fn der(mut t: &[u8]) -> Vec<(u8, &[u8], &[u8])> {
     let mut trouves = Vec::new();
@@ -524,6 +546,11 @@ fn des_preuves_qui_ne_vont_pas_ensemble_se_refusent() {
     );
     let par_un_inconnu = contresigner(&d.textes[3], &cle(0x41));
     assert!(matches!(essai(Preuves { contreseing: Some(&par_un_inconnu), ..d.preuves() }), Some(Erreur::Preuve(_))));
+
+    let de_julien = identite(&julien(), ["Julien", "Morel"], &awa(), LE_17_NOVEMBRE);
+    let par_elle_meme = identite(&lea(), ["Léa", "Martin"], &lea(), LE_17_NOVEMBRE);
+    assert_eq!(essai(Preuves { identite: Some(&de_julien), ..d.preuves() }), refus(opn_core::Erreur::MembreInconnu));
+    assert_eq!(essai(Preuves { identite: Some(&par_elle_meme), ..d.preuves() }), refus(opn_core::Erreur::PasLeFormateur));
 
     let [reserve, a_garder] =
         [Usage::ASignerPourLeCentre, Usage::AGarder].map(|usage| Document { usage, ..d.document.clone() }.signer(&CLASSE, &awa()).unwrap());

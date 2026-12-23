@@ -9,6 +9,7 @@ veraPDF dit si une feuille est bien un PDF/A-3b. Il s'installe à part (https://
 dans le PATH ou dans la variable VERAPDF.
 """
 
+import base64
 import datetime
 import io
 import logging
@@ -31,7 +32,7 @@ from asn1crypto import pem
 from asn1crypto import x509 as asn1_x509
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
-from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives.asymmetric import ec, utils
 from pyhanko.pdf_utils.incremental_writer import IncrementalPdfFileWriter
 from pyhanko.pdf_utils.reader import PdfFileReader
 from pyhanko.sign import fields, signers
@@ -224,7 +225,7 @@ def sceau(pdf, dossier):
                 yield "la signature d'avant ne se vérifie plus"
 
 
-def defauts(origine, signe, dossier, remplies, recu_par):
+def defauts(origine, signe, dossier, remplies, recu_par, verifiee):
     """Tout ce qui ne va pas dans un PDF signé."""
     avant, octets = origine.read_bytes(), signe.read_bytes()
     lu, ancien = PdfReader(signe), PdfReader(origine)
@@ -236,6 +237,8 @@ def defauts(origine, signe, dossier, remplies, recu_par):
     texte = lancer("pdftotext", "-f", derniere, signe, "-")
     if texte.stderr or not all(m in texte.stdout for m in ("Page de signature", "Léa Martin", f"Reçu par {recu_par}", "9 h 14")):
         yield f"la page de signature se lit mal : {texte.stderr or texte.stdout}"
+    if verifiee != ("Identité vérifiée face à face par Awa Diallo le" in " ".join(texte.stdout.split())):
+        yield f"la page dit mal si l'identité est vérifiée : {texte.stdout}"
     if lancer("pdftotext", "-l", len(ancien.pages), signe, "-").stdout != lancer("pdftotext", origine, "-").stdout:
         yield "les pages du centre se lisent autrement"
     yield from nos_polices(signe, derniere)
@@ -247,8 +250,12 @@ def defauts(origine, signe, dossier, remplies, recu_par):
     if any(p.content != pieces.get(str(p.alternative_name or p.name)) for p in ancien.attachment_list):
         yield "une pièce du centre s'est perdue"
     (dossier / "change.pdf").write_bytes(octets.replace(b"%PDF-1", b"%PDF-2", 1))
-    if not tout_est_bon(lancer(sys.executable, "verifier.py", signe, cwd=dossier)):
-        yield "le programme de la notice ne trouve pas tout bon"
+    programme = lambda: lancer(sys.executable, "verifier.py", signe, cwd=dossier)
+    lu = programme()
+    if not tout_est_bon(lu) or verifiee != ("Identité de Léa Martin vérifiée par Awa Diallo le 17/11/2026 à 08:05:00 (UTC)" in lu.stdout):
+        yield f"le programme de la notice ne trouve pas tout bon : {lu.stdout}{lu.stderr}"
+    if verifiee:
+        yield from identites_refaites(dossier, programme, "identite.txt", 0x21)
     if "pas celui du document" not in lancer(sys.executable, "verifier.py", "change.pdf", cwd=dossier).stderr:
         yield "le programme de la notice accepte un PDF changé"
     yield from sceau(signe, dossier)
@@ -261,12 +268,13 @@ def essayer(dossier, rang, nom, octets, attendu, remplies):
     origine.write_bytes(octets)
     # Un PDF sur deux est réservé au centre : la porte a une ligne de plus, que lit le programme joint.
     reserve = ["reserve"] if rang % 2 else []
-    sortie = lancer(SIGNER, origine, signe, "contresigne", *reserve)
+    verifiee = [] if rang % 3 else ["verifiee"]
+    sortie = lancer(SIGNER, origine, signe, "contresigne", *reserve, *verifiee)
     if attendu != "signe":
         return nom, [] if f"refusé, {attendu}" in sortie.stdout else [f"attendu {attendu} : {sortie.stdout}{sortie.stderr}"]
     if not signe.exists():
         return nom, [f"pas signé : {sortie.stdout}{sortie.stderr}"]
-    trouves = list(defauts(origine, signe, place, remplies, "Sandrine Robert" if reserve else "Awa Diallo"))
+    trouves = list(defauts(origine, signe, place, remplies, "Sandrine Robert" if reserve else "Awa Diallo", bool(verifiee)))
     # Un centre peut renvoyer un PDF déjà passé par Opn-Link, pour une autre personne.
     encore = place / "encore"
     encore.mkdir(exist_ok=True)
@@ -276,6 +284,60 @@ def essayer(dossier, rang, nom, octets, attendu, remplies):
     if len(pages.pages) != len(PdfReader(signe).pages) + 1 or pieces[1] != pieces[0] + 7:
         trouves.append("signé une seconde fois, il perd une page ou une pièce")
     return nom, trouves
+
+
+def cle_de(n):
+    """La clé d'une personne inventée : son secret répète un même octet (examples/)."""
+    return ec.derive_private_key(int.from_bytes(bytes([n]) * 32, "big"), ec.SECP256R1())
+
+
+def b64(octets):
+    return base64.urlsafe_b64encode(octets).decode().rstrip("=")
+
+
+def en_texte(cle):
+    return b64(cle.public_key().public_bytes(serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint))
+
+
+def signer(cle, *lignes):
+    r, s = utils.decode_dss_signature(cle.sign("\n".join(lignes).encode(), ec.ECDSA(hashes.SHA256())))
+    return b64(r.to_bytes(32, "big") + s.to_bytes(32, "big"))
+
+
+def identites_refaites(dossier, programme, piece, personne):
+    """L'identité de cette personne, signée de nouveau, passe. Bien signée mais fausse, elle se refuse."""
+    version, classe, prenom, nom, _, montre, _, _, quand, _ = (dossier / piece).read_text().split("\n\n")[0].split("\n")
+    sa_cle, awa, quelqu_un = cle_de(personne), cle_de(0x11), cle_de(0x7E)
+
+    def signee(cle=sa_cle, telephone=sa_cle, par=awa, classe=classe, quand=quand):
+        du_telephone = signer(telephone, "opn-link·telephone·v1", classe, en_texte(cle), montre)
+        lignes = [version, classe, prenom, nom, en_texte(cle), montre, du_telephone, en_texte(par), quand]
+        return "\n".join([*lignes, signer(par, *lignes)])
+
+    yield from essais_du_programme(dossier, programme, [("la même identité", piece, signee())], passe=True)
+    fausses = {
+        "un autre nom sur l'identité": signee().replace(f"\n{nom}\n", "\nAutre\n"),
+        "une identité que n'a pas vérifiée un responsable": signee(par=quelqu_un),
+        "une identité sans le téléphone": signee(telephone=quelqu_un),
+        "un téléphone montré la veille": signee(quand=str(int(quand) + 86_400_000)),
+        "une identité d'une autre classe": signee(classe=classe[:-1] + ("1" if classe[-1] == "0" else "0")),
+    }
+    if piece == "identite.txt":
+        fausses["l'identité de quelqu'un d'autre"] = signee(cle=quelqu_un, telephone=quelqu_un)
+    yield from essais_du_programme(dossier, programme, [(quoi, piece, fausse) for quoi, fausse in fausses.items()])
+
+
+def essais_du_programme(dossier, programme, changements, passe=False):
+    """Ce que le programme de la notice accepte ou refuse à tort. Chaque pièce changée est remise après."""
+    for quoi, piece, contenu in changements:
+        avant = (dossier / piece).read_bytes()
+        contenu = contenu.encode() if isinstance(contenu, str) else contenu
+        if contenu == avant:
+            yield f"{quoi} : rien n'a changé"
+        (dossier / piece).write_bytes(contenu)
+        if passe != (programme().returncode == 0):
+            yield f"le programme de la notice {'refuse' if passe else 'accepte'} {quoi}"
+        (dossier / piece).write_bytes(avant)
 
 
 def journaux_changes(dossier, nom):
@@ -317,6 +379,8 @@ def essayer_une_feuille(dossier, nom, *options):
     if lu.stderr or not re.search(r"Martin Léa +9 h 02 min 26 s +sur son téléphone +13 +3 h 30\n", du_17):
         trouves.append(f"la page se lit mal : {lu.stderr or du_17}")
 
+    pages_d_identites = [" ".join(p.split()) for p in pages if "Identités vérifiées" in p]
+
     pieces = sortir_les_pieces(pdf, place)
     # Le programme écrit les heures dans le fuseau de l'ordinateur, et ces pages dans celui de Paris.
     programme = lambda: lancer(sys.executable, "verifier.py", cwd=place, env={**os.environ, "TZ": "Europe/Paris"})
@@ -335,14 +399,12 @@ def essayer_une_feuille(dossier, nom, *options):
         racine = re.search(r"merkle root ([0-9a-f]{64})", detail)
         if (racine[1] if racine else "Pas encore inscrite") not in dits[preuve] or not ("Pending" in detail or racine):
             trouves.append(f"l'outil ots lit autre chose dans {preuve} : {detail}")
-    for quoi, piece, contenu in journaux_changes(place, "2026-11-17-matin.txt"):
-        avant = (place / piece).read_bytes()
-        if contenu == avant:
-            trouves.append(f"{quoi} : rien n'a changé")
-        (place / piece).write_bytes(contenu)
-        if programme().returncode == 0:
-            trouves.append(f"le programme de la notice accepte {quoi}")
-        (place / piece).write_bytes(avant)
+    if "  Léa Martin : identité vérifiée par Awa Diallo le 17/11/2026 à 09 h 18 min 00 s\n" not in lu.stdout:
+        trouves.append(f"le programme de la notice ne retrouve pas les identités : {lu.stdout}")
+    if not all(dit in " ".join(pages_d_identites) for dit in ("Camille Mercier (sur la pièce : Camille Mercier-Petit)", "Pas encore, quand ce PDF a été fait : Noah Petit, Inès Roux.")):
+        trouves.append(f"les pages disent mal les identités : {pages_d_identites}")
+    trouves += essais_du_programme(place, programme, journaux_changes(place, "2026-11-17-matin.txt"))
+    trouves += identites_refaites(place, programme, "identites.txt", 0x40)
     trouves += sceau(pdf, place)
     return nom, trouves
 

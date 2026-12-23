@@ -3,10 +3,10 @@
 
 mod commun;
 
-use commun::{CLASSE, LE_17_NOVEMBRE, Relu, awa, cle, paris};
+use commun::{CLASSE, LE_17_NOVEMBRE, Relu, awa, cle, identite, paris};
 use hayro_syntax::object::{Array, Dict, Stream, String as Chaine};
 use opn_core::*;
-use opn_papier::{Erreur, FeuilleClose, Horloge, feuilles_de_presence};
+use opn_papier::{Erreur, FeuilleClose, Horloge, Identites, feuilles_de_presence};
 
 const MINUTE: u64 = 60_000;
 const JOUR: u64 = 1_440 * MINUTE;
@@ -25,16 +25,23 @@ fn porte(matin: &str, quand: u64) -> String {
     porte_du("Centre Exemple", matin, quand)
 }
 
+fn responsable(prenom: &str, nom: &str, role: Role, cle: &CleAppareil) -> Responsable {
+    Responsable { prenom: prenom.into(), nom: nom.into(), role, cle: cle.publique(), boite: cle.boite() }
+}
+
 fn porte_du(centre: &str, matin: &str, quand: u64) -> String {
-    let responsable = |prenom: &str, nom: &str, role, cle: CleAppareil| Responsable {
-        prenom: prenom.into(),
-        nom: nom.into(),
-        role,
-        cle: cle.publique(),
-        boite: cle.boite(),
-    };
-    let tous = [responsable("Awa", "Diallo", Role::Formateur, awa()), responsable("Sandrine", "Robert", Role::Centre, sandrine())];
+    let tous = [responsable("Awa", "Diallo", Role::Formateur, &awa()), responsable("Sandrine", "Robert", Role::Centre, &sandrine())];
     Porte::signer(&CLASSE, "BTS SIO 2", centre, matin, "13:30-17:00", &[], &tous, &awa(), quand).unwrap()
+}
+
+fn julien() -> CleAppareil {
+    cle(0x35)
+}
+
+/// La porte du 18 novembre, où Julien est adjoint.
+fn porte_d_aujourd_hui(reglages: &[&str]) -> String {
+    let tous = [responsable("Awa", "Diallo", Role::Formateur, &awa()), responsable("Julien", "Morel", Role::Formateur, &julien())];
+    Porte::signer(&CLASSE, "BTS SIO 2", "Centre Exemple", "9:00-12:30", "13:30-17:00", reglages, &tous, &awa(), NEUF_HEURES + JOUR).unwrap()
 }
 
 /// Un appel ouvert `jours` après le 17 novembre, cinq minutes avant le cours.
@@ -105,8 +112,13 @@ fn preuve(feuille: &Feuille, bloc: Option<u64>) -> String {
 }
 
 fn fabriquer(feuilles: &[FeuilleClose]) -> Result<Vec<u8>, Erreur> {
+    avec_les_identites(feuilles, None)
+}
+
+fn avec_les_identites(feuilles: &[FeuilleClose], identites: Option<&Identites>) -> Result<Vec<u8>, Erreur> {
     let ranger = |a: &str, b: &str| a.to_lowercase().cmp(&b.to_lowercase());
-    feuilles_de_presence(&CLASSE, feuilles, &sandrine(), NEUF_HEURES + 6 * 60 * MINUTE, Horloge { fuseau: &paris }, &ranger)
+    let maintenant = NEUF_HEURES + 6 * 60 * MINUTE;
+    feuilles_de_presence(&CLASSE, feuilles, identites, &sandrine(), maintenant, Horloge { fuseau: &paris }, &ranger)
 }
 
 fn relire(feuilles: &[FeuilleClose]) -> Relu {
@@ -251,7 +263,7 @@ fn l_heure_suit_le_fuseau_et_l_horaire_celui_de_la_porte() {
     let f = appel(0, Demi::Matin, &personnes, &[]);
     let feuille = FeuilleClose { porte: porte("8:15-12:00", NEUF_HEURES - JOUR), ..close(&f) };
     let horloge = Horloge { fuseau: &|_| (240, "heure de La Réunion".into()) };
-    let pdf = feuilles_de_presence(&CLASSE, &[feuille], &awa(), NEUF_HEURES + JOUR, horloge, &|a, b| a.cmp(b)).unwrap();
+    let pdf = feuilles_de_presence(&CLASSE, &[feuille], None, &awa(), NEUF_HEURES + JOUR, horloge, &|a, b| a.cmp(b)).unwrap();
     let page = d_une_traite(&Relu::nouveau(&pdf), 0);
     contient(
         &page,
@@ -503,6 +515,81 @@ fn tout_ce_qui_prouve_les_feuilles_est_joint() {
 }
 
 #[test]
+fn les_identites_verifiees_se_disent_a_la_fin_et_se_joignent() {
+    let personnes = classe(&[("Léa", "Martin"), ("Yanis", "Haddad"), ("Noah", "Petit"), ("Inès", "Roux"), ("Tom", "Garcia")]);
+    let qui = |rang: usize| &personnes[rang].0;
+    let lea = identite(qui(0), ["Léa", "Martin"], &awa(), NEUF_HEURES + 5 * MINUTE);
+    let yanis = identite(qui(1), ["Yanis", "Haddad"], &awa(), NEUF_HEURES + 6 * MINUTE);
+    let ines = identite(qui(3), ["Inès", "Leroux"], &julien(), NEUF_HEURES + JOUR);
+    let tom = identite(qui(4), ["Tom", "Garcia"], &awa(), NEUF_HEURES + JOUR);
+    let mut identites = Identites {
+        porte: porte_d_aujourd_hui(&["identite-a-verifier"]),
+        textes: vec![
+            ines.clone(),
+            lea.clone(),
+            // Une vérification d'avant, une que rien ne prouve, et celle d'une personne d'un autre cours.
+            identite(qui(0), ["Léa", "Martin"], &julien(), NEUF_HEURES - JOUR),
+            identite(qui(2), ["Noah", "Petit"], &awa(), NEUF_HEURES).replace("Petit", "Grand"),
+            identite(&cle(0x51), ["Kevin", "Intrus"], &awa(), NEUF_HEURES),
+            yanis.clone(),
+            tom.clone(),
+        ],
+    };
+    let feuille = || close(&appel(0, Demi::Matin, &personnes, &[]));
+    let relire = |feuilles: &[FeuilleClose], identites: &Identites| Relu::nouveau(&avec_les_identites(feuilles, Some(identites)).unwrap());
+
+    let relu = relire(&[feuille()], &identites);
+    let dites = "Par Awa Diallo, le mardi 17 novembre 2026 : Yanis Haddad, Léa Martin. Par Awa Diallo, le mercredi 18 novembre 2026 : Tom Garcia. Par Julien Morel, le mercredi 18 novembre 2026 : Inès Roux (sur la pièce : Inès Leroux).";
+    contient(
+        &d_une_traite(&relu, 0),
+        &[
+            " Identités vérifiées Un responsable regarde la pièce d'identité d'une personne, face à face, puis vise le QR que son téléphone signe sur le moment. Les vérifications sont jointes, signées par les deux appareils. ",
+            &format!(" {dites} Pas encore, quand ce PDF a été fait : Noah Petit. Comment vérifier "),
+        ],
+    );
+    let pieces = relu.pieces();
+    let noms: Vec<&str> = pieces.iter().map(|(_, nom, _)| nom.as_str()).collect();
+    assert_eq!(noms, ["2026-11-17-matin.txt", "identites.txt", "porte-1.txt", "porte-2.txt", "verifier.txt"]);
+    assert_eq!(std::str::from_utf8(&pieces[1].2).unwrap(), [tom, yanis, lea, ines].join("\n\n"));
+    assert_eq!(pieces[3].2, identites.porte.as_bytes(), "Julien n'est pas dans la porte du jour de l'appel");
+    contient(
+        std::str::from_utf8(&pieces[4].2).unwrap(),
+        &[
+            "\n- identites.txt : Les identités vérifiées, chacune signée par le téléphone de la personne et par un responsable.\n",
+            "\n\nLes identités vérifiées\n\nLe fichier identites.txt a un texte par personne,",
+        ],
+    );
+
+    // Pour un mois, une fois sous la grille.
+    let relu = relire(&[feuille(), close(&appel(0, Demi::ApresMidi, &personnes, &[]))], &identites);
+    assert_eq!([0, 1, 2].map(|page| d_une_traite(&relu, page).contains(dites)), [true, false, false]);
+
+    // Le centre ne le demande plus : ce qui est vérifié le reste.
+    identites.porte = porte_d_aujourd_hui(&[]);
+    let page = d_une_traite(&relire(&[feuille()], &identites), 0);
+    contient(&page, &[&format!(" {dites} Comment vérifier ")]);
+}
+
+#[test]
+fn les_identites_ne_se_disent_que_s_il_y_en_a_ou_si_le_centre_les_demande() {
+    let personnes = classe(&[("Léa", "Martin")]);
+    let feuille = close(&appel(0, Demi::Matin, &personnes, &[]));
+    let fabrique = |reglages: &[&str]| {
+        let identites = Identites { porte: porte_d_aujourd_hui(reglages), textes: Vec::new() };
+        let relu = Relu::nouveau(&avec_les_identites(std::slice::from_ref(&feuille), Some(&identites)).unwrap());
+        let pieces: Vec<String> = relu.pieces().into_iter().map(|(_, nom, _)| nom).collect();
+        assert_eq!(pieces, ["2026-11-17-matin.txt", "porte-1.txt", "verifier.txt"]);
+        assert!(!String::from_utf8(relu.pieces()[2].2.clone()).unwrap().contains("\nLes identités vérifiées\n"));
+        d_une_traite(&relu, 0)
+    };
+    assert!(!fabrique(&["documents-au-centre"]).contains("dentité"));
+    contient(
+        &fabrique(&["identite-a-verifier"]),
+        &[" que son téléphone signe sur le moment. Pas encore, quand ce PDF a été fait : Léa Martin. Comment vérifier "],
+    );
+}
+
+#[test]
 fn le_fichier_se_dit_une_archive_et_porte_son_sceau() {
     let personnes = classe(&[("Léa", "Martin")]);
     let octets = fabriquer(&[close(&appel(0, Demi::Matin, &personnes, &[]))]).unwrap();
@@ -570,7 +657,7 @@ fn ce_qui_ne_va_pas_ensemble_se_refuse() {
 
     let ailleurs = CodeDeClasse::nouveau().unwrap().secrets();
     let ranger = |a: &str, b: &str| a.cmp(b);
-    let autre = feuilles_de_presence(&ailleurs, &[close(&f)], &awa(), NEUF_HEURES, Horloge { fuseau: &paris }, &ranger);
+    let autre = feuilles_de_presence(&ailleurs, &[close(&f)], None, &awa(), NEUF_HEURES, Horloge { fuseau: &paris }, &ranger);
     assert_eq!(autre.err(), attendu(E::AutreSeance));
     let mut porte_abimee = close(&f);
     porte_abimee.porte = porte_abimee.porte.replace("Centre Exemple", "Autre centre");

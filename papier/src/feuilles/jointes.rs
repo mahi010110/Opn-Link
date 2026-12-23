@@ -3,21 +3,26 @@
 use opn_core::Porte;
 
 use super::Lue;
+use super::identites::Verifiees;
 use crate::feuillet::Feuillet;
 use crate::pieces::{self, Piece};
 use crate::signe::nom_du_responsable;
 
 const VERIFIER: &str = include_str!("../verifier-feuille.py");
 
-/// Ce que les pages en disent.
-pub(super) fn comment_verifier(f: &mut Feuillet<'_>) {
+/// La fin du fichier : les identités vérifiées, s'il y a lieu, puis comment tout vérifier.
+pub(super) fn conclure(f: &mut Feuillet<'_>, identites: &[String]) {
+    if !identites.is_empty() {
+        f.bloc("Identités vérifiées", identites);
+    }
     let texte = "Le journal de chaque appel, avec toutes ses signatures, la porte de la classe et les preuves du registre public sont joints à ce PDF. La pièce jointe «\u{a0}verifier.txt\u{a0}» dit comment les vérifier sans Opn-Link. Le registre ne connaît que l'empreinte d'une feuille\u{a0}: il prouve qu'elle existait à la date du bloc, et qu'elle n'a pas changé depuis.";
     f.bloc("Comment vérifier", &[texte.to_string()]);
 }
 
-pub(super) fn toutes(lues: &[Lue<'_>]) -> Vec<Piece> {
+pub(super) fn toutes(lues: &[Lue<'_>], identites: Option<&Verifiees<'_>>) -> Vec<Piece> {
     let mut jointes: Vec<Piece> = Vec::new();
-    let mut portes: Vec<&Porte> = lues.iter().map(|l| &l.porte).collect();
+    let identites = identites.map(|i| (i, i.textes())).filter(|(_, textes)| !textes.is_empty());
+    let mut portes: Vec<&Porte> = lues.iter().map(|l| &l.porte).chain(identites.iter().map(|(i, _)| &i.porte)).collect();
     portes.sort_by_key(|p| p.quand);
     portes.dedup_by_key(|p| &p.texte);
     for (rang, porte) in portes.into_iter().enumerate() {
@@ -39,12 +44,28 @@ pub(super) fn toutes(lues: &[Lue<'_>]) -> Vec<Piece> {
             jointes.push(Piece::nouvelle(format!("{base}.{}.ots", rang + 1), dit, depot.preuve.octets()));
         }
     }
-    let notice = notice(&pieces::liste(&jointes));
+    if let Some((_, textes)) = &identites {
+        let dit = "Les identités vérifiées, chacune signée par le téléphone de la personne et par un responsable";
+        jointes.push(Piece::nouvelle("identites.txt", dit, textes.join("\n\n")));
+    }
+    let notice = notice(&pieces::liste(&jointes), if identites.is_some() { LES_IDENTITES } else { "" });
     jointes.push(Piece::nouvelle("verifier.txt", "Comment vérifier ces feuilles", notice));
     jointes
 }
 
-fn notice(liste: &str) -> String {
+const LES_IDENTITES: &str = "Les identités vérifiées
+
+Le fichier identites.txt a un texte par personne, séparé du suivant par une ligne
+vide. Il dit, une ligne chacun : sa version, la classe, le prénom, le nom, la clé
+de la personne, l'heure de son téléphone, la signature de ce téléphone, la clé du
+responsable, l'heure, puis la signature du responsable sur toutes ces lignes. Le
+téléphone a signé quatre lignes : « opn-link·telephone·v1 », la classe, sa clé et
+son heure. Les deux heures ont deux minutes d'écart au plus. Rien n'est gardé de la
+pièce d'identité.
+
+";
+
+fn notice(liste: &str, identites: &str) -> String {
     format!(
         "Comment vérifier ces feuilles de présence
 
@@ -85,7 +106,7 @@ Les signatures sont en ECDSA P-256 avec SHA-256 : r puis s, 64 octets écrits en
 base64url. Les heures sont des millisecondes depuis le 1er janvier 1970, en temps
 universel. Le secret de l'appel redonne chaque code que la salle a vu.
 
-Le registre public
+{identites}Le registre public
 
 Un fichier .ots est une preuve OpenTimestamps : la suite des calculs qui mène de
 l'empreinte d'un journal à la racine d'un bloc de la chaîne Bitcoin. L'outil

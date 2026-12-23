@@ -2,7 +2,9 @@
 //! signature, le dessin dans la case du document s'il y en a une, les textes signés qui prouvent tout
 //! ça, et le sceau de l'appareil qui fabrique le fichier.
 
-use opn_core::{Acceptation, CleAppareil, ClePublique, Document, Porte, RecuDeSignature, SecretsDeClasse, SignatureDeDocument, Trace};
+use opn_core::{
+    Acceptation, CleAppareil, ClePublique, Document, Identite, Porte, RecuDeSignature, SecretsDeClasse, SignatureDeDocument, Trace,
+};
 use sha2::{Digest, Sha256};
 
 use crate::brut::{Dictionnaire, Reference, chaine, ecrire_le_tableau};
@@ -23,6 +25,8 @@ const MARGE: f32 = 56.7;
 pub struct Preuves<'a> {
     pub porte: &'a str,
     pub acceptation: &'a str,
+    /// Un responsable a regardé la pièce d'identité de l'apprenant, face à face.
+    pub identite: Option<&'a str>,
     pub document: &'a str,
     pub signature: &'a str,
     pub recu: Option<&'a str>,
@@ -34,6 +38,7 @@ struct Lues<'a> {
     textes: Preuves<'a>,
     porte: Porte,
     acceptation: Acceptation,
+    identite: Option<Identite>,
     document: Document,
     signature: SignatureDeDocument,
     recu: Option<RecuDeSignature>,
@@ -50,13 +55,14 @@ impl<'a> Preuves<'a> {
         }
         let signature = SignatureDeDocument::lire(classe, self.signature, &document.id, &document.fichier.empreinte())?;
         let acceptation = Acceptation::lire(classe, self.acceptation, &responsables)?;
-        if acceptation.membre.cle != signature.cle {
+        let identite = self.identite.map(|t| Identite::lire(classe, t, &responsables)).transpose()?;
+        if acceptation.membre.cle != signature.cle || identite.as_ref().is_some_and(|i| i.cle != signature.cle) {
             return Err(opn_core::Erreur::MembreInconnu.into());
         }
         let recu = self.recu.map(|t| RecuDeSignature::lire(classe, t, self.signature, &responsables)).transpose()?;
         let contreseing =
             self.contreseing.map(|t| SignatureDeDocument::lire_contreseing(classe, t, self.signature, &responsables)).transpose()?;
-        Ok(Lues { textes: self, porte, acceptation, document, signature, recu, contreseing })
+        Ok(Lues { textes: self, porte, acceptation, identite, document, signature, recu, contreseing })
     }
 }
 
@@ -221,6 +227,10 @@ fn les_pieces(lues: &Lues<'_>, taille: usize) -> Vec<Piece> {
         ),
         Piece::nouvelle("signature.txt", format!("{qui} signe cette empreinte, avec son nom, l'heure et sa trace"), t.signature),
     ];
+    if let (Some(identite), Some(texte)) = (&lues.identite, t.identite) {
+        let dit = format!("{} a vérifié l'identité de {qui}, face à face", par(&identite.par));
+        pieces.insert(2, Piece::nouvelle("identite.txt", dit, texte));
+    }
     if let (Some(recu), Some(texte)) = (&lues.recu, t.recu) {
         pieces.push(Piece::nouvelle("recu.txt", format!("L'appareil de {} a reçu cette signature", par(&recu.par)), texte));
     }
@@ -312,10 +322,13 @@ fn page_de_signature(t: &mut Toile<'_>, lues: &Lues<'_>, pdf: &[u8], horloge: Ho
         "Signé par",
         &lues.signature,
         horloge,
-        lues.recu.as_ref().map(|r| format!("Reçu par {} le {}.", lues.responsable(&r.par), horloge.instant(r.quand))),
+        &[
+            lues.recu.as_ref().map(|r| format!("Reçu par {} le {}.", lues.responsable(&r.par), horloge.instant(r.quand))),
+            lues.identite.as_ref().map(|i| identite_verifiee(lues, i, horloge)),
+        ],
     );
     if let Some(contreseing) = &lues.contreseing {
-        y = bloc(t, y, "Contresigné par", contreseing, horloge, None);
+        y = bloc(t, y, "Contresigné par", contreseing, horloge, &[]);
     }
 
     let qui = nom_de(&lues.signature);
@@ -342,8 +355,16 @@ fn page_de_signature(t: &mut Toile<'_>, lues: &Lues<'_>, pdf: &[u8], horloge: Ho
     }
 }
 
+/// Qui a vérifié l'identité, et quand. La pièce porte un autre nom si la personne a corrigé le sien entre
+/// sa signature et la vérification.
+fn identite_verifiee(lues: &Lues<'_>, i: &Identite, horloge: Horloge<'_>) -> String {
+    let piece = format!("{} {}", i.prenom, i.nom);
+    let autre_nom = if piece == nom_de(&lues.signature) { String::new() } else { format!(" (sur la pièce\u{a0}: {piece})") };
+    format!("Identité vérifiée face à face par {} le {}{autre_nom}.", lues.responsable(&i.par), horloge.instant(i.quand))
+}
+
 /// Qui signe, quand, et sa trace à droite. Rend le bas du bloc.
-fn bloc(t: &mut Toile<'_>, haut: f32, titre: &str, signature: &SignatureDeDocument, horloge: Horloge<'_>, suite: Option<String>) -> f32 {
+fn bloc(t: &mut Toile<'_>, haut: f32, titre: &str, signature: &SignatureDeDocument, horloge: Horloge<'_>, suite: &[Option<String>]) -> f32 {
     use Graisse::{Forte, Normale};
     const TRACE: [f32; 2] = [200.0, 100.0];
     let largeur = LARGEUR - 2.0 * MARGE;
@@ -362,8 +383,8 @@ fn bloc(t: &mut Toile<'_>, haut: f32, titre: &str, signature: &SignatureDeDocume
     if matches!(signature.trace, Trace::NomTape(_)) {
         y = t.paragraphe(MARGE, y, texte, 9.0, Normale, "Nom tapé à la place d'un dessin.") - 2.0;
     }
-    if let Some(suite) = suite {
-        y = t.paragraphe(MARGE, y, texte, 9.0, Normale, &suite);
+    for phrase in suite.iter().flatten() {
+        y = t.paragraphe(MARGE, y, texte, 9.0, Normale, phrase) - 2.0;
     }
     y.min(cadre[1]) - 14.0
 }

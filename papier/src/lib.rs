@@ -21,7 +21,7 @@ mod signe;
 mod web;
 
 pub use erreur::Erreur;
-pub use feuilles::{FeuilleClose, feuilles_de_presence};
+pub use feuilles::{FeuilleClose, Identites, feuilles_de_presence};
 pub use horloge::Horloge;
 pub use original::{Case, Original, Refus, Signataire};
 pub use signe::{Preuves, document_signe};
