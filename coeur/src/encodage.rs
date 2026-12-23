@@ -29,6 +29,9 @@ pub(crate) fn sha256(morceaux: &[&[u8]]) -> [u8; 32] {
 /// Le texte d'une annonce ou d'un message, en octets : il tient dans un événement des relais
 /// (60 Ko), avec de la marge.
 pub const TEXTE_AU_PLUS: usize = 8 * 1024;
+const TITRE_AU_PLUS: usize = 200;
+/// Un champ qui n'a rien à dire : un champ vide ne se signe pas.
+pub(crate) const RIEN: &str = "-";
 
 /// Ce qu'une personne écrit, sur plusieurs lignes : pas vide, et pas trop long. Il entre en
 /// base64url dans un format signé.
@@ -39,7 +42,21 @@ pub(crate) fn texte_ecrit(texte: &str) -> Result<&str, Erreur> {
     Ok(texte)
 }
 
-/// Un identifiant neuf, pour une annonce ou un document : 16 octets tirés au hasard, en base64url.
+/// Un texte écrit qui peut manquer : en base64url dans un format signé, ou `-`.
+pub(crate) fn texte_ou_rien(texte: Option<&str>) -> Result<String, Erreur> {
+    texte.map_or_else(|| Ok(RIEN.into()), |t| Ok(b64(texte_ecrit(t)?.as_bytes())))
+}
+
+pub(crate) fn lire_texte_ou_rien(champ: &str) -> Result<Option<String>, Erreur> {
+    if champ == RIEN {
+        return Ok(None);
+    }
+    let texte = String::from_utf8(de_b64(champ)?).map_err(|_| Erreur::Encodage)?;
+    Ok(Some(texte_ecrit(&texte)?.into()))
+}
+
+/// Un identifiant neuf, pour une annonce, un document, une demande ou un support : 16 octets tirés
+/// au hasard, en base64url.
 pub fn nouvel_identifiant() -> Result<String, Erreur> {
     Ok(b64(&hasard::octets::<16>()?))
 }
@@ -56,6 +73,12 @@ pub(crate) fn champ(texte: &str) -> Result<&str, Erreur> {
         return Err(Erreur::ChampInvalide);
     }
     Ok(texte)
+}
+
+/// Le titre d'un document, d'une demande ou d'un support : 200 octets au plus. Il tient sur une ligne,
+/// comme tout champ d'un texte signé.
+pub(crate) fn titre(texte: &str) -> Result<&str, Erreur> {
+    if texte.len() > TITRE_AU_PLUS { Err(Erreur::ChampInvalide) } else { Ok(texte) }
 }
 
 /// Une date `2026-11-23`, et rien d'autre.
@@ -103,4 +126,28 @@ pub(crate) fn lire_signe<'a>(texte: &'a str, format: &str) -> Result<(Vec<&'a st
         champ(c)?;
     }
     Ok((champs, Signature::lire(signature)?, signe))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[cfg(target_arch = "wasm32")]
+    use wasm_bindgen_test::wasm_bindgen_test as test;
+
+    #[test]
+    fn un_champ_vide_ou_avec_un_caractere_de_controle_ne_se_signe_pas_et_ne_se_lit_pas() {
+        let cle = CleAppareil::nouvelle().unwrap();
+        let bon = texte_signe("essai", &["un", "deux"], &cle).unwrap();
+        assert_eq!(lire_signe(&bon, "essai").unwrap().0, ["un", "deux"]);
+        for faux in ["", "un\tdeux", "un\ndeux", "un\u{7}"] {
+            assert_eq!(texte_signe("essai", &["un", faux], &cle), Err(Erreur::ChampInvalide), "{faux:?}");
+        }
+        // Signés par une autre app, qui n'a pas vérifié ses champs.
+        for faux in ["", "un\tdeux", "un\u{7}"] {
+            let signe = format!("essai\nun\n{faux}").into_bytes();
+            let signature = cle.signer(&signe);
+            let texte = avec_signature(signe, &signature).unwrap();
+            assert_eq!(lire_signe(&texte, "essai").map(|_| ()), Err(Erreur::ChampInvalide), "{faux:?}");
+        }
+    }
 }

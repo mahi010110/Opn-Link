@@ -16,7 +16,8 @@ use crate::annonce_de_la_classe::{AnnonceDeLaClasse, EtatDeLAnnonce};
 use crate::appel::{Demi, IdSeance, Presence, Qr};
 use crate::classe::{Acceptation, CodeDeClasse, Membre, SecretsDeClasse};
 use crate::cles::{CleAppareil, ClePublique};
-use crate::document::{Destinataires, Document, Retrait, Usage};
+use crate::demande_suivie::{DemandeSuivie, Reponse};
+use crate::document::{Destinataires, Document, Usage};
 use crate::entree::{Demande, Porte};
 use crate::erreur::Erreur;
 use crate::fichier::{Fichier, FichierQuiArrive};
@@ -26,7 +27,9 @@ use crate::justification::{Justification, Motif};
 use crate::lettre;
 use crate::message::MessagePrive;
 use crate::responsables::{CorrectionDeNom, EntreResponsables, Passation};
+use crate::retrait::Retrait;
 use crate::signature_de_document::{RecuDeSignature, SignatureDeDocument, Trace};
+use crate::support::{Contenu, Lecteurs, Support};
 use crate::tuteur::{Case, LienDuTuteur, Partage, PourLeTuteur};
 
 impl From<Erreur> for JsValue {
@@ -174,6 +177,20 @@ impl Appareil {
         let classe = secrets(code)?;
         let document = Document::lire(&classe, document, &cles(&responsables)?)?;
         SignatureDeDocument::signer(&classe, &document, &self.0, prenom, nom, Trace::lire(maniere, trace)?, heure(maintenant))
+    }
+
+    /// Répond à la demande d'un responsable par un texte, par le texte d'un fichier, ou par les deux.
+    /// Sans rien, la réponse dit que c'est fait.
+    pub fn repondre(
+        &self,
+        code: &str,
+        demande: &str,
+        texte: Option<String>,
+        fichier: Option<String>,
+        maintenant: f64,
+    ) -> Result<String, Erreur> {
+        let fichier = fichier.map(|t| Fichier::lire(&t)).transpose()?;
+        Reponse::signer(&secrets(code)?, &self.0, demande, texte.as_deref(), fichier.as_ref(), heure(maintenant))
     }
 }
 
@@ -568,19 +585,84 @@ pub fn lire_document(code: &str, texte: &str, responsables: Vec<String>) -> Resu
     })
 }
 
-/// Qui a retiré un document, et quand.
+/// Ce qui est retiré, un document, une demande ou un support, par qui, et quand.
 #[wasm_bindgen(getter_with_clone)]
 pub struct RetraitJs {
-    pub document: String,
+    pub retire: String,
     pub par: String,
     pub quand: f64,
 }
 
-/// Relit le retrait d'un document, et vérifie qu'un des responsables donnés l'a signé.
+/// Relit un retrait, et vérifie qu'un des responsables donnés l'a signé.
 #[wasm_bindgen]
 pub fn lire_retrait(code: &str, texte: &str, responsables: Vec<String>) -> Result<RetraitJs, Erreur> {
     let r = Retrait::lire(&secrets(code)?, texte, &cles(&responsables)?)?;
-    Ok(RetraitJs { document: r.document, par: r.par.texte(), quand: r.quand as f64 })
+    Ok(RetraitJs { retire: r.retire, par: r.par.texte(), quand: r.quand as f64 })
+}
+
+/// Ce qu'un responsable demande.
+#[wasm_bindgen(getter_with_clone)]
+pub struct DemandeSuivieJs {
+    pub id: String,
+    pub par: String,
+    pub quand: f64,
+    pub arrivee: f64,
+    /// À toute la classe, ou à quelques personnes seulement.
+    pub pour_la_classe: bool,
+    pub avant: Option<String>,
+    pub titre: String,
+    pub texte: Option<String>,
+}
+
+/// Relit une demande suivie, et vérifie qu'un des responsables donnés l'a envoyée.
+#[wasm_bindgen]
+pub fn lire_demande_suivie(code: &str, texte: &str, responsables: Vec<String>) -> Result<DemandeSuivieJs, Erreur> {
+    let d = DemandeSuivie::lire(&secrets(code)?, texte, &cles(&responsables)?)?;
+    Ok(DemandeSuivieJs {
+        id: d.id,
+        par: d.par.texte(),
+        quand: d.quand as f64,
+        arrivee: d.arrivee as f64,
+        pour_la_classe: d.pour == Destinataires::Classe,
+        avant: d.avant,
+        titre: d.titre,
+        texte: d.texte,
+    })
+}
+
+/// Un support de la documentation : un fichier, ou un lien.
+#[wasm_bindgen(getter_with_clone)]
+pub struct SupportJs {
+    pub id: String,
+    pub par: String,
+    pub quand: f64,
+    pub arrivee: f64,
+    /// Pour toute la classe, ou pour les responsables seulement.
+    pub pour_la_classe: bool,
+    pub titre: String,
+    /// Le texte de son fichier.
+    pub fichier: Option<String>,
+    pub lien: Option<String>,
+}
+
+/// Relit un support, et vérifie qu'un des responsables donnés l'a déposé.
+#[wasm_bindgen]
+pub fn lire_support(code: &str, texte: &str, responsables: Vec<String>) -> Result<SupportJs, Erreur> {
+    let s = Support::lire(&secrets(code)?, texte, &cles(&responsables)?)?;
+    let (fichier, lien) = match s.contenu {
+        Contenu::Fichier(fichier) => (Some(fichier.texte()), None),
+        Contenu::Lien(lien) => (None, Some(lien)),
+    };
+    Ok(SupportJs {
+        id: s.id,
+        par: s.par.texte(),
+        quand: s.quand as f64,
+        arrivee: s.arrivee as f64,
+        pour_la_classe: s.pour == Lecteurs::Classe,
+        titre: s.titre,
+        fichier,
+        lien,
+    })
 }
 
 /// La signature d'un document, ou son contreseing.

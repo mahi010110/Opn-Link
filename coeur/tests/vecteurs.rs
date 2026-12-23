@@ -239,6 +239,15 @@ const TELEPHONE_DE_LEA: &str = "OPI1.1794902700000.A0Ytuhrk_BqWi02s8gzdbb4frjSql
 // Le mardi 17 novembre 2026 à 9 h 05, heure de Paris : son téléphone montre le QR, Awa signe trois secondes après.
 const MONTRE: u64 = 1_794_902_700_000;
 const VERIFIEE: u64 = 1_794_902_703_000;
+const DEMANDE_SUIVIE: &str = include_str!("vecteurs/demande-suivie-v1.txt");
+const REPONSE: &str = include_str!("vecteurs/reponse-v1.txt");
+const REPONSE_FAITE: &str = include_str!("vecteurs/reponse-faite-v1.txt");
+const SUPPORT: &str = include_str!("vecteurs/support-v1.txt");
+const SUPPORT_EN_LIEN: &str = include_str!("vecteurs/support-lien-v1.txt");
+// Le dimanche 15 novembre 2026 à 21 h 14, heure de Paris, et le lundi à 8 h. Léa dit que c'est fait le
+// mardi à 9 h 14, puis envoie son attestation à midi.
+const DEMANDEE: u64 = 1_794_773_640_000;
+const DEMANDE_ARRIVEE: u64 = 1_794_812_400_000;
 const JULIEN_CLE: &str = "BHQxsY8FWshzset9dNhxatHj3waQiwDML5ARU_jrZCgYSGfA_asznGxJCjmucE0ptbTC8SRDUKKQWWIs9JtCEVU";
 
 #[test]
@@ -509,7 +518,7 @@ fn le_document_a_signer_et_son_retrait() {
     assert_eq!(d.signer(&classe, &awa()).unwrap(), DOCUMENT);
 
     let retrait = Retrait::lire(&classe, RETRAIT, &responsables).unwrap();
-    assert_eq!(retrait, Retrait { document: d.id.clone(), par: julien().publique(), quand: RETIRE });
+    assert_eq!(retrait, Retrait { retire: d.id.clone(), par: julien().publique(), quand: RETIRE });
     assert_eq!(Retrait::signer(&classe, &julien(), &d.id, RETIRE).unwrap(), RETRAIT);
 }
 
@@ -544,4 +553,45 @@ fn la_signature_d_un_document_son_recu_et_son_contreseing() {
     assert_eq!(contreseing.trace, nom);
     let refait = SignatureDeDocument::contresigner(&classe, SIGNATURE_DE_LEA, &awa(), "Awa", "Diallo", nom, CONTRESIGNE).unwrap();
     assert_eq!(refait, CONTRESEING);
+}
+
+#[test]
+fn la_demande_suivie_et_ses_reponses() {
+    let classe = CodeDeClasse::lire(CODE).unwrap().secrets();
+    let d = DemandeSuivie::lire(&classe, DEMANDE_SUIVIE, &[awa().publique()]).unwrap();
+    assert_eq!((d.id.as_str(), &d.par, d.quand, d.arrivee), ("RkZGRkZGRkZGRkZGRkZGRg", &awa().publique(), DEMANDEE, DEMANDE_ARRIVEE));
+    assert_eq!((d.pour, d.avant.as_deref()), (Destinataires::Classe, Some("2026-11-20")));
+    assert_eq!(d.titre, "Attestation de responsabilité civile");
+    assert_eq!(d.texte.as_deref(), Some("Envoie-moi ton attestation.\nUne photo ou un PDF."));
+    assert_eq!(d.signer(&classe, &awa()).unwrap(), DEMANDE_SUIVIE);
+
+    let faite = Reponse::lire(&classe, REPONSE_FAITE).unwrap();
+    assert_eq!(faite, Reponse { demande: d.id.clone(), de: lea().publique(), quand: SIGNE, texte: None, fichier: None });
+    assert_eq!(Reponse::signer(&classe, &lea(), &d.id, None, None, SIGNE).unwrap(), REPONSE_FAITE);
+
+    let reponse = Reponse::lire(&classe, REPONSE).unwrap();
+    assert_eq!((&reponse.demande, &reponse.de, reponse.quand), (&d.id, &lea().publique(), JUSTIFIEE));
+    assert_eq!(reponse.texte.as_deref(), Some("La voilà. Elle va jusqu’en août."));
+    let fichier = reponse.fichier.as_ref().unwrap();
+    assert_eq!((fichier.nom.as_str(), fichier.taille), ("attestation-rc.pdf", 61));
+    let refaite = Reponse::signer(&classe, &lea(), &d.id, reponse.texte.as_deref(), Some(fichier), JUSTIFIEE).unwrap();
+    assert_eq!(refaite, REPONSE);
+}
+
+#[test]
+fn les_supports_de_la_documentation() {
+    let classe = CodeDeClasse::lire(CODE).unwrap().secrets();
+    let responsables = [awa().publique(), julien().publique()];
+    let tp = Support::lire(&classe, SUPPORT, &responsables).unwrap();
+    assert_eq!((tp.id.as_str(), &tp.par, tp.quand, tp.arrivee), ("R0dHR0dHR0dHR0dHR0dHRw", &awa().publique(), ENVOYE, ENVOYE));
+    assert_eq!((tp.pour, tp.titre.as_str()), (Lecteurs::Classe, "TP 3. L’adressage IP"));
+    let Contenu::Fichier(fichier) = &tp.contenu else { panic!("un fichier") };
+    assert_eq!((fichier.nom.as_str(), fichier.taille), ("tp-3.pdf", 31));
+    assert_eq!(tp.signer(&classe, &awa()).unwrap(), SUPPORT);
+
+    let corrige = Support::lire(&classe, SUPPORT_EN_LIEN, &responsables).unwrap();
+    assert_eq!((&corrige.par, corrige.quand, corrige.arrivee), (&julien().publique(), ECRITE, ARRIVEE));
+    assert_eq!((corrige.pour, corrige.titre.as_str()), (Lecteurs::Responsables, "TP 3, le corrigé"));
+    assert_eq!(corrige.contenu, Contenu::Lien("https://drive.exemple.fr/d/tp-3-corrige?usp=sharing".into()));
+    assert_eq!(corrige.signer(&classe, &julien()).unwrap(), SUPPORT_EN_LIEN);
 }

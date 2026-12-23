@@ -696,14 +696,15 @@ N'importe quel responsable de la porte retire un document :
 ```
 opn-link·retrait·v1
 <étiquette de la classe>
-<identifiant du document>
+<identifiant de ce qui est retiré>
 <clé du responsable>
 <heure>
 <signature du responsable>
 ```
 
 Il n'est alors plus à signer, ni à garder. Celui qui l'avait signé garde sa
-preuve.
+preuve. Une demande et un support (parties suivantes) se retirent avec le même
+texte : un identifiant est tiré au hasard, il ne désigne qu'une chose.
 
 Vecteurs : `coeur/tests/vecteurs/document-v1.txt`, le règlement intérieur
 qu'Awa envoie à la classe le mardi 17 novembre 2026 à 9 h 10, à signer avant
@@ -798,6 +799,98 @@ Il ne se fabrique que si les textes vont ensemble : la clé qui a signé est
 celle qu'un responsable a acceptée, et celle de l'identité vérifiée, le
 document est à signer, et le PDF est bien celui qu'il annonce. Un PDF chiffré,
 certifié ou abîmé ne peut pas recevoir de page. L'app le dit avant l'envoi.
+
+## La demande suivie
+
+Un responsable demande quelque chose à toute la classe, ou à quelques
+personnes. Chacune répond par un texte, un fichier, ou « C'est fait ».
+
+```
+opn-link·demande·v1
+<étiquette de la classe>
+<identifiant>
+<clé du responsable>
+<heure>
+<arrivée>
+<pour>
+<avant>
+<titre>
+<texte>
+<signature du responsable>
+```
+
+- L'identifiant fait 16 octets tirés au hasard, en base64url.
+- Elle ne compte que signée par un responsable de la porte. Elle ne change
+  plus : pour la corriger, on la retire et on en envoie une autre.
+- `<pour>` vaut `classe` ou `personnes`. Elle prend le même chemin qu'un
+  document : le fil de la classe, ou la boîte de chacune. Trouvée sur le fil,
+  une demande à quelques personnes ne compte pas.
+- `<avant>` est le dernier jour pour répondre (`2026-11-20`), ou `-`.
+- Le titre tient sur une ligne, 200 octets au plus. Le texte s'écrit en
+  base64url, 8 Ko au plus, ou `-` quand le titre suffit.
+- L'arrivée suit les heures de la classe, comme pour une annonce.
+
+Ce que l'apprenant répond :
+
+```
+opn-link·reponse·v1
+<étiquette de la classe>
+<identifiant de la demande>
+<clé de l'apprenant>
+<heure>
+<texte>
+<texte du fichier>
+<signature de l'apprenant>
+```
+
+- Le texte s'écrit en base64url, 8 Ko au plus. Sans texte, ou sans fichier,
+  le champ vaut `-`. Sans l'un ni l'autre, l'apprenant dit que c'est fait.
+- Elle part scellée dans la boîte de chaque responsable, qui ne la garde que
+  pour une personne à qui la demande est envoyée. La plus récente compte.
+- Le fichier part en morceaux. Comme pour un justificatif, un responsable ne
+  prend qu'une photo (`image/jpeg`) ou un PDF (`application/pdf`).
+
+Vecteurs : `coeur/tests/vecteurs/demande-suivie-v1.txt`, Awa demande à la
+classe une attestation de responsabilité civile, avant le vendredi 20 novembre
+2026. Elle l'écrit le dimanche 15 à 21 h 14, et la demande arrive le lundi à
+8 h. `reponse-faite-v1.txt` : Léa dit que c'est fait, le mardi à 9 h 14.
+`reponse-v1.txt` : à midi, elle envoie un mot et un faux PDF de 61 octets,
+« %PDF-1.7 Attestation de responsabilité civile de Léa Martin ».
+
+## Le support de la documentation
+
+Un responsable dépose un support dans la documentation de la classe : un
+fichier, ou le lien d'un fichier rangé ailleurs.
+
+```
+opn-link·support·v1
+<étiquette de la classe>
+<identifiant>
+<clé du responsable>
+<heure>
+<arrivée>
+<pour>
+<titre>
+<texte du fichier, ou lien>
+<signature du responsable>
+```
+
+- L'identifiant fait 16 octets tirés au hasard, en base64url.
+- Il ne compte que signé par un responsable de la porte. Il ne change plus : on
+  le retire, et on en dépose un autre.
+- `<pour>` vaut `classe` ou `responsables`. Celui de la classe voyage sur son
+  fil. Celui des responsables ne part que dans leurs lettres. Trouvé sur le
+  fil, il ne compte pas : un apprenant ne doit pas le voir.
+- Le titre tient sur une ligne, 200 octets au plus.
+- Un lien commence par `https://` ou `http://`, sans espace, 2 000 octets au
+  plus.
+- L'arrivée suit les heures de la classe, comme pour une annonce.
+
+Vecteurs : `coeur/tests/vecteurs/support-v1.txt`, Awa dépose le TP 3 pour la
+classe le mardi 17 novembre 2026 à 9 h 10, un faux PDF de 31 octets,
+« %PDF-1.7 TP 3. L’adressage IP ». `support-lien-v1.txt` : Julien dépose le
+lien du corrigé pour les responsables le dimanche 22 novembre à 21 h 14. Il
+arrive le lundi à 8 h.
 
 ## Ce que lit un tuteur
 
@@ -1363,4 +1456,3 @@ les avait.
 ## Ce qui n'est pas encore écrit
 
 - Les clés de stockage, dans le navigateur et dans l'app pour ordinateur.
-- Les demandes.

@@ -31,10 +31,10 @@ export function ranger(
 ): DocumentGarde[] | boolean {
   try {
     if (/^opn-link·retrait·/.test(texte)) {
-      const { document } = coeur.lire_retrait(code, texte, responsables);
-      const retire = documents.find((d) => d.id === document);
-      if (!retire || retire.retrait) return !!retire;
-      return changerLe(documents, document, (d) => ({ ...d, retrait: texte }));
+      const { retire } = coeur.lire_retrait(code, texte, responsables);
+      const vise = documents.find((d) => d.id === retire);
+      if (!vise || vise.retrait) return !!vise;
+      return changerLe(documents, retire, (d) => ({ ...d, retrait: texte }));
     }
     const { id, envoi, par, quand, arrivee, pour_la_classe, a_signer, pour_le_centre, avant, titre, fichier } = coeur.lire_document(code, texte, responsables);
     // Toute la classe a la clé du fil : un document personnel qu'on y trouve y a été mis par un autre.

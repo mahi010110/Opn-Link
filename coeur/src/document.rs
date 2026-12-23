@@ -5,15 +5,12 @@
 
 use crate::classe::SecretsDeClasse;
 use crate::cles::{CleAppareil, ClePublique};
-use crate::encodage::{champ, date, identifiant, lire_signe, texte_signe};
+use crate::encodage::{RIEN, date, identifiant, lire_signe, texte_signe, titre};
 use crate::erreur::Erreur;
 use crate::fichier::Fichier;
 
 const FORMAT: &str = "opn-link·document·v1";
-const RETRAIT: &str = "opn-link·retrait·v1";
-const SANS_DATE: &str = "-";
 const PDF: &str = "application/pdf";
-const TITRE_AU_PLUS: usize = 200;
 
 /// À qui le document est envoyé. Un document pour la classe voyage sur son fil, que tous lisent.
 /// Celui de quelques personnes ne part que dans leurs boîtes : trouvé sur le fil, il ne compte pas.
@@ -96,9 +93,9 @@ impl Document {
         identifiant(&self.id)?;
         identifiant(&self.envoi)?;
         self.avant.as_deref().map(date).transpose()?;
-        let tient = champ(&self.titre)?.len() <= TITRE_AU_PLUS && self.quand <= self.arrivee;
+        titre(&self.titre)?;
         let coherent = if self.usage.a_signer() { self.fichier.sorte == PDF } else { self.avant.is_none() };
-        if tient && coherent { Ok(()) } else { Err(Erreur::ChampInvalide) }
+        if coherent && self.quand <= self.arrivee { Ok(()) } else { Err(Erreur::ChampInvalide) }
     }
 
     /// Le responsable qui l'envoie le signe.
@@ -118,7 +115,7 @@ impl Document {
                 &self.arrivee.to_string(),
                 self.pour.texte(),
                 self.usage.texte(),
-                self.avant.as_deref().unwrap_or(SANS_DATE),
+                self.avant.as_deref().unwrap_or(RIEN),
                 &self.titre,
                 &self.fichier.texte(),
             ],
@@ -144,7 +141,7 @@ impl Document {
             arrivee: nombre(arrivee)?,
             pour: Destinataires::lire(pour)?,
             usage: Usage::lire(usage)?,
-            avant: (avant != SANS_DATE).then(|| avant.into()),
+            avant: (avant != RIEN).then(|| avant.into()),
             titre: titre.into(),
             fichier: Fichier::lire(fichier)?,
         };
@@ -154,40 +151,6 @@ impl Document {
         document.par.verifier(signe.as_bytes(), &signature)?;
         document.verifier()?;
         Ok(document)
-    }
-}
-
-/// Un document retiré : il n'est plus à signer ni à garder. Celui qui l'avait déjà signé garde sa preuve.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Retrait {
-    /// L'identifiant du document.
-    pub document: String,
-    pub par: ClePublique,
-    pub quand: u64,
-}
-
-impl Retrait {
-    pub fn signer(classe: &SecretsDeClasse, responsable: &CleAppareil, document: &str, quand: u64) -> Result<String, Erreur> {
-        let champs = [classe.etiquette(), identifiant(document)?, &responsable.publique().texte(), &quand.to_string()];
-        texte_signe(RETRAIT, &champs, responsable)
-    }
-
-    /// Relit un retrait. Il ne compte que signé par l'un des responsables donnés, l'auteur du
-    /// document ou un autre.
-    pub fn lire(classe: &SecretsDeClasse, texte: &str, responsables: &[ClePublique]) -> Result<Self, Erreur> {
-        let (champs, signature, signe) = lire_signe(texte, RETRAIT)?;
-        let [etiquette, document, par, quand] = champs[..] else {
-            return Err(Erreur::Encodage);
-        };
-        if etiquette != classe.etiquette() {
-            return Err(Erreur::AutreSeance);
-        }
-        let par = ClePublique::lire(par)?;
-        if !responsables.contains(&par) {
-            return Err(Erreur::PasLeFormateur);
-        }
-        par.verifier(signe.as_bytes(), &signature)?;
-        Ok(Retrait { document: identifiant(document)?.into(), par, quand: quand.parse().map_err(|_| Erreur::Encodage)? })
     }
 }
 
@@ -299,20 +262,5 @@ mod tests {
         let champs =
             [classe.etiquette(), &d.id, &d.envoi, &cle, "5", "9", "classe", "a-signer", "-", "Règlement intérieur", &image.texte()];
         assert_eq!(Document::lire(&classe, &texte_signe(FORMAT, &champs, &awa).unwrap(), &[awa.publique()]), Err(Erreur::ChampInvalide));
-    }
-
-    #[test]
-    fn un_responsable_retire_le_document_d_un_autre() {
-        let (classe, awa, julien, lea) = cles();
-        let responsables = [awa.publique(), julien.publique()];
-        let id = reglement(&awa).id;
-        let texte = Retrait::signer(&classe, &julien, &id, 8).unwrap();
-        assert_eq!(Retrait::lire(&classe, &texte, &responsables), Ok(Retrait { document: id.clone(), par: julien.publique(), quand: 8 }));
-        let par_lea = Retrait::signer(&classe, &lea, &id, 8).unwrap();
-        assert_eq!(Retrait::lire(&classe, &par_lea, &responsables), Err(Erreur::PasLeFormateur));
-        let d_un_autre = texte.replace(&id, &nouvel_identifiant().unwrap());
-        assert_eq!(Retrait::lire(&classe, &d_un_autre, &responsables), Err(Erreur::SignatureInvalide));
-        assert_eq!(Retrait::lire(&CodeDeClasse::nouveau().unwrap().secrets(), &texte, &responsables), Err(Erreur::AutreSeance));
-        assert_eq!(Retrait::signer(&classe, &julien, "court", 8), Err(Erreur::ChampInvalide));
     }
 }

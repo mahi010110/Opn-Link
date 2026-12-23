@@ -10,6 +10,7 @@ mod appel;
 mod chiffre;
 mod classe;
 mod cles;
+mod demande_suivie;
 mod dessin;
 mod document;
 mod encodage;
@@ -27,7 +28,9 @@ mod message;
 mod nostr;
 mod registre;
 mod responsables;
+mod retrait;
 mod signature_de_document;
+mod support;
 mod tuteur;
 #[cfg(all(target_arch = "wasm32", feature = "site"))]
 mod web;
@@ -37,8 +40,9 @@ pub use annonce_de_la_classe::{AnnonceDeLaClasse, EtatDeLAnnonce};
 pub use appel::{Demi, IdSeance, PAS_DU_QR_MS, Presence, Qr, SecretDeSeance, VALIDITE_DU_CODE_MS, code_du_qr};
 pub use classe::{Acceptation, CodeDeClasse, Membre, SecretsDeClasse};
 pub use cles::{CleAppareil, ClePublique, Signature};
+pub use demande_suivie::{DemandeSuivie, Reponse};
 pub use dessin::svg_du_qr;
-pub use document::{Destinataires, Document, Retrait, Usage};
+pub use document::{Destinataires, Document, Usage};
 pub use encodage::{TEXTE_AU_PLUS, nouvel_identifiant};
 pub use entree::{Demande, Porte, Responsable, Role, choisir_porte};
 pub use erreur::Erreur;
@@ -56,7 +60,9 @@ pub use message::MessagePrive;
 pub use nostr::{SORTE as SORTE_NOSTR, evenement as evenement_nostr};
 pub use registre::{Bloc, Depot, PreuveDuRegistre, Promesse};
 pub use responsables::{CorrectionDeNom, EntreResponsables, Passation, Regne, lignee};
+pub use retrait::Retrait;
 pub use signature_de_document::{CADRE_DU_DESSIN, DESSIN_AU_PLUS, RecuDeSignature, SignatureDeDocument, Trace};
+pub use support::{Contenu, Lecteurs, Support};
 pub use tuteur::{Case, CleDuTuteur, EtatDeLaCase, LienDuTuteur, Partage, PourLeTuteur};
 
 #[cfg(all(test, target_arch = "wasm32"))]

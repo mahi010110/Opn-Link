@@ -136,7 +136,7 @@ export function lesDocumentsEnvoyes(o: PourLesDocuments) {
     if (!attente || Date.now() < attente.part) return;
     const d = un(attente.id);
     if (!d || d.retrait) return annulerLeRetrait(); // Un autre responsable l'a retiré entre-temps.
-    const retrait = moi.retirer_document(o.classe().code, d.id, Date.now());
+    const retrait = moi.retirer(o.classe().code, d.id, Date.now());
     garder(changerLe(tous(), d.id, (x) => ({ ...x, retrait })), { retraitEnAttente: undefined });
     diffuser(un(d.id)!, retrait);
   };

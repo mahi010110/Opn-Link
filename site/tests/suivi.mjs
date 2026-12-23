@@ -105,7 +105,7 @@ try {
   const responsables = [awa.cle(), julien.cle()];
   await surLeFil(yanis.envoyer_document(code, coeur.nouvel_identifiant(), coeur.nouvel_identifiant(), 'classe', 'a-signer', undefined, 'Faux règlement', unFaux, horloge(), horloge()));
   await surLeFil(personnel.texte);
-  await surLeFil(yanis.retirer_document(code, envoyeParAwa.id, horloge()));
+  await surLeFil(yanis.retirer(code, envoyeParAwa.id, horloge()));
   const signee = (qui, texte, prenom, nom, quand = horloge()) => qui.signer_document(code, texte, responsables, prenom, nom, 'nom', `${prenom} ${nom}`, quand);
   await ecrireA(awa, { t: 'signature', signature: signee(yanis, personnel.texte, 'Yanis', 'Haddad'), quand: horloge() });
   await ecrireA(awa, { t: 'signature', signature: signee(kevin, envoyeParAwa.texte, 'Kevin', 'Intrus'), quand: horloge() });

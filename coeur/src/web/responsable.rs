@@ -9,7 +9,8 @@ use crate::annonce_de_la_classe::AnnonceDeLaClasse;
 use crate::appel::{self, Presence};
 use crate::classe::{Acceptation, CodeDeClasse, Membre};
 use crate::cles::{CleAppareil, ClePublique};
-use crate::document::{Destinataires, Document, Retrait, Usage};
+use crate::demande_suivie::{DemandeSuivie, Reponse};
+use crate::document::{Destinataires, Document, Usage};
 use crate::encodage::hex;
 use crate::entree::{Demande, Porte, Responsable, Role};
 use crate::erreur::Erreur;
@@ -19,7 +20,9 @@ use crate::fil::SecretDuFil;
 use crate::identite::{Identite, Telephone};
 use crate::registre::{Depot, PreuveDuRegistre};
 use crate::responsables::{EntreResponsables, Passation};
+use crate::retrait::Retrait;
 use crate::signature_de_document::{RecuDeSignature, SignatureDeDocument, Trace};
+use crate::support::{Contenu, Lecteurs, Support};
 use crate::tuteur::{Case, CleDuTuteur, Partage, PourLeTuteur};
 
 #[wasm_bindgen]
@@ -109,9 +112,61 @@ impl Appareil {
         .signer(&secrets(code)?, &self.0)
     }
 
-    /// Le responsable retire un document, le sien ou celui d'un autre.
-    pub fn retirer_document(&self, code: &str, document: &str, maintenant: f64) -> Result<String, Erreur> {
-        Retrait::signer(&secrets(code)?, &self.0, document, heure(maintenant))
+    /// Le responsable demande quelque chose à la classe (`classe`) ou à quelques personnes
+    /// (`personnes`), avant un jour ou non.
+    #[allow(clippy::too_many_arguments)]
+    pub fn demander(
+        &self,
+        code: &str,
+        id: &str,
+        pour: &str,
+        avant: Option<String>,
+        titre: &str,
+        texte: Option<String>,
+        maintenant: f64,
+        arrivee: f64,
+    ) -> Result<String, Erreur> {
+        DemandeSuivie {
+            id: id.into(),
+            par: self.0.publique(),
+            quand: heure(maintenant),
+            arrivee: heure(arrivee),
+            pour: Destinataires::lire(pour)?,
+            avant,
+            titre: titre.into(),
+            texte,
+        }
+        .signer(&secrets(code)?, &self.0)
+    }
+
+    /// Le responsable dépose un support pour la classe (`classe`), ou pour les responsables seulement
+    /// (`responsables`). `contenu` est le texte d'un fichier, ou un lien.
+    #[allow(clippy::too_many_arguments)]
+    pub fn deposer_support(
+        &self,
+        code: &str,
+        id: &str,
+        pour: &str,
+        titre: &str,
+        contenu: &str,
+        maintenant: f64,
+        arrivee: f64,
+    ) -> Result<String, Erreur> {
+        Support {
+            id: id.into(),
+            par: self.0.publique(),
+            quand: heure(maintenant),
+            arrivee: heure(arrivee),
+            pour: Lecteurs::lire(pour)?,
+            titre: titre.into(),
+            contenu: Contenu::lire(contenu)?,
+        }
+        .signer(&secrets(code)?, &self.0)
+    }
+
+    /// Le responsable retire un document, une demande ou un support, le sien ou celui d'un autre.
+    pub fn retirer(&self, code: &str, id: &str, maintenant: f64) -> Result<String, Erreur> {
+        Retrait::signer(&secrets(code)?, &self.0, id, heure(maintenant))
     }
 
     /// Le responsable contresigne le document qu'un apprenant a signé.
@@ -136,10 +191,28 @@ impl Appareil {
     }
 }
 
-/// Un identifiant neuf, pour une annonce ou un document.
+/// Un identifiant neuf, pour une annonce, un document, une demande ou un support.
 #[wasm_bindgen]
 pub fn nouvel_identifiant() -> Result<String, Erreur> {
     crate::encodage::nouvel_identifiant()
+}
+
+/// La réponse d'un apprenant à une demande. Sans texte ni fichier, il dit que c'est fait.
+#[wasm_bindgen(getter_with_clone)]
+pub struct ReponseJs {
+    pub demande: String,
+    pub de: String,
+    pub quand: f64,
+    pub texte: Option<String>,
+    /// Le texte de son fichier.
+    pub fichier: Option<String>,
+}
+
+/// Relit une réponse, et vérifie que l'apprenant qu'elle porte l'a signée.
+#[wasm_bindgen]
+pub fn lire_reponse(code: &str, texte: &str) -> Result<ReponseJs, Erreur> {
+    let r = Reponse::lire(&secrets(code)?, texte)?;
+    Ok(ReponseJs { demande: r.demande, de: r.de.texte(), quand: r.quand as f64, texte: r.texte, fichier: r.fichier.map(|f| f.texte()) })
 }
 
 /// Un code de classe neuf, tel qu'on l'affiche.
