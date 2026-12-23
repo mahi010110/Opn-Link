@@ -463,9 +463,10 @@ Fait ensuite le 24 novembre 2026, corriger son nom chez un responsable :
 
 - sa ligne est dans la porte, que seul le chef signe. Le responsable signe
   donc lui-même son nom corrigé, avec son appareil, comme l'apprenant. La
-  correction voyage avec la porte, que toute la classe lit, et chaque
-  responsable la republie chaque jour avec elle. Les noms corrigés des
-  apprenants n'y passent jamais : qui a le code de la classe les lirait ;
+  correction voyage avec la porte, que toute la classe lit, et les
+  responsables la redonnent chaque jour aux relais avec elle. Les noms
+  corrigés des apprenants n'y passent jamais : qui a le code de la classe les
+  lirait ;
 - « Moi » s'ouvre depuis les entrées du formateur, comme chez l'apprenant :
   le nom que voit la classe, avec « Corriger », et le thème. La correction
   part trente secondes après, avec « Annuler » entre-temps ;
@@ -505,9 +506,9 @@ l'étape 3 :
   dernière de la semaine, sous « À lire ». « Écouter » la lit avec une voix
   française de l'appareil, jamais avec une voix en ligne, qui enverrait le
   texte sur Internet ;
-- les relais gardent une annonce trente jours : passé trois semaines,
-  chaque responsable la republie, pour qu'un apprenant qui arrive plus tard
-  la reçoive encore ;
+- les relais gardent une annonce trente jours : passé trois semaines, un
+  responsable la leur redonne, pour qu'un apprenant qui arrive plus tard la
+  reçoive encore ;
 - la lettre qui tient l'ordinateur de la salle au courant ne porte plus que
   la porte, les membres et les demandes : avec les annonces, elle aurait pu
   dépasser les 60 Ko d'un relais.
@@ -1221,8 +1222,8 @@ Pour les annonces (24 novembre 2026) :
 - « À lire » montre la dernière annonce arrivée dans la semaine ;
 - une modification ou un retrait date d'après la version qu'il remplace,
   même si l'horloge de l'appareil retarde, comme pour la porte ;
-- une annonce se republie passé trois semaines, et vit sur les appareils
-  jusqu'à son retrait ;
+- une annonce repart passé trois semaines, et vit sur les appareils jusqu'à
+  son retrait ;
 - « Écouter » ne se montre que si l'appareil a une voix française à lui.
 
 Pour les absences justifiées (25 novembre 2026) :

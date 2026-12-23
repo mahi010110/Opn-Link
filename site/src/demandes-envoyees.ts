@@ -4,11 +4,10 @@
 
 import type { CoeurEntier } from './coeur';
 import { arrivee } from './creneaux';
-import { enCours, garderDeQuoiLire, lireUneDemande } from './documents';
+import { garderDeQuoiLire, lireUneDemande } from './documents';
 import { ANNULER_MS, type PourLesEnvois, lesEnvoyes, lesReponses } from './envoyes';
 import type { DemandeEnAttente, DemandeGardee, Redemande, ReponseRecue } from './etat';
-import { type Recue, TRENTE_JOURS, TROIS_SEMAINES_MS, envoyerPourUnMois } from './lettres';
-import { publierSurLeFil } from './publier';
+import { type Recue, TRENTE_JOURS, envoyerPourUnMois } from './lettres';
 
 /// Une photo ou un PDF, ce que l'app sait montrer. Le reste ne se garde pas.
 const LISIBLES = ['image/jpeg', 'application/pdf'];
@@ -133,13 +132,6 @@ export function lesDemandesEnvoyees(o: PourLesEnvois) {
         garder(tous().map((d) => ({ ...d, reponses: d.reponses && Object.fromEntries(Object.entries(d.reponses).map(([cle, r]) => [cle, { ...r, arrive: ici(r) }])) })));
       }
       rendreLesRecus();
-    },
-    /// Une fois par jour : ce que la classe doit encore faire, et que les relais vont effacer, repart
-    /// sur le fil.
-    entretenir: () => {
-      const { fil } = o.classe();
-      if (!fil) return;
-      for (const d of tous()) if (!d.pour && enCours(d) && Date.now() - d.quand > TROIS_SEMAINES_MS) publierSurLeFil(coeur, relais, fil, d.texte, d.arrivee);
     },
     chaqueSeconde: () => {
       envoyerALHeure();

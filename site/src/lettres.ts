@@ -125,19 +125,24 @@ export function recevoir(coeur: Coeur, relais: Relais, appareil: Appareil, rappe
 /// Les lettres que les relais gardaient pour cet appareil sont toutes lues : il sait ce que les
 /// autres ont décidé pendant qu'il était fermé.
 export const boiteLue = (relais: Relais): boolean => relais.aLu('boite');
+/// De même pour ce que les relais gardaient sur le fil et à la porte de ses classes.
+export const classesLues = (relais: Relais): boolean => relais.aLu('fils') && relais.aLu('portes');
 
 export const etiquetteDe = (e: { tags?: string[][] }) => e.tags?.find((t) => t[0] === 'x')?.[1] ?? '';
+
+/// Lit ce qui arrive, avec l'heure où c'est parti, en secondes.
+type Lecteur = (texte: string, quand: number) => void;
 
 /// Un abonnement qui suit plusieurs étiquettes. Les inscriptions d'un même instant partent en une
 /// seule demande aux relais, qui remplace la précédente.
 function abonnementPartage(relais: Relais, id: string, depuis: number) {
-  const inscrits = new Map<string, (contenu: string) => void>();
+  const inscrits = new Map<string, Lecteur>();
   let prevu = false;
   const demander = () => {
     prevu = false;
-    relais.ecouter(id, { kinds: [8571], '#x': [...inscrits.keys()], since: secondes() - depuis }, (e) => inscrits.get(etiquetteDe(e))?.(e.content));
+    relais.ecouter(id, { kinds: [8571], '#x': [...inscrits.keys()], since: secondes() - depuis }, (e) => inscrits.get(etiquetteDe(e))?.(e.content, e.created_at));
   };
-  return (etiquette: string, rappel: (contenu: string) => void): (() => void) => {
+  return (etiquette: string, rappel: Lecteur): (() => void) => {
     inscrits.set(etiquette, rappel);
     if (!prevu) {
       prevu = true;
@@ -154,11 +159,11 @@ let fichiers: ReturnType<typeof abonnementPartage> | undefined;
 
 /// Ce qui arrive sur le fil de la classe, déchiffré. Celui qui le lit vérifie qui l'a signé.
 /// Rend de quoi arrêter d'écouter.
-export function ecouterLeFil(coeur: Coeur, relais: Relais, fil: string, rappel: (texte: string) => void): () => void {
+export function ecouterLeFil(coeur: Coeur, relais: Relais, fil: string, rappel: Lecteur): () => void {
   fils ??= abonnementPartage(relais, 'fils', HUIT_SEMAINES);
-  return fils(coeur.etiquette_du_fil(fil), (contenu) => {
+  return fils(coeur.etiquette_du_fil(fil), (contenu, quand) => {
     try {
-      rappel(coeur.dechiffrer_du_fil(fil, contenu));
+      rappel(coeur.dechiffrer_du_fil(fil, contenu), quand);
     } catch {
       // Ce qui ne se déchiffre pas n'est pas de ce fil.
     }
@@ -181,11 +186,11 @@ export function ecouterLesMorceaux(relais: Relais, etiquette: string, rappel: (m
 /// Ce qui arrive sous l'étiquette de la classe : la porte, les passations de ses chefs, et les
 /// noms corrigés de ses responsables.
 /// Rend de quoi arrêter d'écouter.
-export function ecouterLaPorte(coeur: Coeur, relais: Relais, code: string, rappel: (texte: string) => void): () => void {
+export function ecouterLaPorte(coeur: Coeur, relais: Relais, code: string, rappel: Lecteur): () => void {
   portes ??= abonnementPartage(relais, 'portes', TRENTE_JOURS);
-  return portes(coeur.etiquette_de_classe(code), (contenu) => {
+  return portes(coeur.etiquette_de_classe(code), (contenu, quand) => {
     try {
-      rappel(coeur.dechiffrer_pour_la_classe(code, contenu));
+      rappel(coeur.dechiffrer_pour_la_classe(code, contenu), quand);
     } catch {
       // Ce qui ne se déchiffre pas n'est pas de cette classe.
     }

@@ -296,15 +296,14 @@ try {
   await Promise.all(['awa', 'noah', 'ines'].map(eteindre));
   await avancer(22 * JOUR);
   const recents = (etiquette) => sous(etiquette).filter((e) => e.created_at > horloge() / 1000 - HEURE / 1000);
+  const redonnes = () => recents(LE_FIL).map((e) => coeur.dechiffrer_du_fil(fil, e.content));
   await rallumer('awa');
-  await jusqua(() => recents(duReglement.etiquette).length > 0, 'le fichier du règlement, redonné');
-  await telAwa.getByText('Tout est parti').waitFor();
-  await jusqua(async () => (await leDocument('awa', 'Règlement intérieur')).publie > horloge() - HEURE, 'le règlement, noté comme redonné');
-  const redonnes = [recents(duReglement.etiquette).length, recents(LE_FIL).length];
+  await jusqua(() => redonnes().length === 2, 'ce que le fil doit garder, redonné');
   await rallumer('julien');
-  await jusqua(async () => (await leDocument('julien', 'Règlement intérieur')).publie > horloge() - HEURE, 'Julien voit que c’est fait');
-  verifier(redonnes[0] === morceaux.length && [recents(duReglement.etiquette).length, recents(LE_FIL).length].join() === redonnes.join(), 'trois semaines après, Awa redonne le règlement et son fichier aux relais, et Julien voit que c’est fait');
   await auSuivi(ordiJulien);
+  await ordiJulien.waitForTimeout(3000);
+  const { retrait } = await leDocument('awa', 'Autorisation de sortie');
+  verifier(redonnes().sort().join() === [envoyeParAwa.texte, retrait].sort().join() && recents(duReglement.etiquette).length === morceaux.length, 'trois semaines après, Awa redonne aux relais le règlement, son fichier, et le retrait de l’autorisation. Julien le voit, et ne redonne rien');
   await laLigne(ordiJulien, 'Attestation de stage').getByText('Léa Martin · pas encore signé').waitFor();
   // Son réseau est lent : le reçu d'Awa arrive trois secondes après l'ouverture.
   reseauDeLea.retarder(0, 3000);

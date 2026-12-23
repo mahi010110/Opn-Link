@@ -8,10 +8,10 @@ import { fichiersConfies } from './confier';
 import { type ContexteEntier, faits } from './contexte';
 import { arrivee } from './creneaux';
 import { garderDeQuoiLire, iconeDe, sorteEtPoids } from './documents';
+import type { SurLeFil } from './entretien';
 import type { ClasseGardee } from './etat';
 import { garderLeFichier, lireLeFichier } from './fichiers';
 import { choisir, preparer as preparerLeFichier } from './joindre';
-import { TROIS_SEMAINES_MS } from './lettres';
 import { type Page, charger } from './pages';
 import { publierSurLeFil } from './publier';
 import { codeDe } from './textes';
@@ -206,14 +206,8 @@ export function leFilDeLaClasse(o: PourLeFil) {
     joints: () => enVigueur(annonces).flatMap((a) => a.joint ?? []),
     /// À l'ouverture : le fichier qui n'était pas parti en entier.
     reprendre: confierLesFichiers,
-    /// Une fois par jour : ce que les relais vont effacer repart, un fichier après l'autre.
-    entretenir: async () => {
-      const { fil } = o.classe();
-      if (!fil) return;
-      const enCours = enVigueur(annonces);
-      for (const a of enCours) if (Date.now() - a.quand > TROIS_SEMAINES_MS) publierSurLeFil(coeur, relais, fil, a.signee, a.arrivee);
-      for (const { joint, creee, arrivee } of enCours) if (joint) await confies.redonner(joint.texte, partis()[joint.etiquette] ?? creee, arrivee);
-    },
+    /// Ce que le fil garde tant que la classe est ouverte. Un retrait y reste aussi.
+    surLeFil: (): SurLeFil[] => annonces.map(({ signee, arrivee, joint }) => ({ texte: signee, arrivee, fichier: joint?.texte })),
     envoyerALHeure,
     gestes,
     /// L'écran s'ouvre : une modification qu'on a quittée ne reste pas, un brouillon si.

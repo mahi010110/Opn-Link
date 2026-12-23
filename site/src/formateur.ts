@@ -18,6 +18,7 @@ import { ecransDuSuivi } from './ecrans-suivi';
 import { verifierDesIdentites } from './ecran-identite';
 import { ceQueDisentLesFeuilles, huitSemainesAvant } from './feuilles';
 import { lesFeuillesCloses } from './feuilles-closes';
+import { lEntretien } from './entretien';
 import type { PourLesEnvois } from './envoyes';
 import { type AnnonceGardee, type ClasseGardee, appelGarde, classes, ecrire, garderAppel, garderClasse } from './etat';
 import { balayer, fichiersAttendus, lireLeFichier } from './fichiers';
@@ -34,7 +35,7 @@ import { type PourQui, afficherMoi, afficherNom } from './moi';
 import type { Ensemble } from './page-suivie';
 import type { Page } from './pages';
 import { type EtatPartage, aDeQuoiRepondre, chefActuel, ecrireAuxResponsables, etatChange, fusionner, ouvrirLaLettre } from './partage';
-import { annoncerLAppel, annoncerLeProchain, lienDAdjoint, lienDeLaClasse, nouveauJeton, publierPorte } from './publier';
+import { annoncerLAppel, annoncerLeProchain, copieVue, lienDAdjoint, lienDeLaClasse, nouveauJeton, publierPorte } from './publier';
 import { nomCorrige, nomsAJour, nomsDesResponsables, suivreLaClasse } from './responsables';
 import { absences, dixHtml } from './semaine';
 import { sesPresences } from './ses-presences';
@@ -477,13 +478,17 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     preparerProchain(proposerLeProchain(cours.map(lireCreneau), ce));
   };
 
-  // Chaque responsable republie la porte, les passations et les noms corrigés des responsables :
-  // ils restent trente jours sur les relais.
+  const entretenir = lEntretien({
+    ctx,
+    classe: () => classe,
+    arrete: () => arrete,
+    aLaPorte: () => [classe.porte, ...(classe.passations ?? []), ...nomsDesResponsables(ctx, classe.code, classe.porte, classe.noms ?? [])],
+    surLeFil: () => [annonces, ...lesEnvois].flatMap((e) => e.surLeFil()),
+    leReste: async () => {
+      for (const e of lesEnvois) await e.entretenir();
+    },
+  });
   if (!classe.portePubliee || Date.now() - classe.portePubliee > UN_JOUR_MS) {
-    const nomsCorriges = nomsDesResponsables(ctx, classe.code, classe.porte, classe.noms ?? []);
-    for (const texte of [classe.porte, ...(classe.passations ?? []), ...nomsCorriges]) publierPorte(coeur, relais, classe.code, texte);
-    void annonces.entretenir();
-    demandesSuivies.entretenir();
     // Les lettres entre responsables quittent les relais au bout de sept jours. Après une plus longue
     // absence, cet appareil dit ce qu'il sait, et ceux qui en savent plus lui répondent.
     if (classe.portePubliee && Date.now() - classe.portePubliee > SEPT_JOURS_MS) toutRedire();
@@ -1511,8 +1516,12 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
   });
   arrets.push(recevoir(coeur, relais, moi, laBoite.lire));
   void suivreLesFichiers();
-  arrets.push(ecouterLaPorte(coeur, relais, classe.code, laPorte.lire));
-  if (classe.fil) arrets.push(ecouterLeFil(coeur, relais, classe.fil, leFil.lire));
+  const noterPuis = (lire: (texte: string) => void) => (texte: string, quand: number) => {
+    copieVue(texte, quand);
+    lire(texte);
+  };
+  arrets.push(ecouterLaPorte(coeur, relais, classe.code, noterPuis(laPorte.lire)));
+  if (classe.fil) arrets.push(ecouterLeFil(coeur, relais, classe.fil, noterPuis(leFil.lire)));
   const quelqueChoseArrive = guetterLesArrivees(() => porte);
   const chaqueSeconde = setInterval(() => {
     if (quelqueChoseArrive([...messages, ...documents.enVigueur(), ...demandesSuivies.enVigueur(), ...supports.enVigueur(), ...annonces.enVigueur()])) {
@@ -1534,6 +1543,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     repondreAuxResponsables();
     tuteurs.chaqueSeconde();
     for (const e of lesEnvois) e.chaqueSeconde();
+    entretenir();
     identites.envoyerALHeure();
     envoyerLeProchainALHeure();
     passerLaMainALHeure();
@@ -1553,13 +1563,12 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
   envoyerMonNomALHeure();
   identites.envoyerALHeure();
   annonces.envoyerALHeure();
-  annonces.reprendre();
+  for (const e of [annonces, documents, supports]) e.reprendre();
   void feuilles.oublierLesAnciennes();
   if (autresAppels().length < (classe.annoncesAppel?.length ?? 0)) noter({ ...classe, annoncesAppel: autresAppels() });
   feuilles.chaqueSeconde(appel);
   tuteurs.chaqueSeconde();
   for (const e of lesEnvois) e.chaqueSeconde();
-  void documents.reprendre().then(supports.reprendre);
 
   return {
     code,

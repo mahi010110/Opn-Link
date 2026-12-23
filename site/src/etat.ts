@@ -106,6 +106,8 @@ export interface DocumentGarde {
   relances?: Relance[];
   /// Quand les relais ont eu son fichier en entier.
   publie?: number;
+  /// Quand son retrait s'est redit à ceux à qui il est envoyé, si ce n'est pas toute la classe.
+  redit?: number;
 }
 
 /// Une demande d'un responsable, déjà vérifiée : ce qu'elle dit, et ce qui lui est arrivé depuis sur
@@ -137,6 +139,8 @@ export interface DemandeGardee {
   reponses?: Record<string, ReponseRecue>;
   relances?: Relance[];
   redemandes?: Redemande[];
+  /// Quand son retrait s'est redit, comme pour un document.
+  redit?: number;
 }
 
 /// Un support de la documentation, déjà vérifié : un fichier, ou le lien d'un fichier rangé ailleurs.
@@ -158,7 +162,7 @@ export interface SupportGarde {
 
   /// Les responsables : rien s'il est à toute la classe, vide s'il leur est réservé.
   pour?: string[];
-  /// Quand les relais l'ont eu en entier.
+  /// Quand les relais ont eu son fichier en entier.
   publie?: number;
 }
 
@@ -276,6 +280,7 @@ export interface ClasseGardee {
   membres?: string[];
   demandes?: string[];
   dehors?: string[];
+  /// Chez les responsables : le jour où cet appareil a été ouvert pour la dernière fois.
   portePubliee?: number;
   /// Chez les responsables, quand tout ce que sait cet appareil a été écrit aux autres, par lui ou
   /// par l'un d'eux. Rien, si une lettre reçue lui a appris quelque chose que personne n'a écrit à tous.

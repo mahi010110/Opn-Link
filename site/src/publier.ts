@@ -5,6 +5,14 @@ import type { Coeur, CoeurEntier } from './coeur';
 import { TRENTE_JOURS, UN_JOUR, codeNormal, secondes } from './lettres';
 import type { Relais } from './relais';
 
+// Quand chaque texte du fil et de la porte est parti pour la dernière fois, en secondes, d'ici ou de
+// l'appareil d'un autre responsable. Un relais ne rend chaque copie qu'une fois à la page : ce qu'on en
+// sait vaut pour toute la page.
+const dernieresCopies = new Map<string, number>();
+export const copieVue = (texte: string, quand: number): void => void dernieresCopies.set(texte, Math.max(quand, dernieresCopies.get(texte) ?? 0));
+/// Aucune copie n'est partie depuis cette durée.
+export const sansCopieDepuis = (texte: string, ms: number): boolean => Date.now() - (dernieresCopies.get(texte) ?? 0) * 1000 > ms;
+
 /// Un responsable dit à la classe, sur le fil, que l'appel est ouvert ou clos. Les relais gardent
 /// l'annonce trente jours : un apprenant qui rouvre l'app plus tard apprend encore son absence.
 export function annoncerLAppel(coeur: CoeurEntier, relais: Relais, fil: string, annonce: string): void {
@@ -20,12 +28,13 @@ export function annoncerLeProchain(coeur: CoeurEntier, relais: Relais, fil: stri
   relais.publier(coeur.evenement_nostr(coeur.etiquette_du_fil(fil), Math.max(lendemain, maintenant + UN_JOUR), coeur.chiffrer_pour_le_fil(fil, prochain), maintenant));
 }
 
-/// Un responsable publie une annonce à la classe, ou une nouvelle version, sur le fil. Les relais
-/// la gardent trente jours après son arrivée, ou après sa republication.
-export function publierSurLeFil(coeur: CoeurEntier, relais: Relais, fil: string, annonce: string, arrivee: number): void {
+/// Un responsable publie une annonce, un envoi ou un retrait sur le fil. Les relais gardent chaque copie
+/// trente jours après son arrivée, ou après son départ (entretien.ts).
+export function publierSurLeFil(coeur: CoeurEntier, relais: Relais, fil: string, texte: string, arrivee: number): void {
   const maintenant = secondes();
   const expiration = Math.max(Math.floor(arrivee / 1000), maintenant) + TRENTE_JOURS;
-  relais.publier(coeur.evenement_nostr(coeur.etiquette_du_fil(fil), expiration, coeur.chiffrer_pour_le_fil(fil, annonce), maintenant));
+  relais.publier(coeur.evenement_nostr(coeur.etiquette_du_fil(fil), expiration, coeur.chiffrer_pour_le_fil(fil, texte), maintenant));
+  copieVue(texte, maintenant);
 }
 
 /// Un responsable publie la porte de la classe, une passation ou son nom corrigé, sous l'étiquette
@@ -34,6 +43,7 @@ export function publierPorte(coeur: CoeurEntier, relais: Relais, code: string, p
   const maintenant = secondes();
   const chiffree = coeur.chiffrer_pour_la_classe(code, porte);
   relais.publier(coeur.evenement_nostr(coeur.etiquette_de_classe(code), maintenant + TRENTE_JOURS, chiffree, maintenant));
+  copieVue(porte, maintenant);
 }
 
 /// Le lien du QR de la classe : le code, et la clé du chef, qui seule signe la vraie porte.

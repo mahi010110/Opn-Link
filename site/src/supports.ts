@@ -4,11 +4,9 @@
 
 import { fichiersConfies } from './confier';
 import { arrivee } from './creneaux';
-import { enCours, lireUnSupport, noterCeuxQuiSontLa } from './documents';
+import { lireUnSupport, noterCeuxQuiSontLa } from './documents';
 import { ANNULER_MS, type PourLesEnvois, lesEnvoyes } from './envoyes';
 import type { SupportEnAttente, SupportGarde } from './etat';
-import { TROIS_SEMAINES_MS } from './lettres';
-import { publierSurLeFil } from './publier';
 
 export type Supports = ReturnType<typeof lesSupports>;
 
@@ -20,27 +18,13 @@ export function lesSupports(o: PourLesEnvois) {
     avec: (supports) => ({ supports }),
     lire: lireUnSupport,
   });
-  const { tous, garder, changer, attendre, dire, diffuser } = envoyes;
+  const { tous, garder, attendre, dire, diffuser } = envoyes;
   const enVigueur = () => tous().filter((s) => !s.retrait);
-  const surLeFil = (s: SupportGarde) => {
-    const { fil } = o.classe();
-    if (!s.pour && fil) publierSurLeFil(coeur, relais, fil, s.texte, s.arrivee);
-  };
 
   const confies = fichiersConfies(coeur, relais, (fichier, publie) => garder(tous().map((s) => (s.fichier === fichier ? { ...s, publie } : s))));
   const confierLesFichiers = () => {
     for (const s of enVigueur()) if (s.fichier && s.par === moi.cle() && !s.publie) void confies.confier(s.fichier, s.arrivee);
   };
-  // La documentation dure autant que la classe, et les relais effacent au bout de trente jours : un
-  // responsable, quel qu'il soit, redonne ce qui va partir.
-  const entretenir = async (s: SupportGarde) => {
-    const depuis = Math.max(s.publie ?? 0, s.arrivee);
-    if (s.fichier) return confies.redonner(s.fichier, depuis, s.arrivee, () => surLeFil(s));
-    if (Date.now() - depuis < TROIS_SEMAINES_MS) return;
-    surLeFil(s);
-    changer(s.id, (x) => ({ ...x, publie: Date.now() }));
-  };
-
   const preparer = (support: Omit<SupportEnAttente, 'part'>) => attendre({ supportEnAttente: { ...support, part: Date.now() + ANNULER_MS } });
   /// Annuler rend ce qui allait partir.
   const annulerLeSupport = (): SupportEnAttente | undefined => {
@@ -76,11 +60,12 @@ export function lesSupports(o: PourLesEnvois) {
       const supports = noterCeuxQuiSontLa(coeur, tous(), la);
       if (supports) garder(supports);
     },
-    /// À l'ouverture : les fichiers qui n'étaient pas partis en entier, puis ce que les relais vont
-    /// effacer, l'un après l'autre.
-    reprendre: async () => {
-      confierLesFichiers();
-      for (const s of enVigueur()) if (enCours(s) && (s.lien || s.arrive)) await entretenir(s);
+    /// À l'ouverture : les fichiers qui n'étaient pas partis en entier.
+    reprendre: confierLesFichiers,
+    /// Une fois par jour : les fichiers réservés que les relais vont effacer. Un nouvel adjoint les
+    /// attendra.
+    entretenir: async () => {
+      for (const { pour, fichier, arrive, publie = 0, arrivee } of enVigueur()) if (pour && fichier && arrive) await confies.redonner(fichier, Math.max(publie, arrivee), arrivee);
     },
     chaqueSeconde: () => {
       deposerALHeure();

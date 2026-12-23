@@ -236,8 +236,8 @@ opn-link·passation·v1
 - Le nouveau chef signe aussitôt une porte où il est en premier. L'ancien y
   reste, comme adjoint.
 - Elle voyage comme la porte : sous l'étiquette de la classe, chiffrée par
-  sa clé. Chaque responsable la republie avec la porte, et l'apprenant la
-  garde avec elle.
+  sa clé. Les responsables la redonnent aux relais avec la porte, et
+  l'apprenant la garde avec elle.
 
 Vecteur : `coeur/tests/vecteurs/passation-v1.txt`, Awa passe la main à la
 clé tirée des octets `31` et `32`, le 17 novembre 2026 à midi.
@@ -519,12 +519,10 @@ opn-link·annonce·v2
 - Un retrait ne porte pas de fichier.
 
 Elle voyage chiffrée par la clé du fil (`OPC1.`), dans un événement sous
-l'étiquette du fil, qui expire trente jours après son arrivée. Chaque
-responsable republie, une fois par jour au plus, les annonces en vigueur qui
-ont plus de trois semaines : un apprenant qui arrive plus tard les reçoit
-encore. Leur fichier repart aussi, si les relais ne l'ont plus. Sur les
-appareils, une annonce et son fichier vivent jusqu'à son retrait, et son
-retrait jusqu'à la fermeture de la classe.
+l'étiquette du fil, qui expire trente jours après son arrivée. Elle repart
+avant, avec son fichier, et son retrait de même (partie « Ce que les relais
+gardent »). Sur les appareils, une annonce et son fichier vivent jusqu'à son
+retrait, et son retrait jusqu'à la fermeture de la classe.
 
 Vecteurs : `coeur/tests/vecteurs/annonce-v1.txt`, publiée par Awa pour le
 même fil le dimanche 22 novembre 2026 à 21 h 14, et qui arrive le lundi à
@@ -1199,6 +1197,31 @@ données possible ». Pour l'appel :
 - Une clé jetable secp256k1 par événement, qui signe l'identifiant calculé
   comme NIP-01 le demande (`coeur/src/nostr.rs`).
 
+## Ce que les relais gardent
+
+Un événement expire au plus tard trente jours après son arrivée. Ce que la
+classe doit encore pouvoir lire repart avant, depuis l'appareil d'un
+responsable, celui qui l'a écrit ou un autre. L'appareil regarde une fois par
+jour, quand il a relu tout le fil et la porte : il sait alors ce qu'un autre a
+retiré, et ce qu'un autre a déjà redonné.
+
+- La porte, les passations et les noms corrigés des responsables repartent
+  quand aucune copie n'a moins d'un jour.
+- Une annonce, un document, une demande ou un support pour toute la classe
+  repartent quand aucune copie n'a moins de trois semaines. Le fichier part
+  d'abord, puis le texte : un texte récent sur le fil dit que son fichier l'est
+  aussi. Un appareil qui n'a pas le fichier laisse faire un autre.
+- Un retrait repart comme le texte qu'il retire, jusqu'à la fermeture de la
+  classe : un téléphone fermé plus d'un mois l'apprend en se rouvrant.
+- Un document ou une demande à quelques-uns ne passe pas par le fil. Une
+  relance le porte de nouveau, avec son fichier. Son retrait repart toutes les
+  trois semaines, de l'appareil qui l'a signé.
+- Le fichier d'un support réservé aux responsables repart au bout de trois
+  semaines, si les relais n'en ont pas de plus récent.
+- Un apprenant renvoie sa signature ou sa réponse, avec son fichier, au
+  responsable dont il n'a pas de reçu, au bout de trois semaines, ou quand on
+  la lui redemande.
+
 ## Les lettres du prototype
 
 Le prototype fait passer ces lettres, en JSON, scellées dans la boîte du
@@ -1319,18 +1342,9 @@ jours sur les relais :
 Ce qu'un responsable écrit à un apprenant sur une demande porte sa clé : la
 même lettre, renvoyée à un autre, ne compte pas.
 
-Les relais gardent un document trente jours. Tant que personne ne l'a retiré,
-l'appareil d'un responsable le leur redonne au bout de trois semaines, avec
-son fichier, s'ils n'ont plus que l'ancien. Un apprenant renvoie sa signature
-au responsable dont il n'a pas de reçu, au bout de trois semaines, ou quand on
-la lui redemande. Il en va de même d'une demande à la classe, d'une réponse et de
-son fichier. Un support repart aussi, avec son fichier, depuis l'appareil de
-n'importe quel responsable : ils ont tous les fichiers de la documentation.
-
 La porte voyage autrement : un événement sous l'étiquette de la classe, dont
 le contenu est la porte chiffrée par la clé de la classe (`OPC1.`). Le chef
-la publie à la création. Chaque responsable la republie une fois par jour au
-plus, avec les passations et les noms corrigés des responsables, qui
+la publie à la création. Les passations et les noms corrigés des responsables
 voyagent de la même façon. L'apprenant écoute cette étiquette : sa porte
 suit le chef, il envoie sa présence à chaque responsable, et il lit leurs
 noms à jour.
@@ -1462,12 +1476,14 @@ n'a pas le secret du fil. En plus :
   eu le fichier en entier (`publie`). Pour chaque demande suivie, à qui elle est
   faite, la dernière réponse de chacun (`reponses`), si son fichier est là
   (`arrive`), quand est partie la lettre qui la portait et celle dont le reçu est
-  rendu (`partie`, `rendu`), les relances, et les réponses redemandées. Pour
-  chaque support, s'il est réservé aux responsables (`pour`), et quand les relais
-  ont eu son fichier, ou son lien, la dernière fois (`publie`). L'envoi, la
-  demande, le support et les retraits qui partent dans trente secondes
-  (`envoiEnAttente`, `demandeEnAttente`, `supportEnAttente`,
-  `retraitsEnAttente`) ;
+  rendu (`partie`, `rendu`), les relances, et les réponses redemandées. Pour les
+  deux, quand leur retrait est reparti chez ceux qui les avaient reçus (`redit`).
+  Pour chaque support, s'il est réservé aux responsables (`pour`), et quand les
+  relais ont eu son fichier en entier (`publie`). L'envoi, la demande, le support
+  et les retraits qui partent dans trente secondes (`envoiEnAttente`,
+  `demandeEnAttente`, `supportEnAttente`, `retraitsEnAttente`). Quand l'appareil
+  a ouvert la classe pour la dernière fois, au jour près (`portePubliee`) : après
+  plus de sept jours, il redit aux autres responsables tout ce qu'il sait ;
 - chez le chef : les invitations d'adjoint de moins de sept jours
   (`invitations`), les demandes d'adjoint qui attendent son accord
   (`candidats`), la main qu'il passe (`passationEnAttente`) et les horaires

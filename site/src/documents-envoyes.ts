@@ -5,12 +5,11 @@
 import type { CoeurEntier } from './coeur';
 import { fichiersConfies } from './confier';
 import { arrivee } from './creneaux';
-import { enCours, garde, garderDeQuoiLire, idDe, leSuit, lireUnDocument, parEnvoi } from './documents';
+import { garde, garderDeQuoiLire, idDe, leSuit, lireUnDocument, parEnvoi } from './documents';
 import { ANNULER_MS, type PourLesEnvois, lesEnvoyes, lesReponses } from './envoyes';
 import type { DocumentGarde, EnvoiEnAttente, Relance } from './etat';
 import { type Recue, envoyerPourUnMois } from './lettres';
 import { magasin } from './magasin';
-import { publierSurLeFil } from './publier';
 
 /// Le réglage du chef, tel que l'écrit la porte de la classe.
 export const DOCUMENTS_AU_CENTRE = 'documents-au-centre';
@@ -76,11 +75,6 @@ export function lesDocumentsEnvoyes(o: PourLesEnvois) {
   const confierLesFichiers = () => {
     for (const d of tous()) if (d.par === moi.cle() && !d.publie && !d.retrait) void confies.confier(d.fichier, d.arrivee);
   };
-  const entretenir = (d: DocumentGarde) =>
-    confies.redonner(d.fichier, Math.max(d.publie ?? 0, d.arrivee), d.arrivee, () => {
-      const { fil } = o.classe();
-      if (!d.pour && fil) publierSurLeFil(coeur, relais, fil, d.texte, d.arrivee);
-    });
 
   // Une signature ne compte que d'un apprenant à qui le document est envoyé. La plus ancienne
   // compte. Sa preuve se garde d'abord : un reçu parti veut dire qu'elle est là. Les relais
@@ -167,7 +161,10 @@ export function lesDocumentsEnvoyes(o: PourLesEnvois) {
     /// Ceux qu'on a retirés après une signature : leurs preuves restent.
     retires: () => tous().filter((d) => d.retrait && garde(d)).sort(parEnvoi),
     relancer: (id: string) => {
-      if (signatures.relancer(id)) void entretenir(un(id)!);
+      if (!signatures.relancer(id)) return;
+      // Un document personnel n'est pas sur le fil, où il se redonnerait tout seul.
+      const { pour, fichier, publie = 0, arrivee } = un(id)!;
+      if (pour) void confies.redonner(fichier, Math.max(publie, arrivee), arrivee);
     },
     aContresigner,
     recevoirUneSignature,
@@ -187,12 +184,8 @@ export function lesDocumentsEnvoyes(o: PourLesEnvois) {
     fichiersLa: (la: (fichier: string) => boolean) => {
       if (tous().some((d) => !!d.arrive !== la(d.fichier))) garder(tous().map((d) => ({ ...d, arrive: la(d.fichier) || undefined })));
     },
-    /// À l'ouverture : les fichiers qui n'étaient pas partis en entier, puis ceux que les relais vont
-    /// effacer, l'un après l'autre.
-    reprendre: async () => {
-      confierLesFichiers();
-      for (const d of tous()) if (!d.pour && d.arrive && enCours(d)) await entretenir(d);
-    },
+    /// À l'ouverture : les fichiers qui n'étaient pas partis en entier.
+    reprendre: confierLesFichiers,
     chaqueSeconde: () => {
       envoyerALHeure();
       envoyes.retirerALHeure();

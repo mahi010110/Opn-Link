@@ -6,8 +6,9 @@ import type { CoeurEntier } from './coeur';
 import type { ContexteEntier } from './contexte';
 import { joursEntre } from './creneaux';
 import { type DansLaClasse, type Envoye, changerLe, enCours, idDe, parUrgence, ranger } from './documents';
+import type { SurLeFil } from './entretien';
 import type { ClasseGardee, Redemande, Relance } from './etat';
-import { type Lettre, envoyerPourUnMois } from './lettres';
+import { type Lettre, TROIS_SEMAINES_MS, envoyerPourUnMois } from './lettres';
 import { type EnvoiPartage, direLesEnvois } from './partage';
 import { publierSurLeFil } from './publier';
 import type { Apprenant } from './tuteurs';
@@ -30,11 +31,13 @@ export interface PourLesEnvois {
   aChange: () => void;
 }
 
-/// Ce que les responsables se disent d'un envoi, en plus de son texte.
+/// Ce que les responsables gardent d'un envoi, quelle que soit sa sorte.
 export interface Partage extends Envoye {
+  fichier?: string;
   pourLeCentre?: boolean;
   relances?: Relance[];
   redemandes?: Redemande[];
+  redit?: number;
 }
 
 /// Ce qui change d'une sorte d'envoi à l'autre.
@@ -103,8 +106,11 @@ export function lesEnvoyes<T extends Partage>(o: PourLesEnvois, sorte: Sorte<T>)
   /// dans la boîte de chacun, et les autres responsables l'apprennent à part.
   const diffuser = (x: T, texte: string) => {
     if (!x.pour) return publierSurLeFil(coeur, relais, o.classe().fil!, texte, x.arrivee);
-    if (sorte.lettre) for (const { boite } of destinataires(x)) envoyerPourUnMois(coeur, relais, boite, sorte.lettre(texte), x.arrivee);
+    ecrireAChacun(x, texte);
     dire([x]);
+  };
+  const ecrireAChacun = (x: T, texte: string) => {
+    if (sorte.lettre) for (const { boite } of destinataires(x)) envoyerPourUnMois(coeur, relais, boite, sorte.lettre(texte), x.arrivee);
   };
 
   const retraits = () => o.classe().retraitsEnAttente ?? [];
@@ -122,9 +128,28 @@ export function lesEnvoyes<T extends Partage>(o: PourLesEnvois, sorte: Sorte<T>)
     }
   };
 
+  // Un téléphone fermé plus d'un mois n'a pas vu passer un retrait. Pour toute la classe, il reste sur
+  // le fil. Dans la boîte de quelques-uns, celui qui a retiré le redit.
+  const surLeFil = (): SurLeFil[] =>
+    tous()
+      .filter((x) => !x.pour)
+      .map(({ texte, retrait, arrivee, fichier }) => (retrait ? { texte: retrait, arrivee } : { texte, arrivee, fichier }));
+  const redireLesRetraits = () => {
+    for (const x of tous()) {
+      if (!x.pour || !x.retrait) continue;
+      const { par, quand } = coeur.lire_retrait(o.classe().code, x.retrait, ici().responsables);
+      if (par !== moi.cle() || Date.now() - (x.redit ?? quand) < TROIS_SEMAINES_MS) continue;
+      ecrireAChacun(x, x.retrait);
+      changer(x.id, (y) => ({ ...y, redit: Date.now() }));
+    }
+  };
+
   return {
     tous,
     un,
+    surLeFil,
+    /// Une fois par jour : ce qui n'est pas sur le fil, et que les relais vont effacer.
+    entretenir: async (): Promise<void> => redireLesRetraits(),
     garder,
     changer,
     attendre,

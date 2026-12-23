@@ -789,3 +789,13 @@ refusés.
   seule à ne pas s'ouvrir.
 - Choisis en codant, à valider : la liste est dans [prototype.md](prototype.md),
   partie « Les choix du prototype, à valider ».
+
+## 23 décembre 2026 : ce que les relais effacent
+
+- Les relais effacent tout au bout de trente jours. Un retrait n'y repartait
+  pas : un téléphone resté fermé plus longtemps gardait l'annonce ou le document
+  qu'un responsable avait retiré. Il l'apprend maintenant en se rouvrant.
+- Chaque responsable redonnait chaque jour la porte et tout ce qui avait plus de
+  trois semaines, et chaque téléphone relisait toutes ces copies. L'appareil
+  regarde d'abord ce qu'un autre a déjà redonné : chaque texte repart une seule
+  fois ([contrat.md](contrat.md), partie « Ce que les relais gardent »).

@@ -281,12 +281,14 @@ try {
   await avancer(22 * JOUR);
   const recents = (etiquette) => sous(etiquette).filter((e) => e.created_at > (horloge() - HEURE) / 1000).length;
   await rallumer('awa');
-  await jusqua(() => recents(duTableau.etiquette) > 0, 'le tableau, redonné');
-  await jusqua(async () => (await classeDe('awa')).jointsPartis[duTableau.etiquette] > horloge() - HEURE, 'le tableau, noté comme redonné');
+  const surLeFil = () => sous(LE_FIL).filter((e) => e.created_at > (horloge() - HEURE) / 1000).map((e) => coeur.dechiffrer_du_fil(classe.fil, e.content));
+  const gardees = (await classeDe('awa')).annoncesDeLaClasse;
+  await jusqua(() => surLeFil().length === gardees.length, 'chaque annonce, de nouveau sur le fil');
   const redonnes = recents(duTableau.etiquette);
   await rallumer('julien');
-  await jusqua(async () => (await classeDe('julien')).jointsPartis[duTableau.etiquette] > horloge() - HEURE, 'Julien voit que c’est fait');
-  verifier(redonnes === sous(duTableau.etiquette).length - redonnes && recents(duTableau.etiquette) === redonnes, 'trois semaines après, Awa redonne la photo aux relais, une fois, et Julien voit que c’est fait');
+  await auFil(ordiJulien);
+  await ordiJulien.waitForTimeout(3000);
+  verifier(redonnes === sous(duTableau.etiquette).length - redonnes && recents(duTableau.etiquette) === redonnes && surLeFil().sort().join() === [...gardees].sort().join(), `trois semaines après, Awa redonne aux relais chaque annonce et chaque retrait, avec la photo. Julien voit que c’est fait : tout repart une seule fois (${gardees.length} textes)`);
   await avancer(12 * JOUR);
   // Le fil a reçu depuis plus de messages qu'un relais n'en rend d'un coup. La première page s'arrête dans
   // la seconde d'une annonce, et plus bas, une seule seconde en remplit une entière.
