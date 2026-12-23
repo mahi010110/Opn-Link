@@ -1,0 +1,89 @@
+[
+  {
+    "quoi": "dépôt",
+    "serveur": "https://a.pool.opentimestamps.org",
+    "statut": 200,
+    "octets": 277,
+    "ms": 751
+  },
+  {
+    "quoi": "dépôt",
+    "serveur": "https://b.pool.opentimestamps.org",
+    "statut": 200,
+    "octets": 205,
+    "ms": 1022
+  },
+  {
+    "quoi": "dépôt",
+    "serveur": "https://a.pool.eternitywall.com",
+    "statut": 200,
+    "octets": 226,
+    "ms": 1194
+  },
+  {
+    "quoi": "dépôt",
+    "serveur": "https://ots.btc.catallaxy.com",
+    "erreur": "Failed to fetch",
+    "ms": 403
+  },
+  {
+    "quoi": "dépôt",
+    "serveur": "https://alice.btc.calendar.opentimestamps.org",
+    "statut": 200,
+    "octets": 277,
+    "ms": 751
+  },
+  {
+    "quoi": "dépôt",
+    "serveur": "https://bob.btc.calendar.opentimestamps.org",
+    "statut": 200,
+    "octets": 275,
+    "ms": 2030
+  },
+  {
+    "quoi": "dépôt",
+    "serveur": "https://finney.calendar.eternitywall.com",
+    "statut": 200,
+    "octets": 226,
+    "ms": 1193
+  },
+  {
+    "quoi": "preuve inscrite",
+    "serveur": "https://alice.btc.calendar.opentimestamps.org",
+    "statut": 200,
+    "octets": 896,
+    "ms": 392
+  },
+  {
+    "quoi": "preuve inscrite",
+    "serveur": "https://bob.btc.calendar.opentimestamps.org",
+    "statut": 200,
+    "octets": 896,
+    "ms": 981
+  },
+  {
+    "quoi": "preuve inscrite",
+    "serveur": "https://finney.calendar.eternitywall.com",
+    "statut": 200,
+    "octets": 1106,
+    "ms": 701
+  },
+  {
+    "quoi": "preuve qui n’existe pas",
+    "serveur": "https://alice.btc.calendar.opentimestamps.org",
+    "erreur": "Failed to fetch",
+    "ms": 385
+  },
+  {
+    "quoi": "preuve qui n’existe pas",
+    "serveur": "https://bob.btc.calendar.opentimestamps.org",
+    "erreur": "Failed to fetch",
+    "ms": 1027
+  },
+  {
+    "quoi": "preuve qui n’existe pas",
+    "serveur": "https://finney.calendar.eternitywall.com",
+    "erreur": "Failed to fetch",
+    "ms": 743
+  }
+]

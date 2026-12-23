@@ -267,7 +267,8 @@ les adresses à mesurer. Les sondes sont dans `mesures/`, les résultats dans
   site (mesuré). C'est un choix technique, dans la ligne de « les meilleurs ».
 - OpenTimestamps : le navigateur dépose l'empreinte, l'app pour ordinateur
   complète la preuve. La première preuve d'essai était complète en moins de
-  1 h 10.
+  1 h 10. Corrigé le 23 décembre 2026 : un navigateur la complète aussi, la
+  sonde s'était trompée ([mesures.md](mesures.md)).
 - Le sceau PAdES marche avec underskrift et notre propre signataire. La
   version 0.1.4 d'underskrift signe mal en ECDSA (vérifié avec pyHanko et
   OpenSSL).

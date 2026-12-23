@@ -258,10 +258,10 @@ signé tienne lors d'un contrôle. Voici comment Opn-Link le fait.
 
 Ce que les mesures ont montré :
 
-- un navigateur peut déposer l'empreinte chez OpenTimestamps, mais pas
-  relire la preuve complète. C'est l'app pour ordinateur qui complète les
-  preuves, en général dans l'heure qui suit. Celui qui vérifie peut aussi le
-  faire lui-même avec l'outil `ots` ;
+- un navigateur peut déposer l'empreinte chez OpenTimestamps, puis relire la
+  preuve complète, en général dans l'heure qui suit. Chaque responsable
+  complète la sienne, et celui qui vérifie peut le faire lui-même avec l'outil
+  `ots` ;
 - Opn-Link écrit lui-même le sceau PAdES, en 200 lignes que pyHanko et
   OpenSSL acceptent. La bibliothèque underskrift, essayée d'abord en version
   0.1.4, hachait deux fois l'empreinte et rendait une signature fausse.

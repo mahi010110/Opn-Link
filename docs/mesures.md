@@ -95,10 +95,16 @@ choix) :
 - Déposée à 17 h 56 (heure de Paris), la preuve avait sa transaction Bitcoin à
   18 h 15, et elle était complète au contrôle de 19 h 06, dans les blocs
   975993 et 975994. La preuve complète pèse 2,4 Ko.
-- Pour compléter une preuve, il faut relire les serveurs, et cette réponse-là
-  n'autorise pas les autres sites : un navigateur ne peut pas le faire. C'est
-  l'app pour ordinateur qui complète les preuves. Celui qui vérifie peut aussi
-  le faire lui-même, avec l'outil `ots`.
+- Pour compléter une preuve, il faut relire les serveurs. Un navigateur le
+  peut : leur réponse autorise n'importe quel site à la lire. La première sonde
+  avait conclu le contraire. Elle demandait une preuve qui n'existait pas
+  encore, et ce refus-là ne porte pas l'autorisation : le navigateur le montre
+  comme une panne de réseau. Corrigé le 23 décembre 2026.
+- Remesuré ce jour-là, d'un vrai navigateur ouvert sur la page publiée : les
+  trois serveurs de [contrat.md](contrat.md) prennent un dépôt en 0,8 à 1,2 s,
+  et répondent 205 à 277 octets. La suite des trois promesses de novembre se
+  relit en 0,4 à 1 s, pour 896 à 1 106 octets. Un quatrième serveur,
+  `ots.btc.catallaxy.com`, refuse les navigateurs.
 
 ## Le poids du cœur dans le navigateur
 

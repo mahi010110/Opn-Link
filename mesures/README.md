@@ -14,7 +14,14 @@ npm install
 node sonde-relais.mjs       # les 7 relais : écrire, relire, taille, rafale, une classe de 30
 node sonde-morceaux.mjs     # un fichier de 1 Mo en morceaux par 4 relais
 node sonde-fichiers.mjs     # les serveurs Blossom
-node sonde-horodatage.mjs   # OpenTimestamps : dépôt, et ce qu'un navigateur peut lire
+node sonde-horodatage.mjs   # OpenTimestamps : dépôt, et ce qu'autorisent ses réponses
+```
+
+Et depuis un vrai navigateur, avec le Playwright du site (`npm install` dans
+`site/`) :
+
+```sh
+node sonde-horodatage-navigateur.mjs   # déposer, et relire une preuve inscrite
 ```
 
 Le délai d'une preuve complète se mesure avec le client officiel :
