@@ -63,8 +63,17 @@ impl Police {
         (valeur as i16 as i32 * 1000) / self.em()
     }
 
-    /// Le glyphe d'un caractère. 0, une case vide, quand la police ne l'a pas.
-    pub fn glyphe(&self, c: char) -> u16 {
+    /// Le glyphe qui s'écrit pour un caractère : « ? » quand la police ne l'a pas. Sa case vide, le
+    /// glyphe 0, est interdite dans un PDF fait pour l'archivage (ISO 19005-3, 6.2.11.8).
+    fn glyphe_ecrit(&self, c: char) -> (u16, char) {
+        match self.glyphe(c) {
+            0 => (self.glyphe('?'), '?'),
+            g => (g, c),
+        }
+    }
+
+    /// Le glyphe d'un caractère, ou 0 quand la police ne l'a pas.
+    fn glyphe(&self, c: char) -> u16 {
         let (Ok(code), t) = (u16::try_from(c as u32), self.table(b"cmap")) else { return 0 };
         let format4 = (0..u16_a(t, 2) as usize).map(|n| u32_a(t, 4 + 8 * n + 4)).find(|i| u16_a(t, *i) == 4);
         let Some(t) = format4.map(|i| &t[i..]) else { return 0 };
@@ -93,7 +102,7 @@ impl Police {
     }
 
     pub fn largeur(&self, texte: &str, taille: f32) -> f32 {
-        texte.chars().map(|c| self.avance(self.glyphe(c))).sum::<i32>() as f32 * taille / 1000.0
+        texte.chars().map(|c| self.avance(self.glyphe_ecrit(c).0)).sum::<i32>() as f32 * taille / 1000.0
     }
 
     pub fn mesures(&self) -> Mesures {
@@ -211,8 +220,8 @@ impl Lettres {
         texte
             .chars()
             .map(|c| {
-                let g = police.glyphe(c);
-                lettres.entry(g).or_insert(if g == 0 { char::REPLACEMENT_CHARACTER } else { c });
+                let (g, c) = police.glyphe_ecrit(c);
+                lettres.entry(g).or_insert(c);
                 format!("{g:04X}")
             })
             .collect()
@@ -268,10 +277,11 @@ mod tests {
     fn les_lettres_se_souviennent_de_ce_qu_elles_veulent_dire() {
         let mut lettres = Lettres::default();
         assert_eq!(lettres.ecrire(Graisse::Forte, "ée").len(), 8);
-        lettres.ecrire(Graisse::Forte, "李");
+        assert_eq!(lettres.ecrire(Graisse::Forte, "李"), lettres.ecrire(Graisse::Forte, "?"));
         let forte: Vec<char> = lettres.de(Graisse::Forte).values().copied().collect();
         assert_eq!(forte.len(), 3);
-        assert!(forte.contains(&'é') && forte.contains(&'\u{fffd}'));
+        assert!(forte.contains(&'é') && forte.contains(&'?'));
+        assert_eq!(Graisse::Forte.police().largeur("李", 10.0), Graisse::Forte.police().largeur("?", 10.0));
         assert!(lettres.de(Graisse::Normale).is_empty());
     }
 }

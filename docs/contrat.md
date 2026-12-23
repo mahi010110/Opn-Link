@@ -722,6 +722,8 @@ qu'il garde.
 - Une page de signature vient après la dernière. Elle dit le titre, la classe
   et le centre, qui a signé et quand, avec sa trace, quel responsable a reçu la
   signature, qui a contresigné, et comment tout vérifier.
+  Un caractère que sa police n'a pas s'y écrit « ? » ; les textes joints le
+  gardent.
 - La trace va aussi dans la case de signature du PDF, s'il en a une. Une case
   seule est à l'apprenant. Quand il y en a plusieurs, leur nom dit à qui elles
   sont : l'apprenant, ou le centre pour un contreseing. Celle de l'entreprise
