@@ -764,3 +764,16 @@ refusés.
   partie « Les choix du prototype, à valider ». Deux questions attendent le
   mainteneur dans [questions-ouvertes.md](questions-ouvertes.md) : les feuilles
   d'avant chez un nouvel adjoint, et l'appel d'une partie de la classe.
+
+## 23 décembre 2026 : l'identité, et la fin de l'étape 5
+
+- Le réglage « Vérifier l'identité des apprenants », décidé le 15 novembre 2026,
+  existe chez le chef, éteint par défaut. Un responsable regarde la pièce
+  d'identité de chacun, une fois, puis vise le QR de son téléphone.
+- Rien n'est gardé de la pièce : ni photo, ni numéro, ni date de naissance. La
+  vérification signée dit qui a vérifié qui, et quand.
+- Elle ne bloque rien : une présence compte avant comme après.
+- Les PDF d'un document signé et d'une feuille le disent, pour un contrôle.
+- L'étape 5 est finie. La suite est l'étape 6, les demandes et la documentation.
+- Choisis en codant, à valider : la liste est dans [prototype.md](prototype.md),
+  partie « Les choix du prototype, à valider ».

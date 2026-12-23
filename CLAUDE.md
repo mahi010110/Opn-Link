@@ -36,7 +36,8 @@ téléphone, et chacun en fait le PDF signé. Une annonce porte un fichier ou un
 lien, et le premier écran propose de créer une classe. Le 23 décembre 2026, les
 responsables retrouvent les feuilles closes dans « Présences », les corrigent et
 les exportent en PDF, et un registre public les date. Une classe en deux groupes
-fait deux appels en même temps.
+fait deux appels en même temps. Le même jour, un responsable vérifie l'identité de
+chacun, face à face, quand le chef l'a demandé.
 Les formats sont dans `docs/contrat.md`. Ce qui reste ouvert est dans
 `docs/questions-ouvertes.md`, et ce qui s'est décidé jour après jour dans
 `docs/carnet.md`.

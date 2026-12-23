@@ -160,10 +160,10 @@ Mesuré le 22 décembre 2026, pour couper le cœur en deux versions :
   mise à jour du site demande donc si le fichier a changé avant de le garder,
   sinon l'ancien `app.js` entrait dans la réserve de la nouvelle version.
 
-Mesuré le 23 décembre 2026, avec la feuille de présence : le premier chargement
-d'un apprenant fait 280 Ko, et celui d'un responsable 271 Ko sans les polices.
-Hors ligne, un apprenant garde 388 Ko, un responsable 238 de plus, et de quoi
-lire et faire un PDF en ajoute 1 010 au premier document.
+Mesuré le 23 décembre 2026, avec la feuille de présence et l'identité : le
+premier chargement d'un apprenant fait 282 Ko, et celui d'un responsable 277 Ko
+sans les polices. Hors ligne, un apprenant garde 390 Ko, un responsable 243 de
+plus, et de quoi lire et faire un PDF en ajoute 1 016 au premier document.
 
 ## Un mois de feuilles
 

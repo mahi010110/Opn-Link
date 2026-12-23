@@ -175,7 +175,7 @@ quand la caméra ne marche pas, le QR quand il n'y a pas de réseau.
   24 novembre 2026, à valider. Avec leurs secrets gardés, dix classes
   s'ouvrent en 73 ms dans Chromium ([prototype.md](prototype.md)).
 - Le plafond de poids du site de l'apprenant : 300 Ko compressés au premier
-  chargement sont retenus. Mesuré le 23 décembre 2026 : 280 Ko, dont 155 pour
+  chargement sont retenus. Mesuré le 23 décembre 2026 : 282 Ko, dont 157 pour
   le cœur et 88 pour les polices.
 - Les largeurs où l'écran passe à deux puis à trois fenêtres : 600 et 901 px
   sont retenus.

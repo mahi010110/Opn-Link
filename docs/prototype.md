@@ -26,13 +26,13 @@ Pour une nouvelle discussion, dans un conteneur neuf.
    `maquettes/outils/prendre-style.mjs`), cloner `Open-Contact` à côté de
    `opn-link`, puis lancer `npm run style` dans `maquettes/`.
 3. Vérifier que tout passe, comme le 23 décembre 2026 :
-   - `cd coeur && cargo test` : 146 tests ;
+   - `cd coeur && cargo test` : 152 tests ;
    - `cargo test --target wasm32-unknown-unknown` : les mêmes, dans
      Chromium ;
-   - `cd ../papier && cargo test` : 62 tests, sur ce qui fabrique les PDF ;
+   - `cd ../papier && cargo test` : 65 tests, sur ce qui fabrique les PDF ;
    - `cd ../site && npm run construire && npm run verifier` : le cœur
      d'abord, dont les types de l'interface ont besoin ;
-   - les treize scénarios de « Lancer les tests », plus bas, sans aucun échec ;
+   - les quinze scénarios de « Lancer les tests », plus bas, sans aucun échec ;
    - `node outils/planches.mjs` : les captures en planches, à regarder.
 4. Reprendre la suite, dans l'ordre de « La suite » plus bas. Les
    questions qui attendent le mainteneur sont dans
@@ -771,7 +771,7 @@ d'« Annuler » : le scénario de la classe passe de cinq minutes et demie à
 moins de trois. Le premier chargement de l'apprenant pèse 292 Ko, pour un
 plafond de 300.
 
-## Étape 5 : les documents à signer, en cours
+## Étape 5 : les documents à signer, la feuille et l'identité
 
 Avant d'ajouter les PDF, le site se sépare en deux, comme le recommandait
 `questions-ouvertes.md` depuis le 24 novembre 2026. Fait le 22 décembre 2026 :
@@ -871,7 +871,28 @@ En relisant pour les deux groupes, quatre défauts du site en ligne sont apparus
 - un accent tapé en deux caractères, comme le font certains claviers, donnait
   deux écritures au même nom. Le PDF signé aurait montré un « ? » à sa place.
 
-Reste, dans cette étape : la vérification de l'identité.
+Le même jour, la vérification de l'identité, la fin de l'étape 5 :
+
+- le cœur écrit le QR qu'un téléphone montre, et la vérification qu'un
+  responsable signe après l'avoir lu ([contrat.md](contrat.md)). 152 tests ;
+- « Vérifier l'identité des apprenants » est un réglage du chef, éteint par
+  défaut. Tant qu'il est éteint, rien n'en parle ;
+- allumé, « Moi » montre ce QR à l'apprenant, et dit à qui le montrer. Il change
+  toutes les dix secondes, même sans réseau ;
+- l'écran « Identité » donne un nom à la fois : regarder la pièce, viser le QR,
+  passer au suivant. Il s'ouvre depuis un nom de la liste de l'appel, ou depuis
+  « Membres ». Le QR d'une autre personne de la classe amène à son nom ;
+- la vérification part trente secondes après, à l'apprenant et aux autres
+  responsables ;
+- le PDF d'un document signé et celui d'une feuille disent qui a vérifié
+  l'identité, et quand. 65 tests dans `papier/`.
+
+`identite.mjs` et `identite-preuves.mjs` les jouent. 77 défauts posés exprès,
+dans le cœur, les PDF et le site, sont tous vus.
+
+Ces scénarios ont montré deux défauts de l'app. « Moi », déjà ouvert, ne suivait
+pas un réglage que le chef venait de changer. Une caméra pouvait rester allumée
+quand on quittait un écran et qu'on le rouvrait aussitôt.
 
 ## La suite : la première version complète
 
@@ -890,8 +911,8 @@ on construit directement la première version complète
    donnerait un nouveau code à la classe, attend le mainteneur
    ([questions-ouvertes.md](questions-ouvertes.md)). Les
    interrupteurs des réglages viennent avec leurs fonctions : les documents
-   sont faits le 22 décembre 2026, l'identité vient à l'étape 5, et le suivi de
-   la recherche à l'étape 7. À l'ordinateur, la conception met « Mes cours » à
+   sont faits le 22 décembre 2026, l'identité le 23, et le suivi de la
+   recherche vient à l'étape 7. À l'ordinateur, la conception met « Mes cours » à
    gauche et le cours au milieu. Le site montre encore chaque écran du
    formateur comme au téléphone.
 2. L'appel complet : la caméra, l'appel annoncé sur le fil de la classe, les
@@ -913,9 +934,9 @@ on construit directement la première version complète
    justificatif en pièce jointe et le tuteur sont faits le 22 décembre 2026 :
    l'étape est finie.
 5. Les documents à signer, la feuille exportée en PDF et le registre
-   public. Les documents sont faits le 22 décembre 2026, la feuille et le
-   registre le 23 (« Étape 5 », plus haut). Reste la vérification de
-   l'identité.
+   public. Les documents sont faits le 22 décembre 2026. La feuille, le registre
+   et la vérification de l'identité le sont le 23 : l'étape est finie
+   (« Étape 5 », plus haut).
 6. Les demandes suivies et la documentation partagée.
 7. Le suivi de la recherche et le tableau de bord, dans l'app pour
    ordinateur.
@@ -961,12 +982,14 @@ npm run feuilles                                # les feuilles closes, gardées 
 npm run presences                               # « Présences », une feuille, son PDF et celui du mois
 npm run corrections                             # corriger une feuille close
 npm run groupes                                 # deux appels en même temps
+npm run identite                                # vérifier l'identité de chacun, face à face
+npm run identite-preuves                        # l'identité dans les PDF, un nouvel adjoint, la caméra refusée
 npm run ouvertures                              # rouvrir l'app : rien ne se redit, rien ne se perd
 npm run hors-ligne                              # sans réseau, puis avec une nouvelle version
 node outils/planches.mjs                        # les captures en planches
 ```
 
-Les treize scénarios ont chacun leurs relais. Quatre se jouent en même temps sur
+Les quinze scénarios ont chacun leurs relais. Quatre se jouent en même temps sur
 une machine à quatre cœurs. `classe` prend moins de trois minutes, les autres
 moins d'une.
 
@@ -1341,6 +1364,25 @@ Pour corriger une feuille close (23 décembre 2026) :
 - « Noter un départ » n'est proposé que pour ceux qui ont signé. Comme « Noter un
   retard », il s'écrit tout de suite, et recommencer remplace l'heure. Une erreur
   se corrige sur la feuille close.
+
+Pour vérifier une identité (23 décembre 2026) :
+
+- le QR du téléphone est dans « Moi », et non sur l'écran du jour : il ne sert
+  qu'une fois. La maquette de « Moi » ne le dessine pas ;
+- il vaut deux minutes. Quand un téléphone n'est pas à l'heure, l'écran du
+  responsable dit les deux heures ;
+- le QR de la personne dont l'écran montre le nom la vérifie tout de suite : le
+  responsable vient de regarder sa pièce. Celui d'une autre personne amène à son
+  nom, et attend « Valider son identité » ;
+- un nom corrigé se vérifie de nouveau, et la fenêtre « Nom » prévient avant ;
+- « Membres » ouvre aussi cet écran, en dehors d'un appel ;
+- une identité pas encore vérifiée n'empêche ni de signer une présence, ni de
+  signer un document ;
+- tous les responsables vérifient, mais seul le chef a le réglage. L'éteindre
+  n'efface rien ;
+- l'apprenant lit quand il a été vérifié, et par qui. Le tuteur n'en sait rien ;
+- un téléphone déjà vérifié qui montre encore son QR reçoit de nouveau sa
+  vérification : la première a pu se perdre.
 
 Pour deux groupes qui font l'appel en même temps (23 décembre 2026) :
 
