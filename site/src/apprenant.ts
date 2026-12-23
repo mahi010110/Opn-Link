@@ -1099,7 +1099,7 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
     revenir: () => quitter({ ecran: 'jour' }),
     aLEntree: () => vue.ecran === 'jour',
     moment,
-    reseau: redessiner,
+    actualiser: redessiner,
     arreter: () => {
       arrete = true;
       if (vue.ecran === 'signer' && nav.affichee()) couper();

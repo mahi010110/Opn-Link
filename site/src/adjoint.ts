@@ -102,7 +102,7 @@ export function attenteDAdjoint(ctx: ContexteEntier, code: string, nav: Navigati
     revenir: () => {},
     aLEntree: () => true,
     moment: () => ({ urgence: 0, attente: true }),
-    reseau: rendre,
+    actualiser: rendre,
     arreter: () => {
       arrete = true;
       finDeLEcoute();

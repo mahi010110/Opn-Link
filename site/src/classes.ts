@@ -31,8 +31,8 @@ export interface Suivi {
   revenir(): void;
   aLEntree(): boolean;
   moment(): Moment;
-  /// Le réseau a changé : la ligne de faits suit.
-  reseau(): void;
+  /// Le réseau a changé, ou l'heure : l'écran suit, sauf celui où l'on écrit.
+  actualiser(): void;
   arreter(): void;
   /// Chez un responsable : ceux à qui il peut écrire dans la classe, et ce qu'ils se sont écrit.
   correspondances?(): Correspondance[];
@@ -151,7 +151,7 @@ function classeIllisible(code: string, nav: Navigation): Suivi {
       { mesCours: nav.mesCours, reessayer: () => location.reload() },
     );
   };
-  return { code, illisible: true, rendre, revenir: () => {}, aLEntree: () => true, moment: () => ({ urgence: -1 }), reseau: () => {}, arreter: () => {} };
+  return { code, illisible: true, rendre, revenir: () => {}, aLEntree: () => true, moment: () => ({ urgence: -1 }), actualiser: () => {}, arreter: () => {} };
 }
 
 /// Ouvre les classes du téléphone, et montre celle demandée, ou la classe du moment.
@@ -168,11 +168,7 @@ export function ouvrirLesClasses(contexte: Contexte, code?: string): void {
     suivis.delete(c);
   }
   for (const classe of gardees) if (!suivis.has(classe.code)) suivis.set(classe.code, suivre(classe));
-  contexte.relais.changement = () => {
-    if (aLEcran === 'mes-cours') ecranMesCours();
-    else if (aLEcran === 'messages') ecranMessages();
-    else if (aLEcran === 'classe') suivis.get(affichee ?? '')?.reseau();
-  };
+  contexte.relais.changement = actualiser;
   if (!minuteEcoulee) {
     document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && reconsiderer());
     minuteEcoulee = setInterval(suivreLHeure, 1000);
@@ -216,16 +212,20 @@ function reconsiderer(): void {
   if (meilleure.suivi.code !== affichee && meilleure.moment.urgence > actuelle.moment().urgence) montrer(meilleure.suivi.code);
 }
 
-// L'écran d'entrée et la liste des classes disent l'heure, et ce qui presse à cette heure. Une app
-// restée ouverte les redessine à chaque minute, dès qu'on la regarde.
+function actualiser(): void {
+  if (aLEcran === 'mes-cours') ecranMesCours();
+  else if (aLEcran === 'messages') ecranMessages();
+  else if (aLEcran === 'classe') suivis.get(affichee ?? '')?.actualiser();
+}
+
+// Les écrans disent l'heure, ce qui presse et ce qui est en retard. Une app restée ouverte redessine
+// le sien à chaque minute, dès qu'on la regarde.
 let minute = 0;
 function suivreLHeure(): void {
   const ici = Math.floor(Date.now() / 60_000);
   if (ici === minute || document.visibilityState !== 'visible') return;
   minute = ici;
-  if (aLEcran === 'mes-cours') return ecranMesCours();
-  const suivi = aLEcran === 'classe' ? suivis.get(affichee ?? '') : undefined;
-  if (suivi?.aLEntree()) suivi.rendre();
+  actualiser();
 }
 
 function relancer(code: string): void {

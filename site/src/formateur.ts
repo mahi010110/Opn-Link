@@ -1576,7 +1576,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     revenir: () => quitter({ ecran: 'cours' }),
     aLEntree: () => vue.ecran === 'cours',
     moment,
-    reseau: redessiner,
+    actualiser: redessiner,
     correspondances: () => correspondants().map(({ boite: _, ...correspondant }) => ({ correspondant, fil: avec(messages, correspondant.cle) })),
     conversation: (cle: string) => vers({ ecran: 'conversation', cle, brouillon: '', retour: 'messages' }),
     arreter: () => {

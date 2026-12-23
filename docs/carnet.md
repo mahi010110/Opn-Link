@@ -799,3 +799,6 @@ refusés.
   trois semaines, et chaque téléphone relisait toutes ces copies. L'appareil
   regarde d'abord ce qu'un autre a déjà redonné : chaque texte repart une seule
   fois ([contrat.md](contrat.md), partie « Ce que les relais gardent »).
+- Un écran laissé ouvert ne suivait pas l'heure, sauf l'écran d'entrée : ouvert
+  le jeudi, « Suivi » ne disait pas le lundi qui était en retard. Tous les écrans
+  se redessinent à chaque minute, sauf ceux où l'on écrit.
