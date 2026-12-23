@@ -26,13 +26,13 @@ Pour une nouvelle discussion, dans un conteneur neuf.
    `maquettes/outils/prendre-style.mjs`), cloner `Open-Contact` à côté de
    `opn-link`, puis lancer `npm run style` dans `maquettes/`.
 3. Vérifier que tout passe, comme le 23 décembre 2026 :
-   - `cd coeur && cargo test` : 166 tests ;
+   - `cd coeur && cargo test` : 172 tests ;
    - `cargo test --target wasm32-unknown-unknown` : les mêmes, dans
      Chromium ;
    - `cd ../papier && cargo test` : 65 tests, sur ce qui fabrique les PDF ;
    - `cd ../site && npm run construire && npm run verifier` : le cœur
      d'abord, dont les types de l'interface ont besoin ;
-   - les dix-neuf scénarios de « Lancer les tests », plus bas, sans aucun échec ;
+   - les vingt et un scénarios de « Lancer les tests », plus bas, sans aucun échec ;
    - `node outils/planches.mjs` : les captures en planches, à regarder.
 4. Reprendre la suite, dans l'ordre de « La suite » plus bas. Les
    questions qui attendent le mainteneur sont dans
@@ -956,6 +956,39 @@ Ces scénarios ont montré des défauts, dont deux dans le site en ligne :
   resté fermé plus longtemps gardait l'annonce qu'un responsable avait retirée ;
 - « Suivi », laissé ouvert, ne disait pas le lendemain qui était en retard.
 
+## Étape 7 : le suivi de la recherche et le bureau du centre
+
+Commencée le 23 décembre 2026. Le suivi de la recherche est fait. Restent les
+fenêtres côte à côte à l'ordinateur et à la tablette, puis le bureau du centre.
+
+Le suivi de la recherche de stage ou d'alternance
+([contrat.md](contrat.md), 172 tests du cœur) :
+
+- le chef l'allume dans « Réglages ». Un questionnaire tout prêt demande les
+  candidatures, les réponses et les entretiens, et « où en es-tu ». Il change les
+  questions, et le fait revenir chaque semaine, toutes les deux semaines ou toutes
+  les quatre ;
+- chez l'apprenant, le questionnaire vient dans « Ensuite » quand la classe ouvre,
+  au début de la période. Il compte avec « moins » et « plus », dit si ça avance,
+  s'il bloque ou s'il a trouvé, et joint une preuve s'il veut. Celui qui a trouvé ne
+  le reçoit plus ;
+- « Où en est chacun », dans « Suivi », ouvre le tableau de la classe : ceux dont on
+  est sans nouvelles, ceux qui bloquent, puis les autres. Une ligne ouvre la page de
+  l'apprenant : ses réponses, ses absences, ce qu'il lui reste à rendre ;
+- la touche du tableau relance ceux qui n'ont pas répondu. « Exporter en tableur »
+  en fait un fichier CSV ;
+- « À suivre » dit combien sont sans nouvelles et combien bloquent.
+
+Sans le suivi, le tableau existe aussi : il montre les absences et ce qu'il reste à
+rendre.
+
+`recherche.mjs` joue le premier jour, `recherche-semaines.mjs` les semaines
+suivantes, jusqu'en janvier : 51 vérifications, et 56 défauts posés exprès, tous vus.
+
+Ces scénarios ont montré un défaut de l'étape 6 : ce qu'un responsable envoyait à
+l'instant ne s'affichait qu'à la minute suivante sur un téléphone en retard de
+quelques secondes. Une minute de retard ne compte plus.
+
 ## La suite : la première version complète
 
 Le mainteneur ne veut ni bêta ni essai avec une classe (17 novembre 2026) :
@@ -973,10 +1006,9 @@ on construit directement la première version complète
    donnerait un nouveau code à la classe, attend le mainteneur
    ([questions-ouvertes.md](questions-ouvertes.md)). Les
    interrupteurs des réglages viennent avec leurs fonctions : les documents
-   sont faits le 22 décembre 2026, l'identité le 23, et le suivi de la
-   recherche vient à l'étape 7. À l'ordinateur, la conception met « Mes cours » à
-   gauche et le cours au milieu. Le site montre encore chaque écran du
-   formateur comme au téléphone.
+   sont faits le 22 décembre 2026, l'identité et le suivi de la recherche le 23. À
+   l'ordinateur, la conception met « Mes cours » à gauche et le cours au milieu. Le
+   site montre encore chaque écran du formateur comme au téléphone.
 2. L'appel complet : la caméra, l'appel annoncé sur le fil de la classe, les
    relais publics, l'écran d'entrée de chacun. Il passe avant la fin du 1 :
    sans les relais publics, rien ne marchait hors des tests. Les relais
@@ -1001,8 +1033,8 @@ on construit directement la première version complète
    (« Étape 5 », plus haut).
 6. Les demandes suivies et la documentation partagée. Fait le 23 décembre 2026
    (« Étape 6 », plus haut).
-7. Le suivi de la recherche et le tableau de bord, dans l'app pour
-   ordinateur.
+7. Le suivi de la recherche, le tableau de la classe et le bureau du centre. Le
+   suivi et le tableau sont faits le 23 décembre 2026 (« Étape 7 », plus haut).
 8. Plusieurs appareils et la phrase de secours. « J'ai une phrase de secours » va
    sur le premier écran, et sur « Opn-Link ne s'ouvre pas ».
 9. Fermer la classe. C'est aussi ce qui rendra de la place sur un appareil plein,
@@ -1046,6 +1078,8 @@ npm run centre                                  # les documents réservés au ce
 npm run demandes                                # demander, répondre, redemander, retirer
 npm run documentation                           # déposer un support, l'ouvrir, le chercher, le retirer
 npm run semaines                                # sept semaines : relancer, retirer, et ce que les relais effacent
+npm run recherche                               # le suivi de la recherche, le premier jour
+npm run recherche-semaines                      # les semaines d'après : sans nouvelles, relancer, un stage après
 npm run feuilles                                # les feuilles closes, gardées et datées au registre
 npm run presences                               # « Présences », une feuille, son PDF et celui du mois
 npm run corrections                             # corriger une feuille close
@@ -1058,7 +1092,7 @@ npm run pannes                                  # l'app, une classe ou la salle 
 node outils/planches.mjs                        # les captures en planches
 ```
 
-Les dix-neuf scénarios ont chacun leurs relais. Quatre se jouent en même temps sur
+Les vingt et un scénarios ont chacun leurs relais. Quatre se jouent en même temps sur
 une machine à quatre cœurs. `classe` prend moins de trois minutes, les autres
 moins d'une.
 
@@ -1578,6 +1612,41 @@ Pour les messages privés (24 novembre 2026) :
 - dans une conversation, la date s'écrit quand le jour change. Chez celui
   qui l'a écrit, un message qui attend l'ouverture de la classe dit
   « arrivera lundi à 7 h 30 ».
+
+Pour le suivi de la recherche (23 décembre 2026) :
+
+- le questionnaire tout prêt demande « Candidatures envoyées », « Réponses reçues »
+  et « Entretiens ». Le chef l'enlève, l'ajoute ou le remplace, dix questions au
+  plus, un nombre ou quelques mots. « Où en es-tu » est toujours posé ;
+- il revient chaque semaine, toutes les deux semaines ou toutes les quatre. Le contrat
+  en permet d'autres, l'écran n'en propose que trois ;
+- l'interrupteur agit tout de suite : il ne remplace rien. Le questionnaire changé,
+  lui, attend trente secondes, avec « Annuler ». Éteint puis rallumé, le suivi
+  reprend les mêmes questions et les mêmes dates ;
+- allumé le week-end, il commence le lundi. Allumé un vendredi, il demande la semaine
+  qui finit, puis celle d'après le lundi ;
+- passer d'une alternance à un stage recommence tout : chacun répond, même celui qui
+  avait trouvé. La fenêtre le dit avant ;
+- rien ne part sur les relais quand une période commence. Chaque téléphone connaît
+  les dates, et montre le questionnaire quand la classe ouvre ;
+- rien n'est coché d'avance dans « où en es-tu » : l'apprenant le dit lui-même. Les
+  nombres partent de zéro. Une réponse se change jusqu'à la période suivante ;
+- une preuve est une photo ou un PDF. L'écran dit à qui tout part. Rien n'en va au
+  tuteur ;
+- « sans nouvelles » : une période entière sans réponse. Dans la période en cours, on
+  dit « pas encore répondu », et « À suivre » n'en parle pas ;
+- une relance par jour et par apprenant, pour tous les responsables ensemble. « À
+  suivre » laisse ceux qu'on a relancés jusqu'à la période suivante, et ceux qui
+  bloquent dès qu'on leur a écrit ;
+- le tableau est au même endroit chez tous les responsables, « Où en est chacun », en
+  haut de « Suivi ». Il existe aussi sans le suivi. Il compte les absences des huit
+  semaines gardées, justifiées ou non. L'export dit combien le sont ;
+- l'export est un CSV avec des points-virgules, que LibreOffice et Excel ouvrent en
+  français. Une réponse qui commence comme une formule reste du texte ;
+- un responsable qui arrive reçoit les réponses du mois, et la dernière de chacun,
+  quel que soit son âge ;
+- un questionnaire écrit par une version plus récente reste intact. Le chef lit
+  « Mets à jour Opn-Link pour le lire ».
 
 ## Ce qu'il tranche
 

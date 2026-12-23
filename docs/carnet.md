@@ -817,3 +817,17 @@ refusés.
   se redessinent à chaque minute, sauf ceux où l'on écrit.
 - L'étape 6 est finie. La suite est l'étape 7, le suivi de la recherche et le
   bureau du centre.
+
+## 23 décembre 2026 : le suivi de la recherche
+
+- Le réglage « Suivre la recherche de stage ou d'alternance », décidé le 15 novembre
+  2026, existe chez le chef, éteint par défaut. L'apprenant répond à un
+  questionnaire court, chaque semaine ou plus rarement.
+- Le tableau de la classe dit où en est chacun : sa recherche, ses absences, ce qu'il
+  lui reste à rendre. Il se relance d'un geste et s'exporte en tableur.
+- Rien de la recherche ne va au tuteur. Ça part aux seuls responsables.
+- Le cœur est passé de 166 à 172 tests. Le premier chargement d'un apprenant pèse
+  295 Ko, polices comprises, pour un plafond de 300. Alléger les polices, qui en
+  pèsent 88, est prévu à l'étape 8.
+- Choisis en codant, à valider : la liste est dans [prototype.md](prototype.md),
+  partie « Les choix du prototype, à valider ».
