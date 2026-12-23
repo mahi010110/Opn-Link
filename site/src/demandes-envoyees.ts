@@ -4,18 +4,13 @@
 
 import type { CoeurEntier } from './coeur';
 import { arrivee } from './creneaux';
-import { garderDeQuoiLire, lireUneDemande } from './documents';
+import { lireUneDemande } from './documents';
 import { ANNULER_MS, type PourLesEnvois, lesEnvoyes, lesReponses } from './envoyes';
 import type { DemandeEnAttente, DemandeGardee, Redemande, ReponseRecue } from './etat';
-import { type Recue, TRENTE_JOURS, envoyerPourUnMois } from './lettres';
-
-/// Une photo ou un PDF, ce que l'app sait montrer. Le reste ne se garde pas.
-const LISIBLES = ['image/jpeg', 'application/pdf'];
+import { type Recue, envoyerPourUnMois } from './lettres';
+import { attendSonRecu, fichierAttendu, leDernier, siArrive } from './rendus';
 
 export type DemandesEnvoyees = ReturnType<typeof lesDemandesEnvoyees>;
-
-/// Passé trente jours, le fichier d'une réponse a quitté les relais : il ne vient plus tout seul.
-export const nArrivePlus = (r: ReponseRecue): boolean => !r.arrive && Date.now() - r.partie > TRENTE_JOURS * 1000;
 
 export function lesDemandesEnvoyees(o: PourLesEnvois) {
   const { coeur, relais, moi } = o.ctx;
@@ -62,13 +57,11 @@ export function lesDemandesEnvoyees(o: PourLesEnvois) {
   };
 
   const changerLaReponse = (id: string, cle: string, change: (r: ReponseRecue) => ReponseRecue) => changer(id, (d) => ({ ...d, reponses: { ...d.reponses, [cle]: change(d.reponses![cle]) } }));
-  // Un reçu part quand tout est là, la réponse et son fichier. Les relais redonnent les réponses du mois
-  // à chaque ouverture : il ne repart que si l'apprenant a renvoyé la sienne depuis, faute de l'avoir eu.
   const rendreLesRecus = () => {
     for (const d of tous()) {
       for (const { cle, boite } of destinataires(d)) {
         const r = d.reponses?.[cle];
-        if (!r || r.rendu === r.partie || (r.fichier && !r.arrive)) continue;
+        if (!r || !attendSonRecu(r)) continue;
         envoyerPourUnMois(coeur, relais, boite, { v: 1, t: 'recu-reponse', code: o.classe().code, lettre: ecrireA(cle, { t: 'recu', demande: d.id, reponse: r.quand }, Date.now()) });
         changerLaReponse(d.id, cle, (x) => ({ ...x, rendu: x.partie }));
       }
@@ -85,13 +78,9 @@ export function lesDemandesEnvoyees(o: PourLesEnvois) {
     const { demande: id, de: cle, quand, texte: mot, fichier } = lue;
     const d = un(id);
     if (!d || !destinataires(d).some((a) => a.cle === cle)) return false;
-    const sorte = fichier && coeur.lire_fichier(fichier).sorte;
-    if (sorte && !LISIBLES.includes(sorte)) return true;
-    const deja = d.reponses?.[cle];
-    if (deja && (quand < deja.quand || (quand === deja.quand && partie <= deja.partie))) return true;
-    if (sorte === 'application/pdf') garderDeQuoiLire();
-    const { arrive, rendu } = deja?.quand === quand ? deja : { arrive: undefined, rendu: undefined };
-    changer(id, (x) => ({ ...x, reponses: { ...x.reponses, [cle]: { quand, mot, fichier, arrive, partie, rendu } } }));
+    const r = leDernier<ReponseRecue>(coeur, d.reponses?.[cle], { quand, mot, fichier, partie });
+    if (!r) return true;
+    changer(id, (x) => ({ ...x, reponses: { ...x.reponses, [cle]: r } }));
     rendreLesRecus();
     return true;
   };
@@ -124,12 +113,11 @@ export function lesDemandesEnvoyees(o: PourLesEnvois) {
     preparer,
     annulerLaDemande,
     direTout: () => dire(tous()),
-    manquants: () => recues().flatMap((r) => (r.fichier && !r.arrive && !nArrivePlus(r) ? [r.fichier] : [])),
+    manquants: () => recues().flatMap(fichierAttendu),
     /// Dit celles dont le fichier est sur cet appareil.
     fichiersLa: (la: (fichier: string) => boolean) => {
-      const ici = (r: ReponseRecue) => (r.fichier && la(r.fichier)) || undefined;
-      if (recues().some((r) => r.arrive !== ici(r))) {
-        garder(tous().map((d) => ({ ...d, reponses: d.reponses && Object.fromEntries(Object.entries(d.reponses).map(([cle, r]) => [cle, { ...r, arrive: ici(r) }])) })));
+      if (recues().some((r) => r.arrive !== siArrive(r, la))) {
+        garder(tous().map((d) => ({ ...d, reponses: d.reponses && Object.fromEntries(Object.entries(d.reponses).map(([cle, r]) => [cle, { ...r, arrive: siArrive(r, la) }])) })));
       }
       rendreLesRecus();
     },

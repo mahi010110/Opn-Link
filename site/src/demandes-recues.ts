@@ -4,8 +4,7 @@
 import { enCours, lireUneDemande, parUrgence } from './documents';
 import type { DemandeGardee, Relance } from './etat';
 import type { Lettre, Recue } from './lettres';
-import { charger } from './pages';
-import { type PourLesRecus, lesRecus } from './recus';
+import { type PourLesRecus, lesFichiersJoints, lesRecus } from './recus';
 
 export interface PourLesDemandesRecues extends PourLesRecus {
   /// Les garde sur ce téléphone, et redessine ce qui les montre.
@@ -15,7 +14,7 @@ export interface PourLesDemandesRecues extends PourLesRecus {
 export type DemandesRecues = ReturnType<typeof lesDemandesRecues>;
 
 export function lesDemandesRecues(o: PourLesDemandesRecues) {
-  const { coeur, relais, moi } = o.ctx;
+  const { moi } = o.ctx;
   const recues = lesRecus<DemandeGardee>(o, {
     tous: () => o.classe().demandesSuivies ?? [],
     garder: o.garder,
@@ -25,7 +24,7 @@ export function lesDemandesRecues(o: PourLesDemandesRecues) {
     parti: (d, parties) => ({ ...d, reponse: { ...d.reponse!, parties } }),
     lettre: (reponse, quand) => ({ v: 1, t: 'reponse', code: o.classe().code, reponse, quand }),
   });
-  const { tous, un, responsables, changer } = recues;
+  const { tous, un, changer } = recues;
 
   /// Sa réponse ne va pas : un responsable lui en redemande une. Un téléphone neuf ne sait plus ce
   /// qu'il avait répondu.
@@ -34,17 +33,13 @@ export function lesDemandesRecues(o: PourLesDemandesRecues) {
     return r && r.arrivee <= Date.now() && r.reponse >= (d.reponse?.quand ?? 0) ? r : undefined;
   };
 
-  // Les relais gardent un fichier trente jours. Tant qu'un responsable ne l'a pas reçu, il leur revient.
-  let confies: ReturnType<typeof import('./confier').fichiersConfies> | undefined;
-  const confierLesFichiers = async () => {
-    const attendus = tous().flatMap(({ retrait, reponse: r }) => (!retrait && r?.fichier && responsables().some((cle) => !r.recues?.[cle]) ? [r] : []));
-    if (!attendus.length) return;
-    const { fichiersConfies } = await charger(() => import('./confier'));
-    confies ??= fichiersConfies(coeur, relais, (fichier, publie) => {
+  const confierLesFichiers = lesFichiersJoints(
+    o,
+    () => tous().flatMap((d) => (d.retrait || !d.reponse ? [] : [d.reponse])),
+    (fichier, publie) => {
       for (const d of tous()) if (d.reponse?.fichier === fichier) changer(d.id, (x) => ({ ...x, reponse: { ...x.reponse!, publie } }));
-    });
-    for (const { fichier, publie } of attendus) void (publie ? confies.redonner(fichier!, publie, Date.now()) : confies.confier(fichier!, Date.now()));
-  };
+    },
+  );
 
   /// Une réponse change tant qu'on veut : la dernière compte. Sans mot ni fichier, « C'est fait ».
   const repondre = (id: string, mot?: string, fichier?: string) => {

@@ -8,12 +8,10 @@ import type { DemandesRecues } from './demandes-recues';
 import { avantLe, enRetard, iconeDe, lireLeTexte, sorteEtPoids } from './documents';
 import type { DemandeGardee, ReponseGardee } from './etat';
 import { lireLeJoint } from './fichier-joint';
-import { garderLeFichier } from './fichiers';
-import { type FichierJoint, choisir, preparer } from './joindre';
 import { texteHtml } from './liens';
 import type { Page } from './pages';
-import { codeDe, phrase } from './textes';
-import { afficher, esc, heure, ic, jour, ligneDErreur, poids } from './vue';
+import { BOUTONS_JOINDRE, ligneJointe, pieceJointe } from './piece-jointe';
+import { afficher, esc, heure, ic, jour, ligneDErreur } from './vue';
 
 export interface PourRepondre {
   coeur: Coeur;
@@ -36,13 +34,9 @@ const retour = `<button class="btn retour" data-geste="retour">${ic('arrow-left'
 
 export function repondre(o: PourRepondre): Page {
   const { coeur, demandes } = o;
-  // Ce qu'il prépare : un fichier neuf, celui de sa réponse d'avant, un mot, ou « C'est fait ».
-  let joint: FichierJoint | undefined;
-  let garde: string | undefined;
+  // Ce qu'il prépare : un fichier, un mot, ou « C'est fait ».
   let mot: string | undefined;
   let fait = false;
-  let faux: { nom: string; sorte: string; taille: number; code: string } | undefined;
-  let prepare = false;
   let envoie = false;
   let erreur = '';
   let erreurDuMot = '';
@@ -53,31 +47,15 @@ export function repondre(o: PourRepondre): Page {
     suite();
     o.redessiner();
   };
-  const joindre = async (fichier: File) => {
-    dessiner(() => {
-      prepare = true;
-      erreur = '';
-    });
-    try {
-      joint = await preparer(fichier);
-    } catch (e) {
-      faux = { nom: fichier.name, sorte: fichier.type, taille: fichier.size, code: codeDe(e) };
-    }
-    dessiner(() => (prepare = false));
-  };
+  const piece = pieceJointe(coeur, () => dessiner(() => (erreur = '')));
   const envoyer = async () => {
     if (envoie) return;
     const texte = mot?.trim() || undefined;
     erreurDuMot = tropLong(texte ?? '') ? 'C’est trop long : dis-le en moins de mots.' : '';
-    erreur = texte || joint || garde || fait ? '' : 'Joins un fichier, écris ta réponse, ou touche «\u00a0C’est fait\u00a0».';
+    erreur = texte || piece.est() || fait ? '' : 'Joins un fichier, écris ta réponse, ou touche «\u00a0C’est fait\u00a0».';
     if (erreur || erreurDuMot) return o.redessiner();
     envoie = true;
-    let fichier = garde;
-    if (joint) {
-      fichier = coeur.nouveau_fichier(joint.nom, joint.sorte, joint.octets);
-      await garderLeFichier(coeur.lire_fichier(fichier).empreinte, joint.octets);
-    }
-    demandes.repondre(o.id, texte, fichier);
+    demandes.repondre(o.id, texte, await piece.garder());
     o.parti();
   };
 
@@ -86,11 +64,12 @@ export function repondre(o: PourRepondre): Page {
       if (!change) return o.retour();
       dessiner(() => {
         change = fait = false;
-        joint = garde = mot = faux = undefined;
+        mot = undefined;
+        piece.reprendre();
       });
     },
-    joindre: () => choisir(joindre),
-    photo: () => choisir(joindre, 'image/*', true),
+    joindre: piece.choisir,
+    photo: piece.photographier,
     ecrire: () => {
       dessiner(() => {
         mot = '';
@@ -105,15 +84,16 @@ export function repondre(o: PourRepondre): Page {
       }),
     retirer: () =>
       dessiner(() => {
-        joint = garde = faux = undefined;
         fait = false;
+        piece.reprendre();
       }),
     envoyer,
     changer: () => {
       const { mot: ecrit, fichier } = demandes.un(o.id)!.reponse!;
       dessiner(() => {
         change = true;
-        [mot, garde, fait] = [ecrit, fichier, !ecrit && !fichier];
+        [mot, fait] = [ecrit, !ecrit && !fichier];
+        piece.reprendre(fichier);
       });
     },
     ouvrir: () => {
@@ -143,21 +123,12 @@ export function repondre(o: PourRepondre): Page {
     );
   };
 
-  const piece = (icone: string, nom: string, sous: string, estFaux = false): string =>
-    `<div class="fichier${estFaux ? ' faux' : ''}">${ic(icone, 'ic-24')}<div><b>${esc(nom)}</b>${sous ? `<span class="mono">${sous}</span>` : ''}</div><button class="btn" id="piece" data-geste="retirer">Retirer</button></div>`;
-  const laPiece = (): string => {
-    if (faux) return `<div class="bloc">${piece(iconeDe(faux.sorte), faux.nom, poids(faux.taille), true)}${ligneDErreur(phrase(faux.code))}</div>`;
-    if (joint) return piece(iconeDe(joint.sorte), joint.nom, poids(joint.octets.length));
-    const f = garde ? lireLeTexte(coeur, garde) : undefined;
-    if (f) return piece(iconeDe(f.sorte), f.nom, poids(f.taille));
-    return fait ? piece('checkbox-on', 'C’est fait', '') : '';
-  };
   const preparerLaReponse = (d: DemandeGardee) => {
     const refaire = demandes.aRefaire(d);
-    const jointe = !!(faux || joint || garde || fait);
-    const bouton = (geste: string, icone: string, texte: string, id = '') => `<button class="btn"${id} data-geste="${geste}">${ic(icone)}${texte}</button>`;
+    const jointe = piece.est() || fait;
+    const bouton = (geste: string, icone: string, texte: string) => `<button class="btn" data-geste="${geste}">${ic(icone)}${texte}</button>`;
     const boutons = [
-      jointe ? '' : `${bouton('joindre', 'attachment', 'Joindre', ' id="piece"')}${bouton('photo', 'camera', 'Photo')}`,
+      jointe ? '' : BOUTONS_JOINDRE,
       mot === undefined && !fait ? bouton('ecrire', 'pencil', 'Écrire') : '',
       jointe || mot !== undefined ? '' : bouton('fait', 'check', 'C’est fait'),
     ].join('');
@@ -165,11 +136,11 @@ export function repondre(o: PourRepondre): Page {
       d,
       `${refaire ? `<article class="note"><p class="mono">Redemandé par ${esc(o.responsable(refaire.par))} · ${jour(refaire.quand)}</p><p class="lu">${texteHtml(refaire.mot)}</p></article>` : ''}
        ${mot === undefined ? '' : `<section class="bloc"><label class="champ-nom" for="mot">Ta réponse</label><textarea id="mot" class="champ${erreurDuMot ? ' faux' : ''}" rows="3"${erreurDuMot ? ' aria-describedby="erreur-mot"' : ''}>${esc(mot)}</textarea>${erreurDuMot ? ligneDErreur(erreurDuMot, 'erreur-mot') : ''}</section>`}
-       ${laPiece()}
-       ${prepare ? '<p class="mono" id="piece" role="status" tabindex="-1">Je prépare ton fichier…</p>' : boutons ? `<div class="note-gestes">${boutons}</div>` : ''}
+       ${fait ? ligneJointe('checkbox-on', 'C’est fait') : piece.html()}
+       ${boutons ? `<div class="note-gestes">${boutons}</div>` : ''}
        ${erreur ? ligneDErreur(erreur) : ''}
        <p class="mono">Part à : ${esc(o.aQui())}</p>`,
-      prepare || faux ? '<button class="touche attend" disabled><span>Envoyer</span></button>' : `<button class="touche" data-geste="envoyer">${ic('send', 'ic-24')}<span>Envoyer</span></button>`,
+      piece.attend() ? '<button class="touche attend" disabled><span>Envoyer</span></button>' : `<button class="touche" data-geste="envoyer">${ic('send', 'ic-24')}<span>Envoyer</span></button>`,
     );
     const zone = document.querySelector<HTMLTextAreaElement>('#mot');
     if (zone) zone.oninput = () => ([mot, erreur, erreurDuMot] = [zone.value, '', '']);

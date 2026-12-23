@@ -4,13 +4,12 @@
 import { tropLong } from './annonces';
 import type { CoeurEntier } from './coeur';
 import { nomDe } from './contexte';
-import { iconeDe, lireLeTexte, sorteEtPoids } from './documents';
-import { type DemandesEnvoyees, nArrivePlus } from './demandes-envoyees';
+import type { DemandesEnvoyees } from './demandes-envoyees';
 import type { DemandeGardee } from './etat';
-import { lireLeFichier } from './fichiers';
 import { texteHtml } from './liens';
 import { type PourUnePage, ouEnSont, pageSuivie, parNom, retour, uneLigne } from './page-suivie';
-import { type Page, charger } from './pages';
+import type { Page } from './pages';
+import { fichierRendu, lireLeRendu } from './rendus';
 import type { Apprenant } from './tuteurs';
 import { aQuelMoment, afficher, esc, heure, ic, jour, ligneDErreur, paves } from './vue';
 
@@ -42,23 +41,12 @@ export function pageDUneDemande(o: PourUneDemande, id: string): Page {
     lecture = undefined;
   };
   const ouvrir = async (cle: string) => {
-    const { lecteur } = await charger(() => import('./lecteur'));
     const { titre, reponses } = demandes.un(id)!;
-    const f = lireLeTexte(coeur, reponses![cle].fichier!);
-    lecture = lecteur({
-      barre: 'Réponse',
-      titre: leNom(cle),
-      sous: `${titre} · ${sorteEtPoids(f)}`,
-      nom: `${titre}, ${leNom(cle)}`,
-      sorte: f.sorte,
-      octets: () => lireLeFichier(f.empreinte),
-      lu: true,
-      faits: o.faits,
-      retour: () => {
-        fermerLaLecture();
-        o.redessiner();
-      },
-    });
+    const retour = () => {
+      fermerLaLecture();
+      o.redessiner();
+    };
+    lecture = await lireLeRendu(coeur, { barre: 'Réponse', qui: leNom(cle), quoi: titre, fichier: reponses![cle].fichier!, faits: o.faits, retour });
     o.redessiner();
   };
 
@@ -77,12 +65,11 @@ export function pageDUneDemande(o: PourUneDemande, id: string): Page {
 
   const reponse = (d: DemandeGardee, a: Apprenant): string => {
     const r = d.reponses![a.cle];
-    const f = r.fichier ? lireLeTexte(coeur, r.fichier) : undefined;
     const ouverte = deplies.has(a.cle);
     const redemandee = demandes.redemandee(d, a.cle);
     const repondu = leMoment(r.quand);
     // Dépliée, sa ligne ne répète pas ce qu'on lit dessous.
-    const etat = ouverte ? [`répondu le ${repondu}`] : redemandee ? [`redemandé le ${jour(redemandee.quand)}`] : [f?.nom ?? (r.mot ? debut(r.mot) : 'C’est fait'), repondu];
+    const etat = ouverte ? [`répondu le ${repondu}`] : redemandee ? [`redemandé le ${jour(redemandee.quand)}`] : [r.fichier ? coeur.lire_fichier(r.fichier).nom : r.mot ? debut(r.mot) : 'C’est fait', repondu];
     const ligne = `<button class="rangee" id="reponse-${a.cle}" data-geste="deplier" data-cle="${a.cle}" aria-expanded="${ouverte}"><div><b>${esc(nomDe(a))}</b><span class="mono">${uneLigne(etat)}</span></div>${ic(ouverte ? 'chevron-up' : 'chevron-down')}</button>`;
     if (!ouverte) return ligne;
     const par = redemandee && o.responsable(redemandee.par);
@@ -91,10 +78,7 @@ export function pageDUneDemande(o: PourUneDemande, id: string): Page {
       : page.enVigueur(d)
         ? `<div class="note-gestes"><button class="btn" id="redemander-${a.cle}" data-geste="redemander" data-cle="${a.cle}">${ic('reload')}Redemander</button></div>`
         : '';
-    const leFichier = f
-      ? `<div class="fichier">${ic(iconeDe(f.sorte), 'ic-24')}<div><b>${esc(f.nom)}</b><span class="mono">${r.arrive ? sorteEtPoids(f) : nArrivePlus(r) ? 'pas arrivé' : 'le fichier arrive'}</span></div>${r.arrive ? `<button class="btn" id="ouvrir-${a.cle}" data-geste="ouvrir" data-cle="${a.cle}">Ouvrir</button>` : ''}</div>`
-      : '';
-    return `${ligne}<div class="depliee bloc">${r.mot ? `<p class="lu">${texteHtml(r.mot)}</p>` : f ? '' : '<p class="lu">C’est fait.</p>'}${leFichier}${suite}</div>`;
+    return `${ligne}<div class="depliee bloc">${r.mot ? `<p class="lu">${texteHtml(r.mot)}</p>` : r.fichier ? '' : '<p class="lu">C’est fait.</p>'}${fichierRendu(coeur, r, `id="ouvrir-${a.cle}" data-cle="${a.cle}"`)}${suite}</div>`;
   };
 
   const laDemande = (d: DemandeGardee) => {

@@ -5,6 +5,7 @@ import type { Appareil, Coeur } from './coeur';
 import type { Creneau } from './creneaux';
 import type { FeuilleGardee } from './feuilles';
 import type { MessageGarde } from './messages';
+import type { Rendu } from './rendus';
 
 export interface Moi {
   prenom: string;
@@ -195,15 +196,8 @@ export interface ReponseGardee {
 }
 
 /// Le responsable : la réponse d'un apprenant.
-export interface ReponseRecue {
-  quand: number;
+export interface ReponseRecue extends Rendu {
   mot?: string;
-  fichier?: string;
-  /// Le fichier est sur cet appareil.
-  arrive?: boolean;
-  /// Quand est partie la dernière lettre qui la portait, et celle dont le reçu est rendu.
-  partie: number;
-  rendu?: number;
 }
 
 /// L'apprenant : sa signature d'un document, et ce que les responsables lui ont rendu.
