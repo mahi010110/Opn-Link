@@ -790,6 +790,19 @@ refusés.
 - Choisis en codant, à valider : la liste est dans [prototype.md](prototype.md),
   partie « Les choix du prototype, à valider ».
 
+## 23 décembre 2026 : les demandes et la documentation
+
+- Un responsable demande quelque chose à la classe ou à quelques apprenants : une
+  attestation, une photo, une taille de blouse. Chacun répond depuis son
+  téléphone, et les responsables voient qui manque.
+- La classe a sa documentation : des fichiers et des liens, pour tous ou pour les
+  responsables seulement.
+- Les relais rendent 500 messages au plus à la fois. Un téléphone qui en avait plus
+  à lire perdait les plus anciens, sans le dire. Il demande la suite, page par
+  page.
+- Choisis en codant, à valider : la liste est dans [prototype.md](prototype.md),
+  partie « Les choix du prototype, à valider ».
+
 ## 23 décembre 2026 : ce que les relais effacent
 
 - Les relais effacent tout au bout de trente jours. Un retrait n'y repartait
@@ -802,3 +815,5 @@ refusés.
 - Un écran laissé ouvert ne suivait pas l'heure, sauf l'écran d'entrée : ouvert
   le jeudi, « Suivi » ne disait pas le lundi qui était en retard. Tous les écrans
   se redessinent à chaque minute, sauf ceux où l'on écrit.
+- L'étape 6 est finie. La suite est l'étape 7, le suivi de la recherche et le
+  bureau du centre.

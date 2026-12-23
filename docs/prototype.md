@@ -26,7 +26,7 @@ Pour une nouvelle discussion, dans un conteneur neuf.
    `maquettes/outils/prendre-style.mjs`), cloner `Open-Contact` à côté de
    `opn-link`, puis lancer `npm run style` dans `maquettes/`.
 3. Vérifier que tout passe, comme le 23 décembre 2026 :
-   - `cd coeur && cargo test` : 152 tests ;
+   - `cd coeur && cargo test` : 166 tests ;
    - `cargo test --target wasm32-unknown-unknown` : les mêmes, dans
      Chromium ;
    - `cd ../papier && cargo test` : 65 tests, sur ce qui fabrique les PDF ;
@@ -913,6 +913,49 @@ ligne reste alors sur « Chargement… », sans rien expliquer :
 `pannes.mjs` le joue en vingt secondes : 33 vérifications, et 30 défauts posés
 exprès, tous vus.
 
+## Étape 6 : les demandes et la documentation
+
+Fait le 23 décembre 2026. Le cœur écrit et relit trois textes de plus : ce qu'un
+responsable demande, ce qu'un apprenant répond, et le support déposé pour la
+classe ([contrat.md](contrat.md)). 166 tests.
+
+Les demandes :
+
+- « Nouvelle demande », dans « Suivi » : ce qu'on demande, une précision, à qui,
+  et avant quand. Elle part trente secondes après, à toute la classe ou à
+  quelques apprenants ;
+- chez l'apprenant, elle vient dans « Ensuite », comme un document. Il répond par
+  un mot, une photo ou un PDF, ou dit « C'est fait ». L'écran dit à qui part sa
+  réponse. Sans réseau, elle attend ;
+- la page de la demande dit qui a répondu, quoi, et qui manque. « Relancer » écrit
+  à ceux qui manquent. « Redemander » écrit à une seule personne, avec ce qui ne
+  va pas dans sa réponse. La salle ne voit que le compte ;
+- chaque responsable reçoit toutes les réponses. Son appareil en rend un reçu,
+  qui ne dit pas si quelqu'un les a ouvertes ;
+- « Envoyés », dans « Mes documents », garde ce que l'apprenant a répondu.
+
+La documentation :
+
+- « Documentation », dans la classe chez les responsables : un fichier de 1 Mo au
+  plus, ou un lien, pour toute la classe ou pour les responsables seulement ;
+- chez l'apprenant, une ligne dans « Classe ». Un PDF ou une photo s'ouvre dans
+  l'app, un autre fichier s'enregistre. Le fichier vient quand on l'ouvre, et se
+  relit ensuite sans réseau ;
+- dès cinq supports, on cherche par mots, avec ou sans accents.
+
+`demandes.mjs` et `documentation.mjs` les jouent sur une journée. `semaines.mjs`
+les joue de novembre à janvier : un téléphone fermé sept semaines, une adjointe
+qui arrive, et ce que les relais effacent entre-temps. En tout, 89 vérifications,
+et 88 défauts posés exprès, tous vus.
+
+Ces scénarios ont montré des défauts, dont deux dans le site en ligne :
+
+- un relais rend 500 messages au plus. Un téléphone qui en avait davantage à lire
+  ne voyait pas les plus anciens. Il demande maintenant la suite ;
+- au bout de trente jours, les relais avaient effacé les retraits. Un téléphone
+  resté fermé plus longtemps gardait l'annonce qu'un responsable avait retirée ;
+- « Suivi », laissé ouvert, ne disait pas le lendemain qui était en retard.
+
 ## La suite : la première version complète
 
 Le mainteneur ne veut ni bêta ni essai avec une classe (17 novembre 2026) :
@@ -956,7 +999,8 @@ on construit directement la première version complète
    public. Les documents sont faits le 22 décembre 2026. La feuille, le registre
    et la vérification de l'identité le sont le 23 : l'étape est finie
    (« Étape 5 », plus haut).
-6. Les demandes suivies et la documentation partagée.
+6. Les demandes suivies et la documentation partagée. Fait le 23 décembre 2026
+   (« Étape 6 », plus haut).
 7. Le suivi de la recherche et le tableau de bord, dans l'app pour
    ordinateur.
 8. Plusieurs appareils et la phrase de secours. « J'ai une phrase de secours » va
@@ -1312,8 +1356,8 @@ Pour « Suivi », « À signer » et « Mes documents » (22 décembre 2026) :
 - celui qui entre dans la classe après le dernier jour d'un document ne lit ni
   cette date, ni « en retard » ;
 - une ligne de « Mes documents » ouvre le document dans l'app, et
-  « Enregistrer » y est. « Envoyés », que montre la maquette, viendra avec les
-  demandes, à l'étape 6 ;
+  « Enregistrer » y est. « Envoyés », que montre la maquette, est venu avec les
+  demandes, le 23 décembre 2026 ;
 - l'expéditeur est la personne, « Awa Diallo ». La maquette dit « Centre
   Exemple » ;
 - une signature restée sans reçu repart toute seule après trois semaines, ou
@@ -1389,6 +1433,48 @@ Pour corriger une feuille close (23 décembre 2026) :
 - « Noter un départ » n'est proposé que pour ceux qui ont signé. Comme « Noter un
   retard », il s'écrit tout de suite, et recommencer remplace l'heure. Une erreur
   se corrige sur la feuille close.
+
+Pour les demandes (23 décembre 2026) :
+
+- elles se préparent dans « Suivi », où « Nouvelle demande » est la touche. Les
+  documents y sont deux boutons au-dessus ;
+- « C'est fait » est un choix à côté de « Joindre », « Photo » et « Écrire », et
+  part avec « Envoyer » comme les autres ;
+- l'écran dit « à faire », où la maquette dit « à envoyer » : une demande n'attend
+  pas toujours un fichier ;
+- « Avant le » compte à partir de l'arrivée de la demande, et propose le vendredi ;
+- « Envoyés » montre toutes les réponses de l'apprenant, chacune sous le titre de
+  la demande ;
+- une réponse se change tant que la demande n'est pas retirée. La dernière compte,
+  et remplace le fichier d'avant sur tous les appareils ;
+- « Redemander » part tout de suite, sans « Annuler » : il ne va qu'à une
+  personne. Il arrive aux heures de la classe. La réponse d'avant reste chez les
+  responsables, mais l'apprenant repart d'un écran vide ;
+- une demande retirée à laquelle quelqu'un a répondu reste sous « Retirés ». Sans
+  réponse, elle disparaît ;
+- « 5 en retard, depuis le ven. 20 nov. » vaut aussi pour un document à signer.
+
+Pour la documentation (23 décembre 2026) :
+
+- tous les types de fichiers sont acceptés jusqu'à 1 Mo. Au-delà, l'écran demande
+  un lien ;
+- rien ne s'affiche sur l'écran du jour quand un support arrive. On le trouve dans
+  « Classe » ;
+- un support pour toute la classe arrive aux heures de la classe. Réservé aux
+  responsables, il arrive tout de suite ;
+- le téléphone d'un apprenant ne prend un fichier que si on l'ouvre. L'appareil de
+  chaque responsable les garde tous, pour pouvoir les redonner aux relais ;
+- n'importe quel responsable retire un support, même celui d'un autre ;
+- un support à la fois pendant les trente secondes.
+
+Pour ce que les relais effacent (23 décembre 2026) :
+
+- la porte de la classe repart une fois par jour, et chaque texte du fil toutes les
+  trois semaines, depuis le premier responsable qui ouvre l'app ;
+- un retrait reste sur le fil jusqu'à la fermeture de la classe. Celui d'un envoi à
+  quelques personnes leur est redit toutes les trois semaines, par celui qui a
+  retiré ;
+- l'écran se redessine à chaque minute, sauf celui où l'on écrit.
 
 Pour vérifier une identité (23 décembre 2026) :
 

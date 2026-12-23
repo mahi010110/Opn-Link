@@ -174,6 +174,10 @@ dit l'app quand elle ne s'ouvre pas : le premier chargement d'un apprenant fait
 apprenant garde 392 Ko, un responsable 243 de plus, et de quoi lire et faire un
 PDF en ajoute 1 016 au premier document.
 
+Avec les demandes et la documentation, le même jour : 289 Ko chez un apprenant, et
+296 Ko sans les polices chez un responsable. Hors ligne, 404 Ko, et 258 de plus
+chez un responsable.
+
 ## Un mois de feuilles
 
 Quarante demi-journées de vingt-quatre apprenants, mesurées le 23 décembre 2026

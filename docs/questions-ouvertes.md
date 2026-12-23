@@ -44,7 +44,9 @@ la relance une fois par jour, ce que voit la salle, et l'ordre de ce qu'on lui
 demande. Puis le fichier d'une annonce, un seul par annonce, et le réglage du
 chef qui réserve au centre les documents à signer. Puis, le 23 décembre 2026, la
 feuille de présence : ce que montre « Présences », qui peut corriger une feuille
-et jusqu'à quand, et l'appel en deux groupes.
+et jusqu'à quand, et l'appel en deux groupes. Puis les demandes et la
+documentation : ce qui fait une réponse, « Redemander » sans « Annuler », les
+fichiers acceptés, et ce que les responsables redonnent aux relais.
 
 ### Rejoindre une autre classe
 
@@ -175,7 +177,7 @@ quand la caméra ne marche pas, le QR quand il n'y a pas de réseau.
   24 novembre 2026, à valider. Avec leurs secrets gardés, dix classes
   s'ouvrent en 73 ms dans Chromium ([prototype.md](prototype.md)).
 - Le plafond de poids du site de l'apprenant : 300 Ko compressés au premier
-  chargement sont retenus. Mesuré le 23 décembre 2026 : 284 Ko, dont 157 pour
+  chargement sont retenus. Mesuré le 23 décembre 2026 : 289 Ko, dont 160 pour
   le cœur et 88 pour les polices.
 - Les largeurs où l'écran passe à deux puis à trois fenêtres : 600 et 901 px
   sont retenus.
