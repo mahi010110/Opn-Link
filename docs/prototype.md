@@ -25,14 +25,14 @@ Pour une nouvelle discussion, dans un conteneur neuf.
    2026. Pour changer la version d'OpenContact (`VERSION_OC` dans
    `maquettes/outils/prendre-style.mjs`), cloner `Open-Contact` à côté de
    `opn-link`, puis lancer `npm run style` dans `maquettes/`.
-3. Vérifier que tout passe, comme le 22 décembre 2026 :
-   - `cd coeur && cargo test` : 122 tests ;
+3. Vérifier que tout passe, comme le 23 décembre 2026 :
+   - `cd coeur && cargo test` : 146 tests ;
    - `cargo test --target wasm32-unknown-unknown` : les mêmes, dans
      Chromium ;
-   - `cd ../papier && cargo test` : 37 tests, sur ce qui fabrique les PDF ;
+   - `cd ../papier && cargo test` : 62 tests, sur ce qui fabrique les PDF ;
    - `cd ../site && npm run construire && npm run verifier` : le cœur
      d'abord, dont les types de l'interface ont besoin ;
-   - les neuf scénarios de « Lancer les tests », plus bas, sans aucun échec ;
+   - les treize scénarios de « Lancer les tests », plus bas, sans aucun échec ;
    - `node outils/planches.mjs` : les captures en planches, à regarder.
 4. Reprendre la suite, dans l'ordre de « La suite » plus bas. Les
    questions qui attendent le mainteneur sont dans
@@ -40,7 +40,7 @@ Pour une nouvelle discussion, dans un conteneur neuf.
 
 - Le travail avance sur une branche avant d'arriver sur `main`. Si une
   branche de travail a des commits que `main` n'a pas, demander au
-  mainteneur de les fusionner avant de reprendre. Le 22 décembre 2026, c'est
+  mainteneur de les fusionner avant de reprendre. Le 23 décembre 2026, c'est
   `claude/quirky-fermat-tgb4d4`.
 - Pousser sur `main` demande l'accord explicite du mainteneur, à chaque
   fois. La session le bloque sinon.
@@ -834,8 +834,44 @@ Puis les écrans, le 22 décembre 2026 encore :
 défauts posés exprès ont montré ce que ces scénarios ne voyaient pas : ils sont
 renforcés, et tous sont vus.
 
-Reste, dans cette étape : la feuille de présence en PDF, le registre public et
-la vérification de l'identité.
+Fait le 23 décembre 2026, la feuille de présence :
+
+- le cœur écrit une feuille en version 2 : une correction y donne les heures
+  d'arrivée et de départ. Il fabrique ce qu'on dépose au registre public, et
+  vérifie la preuve qui en revient ([contrat.md](contrat.md)). 146 tests ;
+- `papier/` écrit la feuille d'une demi-journée, ou celles d'un mois, en PDF/A.
+  Les journaux et les preuves sont joints. 62 tests, et veraPDF confirme le
+  format ;
+- chaque responsable garde les feuilles entières, au-delà des huit semaines.
+  L'appareil qui a clos l'appel dépose l'empreinte au registre trente secondes
+  après, et demande la suite de la preuve plus tard ;
+- l'onglet « Présences » de la classe montre un mois à la fois, une case par
+  demi-journée. Une case ouvre la feuille, et chaque nom dit ce qui prouve sa
+  présence. « Exporter » fait le PDF de la demi-journée ou du mois ;
+- « Corriger » change ce qu'une feuille close dit d'une personne. L'écran montre
+  ce qu'elle dira et à qui ça part, puis laisse trente secondes pour annuler.
+  L'apprenant, les autres responsables et le tuteur l'apprennent ;
+- « Noter un départ » est dans la liste de l'appel, chez ceux qui ont signé ;
+- une classe en deux groupes fait deux appels en même temps. Le téléphone de
+  l'apprenant nomme ceux qui les tiennent. Une absence attend la feuille de
+  l'autre groupe avant de se dire.
+
+`feuilles.mjs`, `presences.mjs`, `corrections.mjs` et `groupes.mjs` les jouent.
+209 défauts posés exprès, dans le cœur, les PDF et le site, sont tous vus. Quand
+un défaut passait, le contrôle qui le visait a été renforcé. Un responsable qui
+revient après un mois reçoit ses quarante feuilles en 2 secondes
+([mesures.md](mesures.md), partie « Un mois de feuilles »).
+
+En relisant pour les deux groupes, quatre défauts du site en ligne sont apparus :
+
+- le téléphone d'un apprenant nommait toujours le chef, même quand un adjoint
+  tenait l'appel ;
+- un appel du matin jamais clos cachait celui de l'après-midi ;
+- un refus relu en rouvrant l'app pouvait effacer une présence signée depuis ;
+- un accent tapé en deux caractères, comme le font certains claviers, donnait
+  deux écritures au même nom. Le PDF signé aurait montré un « ? » à sa place.
+
+Reste, dans cette étape : la vérification de l'identité.
 
 ## La suite : la première version complète
 
@@ -877,8 +913,9 @@ on construit directement la première version complète
    justificatif en pièce jointe et le tuteur sont faits le 22 décembre 2026 :
    l'étape est finie.
 5. Les documents à signer, la feuille exportée en PDF et le registre
-   public. Les documents sont faits le 22 décembre 2026 (« Étape 5 », plus
-   haut).
+   public. Les documents sont faits le 22 décembre 2026, la feuille et le
+   registre le 23 (« Étape 5 », plus haut). Reste la vérification de
+   l'identité.
 6. Les demandes suivies et la documentation partagée.
 7. Le suivi de la recherche et le tableau de bord, dans l'app pour
    ordinateur.
@@ -920,12 +957,16 @@ npm run tuteur                                  # le tuteur et sa page
 npm run documents                               # envoyer, lire, signer, et le PDF signé
 npm run suivi                                   # les jours d'après : relancer, contresigner, retirer
 npm run centre                                  # les documents réservés au centre
+npm run feuilles                                # les feuilles closes, gardées et datées au registre
+npm run presences                               # « Présences », une feuille, son PDF et celui du mois
+npm run corrections                             # corriger une feuille close
+npm run groupes                                 # deux appels en même temps
 npm run ouvertures                              # rouvrir l'app : rien ne se redit, rien ne se perd
 npm run hors-ligne                              # sans réseau, puis avec une nouvelle version
 node outils/planches.mjs                        # les captures en planches
 ```
 
-Les neuf scénarios ont chacun leurs relais. Quatre se jouent en même temps sur
+Les treize scénarios ont chacun leurs relais. Quatre se jouent en même temps sur
 une machine à quatre cœurs. `classe` prend moins de trois minutes, les autres
 moins d'une.
 
@@ -1257,6 +1298,64 @@ Pour « Réserver au centre les documents à signer » (22 décembre 2026) :
 - « et les archives », que dit aussi [projet.md](projet.md), viendra dans ce
   réglage avec le bureau du centre, à l'étape 7.
 
+Pour la feuille de présence (23 décembre 2026) :
+
+- l'onglet « Présences » vient après « Suivi » dans la classe. La maquette du
+  bureau montre une grille des apprenants : elle viendra à l'étape 7 ;
+- l'export est une feuille par demi-journée, ou un fichier par mois. Il se fait
+  sur l'appareil, et demande le réseau la première fois ;
+- la durée d'une présence va du début à la fin du cours, moins le retard et le
+  départ notés ;
+- une absence justifiée le dit sur la feuille, sans le motif ;
+- un caractère que la police n'a pas devient « ? » dans le PDF. Le journal joint
+  garde le nom entier ;
+- le registre public n'est nommé que sur la feuille et sous « Clos et signé ».
+  Un serveur qui ne répond pas ne bloque rien : l'app réessaie ;
+- l'app demande une fois au navigateur de garder ses données pour de bon.
+  Firefox pose alors une question ;
+- un responsable nommé plus tard n'a que les feuilles closes depuis son arrivée
+  ([questions-ouvertes.md](questions-ouvertes.md)).
+
+Pour corriger une feuille close (23 décembre 2026) :
+
+- seul le formateur qui a signé la feuille la corrige, avec l'appareil qui l'a
+  signée. S'il perd cet appareil, ses feuilles ne se corrigent plus ;
+- une feuille close avant cette version se lit et s'exporte, mais ne se corrige
+  plus ;
+- il faut une heure ou un motif. Le motif fait 120 caractères au plus.
+  L'apprenant le lit, et le PDF le montre : l'écran demande de n'y mettre rien de
+  médical ;
+- une heure corrigée reste dans sa demi-journée : à partir d'une heure avant le
+  cours le matin, et de la fin du matin l'après-midi ;
+- pendant le cours, l'arrivée d'une personne notée absente est déjà remplie avec
+  l'heure du moment ;
+- rien ne part si rien n'a changé ;
+- si l'app se ferme pendant les trente secondes, la correction attend sur
+  l'appareil, et s'écrit à la prochaine ouverture ;
+- l'apprenant ne reçoit pas de lettre pour une feuille de plus de huit semaines :
+  son téléphone ne la montre plus. Ni pour une absence quand l'autre groupe l'a
+  vu ;
+- une présence corrigée sans signature se dit « notée » partout, chez
+  l'apprenant, les responsables et le tuteur ;
+- le tuteur voit la présence ou l'absence corrigée, jamais l'heure ni le motif ;
+- « Noter un départ » n'est proposé que pour ceux qui ont signé. Comme « Noter un
+  retard », il s'écrit tout de suite, et recommencer remplace l'heure. Une erreur
+  se corrige sur la feuille close.
+
+Pour deux groupes qui font l'appel en même temps (23 décembre 2026) :
+
+- l'app ne demande pas qui est dans quel groupe. Une signature arrive aux deux
+  formateurs, et celui dont la salle montrait ce code la compte ;
+- un code refusé par l'un peut être celui de l'autre : l'erreur ne s'affiche que
+  quand tous les appels ouverts l'ont refusé ;
+- une absence attend la feuille de l'autre groupe, à l'écran comme chez le
+  tuteur. Un appel que personne ne clôt ne la retient que jusqu'au lendemain ;
+- une demi-journée à deux groupes a une seule case, une seule page dans l'app et
+  un seul export. Le PDF y met une page par groupe, où ceux de l'autre sont
+  écrits « Autre groupe » ;
+- quand une partie de la classe n'a pas cours, elle est notée absente
+  ([questions-ouvertes.md](questions-ouvertes.md)).
+
 Pour le tuteur (22 décembre 2026) :
 
 - un lien qui se lit, plutôt qu'une boîte aux lettres au tuteur : la page n'a
@@ -1287,9 +1386,9 @@ Pour les feuilles closes (25 novembre 2026) :
 
 - la feuille part aux autres responsables quand sa clôture ne s'annule
   plus, et reste trente jours sur les relais ;
-- chacun garde huit semaines ce qu'elle dit, pas le journal entier : le
-  stockage du navigateur n'y suffirait pas. Le journal gardé des années
-  viendra avec l'export, à l'étape 5 ;
+- chacun garde huit semaines ce qu'elle dit, à portée des écrans de tous les
+  jours. La feuille entière va depuis le 23 décembre 2026 dans une base à part
+  de l'appareil, pour des années ;
 - les écrans des responsables, de la salle et de « Créer une classe » se
   chargent à part.
 
@@ -1365,8 +1464,9 @@ Pour les messages privés (24 novembre 2026) :
   `deux-classes`, `classe`, `fil`, `messages`, `messages-formateur`,
   `sa-semaine`, `absences`, `justificatif`, `ses-presences`, `tuteurs`,
   `tuteur`, `suivi`, `sans-classe`, `documents`, `suivi-des-documents`,
-  `joindre` et `reserver` existent. Un écran neuf ajoute le sien dans `CAS` : ses
-  états, et le geste qui mène à l'écran.
+  `joindre`, `reserver`, `presences` et `depart` existent. Un écran neuf
+  ajoute le sien dans `CAS` : ses états, et le geste qui mène à l'écran. Un
+  état marqué `neuf` n'a pas d'avant à montrer.
 - Un contrôle neuf se prouve en cassant exprès ce qu'il garde : le
   scénario doit échouer ([regles.md](regles.md), partie 4). On casse dans
   une copie du site hors du dépôt, faite comme le fait `avant-apres.mjs`

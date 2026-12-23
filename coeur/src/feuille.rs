@@ -711,7 +711,7 @@ impl Feuille {
     }
 
     /// Relit un journal déjà vérifié, dont on a gardé l'empreinte : si elle est la même, rien n'a
-    /// changé. Vérifier de nouveau chaque signature prendrait deux secondes pour un mois de cours.
+    /// changé. Vérifier de nouveau chaque signature prendrait une seconde pour un mois de cours.
     pub fn relire_connue(journal: &str, empreinte: &str) -> Result<Self, Erreur> {
         let feuille = Self::lire(journal, None, false)?;
         if feuille.empreinte() == empreinte { Ok(feuille) } else { Err(Erreur::JournalAbime) }

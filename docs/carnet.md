@@ -740,3 +740,27 @@ refusés.
   disait comment créer une classe.
 - Le premier écran a maintenant « Créer une classe », et la touche « Viser le
   QR de ma classe » de la maquette, qui manquait depuis que la caméra marche.
+
+## 23 décembre 2026 : la feuille de présence
+
+- La feuille d'une demi-journée, ou celles d'un mois, s'exportent en PDF/A. Le
+  registre public date chaque feuille close. Les responsables les retrouvent
+  toutes dans l'onglet « Présences » de la classe.
+- Le registre a été essayé pour de vrai, depuis un navigateur : les trois serveurs
+  répondent, et la preuve d'une feuille inventée mène au bloc 981 247 de la chaîne
+  Bitcoin en vingt-cinq minutes ([contrat.md](contrat.md), partie « Le registre
+  public »).
+- Une feuille close se corrige : la correction s'ajoute, et l'ancienne ligne reste
+  visible (règle 5). Elle donne une heure d'arrivée ou de départ, ou un motif. Il
+  a fallu une version 2 du format. L'app lit toujours la première.
+- « Noter un départ », promis par [projet.md](projet.md), manquait dans la liste de
+  l'appel. Il y est.
+- Une classe en deux groupes fait deux appels en même temps. Avant, chaque
+  formateur notait absents ceux de l'autre, et leurs tuteurs le lisaient. Une
+  absence attend maintenant la feuille de l'autre groupe.
+- Un responsable garde les feuilles entières des années dans une base à part de
+  son appareil, et non plus ce qu'elles disent seulement.
+- Choisis en codant, à valider : la liste est dans [prototype.md](prototype.md),
+  partie « Les choix du prototype, à valider ». Deux questions attendent le
+  mainteneur dans [questions-ouvertes.md](questions-ouvertes.md) : les feuilles
+  d'avant chez un nouvel adjoint, et l'appel d'une partie de la classe.

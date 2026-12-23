@@ -42,7 +42,9 @@ signé : la case du PDF remplie d'après son nom, le sceau qui ne se voit pas, e
 la notice avec son programme. Puis « Suivi » et les documents chez l'apprenant :
 la relance une fois par jour, ce que voit la salle, et l'ordre de ce qu'on lui
 demande. Puis le fichier d'une annonce, un seul par annonce, et le réglage du
-chef qui réserve au centre les documents à signer.
+chef qui réserve au centre les documents à signer. Puis, le 23 décembre 2026, la
+feuille de présence : ce que montre « Présences », qui peut corriger une feuille
+et jusqu'à quand, et l'appel en deux groupes.
 
 ### Rejoindre une autre classe
 
@@ -73,6 +75,17 @@ change le secret du fil, que les autres membres reçoivent par une lettre.
 Refaire l'invitation ne sert que si une photo du QR circule et que des
 inconnus demandent à entrer : « Laisser dehors » y répond déjà, et le
 prototype ne refait pas le code.
+
+### Les feuilles d'avant, chez un nouvel adjoint
+
+Un responsable nommé en cours d'année ne reçoit que les feuilles closes depuis
+son arrivée. Avant cette date, « Présences » est vide chez lui, et l'export du
+mois aussi. Le centre invité en novembre n'a pas les feuilles d'octobre.
+
+Recommandation : l'appareil du chef envoie au nouveau responsable les feuilles
+des huit dernières semaines, avec leurs preuves, une par une. Les plus anciennes
+restent chez le chef, qui les exporte. Le format ne change pas : ce sont les
+lettres qui partent déjà à chaque clôture.
 
 ### Vérifier un document signé
 
@@ -162,8 +175,8 @@ quand la caméra ne marche pas, le QR quand il n'y a pas de réseau.
   24 novembre 2026, à valider. Avec leurs secrets gardés, dix classes
   s'ouvrent en 73 ms dans Chromium ([prototype.md](prototype.md)).
 - Le plafond de poids du site de l'apprenant : 300 Ko compressés au premier
-  chargement sont retenus. Mesuré le 22 décembre 2026 : 266 Ko, dont 146 pour
-  le cœur et 88 pour les polices ([mesures.md](mesures.md)).
+  chargement sont retenus. Mesuré le 23 décembre 2026 : 280 Ko, dont 155 pour
+  le cœur et 88 pour les polices.
 - Les largeurs où l'écran passe à deux puis à trois fenêtres : 600 et 901 px
   sont retenus.
 

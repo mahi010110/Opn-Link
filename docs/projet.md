@@ -156,6 +156,9 @@ app pour ordinateur, pour les formateurs et le centre. C'est le même code. Les
      signature.
    - Avant de clore, le formateur voit qui manque, et peut noter un retard ou
      un départ. La feuille montre l'heure de chaque signature.
+   - Une classe en deux groupes fait deux appels en même temps, un par
+     formateur. Une absence attend la feuille de l'autre groupe avant de se
+     dire.
    - Le QR est sur l'écran de la salle, les noms sur le téléphone du
      formateur. Un écran qui montre le QR ne montre jamais de noms.
    - À la clôture, l'app propose le prochain cours, que le formateur peut

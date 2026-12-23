@@ -160,6 +160,28 @@ Mesuré le 22 décembre 2026, pour couper le cœur en deux versions :
   mise à jour du site demande donc si le fichier a changé avant de le garder,
   sinon l'ancien `app.js` entrait dans la réserve de la nouvelle version.
 
+Mesuré le 23 décembre 2026, avec la feuille de présence : le premier chargement
+d'un apprenant fait 280 Ko, et celui d'un responsable 271 Ko sans les polices.
+Hors ligne, un apprenant garde 388 Ko, un responsable 238 de plus, et de quoi
+lire et faire un PDF en ajoute 1 010 au premier document.
+
+## Un mois de feuilles
+
+Quarante demi-journées de vingt-quatre apprenants, mesurées le 23 décembre 2026
+sur la machine de l'environnement cloud :
+
+- un responsable qui rouvre l'app après un mois reçoit les quarante feuilles et
+  leurs preuves d'un coup. Tout est vérifié et gardé en 2 secondes, et en 8 dans
+  un Chromium ralenti quatre fois, à peu près un téléphone d'entrée de gamme.
+  Avant de les revoir, c'était 7 et 30 : chaque signature se vérifiait deux
+  fois, et chaque feuille qui arrivait faisait relire toutes les preuves ;
+- vérifier une signature prend 1 ms, donc 27 pour une feuille. Compiler les
+  courbes elliptiques pour la vitesse gagnerait un tiers, contre 20 Ko de plus :
+  l'apprenant dépasserait son plafond de 300 ;
+- compiler SHA-256 pour la vitesse ne pèse rien de plus. Ouvrir le code d'une
+  classe prend 120 ms au lieu de 155 ;
+- le PDF du mois se fait en 0,3 seconde sous Node, et pèse 1 094 Ko.
+
 ## Le code de la classe, dans le navigateur
 
 Le cœur tire les secrets d'une classe de son code par PBKDF2-SHA-256, 100 000

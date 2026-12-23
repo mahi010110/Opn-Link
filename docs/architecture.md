@@ -251,10 +251,10 @@ signé tienne lors d'un contrôle. Voici comment Opn-Link le fait.
 - Lisible par un contrôleur : l'export est un PDF scellé (PAdES) qui porte ses
   preuves en pièces jointes (le journal ou les textes signés, les clés
   publiques, les vérifications d'identité, les preuves OpenTimestamps) et une
-  notice qui explique comment tout vérifier. La feuille sera un PDF/A, fait
-  pour l'archivage. Un document signé garde les octets du PDF du centre, et n'est
-  un PDF/A que si le centre l'a choisi ([contrat.md](contrat.md), partie « Le
-  document signé, en PDF »).
+  notice qui explique comment tout vérifier. La feuille est un PDF/A, fait
+  pour l'archivage ([contrat.md](contrat.md), partie « La feuille de présence, en
+  PDF »). Un document signé garde les octets du PDF du centre, et n'est un PDF/A
+  que si le centre l'a choisi (partie « Le document signé, en PDF »).
 
 Ce que les mesures ont montré :
 
@@ -387,8 +387,8 @@ d'un vrai centre se découvriront à la première vraie utilisation.
   publics est presque impossible à effacer.
 - Le poids du site. Le premier chargement d'un apprenant fait 280 Ko
   compressés, polices comprises, pour un plafond de 300. Un responsable en
-  charge 62 de plus, et le travail sur les PDF ne se charge qu'au premier
-  document (mesuré le 22 décembre 2026).
+  charge 79 de plus, et le travail sur les PDF ne se charge qu'au premier
+  document ou au premier export (mesuré le 23 décembre 2026).
 - La caméra d'un site ajouté à l'écran d'accueil d'un iPhone a des bugs
   connus jusqu'en 2025. Un code de 6 chiffres sous le QR sert de secours. À
   vérifier sur de vrais iPhone et de vieux Android.

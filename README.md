@@ -39,7 +39,9 @@ quelques secondes parfois.
   téléphone, ou en tapant les six chiffres. Sans réseau, son téléphone
   affiche un QR que le formateur lit avec le sien.
 - La feuille de présence. Le formateur la clôt et la signe. Elle ne change
-  plus ensuite : une correction s'ajoute et reste visible.
+  plus ensuite : une correction s'ajoute et reste visible. Un registre public
+  (OpenTimestamps) la date, sans voir aucun nom. Une demi-journée ou un mois
+  s'exporte en PDF/A, avec les signatures et de quoi tout vérifier.
 - L'écran du jour de l'apprenant répond d'abord à sa question : « Je suis en
   règle ? ». Il montre sa semaine, ses absences, et la seule chose à faire
   maintenant.
@@ -68,12 +70,12 @@ quelques secondes parfois.
 
 ## Où en est le projet
 
-Au 22 décembre 2026, le cadrage, la recherche, la conception, les 71
+Au 23 décembre 2026, le cadrage, la recherche, la conception, les 71
 maquettes et les règles sont faits et validés. La première version complète
-est construite à environ 50 % : l'appel, les classes et les responsables, les
-annonces, les messages, la justification des absences, la page du tuteur et les
-documents à signer marchent de bout en bout. Restent la feuille exportée en PDF,
-les demandes, le suivi de la recherche de stage, plusieurs appareils par
+est construite à environ 55 % : l'appel, la feuille de présence et son PDF, les
+classes et les responsables, les annonces, les messages, la justification des
+absences, la page du tuteur et les documents à signer marchent de bout en bout.
+Restent les demandes, le suivi de la recherche de stage, plusieurs appareils par
 personne, et l'app pour ordinateur. L'ordre est dans
 [docs/prototype.md](docs/prototype.md).
 
@@ -109,17 +111,18 @@ personne, et l'app pour ordinateur. L'ordre est dans
 
 ## Comment c'est testé
 
-- 122 tests du cœur, lancés en natif puis dans Chromium, en WebAssembly. Les
-  formats sont vérifiés contre leurs vecteurs. 37 autres tests portent sur ce qui
-  fabrique les PDF, et un programme à part fait relire 25 sortes de documents
-  signés par poppler, OpenSSL et pyHanko.
-- Neuf scénarios Playwright jouent la classe de bout en bout, sur plusieurs
-  appareils et des relais locaux : 434 vérifications. Le plus long crée une
+- 146 tests du cœur, lancés en natif puis dans Chromium, en WebAssembly. Les
+  formats sont vérifiés contre leurs vecteurs. 62 autres tests portent sur ce qui
+  fabrique les PDF. Un programme à part fait relire 25 sortes de documents signés
+  par poppler, OpenSSL et pyHanko, et les feuilles de présence par veraPDF.
+- Treize scénarios Playwright jouent la classe de bout en bout, sur plusieurs
+  appareils et des relais locaux : 566 vérifications. Le plus long crée une
   classe, la rejoint, fait l'appel sur dix appareils, coupe le réseau, décale les
   horloges et essaie de tricher. Les autres jouent le justificatif d'une absence,
   le tuteur, les annonces avec un fichier, les documents à signer et les jours
-  d'après, ceux réservés au centre, les téléphones qu'on rouvre, et le site sans
-  réseau, puis avec une nouvelle version.
+  d'après, ceux réservés au centre, les feuilles closes et leur PDF, leurs
+  corrections, l'appel en deux groupes, les téléphones qu'on rouvre, et le site
+  sans réseau, puis avec une nouvelle version.
 - Le banc d'essai surveille à chaque écran que le focus ne se perd pas, pour
   qui navigue au clavier ou avec un lecteur d'écran.
 - Chaque vérification nouvelle se prouve en cassant exprès ce qu'elle garde,
@@ -159,7 +162,7 @@ cd ../site && npm run construire && npm run verifier && npm run classe
 ```
 
 `npm run classe` joue le plus long des scénarios, et range ses captures dans
-`site/captures/`. Les huit autres sont dans
+`site/captures/`. Les douze autres sont dans
 [docs/prototype.md](docs/prototype.md), partie « Lancer les tests ».
 `node outils/planches.mjs` réunit les captures en planches. Le site construit est
 dans `site/dist/`, et se publie sur GitHub Pages à chaque arrivée sur `main`.
@@ -193,12 +196,13 @@ polices. Les écrans et la navigation sont propres à Opn-Link.
 
 Opn-Link is a free, serverless app for vocational training centres:
 attendance by rotating QR code (it also works offline), signed attendance
-sheets, documents to sign, class announcements, private messages and absence
-reporting. Data stays on the devices and travels end-to-end encrypted through
-public Nostr relays. The core is written in Rust and compiled to WebAssembly;
-the site is TypeScript without a framework. It is tested by 122 core tests and
-nine Playwright scenarios (434 checks, up to ten devices at once), and every new
-check is proven by breaking on purpose what it guards.
+sheets exported as PDF/A and dated by a public register, documents to sign,
+class announcements, private messages and absence reporting. Data stays on the
+devices and travels end-to-end encrypted through public Nostr relays. The core
+is written in Rust and compiled to WebAssembly; the site is TypeScript without a
+framework. It is tested by 146 core tests and thirteen Playwright scenarios (566
+checks, up to ten devices at once), and every new check is proven by breaking on
+purpose what it guards.
 
 ## Licence
 
