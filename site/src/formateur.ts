@@ -472,7 +472,11 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     if (qui) repondues = [...repondues.filter((x) => x !== fin), fin];
     const sienne = () => appel!.lignes().find((l) => l.cle === cle && l.etat === 'present');
     try {
-      if (appel.recevoir(presence, voie, Date.now()) === 'nouvelle') versLaSalle();
+      if (appel.recevoir(presence, voie, Date.now()) === 'nouvelle') {
+        versLaSalle();
+        // Sa présence arrive pendant qu'on ouvre ses gestes : ils changeraient sous le doigt.
+        if (vue.ecran === 'nom' && vue.cle === cle) vue = { ecran: 'cours' };
+      }
     } catch (e) {
       // Déjà comptée, par le QR de son écran ou à la main, elle ne se refuse pas une fois l'appel clos.
       if (!sienne()) {
@@ -692,6 +696,12 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     retard: () => {
       if (vue.ecran !== 'nom' || !appel) return;
       appel.noter_retard(vue.cle, Date.now(), Date.now());
+      sauverLAppel();
+      vers({ ecran: 'cours' });
+    },
+    depart: () => {
+      if (vue.ecran !== 'nom' || !appel) return;
+      appel.noter_depart(vue.cle, Date.now(), Date.now());
       sauverLAppel();
       vers({ ecran: 'cours' });
     },
@@ -1037,6 +1047,10 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     const ont = lignes.filter((l) => l.etat === 'present').sort((x, y) => y.quand - x.quand);
     const [presents, inscrits] = a.compte();
     const comment = (l: (typeof lignes)[number]) => (l.voie === 'ici' ? 'sur ton téléphone · ' : l.voie === 'qr' ? 'QR lu · ' : '');
+    const notees = (l: (typeof lignes)[number]) => {
+      const dit = [l.retard && `retard noté à ${heureCourte(l.retard)}`, l.depart && `départ noté à ${heureCourte(l.depart)}`].filter(Boolean).join(' · ');
+      return dit && `<span class="mono">${dit}</span>`;
+    };
     afficher(
       'tel',
       'L’appel',
@@ -1047,10 +1061,10 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
            ${paves(presents, inscrits)}
          </section>
          ${manquent.length ? `<section class="bloc"><p class="etiquette">Pas encore signé</p><div class="liste">${manquent
-           .map((l) => `<button class="rangee" data-geste="nom" data-cle="${l.cle}"><div><b>${esc(l.prenom)} ${esc(l.nom)}</b>${l.retard ? `<span class="mono">retard noté à ${heureCourte(l.retard)}</span>` : ''}</div>${ic('chevron-right')}</button>`)
+           .map((l) => `<button class="rangee" data-geste="nom" data-cle="${l.cle}"><div><b>${esc(l.prenom)} ${esc(l.nom)}</b>${notees(l)}</div>${ic('chevron-right')}</button>`)
            .join('')}</div></section>` : ''}
          ${ont.length ? `<section class="bloc"><p class="etiquette">Ont signé</p><div class="liste">${ont
-           .map((l) => `<div class="rangee faite"><div><b>${esc(l.prenom)} ${esc(l.nom)}</b></div><span class="mono">${comment(l)}${heureCourte(l.quand)}</span></div>`)
+           .map((l) => `<button class="rangee faite" data-geste="nom" data-cle="${l.cle}"><div><b>${esc(l.prenom)} ${esc(l.nom)}</b>${notees(l)}</div><span class="mono">${comment(l)}${heureCourte(l.quand)}</span></button>`)
            .join('')}</div></section>` : ''}
        </main>
        <footer class="bas"><div class="gestes"><button class="touche" data-geste="clore">${ic('check', 'ic-24')}<span>Clore et signer<small>${pluriel(presents, 'présent')} · ${pluriel(inscrits - presents, 'absent')}</small></span></button></div>${faits(relais, 'Ton ordinateur montre le QR à la salle')}</footer>`,
@@ -1061,14 +1075,21 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
   const nom = (a: Appel, cle: string) => {
     const l = a.lignes().find((x) => x.cle === cle);
     if (!l) return;
+    const signe = l.etat === 'present';
+    const noter = (geste: string, icone: string, quoi: string, dejaNotee?: number) =>
+      `<button class="rangee" data-geste="${geste}">${ic(icone, 'ic-24')}<div><b>${quoi}</b><span class="mono">${dejaNotee ? `l’heure de maintenant remplacera ${heureCourte(dejaNotee)}` : 'l’heure s’écrit sur la feuille'}</span></div>${ic('chevron-right')}</button>`;
     afficher(
       'tel',
       `${l.prenom} ${l.nom}`,
-      `<header class="barre maintenant"><h1 class="barre-titre" tabindex="-1">${esc(l.prenom)} ${esc(l.nom)}</h1><span class="mono">pas encore signé</span></header>
+      `<header class="barre maintenant"><h1 class="barre-titre" tabindex="-1">${esc(l.prenom)} ${esc(l.nom)}</h1><span class="mono">${signe ? `signé à ${heureCourte(l.quand)}` : 'pas encore signé'}</span></header>
        <main class="page"><div class="liste">
-         <button class="rangee" data-geste="ici">${ic('smartphone', 'ic-24')}<div><b>Signer sur mon téléphone</b><span class="mono">sans téléphone</span></div>${ic('chevron-right')}</button>
+         ${
+           signe
+             ? noter('depart', 'logout', 'Noter un départ', l.depart)
+             : `<button class="rangee" data-geste="ici">${ic('smartphone', 'ic-24')}<div><b>Signer sur mon téléphone</b><span class="mono">sans téléphone</span></div>${ic('chevron-right')}</button>
          <button class="rangee" data-geste="lireQr">${ic('qr-code', 'ic-24')}<div><b>Lire son QR</b><span class="mono">sans réseau</span></div>${ic('chevron-right')}</button>
-         <button class="rangee" data-geste="retard">${ic('clock', 'ic-24')}<div><b>Noter un retard</b><span class="mono">l’heure s’écrit sur la feuille</span></div>${ic('chevron-right')}</button>
+         ${noter('retard', 'clock', 'Noter un retard', l.retard)}`
+         }
        </div></main>
        <footer class="bas"><div class="gestes">${retour}</div>${faits(relais)}</footer>`,
       gestes,

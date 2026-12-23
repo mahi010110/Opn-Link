@@ -363,8 +363,34 @@ try {
   await telYanis.click('[data-geste="signer"]');
   await taper(telYanis, '000000');
   await telYanis.locator('#erreur').waitFor({ timeout: 15_000 });
+  const surLaListe = (qui) => tel.locator('.rangee[data-geste="nom"]', { hasText: qui });
+  await surLaListe('Yanis Haddad').click();
+  await tel.getByText('pas encore signé', { exact: true }).waitFor();
   await taper(telYanis, await codeDeLAppel());
   await telYanis.getByText('Présence signée').waitFor({ timeout: 15_000 });
+  await tel.getByRole('heading', { name: '2 sur 4' }).waitFor({ timeout: 15_000 });
+  verifier(true, 'la présence de Yanis arrive pendant qu’Awa ouvre ses gestes : la liste revient, rien ne change sous son doigt');
+
+  const sesGestes = async (qui) => {
+    await surLaListe(qui).click();
+    await tel.getByRole('heading', { name: qui }).waitFor();
+    return [await tel.locator('header .mono').innerText(), ...(await tel.locator('main b').allInnerTexts())].join(' | ').replace(/\s/g, ' ');
+  };
+  const gestesDeNoah = await sesGestes('Noah Petit');
+  await tel.click('[data-geste="retard"]');
+  await surLaListe('Noah Petit').getByText(/^retard noté à 9:0\d$/).waitFor();
+  const gestesDeLea = await sesGestes('Léa Martin');
+  await capturer(tel, '14b-formateur-noter-depart');
+  await tel.click('[data-geste="depart"]');
+  await surLaListe('Léa Martin').getByText(/^départ noté à 9:0\d$/).waitFor();
+  await capturer(tel, '14c-formateur-liste');
+  verifier(
+    gestesDeNoah === 'pas encore signé | Signer sur mon téléphone | Lire son QR | Noter un retard' && /^signé à 9:0\d \| Noter un départ$/.test(gestesDeLea),
+    `un nom ouvre ses gestes : un retard avant qu’il signe, un départ après (${gestesDeNoah} ; ${gestesDeLea})`,
+  );
+  await sesGestes('Léa Martin');
+  verifier((await tel.getByText(/^l’heure de maintenant remplacera 9:0\d$/).count()) === 1, 'un départ déjà noté : l’écran dit l’heure que la nouvelle remplacera');
+  await tel.click('[data-geste="retour"]');
 
   // Yanis a le secret du fil, comme tout membre. Il annonce l'appel clos, signé de sa propre clé.
   const clesDeYanis = JSON.parse(await telYanis.evaluate(() => localStorage.getItem('opl_proto_yanis_cles')));
@@ -453,6 +479,12 @@ try {
   await avancer(31_000);
   await telLea.getByText('Prochain appel : lun. 23 nov., 9 h').waitFor({ timeout: 15_000 });
   verifier(surLeFil() === avantLesChangements + 1, `un seul prochain cours est parti, celui de lundi : l’annulé n’a rien envoyé (${surLeFil() - avantLesChangements})`);
+
+  await tel.click('[data-geste="voirLaFeuille"]');
+  const surLaFeuille = async (qui) => (await tel.locator('.rangee', { hasText: qui }).locator('.mono').first().innerText()).replace(/\s/g, ' ');
+  const [celleDeLea, celleDeNoah] = [await surLaFeuille('Léa Martin'), await surLaFeuille('Noah Petit')];
+  verifier(/ · départ à 9 h 0\d$/.test(celleDeLea) && /^pas justifiée · arrivée à 9 h 0\d$/.test(celleDeNoah), `la feuille close garde le départ de Léa et le retard de Noah, qui n’a pas signé (${celleDeLea} ; ${celleDeNoah})`);
+  await tel.click('[data-geste="retour"]');
 
   // La feuille close part aux autres responsables quand la clôture ne s'annule plus : Julien la
   // vérifie et la garde, pour la semaine de chaque apprenant.
