@@ -79,6 +79,7 @@ export const dansLHistorique = (): number => history.state?.ouvertes ?? 0;
 let ouvertes = dansLHistorique();
 let enRoute = false;
 let dernierGeste: string | undefined;
+let dernierRepere: string | undefined;
 const boutonRetour = () => document.querySelector<HTMLElement>('[data-geste="retour"]');
 function accorder(): void {
   if (enRoute) return;
@@ -104,12 +105,28 @@ export function compterLesFenetres(ouvre: boolean): void {
   accorder();
 }
 
+/// Une fenêtre quittée pour une autre : ce qu'on y avait touché, et de quoi la remettre à la même hauteur.
+interface Quittee {
+  repere?: string;
+  remettre: () => void;
+}
+// « Retour » ramène là où on était. Le titre d'une fenêtre suffit à la retrouver : deux fenêtres n'ont
+// jamais le même.
+const quittees = new Map<string, Quittee>();
+/// Une fenêtre prend la place d'une autre. Rend ce qu'elle était, quand « Retour » y ramène.
+export function passer(avant: string, titre: string, remettre: () => void): Quittee | undefined {
+  const quittee = dernierGeste === 'retour' ? quittees.get(titre) : undefined;
+  quittees.delete(titre);
+  quittees.set(avant, { repere: dernierRepere, remettre });
+  return quittee;
+}
+
 document.addEventListener('click', (e) => {
   const lien = (e.target as Element).closest('a[href="#"]');
   if (lien) e.preventDefault();
   const cible = (e.target as Element).closest<HTMLElement>('[data-geste]');
   if (!cible || cible.hasAttribute('disabled')) return;
-  dernierGeste = cible.dataset.geste;
+  [dernierGeste, dernierRepere] = [cible.dataset.geste, repereDe(cible)];
   if (coteACote) coteACote.toucher(cible);
   else ecrit.gestes[cible.dataset.geste!]?.(cible);
 });
@@ -149,18 +166,19 @@ export function rendreLeFocus(cible: HTMLElement | null | undefined, ou?: [numbe
   if (ou) (cible as HTMLInputElement | undefined)?.setSelectionRange?.(...ou);
 }
 
-/// Réécrit des parties de la page. Une fenêtre qui s'ouvre donne le focus à son titre. La même,
-/// redessinée, le laisse sur ce qu'on touchait, un champ avec son curseur, ou le passe au voisin de ce
-/// qui a disparu.
-export function reecrire(zones: Element[], ouvre: boolean, ecrire: () => void): void {
+/// Réécrit des parties de la page. Une fenêtre qui s'ouvre donne le focus à son titre, et une fenêtre où
+/// l'on revient, à ce qui l'avait fait quitter. La même, redessinée, le laisse sur ce qu'on touchait, un
+/// champ avec son curseur, ou le passe au voisin de ce qui a disparu.
+export function reecrire(zones: Element[], ouvre: boolean, ecrire: () => void, quittee?: Quittee): void {
   // Le champ caché de joindre.ts vit à côté de l'écran : il ne prend pas le focus.
   const prenables = () => zones.flatMap((z) => [...z.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input, textarea')]);
   const tenu = zones.some((z) => z.contains(document.activeElement)) ? document.activeElement : null;
-  const repere = ouvre ? TITRE : repereDe(tenu);
+  const reperes = ouvre ? [quittee?.repere, TITRE] : [repereDe(tenu)];
   const place = ouvre ? -1 : prenables().findIndex((e) => e === tenu);
   const ou = tenu ? curseur() : undefined;
   ecrire();
-  const la = repere && zones.map((z) => z.querySelector<HTMLElement>(repere)).find(Boolean);
+  quittee?.remettre();
+  const la = reperes.flatMap((r) => (r ? zones.map((z) => z.querySelector<HTMLElement>(r)) : [])).find(Boolean);
   rendreLeFocus(la || prenables()[Math.min(place, prenables().length - 1)], ou);
 }
 
@@ -186,16 +204,24 @@ export const monAppareil = (): 'mon téléphone' | 'ma tablette' | 'mon ordinate
 export function afficher(classe: string, titre: string, html: string, gestes: Gestes): void {
   if (coteACote && classe === 'tel') return coteACote.ecrire(titre, html, gestes);
   const meme = document.body.className === classe && dejaEcrit(ecrit, html);
+  const avant = ecrit.titre;
   ecrit = { titre, html: sansHeure(html), gestes };
   if (meme) return;
   const ouvre = document.title !== titreDeLaPage(titre);
-  const defile = ouvre ? 0 : (document.querySelector('main')?.scrollTop ?? 0);
-  reecrire([document.body], ouvre, () => {
-    document.body.className = classe;
-    document.body.innerHTML = html;
-    document.title = titreDeLaPage(titre);
-    document.querySelector('main')?.scrollTo(0, defile);
-  });
+  const defile = document.querySelector('main')?.scrollTop ?? 0;
+  const remettre = () => document.querySelector('main')?.scrollTo(0, defile);
+  const quittee = ouvre ? passer(avant, titre, remettre) : undefined;
+  reecrire(
+    [document.body],
+    ouvre,
+    () => {
+      document.body.className = classe;
+      document.body.innerHTML = html;
+      document.title = titreDeLaPage(titre);
+      if (!ouvre) remettre();
+    },
+    quittee,
+  );
   compterLesFenetres(ouvre);
 }
 

@@ -2,7 +2,7 @@
 // « Mes cours » en plus quand elle est couchée, et à l'ordinateur. Ce sont les écrans du téléphone,
 // chacun dans sa fenêtre. Leurs touches et leurs lignes de faits vont en bas, dans une barre commune.
 
-import { type Ecrit, type Gestes, brancher, compterLesFenetres, curseur, dejaEcrit, reecrire, rendreLeFocus, repereDe, sansHeure, titreDeLaPage } from './vue';
+import { type Ecrit, type Gestes, brancher, compterLesFenetres, curseur, dejaEcrit, passer, reecrire, rendreLeFocus, repereDe, sansHeure, titreDeLaPage } from './vue';
 
 export type Place = 'cote' | 'entree' | 'ouverte';
 
@@ -76,21 +76,28 @@ function repartir(html: string, place: Place): Record<string, string> {
   return { haut: haut?.innerHTML ?? '', fenetre: ecran.innerHTML, gestes, faits };
 }
 
-function remplir(zone: HTMLElement, contenu: string, ouvre: boolean): void {
-  if (!ouvre && contenus.get(zone) === contenu) return;
+/// De quoi remettre une fenêtre et ses grilles à la même hauteur, une fois réécrites. Une grille qui suit
+/// le temps s'ouvre sur sa fin, et y reste quand une colonne s'ajoute.
+function hauteurs(zone: HTMLElement, neuve = false): () => void {
   const page = () => zone.querySelector('.page, .fen-corps');
   const grilles = () => [...zone.querySelectorAll<HTMLElement>('.defile')];
-  const defile = ouvre ? 0 : (page()?.scrollTop ?? 0);
-  // Une grille qui suit le temps s'ouvre sur sa fin, et y reste quand une colonne s'ajoute.
   const suitLaFin = (g: HTMLElement) => 'fin' in g.dataset && g.scrollLeft + g.clientWidth >= g.scrollWidth - 1;
-  const defilent = new Map(ouvre ? [] : grilles().map((g) => [g.dataset.defile, { x: suitLaFin(g) ? undefined : g.scrollLeft, y: g.scrollTop }]));
+  const defile = neuve ? 0 : (page()?.scrollTop ?? 0);
+  const defilent = new Map(neuve ? [] : grilles().map((g) => [g.dataset.defile, { x: suitLaFin(g) ? undefined : g.scrollLeft, y: g.scrollTop }]));
+  return () => {
+    page()?.scrollTo(0, defile);
+    for (const g of grilles()) {
+      const { x, y = 0 } = defilent.get(g.dataset.defile) ?? {};
+      g.scrollTo(x ?? ('fin' in g.dataset ? g.scrollWidth : 0), y);
+    }
+  };
+}
+function remplir(zone: HTMLElement, contenu: string, ouvre: boolean): void {
+  if (!ouvre && contenus.get(zone) === contenu) return;
+  const remettre = hauteurs(zone, ouvre);
   zone.innerHTML = contenu;
   contenus.set(zone, contenu);
-  page()?.scrollTo(0, defile);
-  for (const g of grilles()) {
-    const { x, y = 0 } = defilent.get(g.dataset.defile) ?? {};
-    g.scrollTo(x ?? ('fin' in g.dataset ? g.scrollWidth : 0), y);
-  }
+  remettre();
 }
 
 function ecrire(titre: string, html: string, gestes: Gestes): void {
@@ -113,9 +120,16 @@ function ecrire(titre: string, html: string, gestes: Gestes): void {
     // de ce qu'on fait ne le prend pas.
     const prend = autre && (tenait || (place === 'entree' ? !avant : ici === 'ouverte'));
     const morceaux = repartir(html, place);
-    reecrire(zones, prend, () => {
-      for (const zone of zones) remplir(zone, morceaux[zone.dataset.partie!], autre);
-    });
+    const siennes = zones.map((z) => hauteurs(z));
+    const quittee = autre && aDroite && avant ? passer(avant.titre, titre, () => siennes.forEach((remettre) => remettre())) : undefined;
+    reecrire(
+      zones,
+      prend,
+      () => {
+        for (const zone of zones) remplir(zone, morceaux[zone.dataset.partie!], autre);
+      },
+      quittee,
+    );
     zones.find((z) => z.matches('section'))?.setAttribute('aria-label', titre);
     if (seFerme && prend && ouvreur) rendreLeFocus(document.querySelector<HTMLElement>(ouvreur));
   }

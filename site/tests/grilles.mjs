@@ -1,12 +1,13 @@
 // La classe entière, à l'ordinateur : une ligne par apprenant, une colonne par chose. « Suivi » dit qui a
 // signé et répondu, « Présences » qui était là, et « Tableau » où en est chacun. Awa a vingt-cinq
 // apprenants, et se sert du clavier. Une signature et une feuille arrivent pendant qu'elle est dans une
-// grille. Sur la tablette de Julien, les mêmes onglets gardent leurs listes.
+// grille. Sur la tablette de Julien, les mêmes onglets gardent leurs listes. À la taille d'un téléphone,
+// « Retour » le ramène à la ligne qu'il avait ouverte.
 //
 // npm run construire, puis npm run grilles.
 
 import { lancerRelais } from '../outils/relais.mjs';
-import { ORDI, avancer, boiteDe, capturer, capturerLEchec, coeur, conclure, horloge, jusqua, laColonne, lancerLeNavigateur, ouvrirUnAppareil, publierSur, regler } from './banc.mjs';
+import { ORDI, avancer, boiteDe, capturer, capturerLEchec, coeur, conclure, defilerJusqua, horloge, jusqua, laColonne, lancerLeNavigateur, ouvrirUnAppareil, publierSur, regler } from './banc.mjs';
 import { seRecouvrent, serveur, tabuler, texteDe, tientEnLargeur, uneClasse, verifier } from './banc.mjs';
 
 const TABLETTE = { viewport: { width: 1180, height: 820 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 };
@@ -104,8 +105,8 @@ const laGrille = (page) =>
     ),
   );
 const laRangee = async (page, nom) => (await laGrille(page)).find(([celui]) => celui === nom).slice(1).join(', ');
-/// Ce qui a le focus dans la grille, à quelle ligne et à quelle colonne, et si rien ne le cache : ni le bord du
-/// cadre, ni les titres, ni les noms.
+/// Ce qui a le focus dans la grille, à quelle ligne et à quelle colonne. `seVoit` : rien ne le cache, ni le
+/// bord du cadre, ni les titres, ni les noms, et eux restent en vue.
 const ici = (page) =>
   page.evaluate(() => {
     const { activeElement: e } = document;
@@ -116,7 +117,8 @@ const ici = (page) =>
     const case_ = [...rang.children].find((c) => c.contains(e));
     const [r, cadre, titres, noms] = [case_, grille.parentElement, rangs[0].children[1], rang.children[0]].map((x) => x.getBoundingClientRect());
     const dansUnTitre = rang === rangs[0];
-    const seVoit = r.top >= (dansUnTitre ? cadre.top : titres.bottom) - 1 && r.bottom <= cadre.bottom + 1 && (case_ === rang.children[0] || r.left >= noms.right - 1) && r.right <= cadre.right + 1;
+    const entier = r.top >= (dansUnTitre ? cadre.top : titres.bottom) - 1 && r.bottom <= cadre.bottom + 1 && (case_ === rang.children[0] || r.left >= noms.right - 1) && r.right <= cadre.right + 1;
+    const seVoit = entier && titres.top >= cadre.top - 1 && noms.left >= cadre.left - 1;
     return { ou: `${rang.children[0].textContent.trim()}, ${[...rang.children].indexOf(case_)}`, seVoit };
   });
 const touches = async (page, ...quoi) => {
@@ -190,7 +192,7 @@ try {
   const vus = [entree, enBas, auCoin, auDebut, remonte];
   verifier(
     vus.map((v) => v.ou).join(' / ') === 'flèches Entrée, 1 / Camille Robin, 4 / Lina Vidal, 4 / Lina Vidal, 1 / Inès Roux, 1' && vus.every((v) => v.seVoit),
-    `les flèches, Début et Fin vont d’une case à l’autre, et la case atteinte n’est jamais cachée par les titres ou les noms (${vus.map((v) => `${v.ou}${v.seVoit ? '' : ' cachée'}`).join(' / ')})`,
+    `les flèches, Début et Fin vont d’une case à l’autre, et la case atteinte se voit toujours, avec son titre et son nom (${vus.map((v) => `${v.ou}${v.seVoit ? '' : ' cachée'}`).join(' / ')})`,
   );
 
   // Inès signe pendant qu'Awa est sur sa case.
@@ -205,7 +207,13 @@ try {
   await ordi.locator('main h2', { hasText: 'Règlement intérieur' }).waitFor();
   verifier(/20 sur 25/.test(await texteDe(ordi)), 'Entrée ouvre le document de cette colonne');
 
+  await entrer('[data-geste="retour"]');
+  await laColonne(ordi, 'Règlement intérieur').waitFor();
+  const deRetour = [await ici(ordi), await defileDe(ordi)];
+  verifier(JSON.stringify(deRetour) === JSON.stringify(avant), `« Retour » rend la grille comme Awa l’avait laissée, sur la case d’Inès (${JSON.stringify(deRetour)})`);
+
   // Un retrait qu'on peut encore annuler garde sa ligne.
+  await touches(ordi, 'Enter');
   await entrer('[data-geste="retirer"]');
   await entrer('[data-geste="retour"]');
   const quiPart = ordi.locator('main .rangee', { hasText: /Règlement intérieur\s*sera retiré dans/ });
@@ -244,10 +252,12 @@ try {
   await deLApresMidi.waitFor();
   await aller('[role="grid"] button');
   const surLaFin = await ici(ordi);
+  verifier(surLaFin.ou === 'flèches Entrée, 12' && surLaFin.seVoit, `de retour en novembre, Tab arrive sur la dernière demi-journée (${surLaFin.ou})`);
   await touches(ordi, ...fois(7, 'ArrowDown'), 'ArrowLeft', 'Enter');
   await ordi.getByText('mardi 17 novembre 2026, matin').waitFor();
-  verifier(surLaFin.ou === 'flèches Entrée, 12' && surLaFin.seVoit, `de retour en novembre, Tab arrive sur la dernière demi-journée, et Entrée ouvre la feuille d’une case (${surLaFin.ou})`);
   await entrer('[data-geste="retour"]');
+  await deLApresMidi.waitFor();
+  verifier((await ici(ordi)).ou === 'Hugo Fontaine, 11', `Entrée ouvre la feuille d’une case, et « Retour » y ramène (${(await ici(ordi)).ou})`);
 
   // « Tableau ».
   await entrer('[data-onglet="suivi"]');
@@ -308,6 +318,19 @@ try {
   await tablette.click('#tableau');
   await tablette.locator('main .rangee', { hasText: 'Noah Petit' }).waitFor();
   verifier(!enListe && !enSemaines && !(await tablette.locator('.tableau').count()), 'à la tablette, « Suivi », « Présences » et « Tableau » gardent leurs listes et leurs semaines');
+
+  await tablette.setViewportSize({ width: 390, height: 844 });
+  await tablette.locator('.plan').waitFor({ state: 'detached' });
+  const zoe = tablette.locator('main .rangee', { hasText: 'Zoé Perrin' });
+  await defilerJusqua(zoe);
+  const ou = () => tablette.evaluate(() => `${document.activeElement.querySelector('b')?.textContent}, ${Math.round(document.querySelector('main').scrollTop)}`);
+  const hauteur = await tablette.locator('main').evaluate((main) => Math.round(main.scrollTop));
+  await zoe.click();
+  await tablette.locator('.barre-titre', { hasText: 'Zoé Perrin' }).waitFor();
+  const enHaut = await tablette.locator('main').evaluate((main) => main.scrollTop);
+  await tablette.goBack();
+  await zoe.waitFor();
+  verifier(hauteur > 400 && enHaut === 0 && (await ou()) === `Zoé Perrin, ${hauteur}`, `au téléphone, la page de Zoé s’ouvre en haut, et le retour ramène à sa ligne, à la même hauteur (${await ou()})`);
 } catch (e) {
   await capturerLEchec();
   throw e;

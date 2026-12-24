@@ -104,9 +104,11 @@ export const pages = {};
 export const adresses = new Set();
 
 /// Le focus ne se perd pas (docs/regles.md) : une fenêtre qui s'ouvre le donne à son titre, ou au
-/// champ qu'elle attend, et une liste où l'on revient, à la ligne dépliée. Un écran redessiné le laisse
+/// champ qu'elle attend, et « Retour » le rend à ce qu'on avait touché. Un écran redessiné le laisse
 /// à ce qu'on touchait, ou à son voisin. Une fenêtre qui change à côté ne le prend pas.
 const surveillerLeFocus = () => {
+  let geste;
+  document.addEventListener('click', ({ target }) => (geste = target.closest('[data-geste]')?.dataset.geste ?? geste), true);
   const { get, set } = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
   Object.defineProperty(Element.prototype, 'innerHTML', {
     configurable: true,
@@ -120,7 +122,7 @@ const surveillerLeFocus = () => {
       queueMicrotask(() => {
         const ouvre = document.title !== titre;
         const ou = document.activeElement;
-        const perdu = ouvre && !fenetre ? !ou.matches(':is(h1, h2)[tabindex], input, [aria-expanded="true"]') : avant !== document.body && (ou === document.body || (!ouvre && aCote && avant.isConnected && ou !== avant));
+        const perdu = ouvre && !fenetre ? !ou.matches(geste === 'retour' ? '[tabindex], a, button, input' : ':is(h1, h2)[tabindex], input, [aria-expanded="true"]') : avant !== document.body && (ou === document.body || (!ouvre && aCote && avant.isConnected && ou !== avant));
         if (perdu) console.error(`« ${document.title} » ${ouvre ? 's’ouvre' : 'se redessine'}, et le focus passe de « ${avant.textContent.trim().slice(0, 40)} » (${avant.localName}) à ${ou.localName}`);
       });
     },
