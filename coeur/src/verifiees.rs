@@ -144,11 +144,11 @@ mod tests {
         // Une fausse signature qu'on glisse dans la liste passe : c'est donc bien elle qui répond.
         let fausse = awa.signer(b"mardi soir");
         let glissee = empreinte(&awa.publique(), b"mardi matin", &fausse);
-        rouvrir(sel, &[glissee]);
+        rouvrir(sel, &[7, glissee]);
         assert_eq!(awa.publique().verifier(b"mardi matin", &fausse), Ok(()));
         assert_eq!(signatures_verifiees(), None);
         awa.publique().verifier(b"mardi matin", &signature).unwrap();
-        assert_eq!(combien(&signatures_verifiees().unwrap()), 2, "les anciennes restent avec la nouvelle");
+        assert_eq!(combien(&signatures_verifiees().unwrap()), 3, "les anciennes restent avec la nouvelle, relues ou non");
     }
 
     #[test]
