@@ -678,15 +678,18 @@ const CAS = {
       const lire = (cle) => (/_(relais|registre)$/.test(cle) ? vrai.getItem(cle) : refuser());
       Object.defineProperty(window, 'localStorage', { value: { getItem: lire, setItem: refuser, removeItem: refuser } });
     };
+    // La base du navigateur refuse d'écrire, comme sur un appareil plein.
     const plein = (page) =>
       page.evaluate(() => {
-        for (let n = 1 << 22; n; n >>= 1) {
-          try {
-            localStorage.setItem('remplissage', (localStorage.getItem('remplissage') ?? '') + 'x'.repeat(n));
-          } catch {
-            // Il ne reste pas la place de n caractères.
+        const { transaction } = IDBDatabase.prototype;
+        IDBDatabase.prototype.transaction = function (...demande) {
+          const t = transaction.apply(this, demande);
+          if (demande[1] === 'readwrite') {
+            Object.defineProperty(t, 'error', { value: new DOMException('', 'QuotaExceededError') });
+            t.commit = () => t.abort();
           }
-        }
+          return t;
+        };
       });
     const deuxClasses = [{ code, role: 'apprenant', porte, fil, acceptation }, { code: code1, role: 'apprenant', porte: plusRecent(porte1), fil: fil1, acceptation: acceptation1 }];
     const mesClasses = (page) => page.locator('[data-geste="mesClasses"]').click({ timeout: 5000 });
@@ -712,7 +715,8 @@ const CAS = {
           stockage: awaTientLaClasse(OUVERTURE),
           geste: async (page) => {
             await plein(page);
-            await page.locator('[data-geste="classe"]').click({ timeout: 5000 });
+            // À l'ordinateur, la classe est déjà ouverte à côté du cours, sur « Suivi ».
+            await page.locator('[data-geste="classe"], [data-onglet="fil"]').first().click({ timeout: 5000 });
             await page.fill('#annonce', 'Demain, le cours commence à 10 h.');
             await page.click('[data-geste="publier"]');
           },
