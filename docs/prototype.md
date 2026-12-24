@@ -25,14 +25,14 @@ Pour une nouvelle discussion, dans un conteneur neuf.
    2026. Pour changer la version d'OpenContact (`VERSION_OC` dans
    `maquettes/outils/prendre-style.mjs`), cloner `Open-Contact` à côté de
    `opn-link`, puis lancer `npm run style` dans `maquettes/`.
-3. Vérifier que tout passe, comme le 23 décembre 2026 :
+3. Vérifier que tout passe, comme le 24 décembre 2026 :
    - `cd coeur && cargo test` : 172 tests ;
    - `cargo test --target wasm32-unknown-unknown` : les mêmes, dans
      Chromium ;
    - `cd ../papier && cargo test` : 65 tests, sur ce qui fabrique les PDF ;
    - `cd ../site && npm run construire && npm run verifier` : le cœur
      d'abord, dont les types de l'interface ont besoin ;
-   - les vingt et un scénarios de « Lancer les tests », plus bas, sans aucun échec ;
+   - les vingt-sept scénarios de « Lancer les tests », plus bas, sans aucun échec ;
    - `node outils/planches.mjs` : les captures en planches, à regarder.
 4. Reprendre la suite, dans l'ordre de « La suite » plus bas. Les
    questions qui attendent le mainteneur sont dans
@@ -40,7 +40,7 @@ Pour une nouvelle discussion, dans un conteneur neuf.
 
 - Le travail avance sur une branche avant d'arriver sur `main`. Si une
   branche de travail a des commits que `main` n'a pas, demander au
-  mainteneur de les fusionner avant de reprendre. Le 23 décembre 2026, c'est
+  mainteneur de les fusionner avant de reprendre. Le 24 décembre 2026, c'est
   `claude/quirky-fermat-tgb4d4`.
 - Pousser sur `main` demande l'accord explicite du mainteneur, à chaque
   fois. La session le bloque sinon.
@@ -958,8 +958,8 @@ Ces scénarios ont montré des défauts, dont deux dans le site en ligne :
 
 ## Étape 7 : le suivi de la recherche et le bureau du centre
 
-Commencée le 23 décembre 2026. Le suivi de la recherche, les fenêtres côte à côte
-et les grilles de l'ordinateur sont faits. Reste le bureau du centre.
+Faite les 23 et 24 décembre 2026 : le suivi de la recherche, les fenêtres côte à
+côte, les grilles de l'ordinateur et le bureau du centre.
 
 Le suivi de la recherche de stage ou d'alternance
 ([contrat.md](contrat.md), 172 tests du cœur) :
@@ -1032,6 +1032,31 @@ responsable, quand la règle en veut deux ([questions-ouvertes.md](questions-ouv
 « Retour » ramène là où on était : sur ce qu'on avait touché, et à la même hauteur.
 Il rendait avant le haut de la liste, et il fallait y rechercher la ligne suivante.
 
+Chez un responsable du centre, l'app s'ouvre sur « À compléter », pour toutes ses
+classes ([conception.md](conception.md), « Le bureau, pour le centre ») :
+
+- en haut, jusqu'à quel jour tout est complet, et jusqu'où c'est exporté. Dessous, ce
+  qui manque, le plus ancien d'abord, et chaque ligne a son geste ;
+- une feuille pas close ou pas arrivée se relance auprès de son formateur. Si elle ne
+  vient toujours pas, « Ne plus l'attendre » ;
+- une absence pas justifiée se règle en prévenant l'entreprise, ou en écrivant à
+  l'apprenant qui n'a pas de tuteur ;
+- un document pas signé et une demande sans réponse se relancent de là, sans faire
+  reculer la date ;
+- ce qu'une personne du centre règle est réglé pour les autres ;
+- à gauche, ses classes, chacune avec sa date. À l'ordinateur, le chemin en haut dit
+  où on est, et chaque morceau se clique. « Retour arr. » remonte, « / » cherche ;
+- « Chercher un nom » trouve un apprenant dans toutes les classes, même mal écrit. Sa
+  page tient sur un écran : ses présences semaine par semaine, ses documents, ses
+  demandes, sa recherche, ses messages et son tuteur ;
+- trois fenêtres à la tablette couchée, deux quand elle est debout, une au téléphone.
+
+`bureau.mjs` joue la première journée, `bureau-suites.mjs` les jours d'après et
+jusqu'en janvier, `bureau-apprenant.mjs` la recherche d'un nom et la page d'un
+apprenant : 117 vérifications, et 164 défauts posés exprès, tous vus.
+
+« Archives » n'est pas dans la colonne : une classe fermée viendra avec l'étape 9.
+
 ## La suite : la première version complète
 
 Le mainteneur ne veut ni bêta ni essai avec une classe (17 novembre 2026) :
@@ -1059,7 +1084,7 @@ on construit directement la première version complète
    règle » et le prochain cours sont faits le 23 novembre 2026. « À lire »
    montre les annonces depuis le 24 novembre 2026. La page du tuteur,
    « Ensuite » et les documents dans « À lire » sont faits le 22 décembre 2026.
-   Reste l'écran d'entrée du centre, à l'étape 7.
+   L'écran d'entrée du centre est fait le 24 : l'étape est finie.
 3. Les annonces et les messages privés. Les annonces, puis les messages
    privés et « Répondre » à une annonce, sont faits le 24 novembre 2026, et
    « Joindre » le 22 décembre 2026.
@@ -1075,11 +1100,12 @@ on construit directement la première version complète
    (« Étape 5 », plus haut).
 6. Les demandes suivies et la documentation partagée. Fait le 23 décembre 2026
    (« Étape 6 », plus haut).
-7. Le suivi de la recherche, le tableau de la classe et le bureau du centre. Le
-   suivi, le tableau et les fenêtres côte à côte sont faits le 23 décembre 2026
-   (« Étape 7 », plus haut). Reste le bureau du centre.
+7. Le suivi de la recherche, le tableau de la classe et le bureau du centre. Fait les
+   23 et 24 décembre 2026 (« Étape 7 », plus haut).
 8. Plusieurs appareils et la phrase de secours. « J'ai une phrase de secours » va
-   sur le premier écran, et sur « Opn-Link ne s'ouvre pas ».
+   sur le premier écran, et sur « Opn-Link ne s'ouvre pas ». Avant, chaque classe
+   sort de la petite mémoire du navigateur : huit classes d'une année la remplissent
+   ([questions-ouvertes.md](questions-ouvertes.md), « Le nombre de classes »).
 9. Fermer la classe. C'est aussi ce qui rendra de la place sur un appareil plein,
    et la façon de se défaire d'une classe qui ne s'ouvre plus.
 
@@ -1126,6 +1152,9 @@ npm run recherche-semaines                      # les semaines d'après : sans n
 npm run fenetres                                # plusieurs fenêtres, à la tablette, à l'ordinateur et au clavier
 npm run retour                                  # ouvrir chaque fenêtre, et en revenir avec le retour du téléphone
 npm run grilles                                 # la classe en grille, à l'ordinateur et au clavier
+npm run bureau                                  # le bureau du centre, le premier jour, sur trois écrans
+npm run bureau-suites                           # les jours d'après : relancer, ne plus attendre, exporter, janvier
+npm run bureau-apprenant                        # chercher un nom, et la page d'un apprenant
 npm run feuilles                                # les feuilles closes, gardées et datées au registre
 npm run presences                               # « Présences », une feuille, son PDF et celui du mois
 npm run corrections                             # corriger une feuille close
@@ -1138,7 +1167,7 @@ npm run pannes                                  # l'app, une classe ou la salle 
 node outils/planches.mjs                        # les captures en planches
 ```
 
-Les vingt-quatre scénarios ont chacun leurs relais. Quatre se jouent en même temps sur
+Les vingt-sept scénarios ont chacun leurs relais. Quatre se jouent en même temps sur
 une machine à quatre cœurs. `classe` prend moins de trois minutes, les autres
 moins d'une.
 
@@ -1468,12 +1497,13 @@ Pour « Réserver au centre les documents à signer » (22 décembre 2026) :
 - le réglage s'applique tout de suite, et le même geste le défait ;
 - quelqu'un du centre qui arrive reçoit ces documents d'un autre du centre ;
 - « et les archives », que dit aussi [projet.md](projet.md), viendra dans ce
-  réglage avec le bureau du centre, à l'étape 7.
+  réglage avec les archives, à l'étape 9.
 
 Pour la feuille de présence (23 décembre 2026) :
 
 - l'onglet « Présences » vient après « Suivi » dans la classe. La maquette du
-  bureau montre une grille des apprenants : elle viendra à l'étape 7 ;
+  bureau montre une grille des apprenants : elle est à l'ordinateur depuis le 24
+  décembre 2026 ;
 - l'export est une feuille par demi-journée, ou un fichier par mois. Il se fait
   sur l'appareil, et demande le réseau la première fois ;
 - la durée d'une présence va du début à la fin du cours, moins le retard et le
@@ -1744,6 +1774,41 @@ Pour les grilles de l'ordinateur (24 décembre 2026) :
   quand la recherche est suivie. En dessous, c'est la liste du téléphone ;
 - « flèches » et « Entrée » sont écrits dans le coin de chaque grille.
 
+Pour le bureau du centre (24 décembre 2026) :
+
+- il existe dès qu'on est du centre dans une classe au moins. Il montre alors toutes
+  les classes de l'appareil. L'app s'ouvre dessus, sauf pendant un appel qu'on tient ;
+- l'ordinateur a deux fenêtres, la colonne et ce qu'on lit. La tablette couchée en a
+  trois, et « À compléter » y reste au milieu ;
+- une classe s'ouvre sur « Présences », ou sur « Membres » tant qu'elle est vide. Le
+  cours n'y vient que par « Faire l'appel » ;
+- une feuille manque quand la demi-journée est finie, et une heure au moins après le
+  début de l'appel. Celle d'un appel clos manque au bout d'une minute ;
+- « Relancer » une fois par jour, puis « Ne plus l'attendre ». Une feuille relancée
+  revient à tous les responsables ;
+- une absence est réglée par une justification, un mail préparé pour l'entreprise ou
+  un message à l'apprenant ;
+- un document ou une demande en retard est dans la liste sans faire reculer
+  « Complet jusqu'au ». La conception le dit des documents ;
+- ce qu'on vient de régler reste dans la liste jusqu'à la visite suivante. Quand tout
+  l'est, la liste s'appelle « Réglé » ;
+- « Exporté jusqu'au » ne parle que de cet appareil. Une feuille corrigée, ou une
+  absence justifiée après l'export, est de nouveau à exporter. La date s'arrête avant
+  une feuille qui n'est pas arrivée ;
+- quelqu'un du centre qui arrive dans une classe n'a à compléter que ce qui suit son
+  arrivée ;
+- « Chercher un nom » est en haut de l'écran à l'ordinateur, dans « À compléter » à la
+  tablette, dans « Classes » au téléphone. Il ne trouve que des apprenants ;
+- la page d'un apprenant a un seul « Relancer », pour tout ce qu'il doit, une fois par
+  jour. Les documents à garder n'y sont pas ;
+- sous ses absences, elle dit « son tuteur les voit, sans les motifs ». La maquette
+  disait « ce que voit son tuteur », au-dessus des motifs ;
+- une ligne de « Membres » ouvre la page de la personne, au bureau seulement ;
+- « / » et « Retour arr. » n'existent qu'à l'ordinateur du centre ;
+- « Créer une classe » demande si on est formateur ou du centre ;
+- une classe que l'app ne sait pas lire vient en dernier, et le bureau dit qu'il ne la
+  compte pas.
+
 ## Ce qu'il tranche
 
 - Le poids réel du site, face au plafond de 300 Ko compressés
@@ -1796,9 +1861,11 @@ Pour les grilles de l'ordinateur (24 décembre 2026) :
   `deux-classes`, `classe`, `fil`, `messages`, `messages-formateur`,
   `sa-semaine`, `absences`, `justificatif`, `ses-presences`, `tuteurs`,
   `tuteur`, `suivi`, `sans-classe`, `documents`, `suivi-des-documents`,
-  `joindre`, `reserver`, `presences`, `depart`, `identite` et `pannes` existent. Un écran neuf
-  ajoute le sien dans `CAS` : ses états, et le geste qui mène à l'écran. Un
-  état marqué `neuf` n'a pas d'avant à montrer.
+  `demandes`, `documentation`, `joindre`, `reserver`, `presences`, `depart`,
+  `identite`, `pannes`, `fenetres` et `bureau` existent. Un écran neuf ajoute le
+  sien dans `CAS` : ses états, et le geste qui mène à l'écran. Un état marqué
+  `neuf` n'a pas d'avant à montrer. Un cas qui se regarde aussi à la tablette
+  donne ses `ecrans`.
 - Un contrôle neuf se prouve en cassant exprès ce qu'il garde : le
   scénario doit échouer ([regles.md](regles.md), partie 4). On casse dans
   une copie du site hors du dépôt, faite comme le fait `avant-apres.mjs`

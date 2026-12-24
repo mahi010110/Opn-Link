@@ -48,7 +48,9 @@ et jusqu'à quand, et l'appel en deux groupes. Puis les demandes et la
 documentation : ce qui fait une réponse, « Redemander » sans « Annuler », les
 fichiers acceptés, et ce que les responsables redonnent aux relais. Puis le suivi
 de la recherche : quand on est « sans nouvelles », et l'ordre du tableau. Puis les
-fenêtres côte à côte, et, le 24 décembre 2026, le retour du téléphone.
+fenêtres côte à côte, et, le 24 décembre 2026, le retour du téléphone, les grilles de
+l'ordinateur et le bureau du centre : quand une feuille manque, ce qui règle une
+absence, et jusqu'où c'est complet.
 
 ### Rejoindre une autre classe
 
@@ -100,7 +102,7 @@ changé.
 
 Recommandation : une page « Vérifier un document » sur le site. On y dépose le
 PDF, elle dit qui a signé, quand, et si tout va ensemble. Le fichier ne quitte
-pas l'appareil. Elle viendrait avec le bureau du centre, à l'étape 7.
+pas l'appareil. Elle n'est pas commencée.
 
 ### Quand une partie seulement de la classe a cours
 
@@ -117,6 +119,36 @@ prochain appel de cette demi-journée de la semaine. La feuille porte déjà la
 liste de ceux qu'elle attend, son format ne change pas. Un formateur qui n'a
 jamais de groupe ne touche à rien.
 
+### Un cours annoncé, et l'appel jamais lancé
+
+« Complet jusqu'au » part des appels lancés. Un cours annoncé dont personne n'a
+lancé l'appel ne laisse aucune trace au bureau : le centre lit que tout est complet,
+et il n'y a pas de feuille.
+
+Recommandation : garder les cours annoncés, et montrer au bureau celui dont l'appel
+n'a pas été lancé ce jour-là, comme une feuille qui manque. Il aurait « Relancer », et
+« Pas de cours ce jour-là » quand le cours a sauté. Le format ne change pas : le
+prochain cours s'annonce déjà sur le fil de la classe.
+
+### Le nombre de classes
+
+L'app s'arrête à dix classes depuis le 24 novembre 2026. La personne du centre décrite
+dans [brief-conception.md](brief-conception.md) en suit douze.
+
+Ce qui limite, c'est la place. L'état des classes est dans la petite mémoire du
+navigateur, qui tient cinq millions de caractères. Mesuré le 24 décembre 2026, pour
+vingt-cinq apprenants au bout d'une année : 609 000 caractères pour une classe
+ordinaire, 2 211 000 pour une classe à temps plein où l'on écrit beaucoup. La mémoire
+est pleine à huit classes dans le premier cas, à deux dans le second. L'app dit alors
+qu'elle ne garde plus rien de neuf.
+
+Chaque classe ira donc à part dans la base du navigateur, avec les fichiers et les
+feuilles, comme le prévoit [architecture.md](architecture.md) : c'est le début de
+l'étape 8.
+
+Recommandation : monter ensuite la limite à vingt, si vingt classes d'une année
+s'ouvrent encore vite sur un vieux téléphone.
+
 ### Deux niveaux au plus, au téléphone
 
 La règle dit deux niveaux au plus sous l'écran d'entrée ([regles.md](regles.md),
@@ -128,9 +160,9 @@ apprenant, « Ses présences », son tuteur. « Retour » ferme toujours une fen
 fois.
 
 Recommandation : garder deux niveaux pour ce qui est dû, en accepter trois chez
-l'apprenant et quatre chez un responsable pour ce qu'on va chercher. « Ses
-présences » peut entrer dans la page de l'apprenant avec le bureau du centre, et le
-chemin le plus long perd un niveau.
+l'apprenant et quatre chez un responsable pour ce qu'on va chercher. À l'ordinateur
+du centre, la page d'un apprenant porte déjà ses présences. Au téléphone, elles
+peuvent y entrer aussi, et le chemin le plus long perd un niveau.
 
 ## La conception
 
@@ -188,14 +220,13 @@ quand la caméra ne marche pas, le QR quand il n'y a pas de réseau.
 
 ## À fixer au prototype
 
-- Le nombre maximum de classes. Les relais acceptent de 20 à 200 abonnements
-  par connexion, et un seul abonnement peut suivre plusieurs classes : la
-  limite viendra plutôt du volume de messages. Le prototype la fixe à dix le
-  24 novembre 2026, à valider. Avec leurs secrets gardés, dix classes
-  s'ouvrent en 73 ms dans Chromium ([prototype.md](prototype.md)).
+- Le nombre maximum de classes : dix pour l'instant (« Le nombre de classes »,
+  plus haut). Les relais ne limitent pas : ils acceptent de 20 à 200 abonnements par
+  connexion, et un seul peut suivre plusieurs classes.
 - Le plafond de poids du site de l'apprenant : 300 Ko compressés au premier
-  chargement sont retenus. Mesuré le 23 décembre 2026 : 289 Ko, dont 160 pour
-  le cœur et 88 pour les polices.
+  chargement sont retenus. Mesuré le 24 décembre 2026 : 298 Ko, dont 165 pour
+  le cœur et 88 pour les polices. S'il manque de la place, des polices réduites à
+  l'alphabet latin en rendraient environ 40.
 - Les largeurs où l'écran passe à deux puis à trois fenêtres : 600 et 901 px
   sont retenus, et gardés après essai le 23 décembre 2026.
 

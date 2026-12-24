@@ -858,3 +858,20 @@ refusés.
   d'un coup, et tout s'ouvre au clavier. Au téléphone et à la tablette, rien ne change.
 - Choisis en codant, à valider : la liste est dans [prototype.md](prototype.md),
   partie « Les choix du prototype, à valider ».
+
+## 24 décembre 2026 : le bureau du centre
+
+- L'app d'un responsable du centre s'ouvre sur « À compléter » : jusqu'à quel jour tout
+  est complet dans ses classes, puis ce qui manque, le plus ancien d'abord. Chaque ligne
+  porte son geste : relancer, prévenir l'entreprise, écrire.
+- Ce qu'une personne du centre règle est réglé pour les autres. « Exporté jusqu'au » ne
+  parle que de l'appareil qui a exporté.
+- Un nom se cherche dans toutes les classes, même mal écrit, et la page d'un apprenant
+  tient sur un écran.
+- L'étape 7 est finie. La suite est l'étape 8, plusieurs appareils et la phrase de
+  secours. Elle commence par sortir l'état des classes de localStorage : mesuré ce jour,
+  huit classes ordinaires d'une année le remplissent.
+- Choisis en codant, à valider : la liste est dans [prototype.md](prototype.md),
+  partie « Les choix du prototype, à valider ». Deux questions attendent le mainteneur
+  dans [questions-ouvertes.md](questions-ouvertes.md) : le cours annoncé dont personne n'a
+  lancé l'appel, et le nombre de classes.
