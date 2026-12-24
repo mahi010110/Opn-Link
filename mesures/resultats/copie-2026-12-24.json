@@ -1,0 +1,322 @@
+[
+  {
+    "hote": "nostr.sathoarder.com",
+    "durees": {
+      "30 jours": {
+        "ok": true,
+        "message": "",
+        "relu": true
+      },
+      "180 jours": {
+        "ok": true,
+        "message": "",
+        "relu": true
+      },
+      "366 jours": {
+        "ok": true,
+        "message": "",
+        "relu": true
+      }
+    },
+    "anciens": {
+      "30 jours": [
+        "2026-11-24",
+        "2026-11-24",
+        "2026-11-24"
+      ],
+      "180 jours": [
+        "2026-06-27",
+        "2026-06-27",
+        "2026-06-27"
+      ],
+      "366 jours": [
+        "2025-12-23",
+        "2025-12-23",
+        "2025-12-23"
+      ]
+    },
+    "remplace 30078": {
+      "premiere": {
+        "ok": true,
+        "message": ""
+      },
+      "suivante": {
+        "ok": true,
+        "message": ""
+      },
+      "versions": 1,
+      "derniere": true,
+      "ancienneRefusee": true,
+      "efface": {
+        "ok": true,
+        "message": "",
+        "restent": 0
+      }
+    },
+    "remplace 38571": {
+      "premiere": {
+        "ok": true,
+        "message": ""
+      },
+      "suivante": {
+        "ok": true,
+        "message": ""
+      },
+      "versions": 1,
+      "derniere": true,
+      "ancienneRefusee": true,
+      "efface": {
+        "ok": true,
+        "message": "",
+        "restent": 0
+      }
+    },
+    "temoin": {
+      "ok": true,
+      "tag": "opn-mesure-1c409f740dbb5e4f",
+      "id": "448fbbb134e45520513ba0a54a488a66548418e5539d57f7a8d4e128c1a7c273",
+      "laisse": "2026-12-24T19:06:12.000Z"
+    },
+    "notices": []
+  },
+  {
+    "hote": "nos.lol",
+    "durees": {
+      "30 jours": {
+        "ok": true,
+        "message": "",
+        "relu": true
+      },
+      "180 jours": {
+        "ok": true,
+        "message": "",
+        "relu": true
+      },
+      "366 jours": {
+        "ok": true,
+        "message": "",
+        "relu": true
+      }
+    },
+    "anciens": {
+      "30 jours": [
+        "2026-11-24",
+        "2026-11-24",
+        "2026-11-24"
+      ],
+      "180 jours": [
+        "2026-06-27",
+        "2026-06-27",
+        "2026-06-27"
+      ],
+      "366 jours": [
+        "2025-12-23",
+        "2025-12-23",
+        "2025-12-23"
+      ]
+    },
+    "remplace 30078": {
+      "premiere": {
+        "ok": true,
+        "message": ""
+      },
+      "suivante": {
+        "ok": true,
+        "message": ""
+      },
+      "versions": 1,
+      "derniere": true,
+      "ancienneRefusee": true,
+      "efface": {
+        "ok": true,
+        "message": "",
+        "restent": 0
+      }
+    },
+    "remplace 38571": {
+      "premiere": {
+        "ok": true,
+        "message": ""
+      },
+      "suivante": {
+        "ok": true,
+        "message": ""
+      },
+      "versions": 1,
+      "derniere": true,
+      "ancienneRefusee": true,
+      "efface": {
+        "ok": true,
+        "message": "",
+        "restent": 0
+      }
+    },
+    "temoin": {
+      "ok": true,
+      "tag": "opn-mesure-2a58711836641321",
+      "id": "d1ebfb72a52d32b4b6efc4a3ead89bbd3478ce7b1a5fe229f62b225182c93a19",
+      "laisse": "2026-12-24T19:06:15.000Z"
+    },
+    "notices": []
+  },
+  {
+    "hote": "nostr-relay.corb.net",
+    "durees": {
+      "30 jours": {
+        "ok": true,
+        "message": "",
+        "relu": true
+      },
+      "180 jours": {
+        "ok": true,
+        "message": "",
+        "relu": true
+      },
+      "366 jours": {
+        "ok": true,
+        "message": "",
+        "relu": true
+      }
+    },
+    "anciens": {
+      "30 jours": [
+        "2026-11-24",
+        "2026-11-24",
+        "2026-11-24"
+      ],
+      "180 jours": [
+        "2026-06-27",
+        "2026-06-27",
+        "2026-06-27"
+      ],
+      "366 jours": [
+        "2025-12-23",
+        "2025-12-23",
+        "2025-12-23"
+      ]
+    },
+    "remplace 30078": {
+      "premiere": {
+        "ok": true,
+        "message": ""
+      },
+      "suivante": {
+        "ok": true,
+        "message": ""
+      },
+      "versions": 1,
+      "derniere": true,
+      "ancienneRefusee": true,
+      "efface": {
+        "ok": true,
+        "message": "",
+        "restent": 0
+      }
+    },
+    "remplace 38571": {
+      "premiere": {
+        "ok": true,
+        "message": ""
+      },
+      "suivante": {
+        "ok": true,
+        "message": ""
+      },
+      "versions": 1,
+      "derniere": true,
+      "ancienneRefusee": true,
+      "efface": {
+        "ok": true,
+        "message": "",
+        "restent": 0
+      }
+    },
+    "temoin": {
+      "ok": true,
+      "tag": "opn-mesure-c18a0c6bf22d15d0",
+      "id": "94c43215a5f123154563381afbfc32ab560b5e6d0cc1ef075dc019075b18c02e",
+      "laisse": "2026-12-24T19:06:11.000Z"
+    },
+    "notices": []
+  },
+  {
+    "hote": "nostr-01.yakihonne.com",
+    "durees": {
+      "30 jours": {
+        "ok": true,
+        "message": "",
+        "relu": true
+      },
+      "180 jours": {
+        "ok": true,
+        "message": "",
+        "relu": true
+      },
+      "366 jours": {
+        "ok": true,
+        "message": "",
+        "relu": true
+      }
+    },
+    "anciens": {
+      "30 jours": [
+        "2026-11-24",
+        "2026-11-24",
+        "2026-11-24"
+      ],
+      "180 jours": [
+        "2026-06-27",
+        "2026-06-27",
+        "2026-06-27"
+      ],
+      "366 jours": [
+        "2025-12-23",
+        "2025-12-23",
+        "2025-12-23"
+      ]
+    },
+    "remplace 30078": {
+      "premiere": {
+        "ok": true,
+        "message": ""
+      },
+      "suivante": {
+        "ok": true,
+        "message": ""
+      },
+      "versions": 1,
+      "derniere": true,
+      "ancienneRefusee": true,
+      "efface": {
+        "ok": true,
+        "message": "",
+        "restent": 0
+      }
+    },
+    "remplace 38571": {
+      "premiere": {
+        "ok": true,
+        "message": ""
+      },
+      "suivante": {
+        "ok": true,
+        "message": ""
+      },
+      "versions": 1,
+      "derniere": true,
+      "ancienneRefusee": true,
+      "efface": {
+        "ok": true,
+        "message": "",
+        "restent": 0
+      }
+    },
+    "temoin": {
+      "ok": true,
+      "tag": "opn-mesure-806d77ba9d4b85eb",
+      "id": "c4fa60a2bf69a194ccaca2e6edcc4dbf4d6b0f16d9f61902bf3ab93a7b05daf5",
+      "laisse": "2026-12-24T19:06:15.000Z"
+    },
+    "notices": []
+  }
+]

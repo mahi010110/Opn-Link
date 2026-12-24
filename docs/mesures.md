@@ -42,6 +42,13 @@ relais (base GeoLite, par le service du RIPE).
   2 000. nostr-relay.corb.net a rendu les 2 000. Les trois premiers donnent la
   suite quand on redemande ce qui est plus ancien que le dernier reçu. Mesuré
   le 23 décembre 2026.
+- Les quatre relais retenus acceptent et rendent un événement qui expire dans
+  30, 180 ou 366 jours. Ils rendent aussi des notes publiques vieilles de 366
+  jours. Mesuré le 24 décembre 2026, une seule fois.
+- Le même jour, un événement de 60 000 caractères d'une sorte « adressable »
+  (NIP-01, 30078 et 38571) remplace le précédent sur les quatre : il n'en reste
+  qu'un, et l'ancien envoyé de nouveau ne revient pas. Une demande d'effacement
+  (NIP-09) ne laisse rien.
 
 Ce qu'on en tire :
 
@@ -53,7 +60,13 @@ Ce qu'on en tire :
   téléphone qui suit dix classes, ou un responsable qui reçoit beaucoup de
   fichiers, manquerait les plus anciens sans le savoir ;
 - comme OpenContact, l'app écarte d'elle-même un relais qui refuse ses
-  messages.
+  messages ;
+- la copie que la phrase de secours retrouve peut rester six mois sur les
+  relais, dans un événement qu'on remplace. Une classe d'un an chez un
+  apprenant fait 219 Ko, et 33 Ko une fois compressée : elle tient dans un
+  événement (calculé le 24 décembre 2026 sur des données inventées). Qu'un
+  relais rende encore dans six mois ce qu'il a accepté reste à relire : la
+  sonde a laissé un témoin d'un an sur chacun.
 
 ## Les gros fichiers
 
