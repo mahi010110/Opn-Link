@@ -69,6 +69,9 @@ export interface Navigation {
   /// Le téléphone suit plusieurs classes, et leur liste n'est pas à côté.
   plusieurs(): boolean;
   mesCours(): void;
+  /// Le geste qui y mène. Au bureau du centre, au téléphone, une classe s'ouvre depuis cette liste : c'est un
+  /// « Retour », que suit celui du téléphone.
+  versLesClasses(): 'retour' | 'mesCours';
   /// Quelque chose a changé qui peut faire de sa classe la classe du moment.
   aChange(): void;
   /// Sa classe a changé de nature, ou n'est plus là : un adjoint accepté, une demande retirée.
@@ -190,6 +193,7 @@ function suivre(classe: ClasseGardee): Suivi {
     change: () => leBureau?.change(),
     plusieurs: () => suivis.size > 1 && !yALaPlace('cote'),
     mesCours: ouvrirMesCours,
+    versLesClasses: () => (bureau() ? 'retour' : 'mesCours'),
     aChange: reconsiderer,
     relancer: () => relancer(code),
     messages: (depuisLeMenu = false) => ouvrirMessages(depuisLeMenu),
@@ -221,8 +225,8 @@ function classeIllisible(code: string, nav: Navigation): Suivi {
       'Classe',
       `<header class="barre"><h1 class="barre-titre">Classe</h1></header>
        <main class="page"><section class="reponse">${ic('info-box', 'ic-32')}<div><h2 class="tres-gros" tabindex="-1">Cette classe ne s’ouvre pas</h2><p class="mono">Cette version d’Opn-Link ne sait pas lire ce que l’appareil en garde. Rien n’est effacé.</p></div></section></main>
-       <footer class="bas"><div class="gestes">${nav.plusieurs() ? `<button class="btn retour" data-geste="mesCours">${ic('arrow-left', 'ic-20')}${titreDesClasses()}</button>` : ''}<button class="touche" data-geste="reessayer">${ic('reload', 'ic-24')}<span>Réessayer</span></button></div></footer>`,
-      { mesCours: nav.mesCours, reessayer: () => location.reload() },
+       <footer class="bas"><div class="gestes">${nav.plusieurs() ? `<button class="btn retour" data-geste="${nav.versLesClasses()}">${ic('arrow-left', 'ic-20')}${titreDesClasses()}</button>` : ''}<button class="touche" data-geste="reessayer">${ic('reload', 'ic-24')}<span>Réessayer</span></button></div></footer>`,
+      { mesCours: nav.mesCours, retour: nav.mesCours, reessayer: () => location.reload() },
     );
   };
   return { code, porte: () => undefined, rendre, revenir: () => {}, aLEntree: () => true, moment: () => ({ urgence: -1 }), actualiser: () => {}, arreter: () => {} };

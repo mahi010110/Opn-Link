@@ -235,7 +235,15 @@ try {
   );
 
   // Sandrine exporte. La date s'arrête avant ce qui n'est pas exporté, dans toutes les classes.
+  // L'app vient de se rouvrir : une classe lit d'abord ses feuilles sur l'appareil.
+  await ordi.evaluate(() => {
+    window.dits = [];
+    window.guet = new MutationObserver(() => window.dits.push(document.querySelector('main')?.textContent.trim() ?? ''));
+    window.guet.observe(document.body, { subtree: true, childList: true });
+  });
   await exporter(sio);
+  const dits = await ordi.evaluate(() => (window.guet.disconnect(), window.dits));
+  verifier(dits.includes('') && !dits.some((dit) => dit.includes('Pas encore de feuille')), `le temps de lire ses feuilles, une classe ne dit pas qu’elle n’en a pas (${dits.length} écrans)`);
   const uneClasseSurDeux = await reponse(ordi);
   await exporter(mco);
   await seTient(ordi, '290-bureau-suites-exporte', 'Tout est exporté', 32);

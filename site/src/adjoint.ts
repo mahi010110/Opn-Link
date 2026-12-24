@@ -67,7 +67,7 @@ export function attenteDAdjoint(ctx: ContexteEntier, code: string, nav: Navigati
     afficher(
       'tel',
       porte.nom,
-      `<header class="barre pas-maintenant"><h1 class="barre-titre">${esc(porte.nom)}</h1><span class="mono">${esc(porte.centre)}</span>${nav.plusieurs() ? `<button class="btn" data-geste="mesCours">${titreDesClasses()}</button>` : ''}</header>
+      `<header class="barre pas-maintenant"><h1 class="barre-titre">${esc(porte.nom)}</h1><span class="mono">${esc(porte.centre)}</span>${nav.plusieurs() ? `<button class="btn" data-geste="${nav.versLesClasses()}">${titreDesClasses()}</button>` : ''}</header>
        <main class="page">
          <section class="reponse">${ic('clock', 'ic-32')}<div><h2 class="tres-gros" tabindex="-1">Demande envoyée</h2><p class="mono">${heure(demande.quand)} · ${esc(nomDe(nomCorrige(ctx, classe.code, classe.noms, porte.responsables[0])))} va l’accepter</p></div></section>
          <div class="liste"><div class="rangee"><div><b>${esc(nomDe(demande))}</b><span class="mono">adjoint · le nom que verra la classe</span></div></div></div>
@@ -80,7 +80,8 @@ export function attenteDAdjoint(ctx: ContexteEntier, code: string, nav: Navigati
           oublierClasse(classe.code);
           nav.relancer();
         },
-        mesCours: () => nav.mesCours(),
+        mesCours: nav.mesCours,
+        retour: nav.mesCours,
       },
     );
   };

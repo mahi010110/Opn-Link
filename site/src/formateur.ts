@@ -949,9 +949,11 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     },
   };
 
-  // À l'ordinateur, le centre, l'heure et les entrées sont en haut de la page, au-dessus des fenêtres.
+  // À l'ordinateur, le centre, l'heure et les entrées sont en haut de la page, au-dessus des fenêtres. Au
+  // bureau, à la tablette, la colonne a déjà les entrées.
   const barre = (maintenant: number, ouvert: boolean, sous = porte.nom) => {
     const enCours = ouvert ? ' maintenant' : '';
+    if (!aLOrdinateur() && nav.auBureau() && yALaPlace('cote')) return `<header class="barre${enCours}"><h1 class="barre-titre" tabindex="-1">Le cours</h1>${horloge(maintenant)}</header>`;
     if (!aLOrdinateur()) {
       const mesCours = yALaPlace('cote') ? '' : nav.auBureau() ? '<a href="#" data-geste="bureau">Le bureau</a>' : '<a href="#" data-geste="mesCours">Mes cours</a>';
       return `<header class="barre${enCours}"><h1 class="barre-titre" tabindex="-1">${esc(porte.centre)}</h1>${horloge(maintenant)}</header>

@@ -69,7 +69,9 @@ export function leBureau(o: PourLeBureau) {
   const vues = new Set<string>();
   let prevu: ReturnType<typeof setTimeout> | undefined;
 
-  const parNom = (a: Suivi, b: Suivi) => (a.porte()?.nom ?? '').localeCompare(b.porte()?.nom ?? '', 'fr');
+  // Une classe qui ne s'ouvre pas n'a pas de nom : elle vient après les autres.
+  const illisible = (s: Suivi) => !s.porte();
+  const parNom = (a: Suivi, b: Suivi) => Number(illisible(a)) - Number(illisible(b)) || (a.porte()?.nom ?? '').localeCompare(b.porte()?.nom ?? '', 'fr');
   const classes = () => o.suivis().sort(parNom);
   /// Celles qui s'ouvrent, chacune avec ce qu'elle donne au bureau.
   const ouvertes = () => classes().flatMap((s) => (s.bureau ? [{ code: s.code, nom: s.porte()!.nom, centre: s.porte()!.centre, part: s.bureau }] : []));
@@ -117,9 +119,11 @@ export function leBureau(o: PourLeBureau) {
   const laReponse = (etats: EtatDeLaClasse[], manque: boolean): string => {
     const complet = laPlusAncienne(etats.map((e) => e.complet));
     const exporte = exporteJusquAu(etats);
+    const fermees = o.suivis().filter(illisible).length;
     const sous = [
       manque ? '' : 'Rien ne manque.',
       !exporte ? '' : etats.some((e) => e.dejaExporte) ? `Exporté jusqu’au ${enEntier(exporte)}` : 'Pas encore exporté',
+      !fermees ? '' : fermees > 1 ? `${fermees} classes ne s’ouvrent pas : ce qui leur manque n’est pas ici.` : 'Une classe ne s’ouvre pas : ce qui lui manque n’est pas ici.',
     ].filter(Boolean);
     return `<section class="reponse">${ic(manque ? 'calendar' : 'checkbox-on', 'ic-32')}<div>
       <h2 class="tres-gros">${complet ? `Complet jusqu’au ${enEntier(complet)}` : manque ? 'À compléter' : 'Pas encore de feuille'}</h2>
