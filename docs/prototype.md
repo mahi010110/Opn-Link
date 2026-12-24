@@ -958,8 +958,8 @@ Ces scénarios ont montré des défauts, dont deux dans le site en ligne :
 
 ## Étape 7 : le suivi de la recherche et le bureau du centre
 
-Commencée le 23 décembre 2026. Le suivi de la recherche et les fenêtres côte à
-côte sont faits. Reste le bureau du centre.
+Commencée le 23 décembre 2026. Le suivi de la recherche, les fenêtres côte à côte
+et les grilles de l'ordinateur sont faits. Reste le bureau du centre.
 
 Le suivi de la recherche de stage ou d'alternance
 ([contrat.md](contrat.md), 172 tests du cœur) :
@@ -1003,16 +1003,34 @@ Les fenêtres côte à côte, chez les responsables ([regles.md](regles.md), par
 `fenetres.mjs` joue la tablette et l'ordinateur : 36 vérifications, et 33 défauts
 posés exprès, tous vus.
 
+À l'ordinateur, la classe se lit en grille, une ligne par apprenant :
+
+- « Suivi » a une colonne par demande et par document à signer. Une case dit
+  « signé », « reçue » ou « en retard », et reste vide tant qu'on attend. Ce qui
+  manque vient d'abord ;
+- « Présences » a une colonne par demi-journée du mois, avec « A » pour une absence
+  et « J » pour une absence justifiée ;
+- « Où en est chacun » devient un tableau, où chaque ligne porte son geste :
+  « Relancer » ou « Lui écrire » ;
+- les titres et les noms restent en vue quand la grille défile. Les flèches vont
+  d'une case à l'autre, et Entrée ouvre.
+
+`grilles.mjs` joue une classe de vingt-cinq apprenants, au clavier : 29
+vérifications, et 47 défauts posés exprès, tous vus.
+
 Le retour du téléphone ferme la fenêtre ouverte, comme « Retour ». À l'écran
 d'entrée, il quitte l'app. `retour.mjs` ouvre chaque fenêtre et en revient, chez un
 apprenant, chez un responsable, à la tablette et sans classe : 15 vérifications, et
-16 défauts posés exprès, tous vus. Il a montré que « Inviter », ouvert depuis
+17 défauts posés exprès, tous vus. Il a montré que « Inviter », ouvert depuis
 « Membres », et « Lire son QR » rendaient le cours, et pas la fenêtre d'avant. La
 page d'un apprenant et sa conversation avaient aussi le même titre : un lecteur
 d'écran ne disait pas que l'une remplaçait l'autre. Il compte aussi les fenêtres
 ouvertes l'une sur l'autre : trois au plus chez l'apprenant, cinq chez un
 responsable, quand la règle en veut deux ([questions-ouvertes.md](questions-ouvertes.md),
 « Deux niveaux au plus, au téléphone »).
+
+« Retour » ramène là où on était : sur ce qu'on avait touché, et à la même hauteur.
+Il rendait avant le haut de la liste, et il fallait y rechercher la ligne suivante.
 
 ## La suite : la première version complète
 
@@ -1107,6 +1125,7 @@ npm run recherche                               # le suivi de la recherche, le p
 npm run recherche-semaines                      # les semaines d'après : sans nouvelles, relancer, un stage après
 npm run fenetres                                # plusieurs fenêtres, à la tablette, à l'ordinateur et au clavier
 npm run retour                                  # ouvrir chaque fenêtre, et en revenir avec le retour du téléphone
+npm run grilles                                 # la classe en grille, à l'ordinateur et au clavier
 npm run feuilles                                # les feuilles closes, gardées et datées au registre
 npm run presences                               # « Présences », une feuille, son PDF et celui du mois
 npm run corrections                             # corriger une feuille close
@@ -1119,7 +1138,7 @@ npm run pannes                                  # l'app, une classe ou la salle 
 node outils/planches.mjs                        # les captures en planches
 ```
 
-Les vingt-trois scénarios ont chacun leurs relais. Quatre se jouent en même temps sur
+Les vingt-quatre scénarios ont chacun leurs relais. Quatre se jouent en même temps sur
 une machine à quatre cœurs. `classe` prend moins de trois minutes, les autres
 moins d'une.
 
@@ -1705,7 +1724,25 @@ Pour le retour du téléphone (24 décembre 2026) :
 - « Avant », dans un navigateur, ne rouvre rien ;
 - ouverte depuis la page d'un apprenant, sa conversation ne répète ni sa semaine ni
   sa recherche. Dans l'autre sens, sa page ne répète pas sa semaine ;
-- « Identité » passe d'un apprenant au suivant : son « Retour » rend la liste.
+- « Identité » passe d'un apprenant au suivant : son « Retour » rend la liste ;
+- « Retour » rend la fenêtre d'avant à la même hauteur, et le focus à ce qu'on y avait
+  touché. Un envoi, lui, rend la fenêtre en haut, où « Annuler » attend.
+
+Pour les grilles de l'ordinateur (24 décembre 2026) :
+
+- elles existent à l'ordinateur seulement. La tablette et le téléphone gardent leurs
+  listes ;
+- une case fait 24 px de haut, pour que la classe tienne à l'écran. C'est moins que
+  les 32 px de la règle, et c'est le minimum des WCAG 2.2. Elle ouvre la même chose
+  que le titre de sa colonne, qui en fait 32 ;
+- un nom n'y ouvre rien. La page d'un apprenant s'ouvre depuis « Où en est chacun » ;
+- ce qui n'est demandé qu'à une personne n'a pas de colonne : il reste en liste, sous
+  la grille. Ce qui se garde sans se signer aussi ;
+- « Présences » n'a de colonnes que pour les demi-journées qui ont une feuille, et
+  s'ouvre sur la dernière ;
+- le tableau prend la place du cours et de la classe à partir de 1 270 px de large,
+  quand la recherche est suivie. En dessous, c'est la liste du téléphone ;
+- « flèches » et « Entrée » sont écrits dans le coin de chaque grille.
 
 ## Ce qu'il tranche
 

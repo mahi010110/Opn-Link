@@ -848,3 +848,13 @@ refusés.
 - Le retour du téléphone quittait l'app, où qu'on soit. Il ferme maintenant la fenêtre
   ouverte, comme le veut [regles.md](regles.md), et ne quitte l'app qu'à l'écran
   d'entrée.
+- « Retour » ramène à la ligne qu'on avait ouverte. Il rendait avant le haut de la
+  liste.
+
+## 24 décembre 2026 : la classe en grille
+
+- À l'ordinateur, « Suivi » et « Présences » sont des grilles, une ligne par
+  apprenant, et « Où en est chacun » un tableau. Le formateur voit toute la classe
+  d'un coup, et tout s'ouvre au clavier. Au téléphone et à la tablette, rien ne change.
+- Choisis en codant, à valider : la liste est dans [prototype.md](prototype.md),
+  partie « Les choix du prototype, à valider ».
