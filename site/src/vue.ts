@@ -72,11 +72,44 @@ export function brancher(fenetres?: CoteACote): void {
   [coteACote, ecrit] = [fenetres, RIEN];
 }
 
+// Le retour du téléphone ferme la fenêtre (docs/regles.md, partie 2). Chaque fenêtre qu'on ouvre ajoute
+// une page à l'historique, et la quitter touche « Retour ». À l'écran d'entrée il n'en reste aucune : le
+// retour quitte l'app.
+export const dansLHistorique = (): number => history.state?.ouvertes ?? 0;
+let ouvertes = dansLHistorique();
+let enRoute = false;
+let dernierGeste: string | undefined;
+const boutonRetour = () => document.querySelector<HTMLElement>('[data-geste="retour"]');
+function accorder(): void {
+  if (enRoute) return;
+  const trop = dansLHistorique() - ouvertes;
+  enRoute = trop > 0;
+  if (enRoute) history.go(-trop);
+  for (let n = dansLHistorique(); n < ouvertes; ) history.pushState({ ouvertes: ++n }, '');
+}
+addEventListener('popstate', () => {
+  const duTelephone = !enRoute && dansLHistorique() < ouvertes;
+  enRoute = false;
+  if (duTelephone) boutonRetour()?.click();
+  accorder();
+});
+/// Un écran s'est écrit. `ouvre` : son titre n'est plus le même. Les onglets d'une classe sont une seule
+/// fenêtre. Celle qu'un lien ouvre ne compte pas : le retour rend la page d'où l'on vient.
+export function compterLesFenetres(ouvre: boolean): void {
+  if (!boutonRetour()) ouvertes = 0;
+  else if (ouvre && dernierGeste) {
+    if (dernierGeste !== 'onglet') ouvertes = Math.max(1, ouvertes + (dernierGeste === 'retour' ? -1 : 1));
+    dernierGeste = undefined;
+  }
+  accorder();
+}
+
 document.addEventListener('click', (e) => {
   const lien = (e.target as Element).closest('a[href="#"]');
   if (lien) e.preventDefault();
   const cible = (e.target as Element).closest<HTMLElement>('[data-geste]');
   if (!cible || cible.hasAttribute('disabled')) return;
+  dernierGeste = cible.dataset.geste;
   if (coteACote) coteACote.toucher(cible);
   else ecrit.gestes[cible.dataset.geste!]?.(cible);
 });
@@ -163,6 +196,7 @@ export function afficher(classe: string, titre: string, html: string, gestes: Ge
     document.title = titreDeLaPage(titre);
     document.querySelector('main')?.scrollTo(0, defile);
   });
+  compterLesFenetres(ouvre);
 }
 
 const remplis = new WeakMap<Element, string>();

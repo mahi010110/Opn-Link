@@ -19,7 +19,7 @@ import { afficher, esc, heure, ic, jour } from './vue';
 const leMoment = (ms: number): string => `${jour(ms)}, ${heure(ms)}`;
 const ICONES: Record<string, string> = { muet: 'square-alert', bloque: 'square-alert', attendu: 'clock', avance: 'briefcase', trouve: 'checkbox-on' };
 
-/// `parleDeja` : elle s'ouvre depuis la conversation, où « Retour » ramène.
+/// `parleDeja` : elle s'ouvre depuis la conversation, où « Retour » ramène, et où sa semaine est déjà.
 export function pageDUnApprenant(o: PourLesTableaux, cle: string, retourA: () => void, parleDeja = false): Page {
   const { coeur, recherches } = o;
   const deplies = new Set<string>();
@@ -96,7 +96,7 @@ export function pageDUnApprenant(o: PourLesTableaux, cle: string, retourA: () =>
         `<header class="barre"><h1 class="barre-titre" tabindex="-1">${esc(nomDe(a))}</h1><span class="mono">${esc(o.nomDeLaClasse())}</span></header>
          <main class="page">
            ${saRecherche(a)}
-           <div class="liste">${o.saSemaine(cle)}</div>
+           ${parleDeja ? '' : `<div class="liste">${o.saSemaine(cle)}</div>`}
            ${aRendre(a)}
            ${relancer && !parleDeja ? `<div class="note-gestes"><button class="btn" data-geste="ecrire">${ic('message-text')}Lui écrire</button></div>` : ''}
          </main>

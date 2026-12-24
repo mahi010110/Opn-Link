@@ -113,10 +113,11 @@ export function repondre(o: PourRepondre): Page {
   };
   const ecran = (d: DemandeGardee, corps: string, touche = '') => {
     const quand = d.retrait ? 'retirée' : [enRetard(d) ? 'en retard' : '', avantLe(d)].filter(Boolean).join(' · ');
+    const titre = change ? 'Réponse' : 'Demande';
     afficher(
       'tel',
-      'Demande',
-      `<header class="barre"><h1 class="barre-titre" tabindex="-1">Demande</h1>${quand ? `<span class="mono">${esc(quand)}</span>` : ''}</header>
+      titre,
+      `<header class="barre"><h1 class="barre-titre" tabindex="-1">${titre}</h1>${quand ? `<span class="mono">${esc(quand)}</span>` : ''}</header>
        <main class="page">${laDemande(d)}${corps}</main>
        <footer class="bas"><div class="gestes">${retour}${touche}</div>${o.faits()}</footer>`,
       gestes,

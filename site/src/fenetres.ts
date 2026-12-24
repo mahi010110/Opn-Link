@@ -2,7 +2,7 @@
 // « Mes cours » en plus quand elle est couchée, et à l'ordinateur. Ce sont les écrans du téléphone,
 // chacun dans sa fenêtre. Leurs touches et leurs lignes de faits vont en bas, dans une barre commune.
 
-import { type Ecrit, type Gestes, brancher, curseur, dejaEcrit, reecrire, rendreLeFocus, repereDe, sansHeure, titreDeLaPage } from './vue';
+import { type Ecrit, type Gestes, brancher, compterLesFenetres, curseur, dejaEcrit, reecrire, rendreLeFocus, repereDe, sansHeure, titreDeLaPage } from './vue';
 
 export type Place = 'cote' | 'entree' | 'ouverte';
 
@@ -108,7 +108,9 @@ function ecrire(titre: string, html: string, gestes: Gestes): void {
   }
   if (!ouverte) ouvreur = undefined;
   marquer();
+  const titreAvant = document.title;
   document.title = titreDeLaPage((ouverte ? undefined : ecrits.get('entree')?.titre) ?? ecrits.get('ouverte')?.titre ?? titre);
+  compterLesFenetres(document.title !== titreAvant);
 }
 
 function marquer(): void {

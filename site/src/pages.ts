@@ -1,7 +1,7 @@
 // Les écrans à part : chacun est un morceau du site, chargé quand on l'ouvre, pour que le premier
 // chargement tienne sous son plafond (docs/regles.md, partie 4).
 
-import { afficher, ic } from './vue';
+import { afficher, dansLHistorique, ic } from './vue';
 
 /// Un écran ouvert par-dessus le suivi d'une classe. Il a son état et ses gestes, et le suivi le
 /// redessine quand quelque chose change.
@@ -15,11 +15,12 @@ export interface Page {
 }
 
 /// Le lien qui a ouvert la page a servi : la recharger ne le rejoue pas.
-export const oublierLeLien = (): void => history.replaceState(null, '', location.pathname + location.search);
+export const oublierLeLien = (): void => history.replaceState(history.state, '', location.pathname + location.search);
 
-/// Comme si on ouvrait ce lien : la page se relit, et prend le cœur et les écrans qu'il lui faut.
+/// Comme si on ouvrait ce lien : la page se relit, et prend le cœur et les écrans qu'il lui faut. C'est
+/// une fenêtre de plus : le retour du téléphone la ferme.
 export function ouvrirLeLien(ancre: string): void {
-  history.replaceState(null, '', ancre);
+  history.pushState({ ouvertes: dansLHistorique() + 1 }, '', ancre);
   location.reload();
 }
 

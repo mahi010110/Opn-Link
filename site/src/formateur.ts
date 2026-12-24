@@ -49,7 +49,7 @@ import { aQuelMoment, afficher, codeAffiche, dateIso, demiJournee, esc, heure, h
 
 type Vue =
   | { ecran: 'cours' }
-  | { ecran: 'inviter'; montre: boolean; copie?: boolean }
+  | { ecran: 'inviter'; montre: boolean; copie?: boolean; retour: Vue }
   | { ecran: 'accepter'; dehors: Set<string> }
   | { ecran: 'membres' }
   | { ecran: 'fil' }
@@ -670,11 +670,11 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
 
   const gestes = {
     lancer,
-    inviter: () => vers({ ecran: 'inviter', montre: false }),
+    inviter: () => vers({ ecran: 'inviter', montre: false, retour: vue }),
     montrer: () => {
       if (vue.ecran !== 'inviter') return;
       montrer(vue.montre ? 'rien' : 'rejoindre');
-      vers({ ecran: 'inviter', montre: !vue.montre });
+      vers({ ...vue, montre: !vue.montre });
     },
     envoyerLien: async () => {
       try {
@@ -771,10 +771,8 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     },
     nom: (c: HTMLElement) => vers({ ecran: 'nom', cle: c.dataset.cle! }),
     retour: () => {
-      if (vue.ecran === 'conversation' || vue.ecran === 'adjoint') {
-        if (vue.retour !== 'messages') return vers(vue.retour);
-        return nav.messages();
-      }
+      if ('retour' in vue) return vue.retour === 'messages' ? nav.messages() : vers(vue.retour);
+      if (vue.ecran === 'lire') return vers({ ecran: 'nom', cle: vue.cle });
       vers({ ecran: vue.ecran === 'monNom' ? 'moi' : vue.ecran === 'passer' ? 'membres' : 'cours' });
     },
     ici: () => {
@@ -1325,10 +1323,12 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     }
     const maintenant = Date.now();
     const arrive = arrivee(porte, maintenant);
+    // « Retour » ramène à sa page, où sa semaine et sa recherche sont déjà.
+    const depuisSaPage = v.retour !== 'messages' && v.retour.ecran === 'page';
     afficherConversation({
       qui: c.nom,
       sous: porte.nom,
-      haut: c.role ? '' : `<div class="liste">${saSemaine(c.cle)}${tableaux.saRecherche(c.cle)}</div>`,
+      haut: c.role || depuisSaPage ? '' : `<div class="liste">${saSemaine(c.cle)}${tableaux.saRecherche(c.cle)}</div>`,
       bulles: bullesHtml(avec(messages, v.cle, maintenant), moi.cle(), reponseA, maintenant),
       libelle: 'Ton message',
       brouillon: brouillons.get(v.cle) ?? '',

@@ -102,15 +102,17 @@ export function faireLePoint(o: PourFaireLePoint): Page {
     },
   };
 
-  const ecran = (quand: string, corps: string, touche = '') =>
+  const ecran = (quand: string, corps: string, touche = '') => {
+    const titre = saisie && !o.aRemplir ? 'Réponse' : 'Suivi';
     afficher(
       'tel',
-      'Suivi',
-      `<header class="barre"><h1 class="barre-titre" tabindex="-1">Suivi</h1><span class="mono">${esc(quand)}</span></header>
+      titre,
+      `<header class="barre"><h1 class="barre-titre" tabindex="-1">${titre}</h1><span class="mono">${esc(quand)}</span></header>
        <main class="page">${corps}</main>
        <footer class="bas"><div class="gestes">${retour}${touche}</div>${o.faits()}</footer>`,
       gestes,
     );
+  };
 
   /// Sans point d'avant, il compte depuis une période. Ensuite, depuis le dernier. Celui d'une autre
   /// recherche ne compte pas.

@@ -434,7 +434,6 @@ try {
   verifier((await salle.getByText('2 sur 4').count()) === 1, 'le formateur vise le QR de la salle au lieu de celui d’Inès : une phrase, et rien n’entre');
   await tel.click('[data-geste="retour"]');
   await filmerLeQr(presenceDInes);
-  await tel.click(`[data-geste="nom"][data-cle="${cleDInes}"]`);
   await tel.click('[data-geste="lireQr"]');
   await tel.getByText('3 sur 4').first().waitFor({ timeout: 15_000 });
   verifier(true, 'Awa lit le QR d’Inès avec la caméra de son téléphone, sans rien taper');

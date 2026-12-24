@@ -159,16 +159,24 @@ try {
   verifier(preuve.nom === 'Recherche, semaine du 16 nov., Léa Martin.pdf' && preuve.octets.equals(lettre), `sa preuve s’ouvre dans l’app, et s’enregistre à son nom (${preuve.nom})`);
   await telAwa.click('[data-geste="retour"]');
   await telAwa.click('.touche[data-geste="ecrire"]');
+  await telAwa.locator('#message').waitFor();
+  verifier((await telAwa.locator('main .rangee').count()) === 0, 'de sa page à sa conversation, qui ne répète ni sa semaine ni sa recherche');
+  for (const ou of ['Candidatures envoyées', 'Exporter en tableur', 'Où en est chacun']) {
+    await telAwa.click('[data-geste="retour"]');
+    await telAwa.getByText(ou, { exact: true }).waitFor();
+  }
+  verifier(true, '« Retour » revient sur ses pas : sa page, le tableau, « Suivi »');
+  await telAwa.click('[data-geste="retour"]');
+  await telAwa.click('[data-geste="messages"]');
+  await telAwa.fill('#chercher', 'léa');
+  await telAwa.locator('[data-geste="ecrire"]', { hasText: 'Léa Martin' }).click();
   await laLigne(telAwa, 'Sa recherche').getByText('ça avance · lun. 16 nov.').waitFor();
   await capturer(telAwa, '236-formateur-conversation-recherche');
   await laLigne(telAwa, 'Sa recherche').click();
   await telAwa.getByText('Candidatures envoyées').waitFor();
-  verifier((await telAwa.locator('[data-geste="ecrire"]').count()) === 0, 'de sa page à sa conversation, et de sa conversation à sa page, qui ne propose pas alors de lui écrire');
-  for (const ou of ['Sa recherche', 'Candidatures envoyées', 'Exporter en tableur', 'Où en est chacun']) {
-    await telAwa.click('[data-geste="retour"]');
-    await telAwa.getByText(ou, { exact: true }).waitFor();
-  }
-  verifier(true, '« Retour » revient sur ses pas : la conversation, sa page, le tableau, « Suivi »');
+  verifier((await telAwa.locator('[data-geste="ecrire"], [data-geste="sesPresences"]').count()) === 0, 'de sa conversation à sa page, qui ne propose alors ni de lui écrire, ni sa semaine');
+  for (let n = 0; n < 3; n++) await telAwa.click('[data-geste="retour"]');
+  await auSuivi(telAwa);
 
   // Léa voit ses reçus, et change sa réponse : la question ajoutée est là.
   await telLea.click('[data-geste="documents"]');

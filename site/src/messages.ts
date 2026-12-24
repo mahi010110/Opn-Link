@@ -110,7 +110,7 @@ export function afficherConversation(c: Conversation): void {
   const avant = document.querySelector('#message');
   afficher(
     'tel',
-    c.qui,
+    `${c.qui} · Messages`,
     `<header class="barre"><h1 class="barre-titre" tabindex="-1">${esc(c.qui)}</h1><span class="mono">${esc(c.sous)}</span></header>
      <main class="page">
        ${c.haut ?? ''}${c.bulles}
