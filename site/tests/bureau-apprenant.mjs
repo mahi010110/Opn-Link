@@ -107,7 +107,7 @@ const muettes = async (page) => {
 };
 
 try {
-  const classes = [chez(sio, 'adjoint'), chez(meca, 'adjoint'), chez(gpme, 'adjoint')];
+  const classes = [chez(meca, 'adjoint'), chez(sio, 'adjoint'), chez(gpme, 'adjoint')];
   const ordi = await ouvrir('sandrine', ORDI, sandrine, { classes, moi: { prenom: 'Sandrine', nom: 'Robert' } });
   const clavier = ordi.keyboard;
   await jusqua(async () => (await ordi.locator('.manques > div').count()) === 6, 'les six lignes');
@@ -135,6 +135,8 @@ try {
     'jade more': '1 apprenant | Jade Moreau BTS GPME 1',
     benalli: 'Personne de ce nom. Peut-être : | Karim Benali CAP Mécanique 1',
     kairm: 'Personne de ce nom. Peut-être : | Karim Benali CAP Mécanique 1',
+    bnal: 'Personne de ce nom. Peut-être : | Karim Benali CAP Mécanique 1',
+    garssia: 'Personne de ce nom. Peut-être : | Tom Garcia BTS SIO 2',
     'yanis hadad': 'Personne de ce nom. Peut-être : | Yanis Haddad CAP Mécanique 1',
     'karim roux': 'Personne de ce nom dans tes classes.',
     pti: 'Personne de ce nom dans tes classes.',
@@ -333,7 +335,8 @@ try {
   const tab = await ouvrir('nadia', TABLETTE, nadia, { classes, moi: { prenom: 'Nadia', nom: 'Colin' } });
   const aDroite = tab.locator('[data-place="ouverte"]');
   const fenetres = async () => (await tab.locator('.plan > .fen .barre-titre').allTextContents()).join(', ');
-  await tab.locator('.onglets').waitFor();
+  await tab.click(`.cote [data-code="${sio.code}"]`);
+  await aDroite.locator('.barre-titre', { hasText: 'BTS SIO 2' }).waitFor();
   const dAbord = await fenetres();
   await tab.click('.outils [data-geste="chercher"]');
   await tab.fill('#nom-cherche', 'benalli');

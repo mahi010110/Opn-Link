@@ -456,7 +456,14 @@ export async function tabuler(page, selecteur) {
   throw new Error(`Le clavier n’atteint pas ${selecteur}`);
 }
 export const net = (t) => t.replace(/\s+/g, ' ').trim();
-export const textes = async (endroit) => (await endroit.allInnerTexts()).map(net);
+/// Les textes d'un endroit. Détaché de la page par un écran qui se redessine, un texte se lirait d'un
+/// bloc : on relit.
+export const textes = async (endroit) => {
+  for (;;) {
+    const lus = await endroit.evaluateAll((e) => e.every((x) => x.isConnected) && e.map((x) => x.innerText));
+    if (lus) return lus.map(net);
+  }
+};
 /// Ce qui a le focus : ce qui y est écrit, et si c'est le titre de la fenêtre.
 export const leFocus = (page) => page.evaluate(() => (({ activeElement: e }) => `${e.matches('h1, h2') ? 'titre ' : ''}${e.textContent.trim().replace(/\s+/g, ' ')}`)(document));
 /// Le chemin en haut d'une fenêtre, au bureau, sans la touche du clavier qui y est écrite.

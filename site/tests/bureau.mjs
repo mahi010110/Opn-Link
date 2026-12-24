@@ -351,6 +351,20 @@ try {
   await telCamille.click('[data-geste="retour"]');
   await telCamille.locator('h1', { hasText: 'Classes' }).waitFor();
   verifier(auDebut === 'Pas encore de feuille Rien ne manque.' && uneSeule.join() === 'BTS GPME 1 pas encore de feuille', `avec une seule classe et aucune feuille, le bureau le dit, et « Créer une classe » reste à portée (${auDebut} ; ${uneSeule.join()})`);
+
+  // Elle remplace un formateur. Pendant l'appel, ce qui s'ouvre de « Membres » y revient.
+  await telCamille.locator('main .rangee').click();
+  await telCamille.click('[data-geste="faireLAppel"]');
+  await telCamille.click('.touche[data-geste="lancer"]');
+  await telCamille.getByText('l’appel est ouvert').waitFor();
+  await telCamille.click('[data-geste="classe"]');
+  await telCamille.click('[data-onglet="membres"]');
+  await telCamille.click(`[data-geste="apprenant"][data-cle="${tom.cle()}"]`);
+  await telCamille.locator('h1', { hasText: 'Tom Garcia' }).waitFor();
+  await telCamille.click('[data-geste="retour"]');
+  await telCamille.locator('h1', { hasNotText: 'Tom Garcia' }).waitFor();
+  const deLaPage = [await telCamille.locator('.onglets .ici').allTextContents(), await leFocus(telCamille)].flat().join(', ');
+  verifier(deLaPage.startsWith('Membres, Tom Garcia'), `pendant un appel du centre, la page de quelqu’un ramène à « Membres » (${deLaPage})`);
 } catch (e) {
   await capturerLEchec();
   throw e;
