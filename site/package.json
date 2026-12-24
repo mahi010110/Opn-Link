@@ -39,6 +39,7 @@
     "avant-apres": "node outils/avant-apres.mjs"
   },
   "devDependencies": {
+    "@fontsource-variable/public-sans": "5.3.1",
     "esbuild": "0.25.12",
     "nostr-tools": "2.10.4",
     "pdfjs-dist": "6.5.438",

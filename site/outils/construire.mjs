@@ -67,14 +67,21 @@ for (const f of [...POUR_PDFJS, ...LICENCES]) cpSync(join(PDFJS, f), join(DIST, 
 
 cpSync(join(MAQUETTES, 'kit'), join(DIST, 'kit'), { recursive: true });
 cpSync(join(SITE, 'index.html'), join(DIST, 'index.html'));
+const PUBLIC_SANS = join(SITE, 'node_modules', '@fontsource-variable', 'public-sans');
+const DECOUPEES = ['latin', 'latin-ext', 'vietnamese'].map((lettres) => `public-sans-${lettres}-wght-normal.woff2`);
+for (const f of DECOUPEES) cpSync(join(PUBLIC_SANS, 'files', f), join(DIST, 'polices', f));
+cpSync(join(PUBLIC_SANS, 'LICENSE'), join(DIST, 'polices', 'OFL-PublicSans.txt'));
 // Les styles des maquettes et ceux du site, en un seul fichier : neuf demandes de moins. Les
 // polices restent à part.
 await build({
-  stdin: { contents: '@import url("maquettes/style.css");\n@import url("site/src/site.css");', resolveDir: join(SITE, '..'), loader: 'css' },
+  stdin: { contents: '@import url("maquettes/style.css");\n@import url("site/src/polices.css");\n@import url("site/src/site.css");', resolveDir: join(SITE, '..'), loader: 'css' },
   bundle: true,
   minify: true,
   outfile: join(DIST, 'style.css'),
-  plugins: [{ name: 'polices', setup: (b) => b.onResolve({ filter: /\.woff2$/ }, (a) => ({ path: relative(MAQUETTES, join(a.resolveDir, a.path)), external: true })) }],
+  plugins: [{
+    name: 'polices',
+    setup: (b) => b.onResolve({ filter: /\.woff2$/ }, (a) => ({ path: a.path.startsWith('polices/') ? a.path : relative(MAQUETTES, join(a.resolveDir, a.path)), external: true })),
+  }],
   logLevel: 'warning',
 });
 
@@ -152,7 +159,8 @@ const encoder = (chemin) => chemin.split('/').map(encodeURIComponent).join('/');
 const pourTous = [
   'index.html', ...demandesPar([APP], { sauf: [...ECRANS_DES_RESPONSABLES, morceauDe('tuteur')] }), 'style.css', 'manifest.webmanifest', 'icone-180.png', 'icone-192.png',
   'coeur/leger/opn_core.js', 'coeur/leger/opn_core_bg.wasm',
-  ...['IBMPlexMono-Regular', 'IBMPlexMono-Medium', 'IBMPlexMono-SemiBold', 'PublicSans[wght]', 'Silkscreen-Regular'].map((f) => `kit/assets/fonts/${f}.woff2`),
+  ...['IBMPlexMono-Regular', 'IBMPlexMono-Medium', 'IBMPlexMono-SemiBold', 'Silkscreen-Regular'].map((f) => `kit/assets/fonts/${f}.woff2`),
+  ...DECOUPEES.map((f) => `polices/${f}`),
   ...icones.map((n) => `kit/assets/icons/${n}.svg`),
 ];
 const pourLesResponsables = ['coeur/entier/opn_core.js', 'coeur/entier/opn_core_bg.wasm', ...demandesPar(ECRANS_DES_RESPONSABLES)].filter((f) => !pourTous.includes(f));

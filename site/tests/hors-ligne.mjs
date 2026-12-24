@@ -109,6 +109,14 @@ try {
   await telLea.locator('[data-geste="ouvrir"]').first().click();
   await telLea.locator('[data-geste="joindre"]').waitFor();
   verifier(true, 'dès la visite suivante, sans réseau, elle ouvre ses présences et l’écran pour justifier');
+  const polices = await telLea.evaluate(async () => {
+    document.body.append(Object.assign(document.createElement('p'), { id: 'des-noms', textContent: 'Ayşe Nguyễn' }));
+    document.querySelector('#des-noms').getBoundingClientRect();
+    await document.fonts.ready;
+    return [...document.fonts].filter((f) => f.family.includes('Public Sans')).map((f) => `${f.status} ${f.unicodeRange.split(',')[0]}`);
+  });
+  const chargees = polices.filter((f) => f.startsWith('loaded')).sort().join(' ; ');
+  verifier(chargees === 'loaded U+0-FF ; loaded U+100-2BA ; loaded U+102-103', `les lettres plus rares d’un nom s’affichent dans la même police, sans réseau (${chargees})`);
   await telLea.reload();
   await telLea.click('[data-geste="ouvrirLeJoint"]');
   await telLea.locator('.feuille').waitFor();
