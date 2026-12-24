@@ -1486,7 +1486,7 @@ nom de l'appareil. Elles disparaîtront avec lui.
 
 - `cles`, `moi` : les clés de l'appareil, et le prénom et le nom de la
   personne ;
-- `classes` : les classes que suit l'appareil, dix au plus. Celle d'un
+- `classes` : les classes que suit l'appareil, vingt au plus. Celle d'un
   apprenant y est entière. Celle d'un responsable n'y a qu'une copie, marquée
   `enBase` : la classe entière est dans la base `classes`, plus bas ;
 - `appels` : chez un responsable, l'appel qu'il tient dans chaque classe,

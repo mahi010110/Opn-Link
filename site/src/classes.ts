@@ -151,7 +151,7 @@ export function reprendreLesSecrets(coeur: Coeur, classe: ClasseGardee): void {
   garderClasse({ ...classe, secrets: coeur.secrets_de_la_classe(classe.code) });
 }
 
-/// Un téléphone suit dix classes au plus : en rejoindre ou en créer une de plus s'arrête là, et le dit.
+/// Un appareil suit vingt classes au plus : en rejoindre ou en créer une de plus s'arrête là, et le dit.
 export function plein(contexte: Contexte): boolean {
   if (classes().length < CLASSES_AU_PLUS) return false;
   ctx = contexte;
@@ -159,9 +159,9 @@ export function plein(contexte: Contexte): boolean {
   oublierLeLien();
   afficher(
     'tel',
-    'Dix classes',
-    `<header class="barre"><h1 class="barre-titre">Dix classes</h1></header>
-     <main class="page"><section class="reponse">${ic('info-box', 'ic-32')}<div><h2 class="tres-gros" tabindex="-1">Dix classes au plus</h2><p class="mono">Cet appareil en suit déjà ${CLASSES_AU_PLUS}. Une classe fermée libère sa place.</p></div></section></main>
+    'Vingt classes',
+    `<header class="barre"><h1 class="barre-titre">Vingt classes</h1></header>
+     <main class="page"><section class="reponse">${ic('info-box', 'ic-32')}<div><h2 class="tres-gros" tabindex="-1">Vingt classes au plus</h2><p class="mono">Cet appareil en suit déjà ${CLASSES_AU_PLUS}. Une classe fermée libère sa place.</p></div></section></main>
      <footer class="bas"><div class="gestes"><button class="btn retour" data-geste="retour">${ic('arrow-left', 'ic-20')}Retour</button></div></footer>`,
     { retour: () => ouvrirLesClasses(contexte) },
   );
@@ -469,7 +469,7 @@ function ecranMesCours(): void {
     return ligne(porte.nom, [etat, porte.centre].filter(Boolean).join(' · '));
   });
   const boutonCreer = `<button class="btn" data-geste="creer">${ic('plus')}Créer une classe</button>`;
-  const plein = classes().length >= CLASSES_AU_PLUS && '<p class="mono">Dix classes au plus sur cet appareil.</p>';
+  const plein = classes().length >= CLASSES_AU_PLUS && '<p class="mono">Vingt classes au plus sur cet appareil.</p>';
   const pourCreer = classes().some(estResponsable) ? plein || (enColonne ? boutonCreer : `<div class="note-gestes">${boutonCreer}</div>`) : '';
   const barre = `<header class="barre"><h1 class="barre-titre" tabindex="-1">${titre}</h1></header>`;
   afficher(

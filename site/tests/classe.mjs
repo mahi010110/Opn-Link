@@ -1218,32 +1218,32 @@ try {
   );
   await tel.click('[data-geste="retour"]');
 
-  // Dix classes au plus : Sandrine Robert, au centre, en tient dix, puis essaie d'en créer une
-  // onzième et d'en rejoindre une autre.
+  // Vingt classes au plus : Sandrine Robert, au centre, en tient vingt, puis essaie d'en créer une
+  // de plus et d'en rejoindre une autre.
   const sandrine = new coeur.Appareil();
   const ligneDeSandrine = ['Sandrine', 'Robert', 'centre', sandrine.cle(), sandrine.boite()].join('\t');
-  const dixClasses = Array.from({ length: 10 }, (_, n) => {
+  const vingtClasses = Array.from({ length: 20 }, (_, n) => {
     const c = coeur.nouveau_code_de_classe().replace(/\s/g, '').toLowerCase();
     const porte = coeur.signer_porte(c, `Titre pro ${n + 1}`, 'Centre Exemple', '9:00-12:30', '13:30-17:00', [], ligneDeSandrine, sandrine, horloge());
     return { code: c, role: 'chef', porte, fil: coeur.nouveau_secret_du_fil(), membres: [], demandes: [], dehors: [], portePubliee: horloge() };
   });
-  const telSandrine = await appareil('sandrine', TEL, { cles: sandrine.secrets(), stockage: { moi: { prenom: 'Sandrine', nom: 'Robert' }, classes: dixClasses } });
+  const telSandrine = await appareil('sandrine', TEL, { cles: sandrine.secrets(), stockage: { moi: { prenom: 'Sandrine', nom: 'Robert' }, classes: vingtClasses } });
   await telSandrine.click('[data-geste="mesCours"]');
-  await capturer(telSandrine, '28-centre-dix-classes');
+  await capturer(telSandrine, '28-centre-vingt-classes');
   verifier(
-    (await telSandrine.locator('[data-geste="choisir"]').count()) === 10 &&
+    (await telSandrine.locator('[data-geste="choisir"]').count()) === 20 &&
       (await telSandrine.locator('[data-geste="creer"]').count()) === 0 &&
-      (await telSandrine.getByText('Dix classes au plus sur cet appareil.').count()) === 1,
-    '« Mes cours » liste les dix classes, sans « Créer une classe »',
+      (await telSandrine.getByText('Vingt classes au plus sur cet appareil.').count()) === 1,
+    '« Mes cours » liste les vingt classes, sans « Créer une classe »',
   );
   await telSandrine.goto('about:blank');
   await telSandrine.goto(`${site}/index.html?appareil=sandrine#creer`);
-  await telSandrine.getByText('Dix classes au plus').first().waitFor();
-  await capturer(telSandrine, '29-centre-onzieme-classe');
-  verifier((await telSandrine.locator('#classe').count()) === 0, 'une onzième classe ne se crée pas : l’écran dit pourquoi');
+  await telSandrine.getByText('Vingt classes au plus').first().waitFor();
+  await capturer(telSandrine, '29-centre-une-classe-de-trop');
+  verifier((await telSandrine.locator('#classe').count()) === 0, 'une classe de plus ne se crée pas : l’écran dit pourquoi');
   await telSandrine.goto('about:blank');
   await telSandrine.goto(`${site}/index.html?appareil=sandrine#${ancre}`);
-  await telSandrine.getByText('Dix classes au plus').first().waitFor();
+  await telSandrine.getByText('Vingt classes au plus').first().waitFor();
   verifier((await telSandrine.locator('#prenom').count()) === 0, 'ni ne se rejoint par son lien');
   await telSandrine.click('[data-geste="retour"]');
   await telSandrine.click('[data-geste="mesCours"]');
@@ -1261,11 +1261,11 @@ try {
     return Date.now() - depart;
   };
   const avecSecrets = await ouvrir();
-  await ecrireDansLaBase('sandrine', 'classes', dixClasses.map((c) => [`${c.code} secrets`]));
+  await ecrireDansLaBase('sandrine', 'classes', vingtClasses.map((c) => [`${c.code} secrets`]));
   const sansSecrets = await ouvrir();
   verifier(
     avecSecrets < sansSecrets - 700,
-    `les dix classes s’ouvrent sans tirer leurs secrets du code : ${Math.round(avecSecrets)} ms avec les secrets gardés, ${Math.round(sansSecrets)} ms sans`,
+    `les vingt classes s’ouvrent sans tirer leurs secrets du code : ${Math.round(avecSecrets)} ms avec les secrets gardés, ${Math.round(sansSecrets)} ms sans`,
   );
 
   const poids = [];

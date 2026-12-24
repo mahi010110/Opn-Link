@@ -99,7 +99,7 @@ export function quiAttend<T>(lire: (x: T) => boolean): { lire: (x: T) => void; r
 
 // Un seul abonnement par sorte, pour toutes les classes de l'appareil : la boîte, les fils, les
 // portes. Les relais en acceptent de 20 à 200 par connexion (docs/questions-ouvertes.md), et un
-// appareil suit jusqu'à dix classes. Chaque classe s'y inscrit, et chacune ne garde que ce qui est pour elle.
+// appareil suit jusqu'à vingt classes. Chaque classe s'y inscrit, et chacune ne garde que ce qui est pour elle.
 const lecteursDeLettres = new Set<(l: Lettre) => void>();
 let boiteEcoutee = false;
 /// Donne des lettres aux classes de l'appareil : celles qui arrivent, ou celles d'une classe qui

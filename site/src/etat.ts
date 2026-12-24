@@ -299,8 +299,8 @@ export interface AppelGarde {
   repondues?: string[];
 }
 
-/// Un téléphone suit dix classes au plus (docs/questions-ouvertes.md, « À fixer au prototype »).
-export const CLASSES_AU_PLUS = 10;
+/// Un appareil suit vingt classes au plus (docs/questions-ouvertes.md, « Le nombre de classes »).
+export const CLASSES_AU_PLUS = 20;
 
 export interface ClasseGardee {
   code: string;

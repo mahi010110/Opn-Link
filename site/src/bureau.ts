@@ -172,7 +172,7 @@ export function leBureau(o: PourLeBureau) {
 
   const creer = () => {
     const plein = o.suivis().length >= CLASSES_AU_PLUS;
-    return plein ? '<p class="mono">Dix classes au plus sur cet appareil.</p>' : `<button class="btn" data-geste="creer">${ic('plus')}Créer une classe</button>`;
+    return plein ? '<p class="mono">Vingt classes au plus sur cet appareil.</p>' : `<button class="btn" data-geste="creer">${ic('plus')}Créer une classe</button>`;
   };
   const rangeeDe = (s: Suivi, enColonne: boolean): string => {
     const ici = enColonne && o.ici() === s.code;
