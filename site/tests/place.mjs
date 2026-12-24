@@ -102,7 +102,8 @@ try {
   verifier(pareil([...new Set(ecrits)], [`${sio2.code} messages`]), `un message arrive : seuls les messages de sa classe se réécrivent (${[...new Set(ecrits)].map((c) => c.replace(/^\w{15} /, '')).join(', ')})`);
   await surLeFil(soir, uneAnnonce(soir, nadia, 'Samedi, on commence à 10 h.'));
   await jusqua(async () => (await laCopie('awa', soir)).annoncesDeLaClasse?.length === 1, 'l’annonce de l’atelier');
-  verifier(!(await laCopie('awa', sio2)).messages && (await enBase('awa', sio2)), 'l’atelier change dans localStorage, et les deux autres classes n’y reviennent pas');
+  const ordre = (await laListe('awa')).map((c) => c.code);
+  verifier(!(await laCopie('awa', sio2)).messages && (await enBase('awa', sio2)) && pareil(ordre, [soir.code, sio2.code, mco1.code]), 'l’atelier change dans localStorage : les deux autres classes n’y reviennent pas, et l’ordre reste le même');
 
   // Awa publie une annonce et quitte aussitôt.
   await tel.click('[data-geste="classe"]');
@@ -114,12 +115,32 @@ try {
   });
   await tel.waitForURL('**/icone-192.png');
   verifier((await enEntier('awa', sio2)).annonceEnAttente?.texte === 'Pas de cours demain.', 'un geste fait juste avant de fermer l’app se garde');
+  // Elle la rouvre et annule. Le téléphone, à court de mémoire, tue l'app avant qu'elle ait fini de se dessiner.
+  const tuee = await pages.awa.contexte.newPage();
+  tuee.setDefaultTimeout(10_000);
+  await tuee.goto(pages.awa.adresse);
+  await tuee.click('[data-geste="classe"]');
+  await tuee.click('[data-onglet="fil"]');
+  await tuee.locator('[data-geste="annulerAnnonce"]').waitFor();
+  const systeme = await pages.awa.contexte.newCDPSession(tuee);
+  const occupee = tuee
+    .evaluate(async () => {
+      document.querySelector('[data-geste="annulerAnnonce"]').click();
+      // Ce que le geste a commencé d'écrire part, et la page ne fait plus rien d'autre.
+      for (let n = 0; n < 200; n++) await null;
+      for (let n = 0; n < 1e10; n++) window.occupee = n;
+    })
+    .catch(() => {});
+  await new Promise((ok) => setTimeout(ok, 300));
+  void systeme.send('Page.crash').catch(() => {});
+  await occupee;
+  await tuee.close();
+  verifier(!(await enEntier('awa', sio2)).annonceEnAttente, 'le téléphone tue l’app juste après un geste : il se garde aussi');
+  await ecrireDansLaBase('awa', 'fichiers', [[empreinte(orphelin), 'un ancien']]);
   await rallumer('awa');
-  await tel.click('[data-geste="classe"]');
-  await tel.click('[data-onglet="fil"]');
-  await tel.click('[data-geste="annulerAnnonce"]');
-  await tel.click('[data-geste="retour"]');
   await lancer(tel).waitFor();
+  await jusqua(async () => !(await gardesDe('awa', 'fichiers')).has(empreinte(orphelin)), 'le balayage à l’ouverture suivante');
+  verifier((await gardesDe('awa', 'fichiers')).has(empreinte(support)), 'aux ouvertures suivantes aussi, le balayage attend que la base soit relue');
 
   // iOS coupe la connexion à la base d'une app restée derrière.
   await tel.evaluate(() => {
@@ -178,6 +199,12 @@ try {
   await second.click('[data-geste="creer"]');
   await second.getByText('Inviter des apprenants').waitFor();
   await jusqua(async () => (await laListe('awa')).length === 4 && (await laListe('awa')).at(-1).enBase, 'la classe neuve dans la base');
+  await second.click('[data-geste="classe"]');
+  await second.click('[data-onglet="fil"]');
+  await second.fill('#annonce', 'Bienvenue à tous.');
+  await second.click('[data-geste="publier"]');
+  const laNeuve = async () => enEntier('awa', (await laListe('awa')).at(-1));
+  await jusqua(async () => (await laNeuve()).annonceEnAttente, 'la première annonce de la classe neuve');
   await second.close();
   await tel.click('[data-geste="mesCours"]');
   await tel.locator('[data-geste="retour"]').click();
@@ -185,8 +212,11 @@ try {
   await mesCours(tel).nth(3).waitFor();
   await mesCours(tel).filter({ hasText: 'BTS NDRC 1' }).click();
   await tel.getByText('Inviter des apprenants').waitFor();
-  const neuve = (await laListe('awa')).at(-1);
-  verifier(neuve.enBase && (await enEntier('awa', neuve)).portePubliee > 0 && !(await enEntier('awa', neuve)).effacee, 'une classe créée dans un autre onglet s’ouvre dans celui-ci, entière');
+  await tel.click('[data-geste="classe"]');
+  await tel.click('[data-onglet="fil"]');
+  verifier((await texteDe(tel)).includes('Ton annonce part à la classe') && !(await laNeuve()).effacee, 'une classe créée dans un autre onglet s’ouvre dans celui-ci, entière');
+  await tel.click('[data-geste="annulerAnnonce"]');
+  await tel.click('[data-geste="retour"]');
 
   // Un mois plus tard, l'app redemande au navigateur de ne rien effacer : Chrome accepte quand on l'ouvre souvent.
   await tel.evaluate(() => {
@@ -243,6 +273,23 @@ try {
   await ordi.getByText('Plus de place sur cet appareil').first().waitFor({ state: 'detached' });
   verifier((await enEntier('julien', sio2)).messages.length === 6, 'la place revient : au premier changement, la classe passe dans la base, et l’écran ne dit plus rien');
   verifier((await gardesDe('julien', 'feuilles')).size === 1, 'la feuille arrivée entre-temps, que sa base avait refusée, se garde aussi');
+  // Elle manque de nouveau pendant qu'il lit le message : rien ne part, et rien n'arrive. Chromium ne recompte
+  // la place que toutes les trente secondes, alors l'écriture s'abandonne ici.
+  await ordi.evaluate(() => {
+    const { transaction } = IDBDatabase.prototype;
+    IDBDatabase.prototype.transaction = function (...demande) {
+      const t = transaction.apply(this, demande);
+      if (demande[1] === 'readwrite') {
+        Object.defineProperty(t, 'error', { value: new DOMException('', 'QuotaExceededError') });
+        t.commit = () => t.abort();
+      }
+      return t;
+    };
+  });
+  await ordi.click('[data-geste="messages"]');
+  await ordi.locator('[data-geste="conversation"]', { hasText: 'Léa Martin' }).click();
+  await ordi.getByText('Plus de place sur cet appareil · la suite ne se garde pas').first().waitFor();
+  verifier(true, 'la place manque pendant qu’il lit : l’écran le dit tout de suite');
 
   // Le navigateur de Sandrine n'a pas de base.
   const sansBase = () => {
