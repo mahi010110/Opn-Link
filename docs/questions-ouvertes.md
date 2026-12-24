@@ -46,7 +46,9 @@ chef qui réserve au centre les documents à signer. Puis, le 23 décembre 2026,
 feuille de présence : ce que montre « Présences », qui peut corriger une feuille
 et jusqu'à quand, et l'appel en deux groupes. Puis les demandes et la
 documentation : ce qui fait une réponse, « Redemander » sans « Annuler », les
-fichiers acceptés, et ce que les responsables redonnent aux relais.
+fichiers acceptés, et ce que les responsables redonnent aux relais. Puis le suivi
+de la recherche : quand on est « sans nouvelles », et l'ordre du tableau. Puis les
+fenêtres côte à côte, et, le 24 décembre 2026, le retour du téléphone.
 
 ### Rejoindre une autre classe
 
@@ -115,6 +117,21 @@ prochain appel de cette demi-journée de la semaine. La feuille porte déjà la
 liste de ceux qu'elle attend, son format ne change pas. Un formateur qui n'a
 jamais de groupe ne touche à rien.
 
+### Deux niveaux au plus, au téléphone
+
+La règle dit deux niveaux au plus sous l'écran d'entrée ([regles.md](regles.md),
+partie 2). `retour.mjs` les compte depuis le 24 décembre 2026, et la règle n'est pas
+tenue partout. Ce qui est dû à l'apprenant s'ouvre en deux niveaux depuis la touche.
+Depuis « Mes documents », il y en a trois : la liste, le document, puis « Signer ».
+Chez un responsable, le plus long en a cinq : la classe, « Où en est chacun », un
+apprenant, « Ses présences », son tuteur. « Retour » ferme toujours une fenêtre à la
+fois.
+
+Recommandation : garder deux niveaux pour ce qui est dû, en accepter trois chez
+l'apprenant et quatre chez un responsable pour ce qu'on va chercher. « Ses
+présences » peut entrer dans la page de l'apprenant avec le bureau du centre, et le
+chemin le plus long perd un niveau.
+
 ## La conception
 
 Le 15 novembre 2026, le mainteneur a laissé le choix de la direction, et veut
@@ -180,7 +197,7 @@ quand la caméra ne marche pas, le QR quand il n'y a pas de réseau.
   chargement sont retenus. Mesuré le 23 décembre 2026 : 289 Ko, dont 160 pour
   le cœur et 88 pour les polices.
 - Les largeurs où l'écran passe à deux puis à trois fenêtres : 600 et 901 px
-  sont retenus.
+  sont retenus, et gardés après essai le 23 décembre 2026.
 
 ## À faire
 

@@ -958,8 +958,8 @@ Ces scénarios ont montré des défauts, dont deux dans le site en ligne :
 
 ## Étape 7 : le suivi de la recherche et le bureau du centre
 
-Commencée le 23 décembre 2026. Le suivi de la recherche est fait. Restent les
-fenêtres côte à côte à l'ordinateur et à la tablette, puis le bureau du centre.
+Commencée le 23 décembre 2026. Le suivi de la recherche et les fenêtres côte à
+côte sont faits. Reste le bureau du centre.
 
 Le suivi de la recherche de stage ou d'alternance
 ([contrat.md](contrat.md), 172 tests du cœur) :
@@ -989,6 +989,31 @@ Ces scénarios ont montré un défaut de l'étape 6 : ce qu'un responsable envoy
 l'instant ne s'affichait qu'à la minute suivante sur un téléphone en retard de
 quelques secondes. Une minute de retard ne compte plus.
 
+Les fenêtres côte à côte, chez les responsables ([regles.md](regles.md), partie 2) :
+
+- sous 600 px de large, une fenêtre, comme avant. À partir de 600 px, le cours à
+  gauche et la classe à droite. À partir de 901 px, « Mes cours » en plus, à gauche ;
+- ce qu'on ouvre prend la place de la classe, à droite, et « Retour » la rend. La
+  ligne d'où ça vient reste marquée ;
+- pendant qu'on écrit à droite, l'appel continue à gauche. Un message ou un
+  formulaire à moitié écrit revient quand on a fini autre chose ;
+- une seule touche et une seule ligne de faits, en bas, pour toutes les fenêtres ;
+- à l'ordinateur, tout se fait au clavier, et le focus se voit partout.
+
+`fenetres.mjs` joue la tablette et l'ordinateur : 36 vérifications, et 33 défauts
+posés exprès, tous vus.
+
+Le retour du téléphone ferme la fenêtre ouverte, comme « Retour ». À l'écran
+d'entrée, il quitte l'app. `retour.mjs` ouvre chaque fenêtre et en revient, chez un
+apprenant, chez un responsable, à la tablette et sans classe : 15 vérifications, et
+16 défauts posés exprès, tous vus. Il a montré que « Inviter », ouvert depuis
+« Membres », et « Lire son QR » rendaient le cours, et pas la fenêtre d'avant. La
+page d'un apprenant et sa conversation avaient aussi le même titre : un lecteur
+d'écran ne disait pas que l'une remplaçait l'autre. Il compte aussi les fenêtres
+ouvertes l'une sur l'autre : trois au plus chez l'apprenant, cinq chez un
+responsable, quand la règle en veut deux ([questions-ouvertes.md](questions-ouvertes.md),
+« Deux niveaux au plus, au téléphone »).
+
 ## La suite : la première version complète
 
 Le mainteneur ne veut ni bêta ni essai avec une classe (17 novembre 2026) :
@@ -1007,8 +1032,7 @@ on construit directement la première version complète
    ([questions-ouvertes.md](questions-ouvertes.md)). Les
    interrupteurs des réglages viennent avec leurs fonctions : les documents
    sont faits le 22 décembre 2026, l'identité et le suivi de la recherche le 23. À
-   l'ordinateur, la conception met « Mes cours » à gauche et le cours au milieu. Le
-   site montre encore chaque écran du formateur comme au téléphone.
+   l'ordinateur, « Mes cours », le cours et la classe sont côte à côte depuis le 23.
 2. L'appel complet : la caméra, l'appel annoncé sur le fil de la classe, les
    relais publics, l'écran d'entrée de chacun. Il passe avant la fin du 1 :
    sans les relais publics, rien ne marchait hors des tests. Les relais
@@ -1034,7 +1058,8 @@ on construit directement la première version complète
 6. Les demandes suivies et la documentation partagée. Fait le 23 décembre 2026
    (« Étape 6 », plus haut).
 7. Le suivi de la recherche, le tableau de la classe et le bureau du centre. Le
-   suivi et le tableau sont faits le 23 décembre 2026 (« Étape 7 », plus haut).
+   suivi, le tableau et les fenêtres côte à côte sont faits le 23 décembre 2026
+   (« Étape 7 », plus haut). Reste le bureau du centre.
 8. Plusieurs appareils et la phrase de secours. « J'ai une phrase de secours » va
    sur le premier écran, et sur « Opn-Link ne s'ouvre pas ».
 9. Fermer la classe. C'est aussi ce qui rendra de la place sur un appareil plein,
@@ -1080,6 +1105,8 @@ npm run documentation                           # déposer un support, l'ouvrir,
 npm run semaines                                # sept semaines : relancer, retirer, et ce que les relais effacent
 npm run recherche                               # le suivi de la recherche, le premier jour
 npm run recherche-semaines                      # les semaines d'après : sans nouvelles, relancer, un stage après
+npm run fenetres                                # plusieurs fenêtres, à la tablette, à l'ordinateur et au clavier
+npm run retour                                  # ouvrir chaque fenêtre, et en revenir avec le retour du téléphone
 npm run feuilles                                # les feuilles closes, gardées et datées au registre
 npm run presences                               # « Présences », une feuille, son PDF et celui du mois
 npm run corrections                             # corriger une feuille close
@@ -1092,7 +1119,7 @@ npm run pannes                                  # l'app, une classe ou la salle 
 node outils/planches.mjs                        # les captures en planches
 ```
 
-Les vingt et un scénarios ont chacun leurs relais. Quatre se jouent en même temps sur
+Les vingt-trois scénarios ont chacun leurs relais. Quatre se jouent en même temps sur
 une machine à quatre cœurs. `classe` prend moins de trois minutes, les autres
 moins d'une.
 
@@ -1647,6 +1674,38 @@ Pour le suivi de la recherche (23 décembre 2026) :
   quel que soit son âge ;
 - un questionnaire écrit par une version plus récente reste intact. Le chef lit
   « Mets à jour Opn-Link pour le lire ».
+
+Pour les fenêtres côte à côte (23 décembre 2026) :
+
+- les largeurs de 600 et 901 px restent. Elles se comptent en taille de texte :
+  agrandi à 200 %, il y a moins de fenêtres ;
+- un ordinateur, c'est une souris et 901 px au moins. Une tablette couchée a les
+  trois fenêtres aussi, avec des gestes de 44 px ;
+- la touche et la ligne de faits vont dans une barre commune, en bas. La maquette de
+  l'ordinateur n'en montre pas ;
+- la classe s'ouvre sur « Suivi », puis garde l'onglet choisi ;
+- « Publier » est un bouton à côté de « Joindre » : la touche reste au cours ;
+- un formulaire à moitié rempli revient quand ce qui l'a couvert se ferme. « Retour »
+  l'abandonne. « Créer une classe », à moitié rempli, se perd si on le quitte ;
+- le brouillon d'un message privé se garde par personne tant que l'app est ouverte,
+  au téléphone aussi ;
+- « Mes cours » se range par heure, puis par nom. L'app ne change pas de classe
+  pendant qu'on écrit ;
+- une classe où l'on est apprenant s'ouvre à côté de « Mes cours », sans la fenêtre
+  du cours ;
+- « Signer sur mon téléphone » dit « sur ma tablette » ou « sur mon ordinateur » ;
+- un PDF montre sa page à partir de 480 px de large. En dessous, le texte vient
+  d'abord.
+
+Pour le retour du téléphone (24 décembre 2026) :
+
+- il fait ce que fait « Retour », ni plus ni moins. Les onglets d'une classe sont une
+  seule fenêtre : il les ferme ensemble ;
+- une fenêtre ouverte par un lien rend la page d'où l'on vient ;
+- « Avant », dans un navigateur, ne rouvre rien ;
+- ouverte depuis la page d'un apprenant, sa conversation ne répète ni sa semaine ni
+  sa recherche. Dans l'autre sens, sa page ne répète pas sa semaine ;
+- « Identité » passe d'un apprenant au suivant : son « Retour » rend la liste.
 
 ## Ce qu'il tranche
 

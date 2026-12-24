@@ -79,14 +79,15 @@ quelques secondes parfois.
 
 ## Où en est le projet
 
-Au 23 décembre 2026, le cadrage, la recherche, la conception, les 71
+Au 24 décembre 2026, le cadrage, la recherche, la conception, les 71
 maquettes et les règles sont faits et validés. La première version complète
 est construite à environ 65 % : l'appel, la feuille de présence et son PDF, les
 classes et les responsables, les annonces, les messages, la justification des
 absences, la page du tuteur, les documents à signer, la vérification de
 l'identité, les demandes, la documentation et le suivi de la recherche de stage
-marchent de bout en bout. Restent le bureau du centre, plusieurs appareils par
-personne, la fermeture d'une classe, et l'app pour ordinateur. L'ordre est dans
+marchent de bout en bout. À la tablette et à l'ordinateur, les responsables ont le
+cours et la classe côte à côte. Restent le bureau du centre, plusieurs appareils
+par personne, la fermeture d'une classe, et l'app pour ordinateur. L'ordre est dans
 [docs/prototype.md](docs/prototype.md).
 
 ## Les choix techniques

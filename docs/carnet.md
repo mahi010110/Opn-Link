@@ -831,3 +831,20 @@ refusés.
   pèsent 88, est prévu à l'étape 8.
 - Choisis en codant, à valider : la liste est dans [prototype.md](prototype.md),
   partie « Les choix du prototype, à valider ».
+
+## 23 décembre 2026 : les fenêtres côte à côte
+
+- À la tablette et à l'ordinateur, un responsable voit plusieurs fenêtres : le cours et
+  la classe à partir de 600 px de large, « Mes cours » en plus à partir de 901 px. Les
+  deux largeurs, à confirmer depuis le 16 novembre, sont gardées.
+- L'appel continue à gauche pendant qu'on écrit ou qu'on lit à droite. Rien de ce qui
+  est tapé ne se perd.
+- À l'ordinateur, tout se fait au clavier.
+- Choisis en codant, à valider : la liste est dans [prototype.md](prototype.md),
+  partie « Les choix du prototype, à valider ».
+
+## 24 décembre 2026 : le retour du téléphone
+
+- Le retour du téléphone quittait l'app, où qu'on soit. Il ferme maintenant la fenêtre
+  ouverte, comme le veut [regles.md](regles.md), et ne quitte l'app qu'à l'écran
+  d'entrée.
