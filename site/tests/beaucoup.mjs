@@ -1,12 +1,15 @@
 // Beaucoup d'un coup. Sandrine, au centre, rouvre son ordinateur : les relais ont effacé les annonces de ses
 // trois classes, et il les redonne une par une. Relancer trente apprenants n'écrit ni l'écran, ni la liste de ce
-// qui attend, trente fois. Un message part même si Léa ferme l'app aussitôt.
+// qui attend, trente fois. Le téléphone de Léa ne vérifie pas deux fois la même signature, et un message part même
+// si elle ferme l'app aussitôt.
 //
 // npm run construire, puis npm run beaucoup.
 
+import { createHash } from 'node:crypto';
+
 import { lancerRelais } from '../outils/relais.mjs';
 import { ORDI, TEL, coeur, horloge, lancerLeNavigateur, regler, serveur, uneClasse } from './banc.mjs';
-import { boiteDe, capturerLEchec, conclure, eteindreSurPlace, jusqua, ouvrirUnAppareil, rallumer, reseau, verifier } from './banc.mjs';
+import { boiteDe, capturerLEchec, conclure, eteindreSurPlace, jusqua, ouvrirUnAppareil, publierSur, rallumer, reseau, stocke, texteDe, verifier } from './banc.mjs';
 
 const MERCREDI = new Date('2026-11-18T09:05:00+01:00');
 const ENTREE = MERCREDI.getTime() - 40 * 86_400_000;
@@ -51,6 +54,23 @@ const compter = () => {
   };
 };
 
+/// La liste des signatures vérifiées, telle que l'écrit docs/contrat.md : 16 octets tirés pour cet appareil,
+/// puis les empreintes, 16 octets chacune.
+const enBlocs = (texte) => {
+  const octets = Buffer.from(texte?.split('\n')[1] ?? '', 'base64url');
+  return Array.from({ length: octets.length / 16 }, (_, n) => octets.subarray(n * 16, n * 16 + 16));
+};
+const empreinte = (liste, texte, par) => {
+  const coupe = texte.lastIndexOf('\n');
+  const octets = (t) => Buffer.from(t, 'base64url');
+  return createHash('sha256').update(enBlocs(liste)[0]).update(octets(texte.slice(coupe + 1))).update(octets(par.cle())).update(texte.slice(0, coupe)).digest().subarray(0, 16);
+};
+const contient = (liste, texte, par) => !!liste && enBlocs(liste).slice(1).some((e) => e.equals(empreinte(liste, texte, par)));
+const avecElle = (liste, texte, par) => {
+  const [sel, ...empreintes] = enBlocs(liste);
+  return `opn-link·verifiees·v1\n${Buffer.concat([sel, ...[...empreintes, empreinte(liste, texte, par)].sort(Buffer.compare)]).toString('base64url')}`;
+};
+
 try {
   // Sandrine n'a pas ouvert l'app depuis un mois. Les relais n'ont plus rien de ses trois classes.
   const identifiant = coeur.nouvel_identifiant();
@@ -90,12 +110,43 @@ try {
   const [ecrans, listes] = [apres.ecrans - avant.ecrans, apres.listes - avant.listes];
   verifier(auMoment >= 30 && listes <= 6 && ecrans <= 12, `« Relancer » écrit à trente apprenants : tout est gardé d’un coup, et l’écran suit sans se redessiner trente fois (${listes} écritures de la liste, ${ecrans} de l’écran)`);
 
+  // Léa. La deuxième annonce de sa classe est fausse : son texte a été changé, et la signature ne va plus avec.
+  const vraie = uneAnnonce(mco1, 'Le stage commence lundi.');
+  const lignes = uneAnnonce(mco1, 'Le cours de jeudi est maintenu.').split('\n');
+  const changee = lignes.map((l) => (l === Buffer.from('Le cours de jeudi est maintenu.').toString('base64url') ? Buffer.from('Le cours de jeudi est annulé.').toString('base64url') : l)).join('\n');
+  const deLea = { ...mco1.chezUnApprenant(mco1.membres[0]), annoncesDeLaClasse: [vraie, changee] };
   const tel = await ouvrirUnAppareil(navigateur, 'lea', TEL, {
     quand: new Date(horloge()), cles: lea.secrets(), liste: { principaux: leReseau.urls, secours: [] },
-    stockage: { classes: [mco1.chezUnApprenant(mco1.membres[0])], moi: { prenom: 'Léa', nom: 'Martin' } },
+    stockage: { classes: [deLea], moi: { prenom: 'Léa', nom: 'Martin' } },
   });
   tel.setDefaultTimeout(10_000);
-  // Sans réseau, Léa écrit à Awa, et ferme l'app dans la foulée.
+  const lesVerifiees = () => stocke(tel, 'lea', 'verifiees');
+  await jusqua(async () => contient(await lesVerifiees(), vraie, awa), 'la liste des signatures chez Léa');
+  const premiere = await lesVerifiees();
+  verifier(!contient(premiere, changee, awa) && !(await texteDe(tel)).includes('annulé'), 'le téléphone de Léa retient la signature de l’annonce qu’il a vérifiée, et pas celle d’un texte changé, qui ne s’affiche pas');
+
+  // Une annonce arrive, et Léa ferme l'app dans la minute.
+  const nouvelle = uneAnnonce(mco1, 'Pensez à vos conventions.', horloge());
+  publierSur(relais, coeur.etiquette_du_fil(mco1.fil), coeur.chiffrer_pour_le_fil(mco1.fil, nouvelle));
+  await tel.getByText('Pensez à vos conventions.').first().waitFor();
+  await eteindreSurPlace('lea');
+  const enFermant = await lesVerifiees();
+  verifier([vraie, nouvelle].every((a) => contient(enFermant, a, awa)), 'elle ferme l’app : ce qui vient d’être vérifié est retenu aussi');
+
+  // La liste sert vraiment : on remet la fausse dans la classe, son empreinte dans la liste, et elle s'affiche.
+  const [saClasse] = await stocke(tel, 'lea', 'classes');
+  verifier(saClasse.annoncesDeLaClasse.includes(vraie) && !saClasse.annoncesDeLaClasse.includes(changee), 'l’annonce au texte changé n’est plus dans sa classe');
+  await tel.evaluate((choses) => choses.forEach(([cle, chose]) => localStorage.setItem(`opl_proto_lea_${cle}`, JSON.stringify(chose))), [
+    ['classes', [{ ...saClasse, annoncesDeLaClasse: [...saClasse.annoncesDeLaClasse, changee] }]],
+    ['verifiees', avecElle(enFermant, changee, awa)],
+  ]);
+  await rallumer('lea');
+  await tel.getByText('Pensez à vos conventions.').first().waitFor();
+  await tel.click('[data-geste="classe"]');
+  verifier((await texteDe(tel)).includes('Le cours de jeudi est annulé.'), 'à l’ouverture suivante, le téléphone ne revérifie pas ce qui est dans sa liste');
+  await tel.click('[data-geste="retour"]');
+
+  // Sans réseau, elle écrit à Awa, et ferme l'app dans la foulée.
   leReseau.couper();
   await tel.click('[data-geste="messages"]');
   await tel.locator('[data-geste="conversation"]', { hasText: 'Awa Diallo' }).click();

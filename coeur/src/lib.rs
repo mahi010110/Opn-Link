@@ -33,6 +33,7 @@ mod retrait;
 mod signature_de_document;
 mod support;
 mod tuteur;
+mod verifiees;
 #[cfg(all(target_arch = "wasm32", feature = "site"))]
 mod web;
 
@@ -66,6 +67,7 @@ pub use retrait::Retrait;
 pub use signature_de_document::{CADRE_DU_DESSIN, DESSIN_AU_PLUS, RecuDeSignature, SignatureDeDocument, Trace};
 pub use support::{Contenu, Lecteurs, Support};
 pub use tuteur::{Case, CleDuTuteur, EtatDeLaCase, LienDuTuteur, Partage, PourLeTuteur};
+pub use verifiees::{reprendre_les_verifiees, signatures_verifiees};
 
 #[cfg(all(test, target_arch = "wasm32"))]
 wasm_bindgen_test::wasm_bindgen_test_configure!(run_in_browser);

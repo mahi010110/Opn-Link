@@ -7,6 +7,7 @@ use crate::encodage::{b64, de_b64};
 use crate::erreur::Erreur;
 use crate::hasard;
 use crate::lettre;
+use crate::verifiees;
 
 /// Les deux clés d'un appareil : une pour signer, une pour recevoir des lettres.
 /// Ce sont les mêmes familles qu'OpenContact (P-256).
@@ -99,10 +100,16 @@ impl ClePublique {
         b64(self.0.to_sec1_point(true).as_bytes())
     }
 
-    /// Vérifie une signature faite par la clé secrète qui va avec.
+    /// Vérifie une signature faite par la clé secrète qui va avec. Une signature déjà vérifiée ne l'est pas deux fois.
     pub fn verifier(&self, octets: &[u8], signature: &Signature) -> Result<(), Erreur> {
+        let empreinte = verifiees::empreinte(self, octets, signature);
+        if verifiees::connue(empreinte) {
+            return Ok(());
+        }
         let sig = p256::ecdsa::Signature::from_slice(&signature.0).map_err(|_| Erreur::SignatureInvalide)?;
-        VerifyingKey::from(&self.0).verify(octets, &sig).map_err(|_| Erreur::SignatureInvalide)
+        VerifyingKey::from(&self.0).verify(octets, &sig).map_err(|_| Erreur::SignatureInvalide)?;
+        verifiees::retenir(empreinte);
+        Ok(())
     }
 }
 

@@ -33,6 +33,7 @@ async function ouvrir(): Promise<void> {
   const coeur = await chargerCoeur(version).catch(attendreLeReseau);
   const envois = { lire: () => lire<string[]>('envois') ?? [], ecrire: (e: string[]) => ecrire('envois', e) };
   const ctx = { coeur, relais: new Relais(listeDesRelais(), envois), moi: clesDeLAppareil(coeur) };
+  coeur.reprendre_les_verifiees(lire<string>('verifiees') ?? '');
   if (ecran === 'salle') {
     const { salle } = await charger(() => import('./salle')).catch(attendreLeReseau);
     if (aLeCoeurEntier(ctx)) salle(ctx);

@@ -249,6 +249,19 @@ pub fn reprendre_les_secrets(code: &str, texte: &str) -> Result<(), Erreur> {
     Ok(())
 }
 
+/// Les signatures déjà vérifiées, en un texte à garder sur l'appareil, ou rien de nouveau : les vérifier toutes à
+/// chaque ouverture bloquait la page (docs/mesures.md).
+#[wasm_bindgen]
+pub fn signatures_verifiees() -> Option<String> {
+    crate::signatures_verifiees()
+}
+
+/// Redonne au cœur les signatures que l'appareil a déjà vérifiées.
+#[wasm_bindgen]
+pub fn reprendre_les_verifiees(texte: &str) {
+    crate::reprendre_les_verifiees(texte);
+}
+
 /// L'identifiant d'une demi-journée de la classe, calculé sans rien échanger.
 #[wasm_bindgen]
 pub fn seance(code: &str, date: &str, demi_journee: &str) -> Result<String, Erreur> {

@@ -4,6 +4,7 @@
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use opn_core::*;
+use sha2::{Digest, Sha256};
 #[cfg(target_arch = "wasm32")]
 use wasm_bindgen_test::wasm_bindgen_test as test;
 
@@ -192,6 +193,7 @@ const PASSATION: &str = include_str!("vecteurs/passation-v1.txt");
 const ENTRE_RESPONSABLES: &str = include_str!("vecteurs/responsables-v1.txt");
 const NOM_CORRIGE: &str = include_str!("vecteurs/nom-v1.txt");
 const SECRETS_GARDES: &str = include_str!("vecteurs/secrets-v1.txt");
+const VERIFIEES: &str = include_str!("vecteurs/verifiees-v1.txt");
 const ANNONCE_DE_LA_CLASSE: &str = include_str!("vecteurs/annonce-v1.txt");
 const TEXTE_DE_L_ANNONCE: &str = "Lundi 23, le cours a lieu en salle B12.\nApportez votre ordinateur, chargé.";
 // Le dimanche 22 novembre 2026 à 21 h 14, heure de Paris ; elle arrive le lundi à 8 h.
@@ -386,6 +388,20 @@ fn les_secrets_gardes() {
     let relus = SecretsDeClasse::lire(&code, SECRETS_GARDES).unwrap();
     assert_eq!(relus.etiquette(), ETIQUETTE);
     assert_eq!(relus.seance("2026-11-17", Demi::Matin).unwrap().texte(), SEANCE_MATIN);
+}
+
+#[test]
+fn les_signatures_deja_verifiees() {
+    // Cette liste tient pour bonne une signature qui ne va pas avec ce texte : quand elle passe, c'est la liste qui
+    // a répondu.
+    let (texte, signature) = (b"mardi matin", awa().signer(b"mardi soir"));
+    let sel: Vec<u8> = (0..16).collect();
+    let empreinte = Sha256::digest([&sel, signature.octets().as_slice(), &awa().publique().octets(), texte].concat());
+    assert_eq!(VERIFIEES, format!("opn-link·verifiees·v1\n{}", URL_SAFE_NO_PAD.encode([&sel, &empreinte[..16]].concat())));
+
+    assert_eq!(awa().publique().verifier(texte, &signature), Err(Erreur::SignatureInvalide));
+    reprendre_les_verifiees(VERIFIEES);
+    assert_eq!(awa().publique().verifier(texte, &signature), Ok(()));
 }
 
 #[test]

@@ -249,7 +249,7 @@ export function ouvrirLesClasses(contexte: Contexte, code?: string): void {
   for (const classe of gardees) if (!suivis.has(classe.code)) suivis.set(classe.code, suivre(classe));
   contexte.relais.changement = bientot;
   if (!minuteEcoulee) {
-    document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && reconsiderer());
+    document.addEventListener('visibilitychange', () => (document.visibilityState === 'visible' ? reconsiderer() : garderLesVerifiees()));
     minuteEcoulee = setInterval(suivreLHeure, 1000);
     addEventListener('resize', disposer);
     addEventListener('place', actualiser);
@@ -389,7 +389,13 @@ function suivreLHeure(): void {
   const ici = Math.floor(Date.now() / 60_000);
   if (ici === minute || document.visibilityState !== 'visible') return;
   minute = ici;
+  garderLesVerifiees();
   actualiser();
+}
+/// Les signatures que le cœur a vérifiées, il ne les revérifie pas à l'ouverture suivante.
+function garderLesVerifiees(): void {
+  const texte = ctx!.coeur.signatures_verifiees();
+  if (texte) ecrire('verifiees', texte);
 }
 
 function relancer(code: string): void {

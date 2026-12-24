@@ -73,6 +73,30 @@ appareils de la personne, qui a déjà le code.
 
 Vecteur : `coeur/tests/vecteurs/secrets-v1.txt`, pour le code ci-dessus.
 
+## Les signatures déjà vérifiées
+
+À chaque ouverture, l'app relit des centaines de textes signés, et vérifier une
+signature prend 1 ms ([mesures.md](mesures.md)). Elle retient donc celles qui sont
+bonnes, dans un texte de deux lignes :
+
+```
+opn-link·verifiees·v1
+<16 octets tirés au hasard pour cet appareil, puis les empreintes, en base64url>
+```
+
+Une empreinte fait 16 octets : le début du SHA-256 de ces 16 octets tirés au hasard,
+de la signature (64 octets), de la clé de qui signe (65 octets) et du texte signé, l'un
+après l'autre. Elles sont rangées de la plus petite à la plus grande.
+
+- Une signature refusée ne se retient jamais. Un texte changé a une autre empreinte,
+  et se vérifie.
+- L'app en garde 8 000. Au-delà, il ne reste que celles qu'elle a rencontrées depuis
+  son ouverture.
+- Un texte qu'elle ne sait pas lire ne compte pas : tout se vérifie de nouveau.
+- Il ne sort pas de l'appareil.
+
+Vecteur : `coeur/tests/vecteurs/verifiees-v1.txt`.
+
 ## La séance
 
 L'identifiant d'une demi-journée. Il se calcule des deux côtés, sans rien
@@ -1488,7 +1512,10 @@ nom de l'appareil. Elles disparaîtront avec lui.
   texte. Les morceaux d'un fichier n'y sont pas : le fichier reste sur
   l'appareil, et repart en entier à l'ouverture suivante ;
 - `fichiers` : vrai quand l'appareil garde des fichiers joints ou des
-  documents.
+  documents ;
+- `verifiees` : les signatures que l'appareil a déjà vérifiées (partie « Les
+  signatures déjà vérifiées »). Elle s'écrit une fois par minute au plus, et quand
+  l'app passe derrière ou se ferme.
 
 Le reste est dans des bases IndexedDB, nommées de même. Chacune a un seul
 magasin, `fichiers`.
