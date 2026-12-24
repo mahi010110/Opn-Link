@@ -134,7 +134,6 @@ function bureau(): typeof leBureau {
     quitterLaRecherche: () => revenirDuDepart(),
     apprenant: (code, cle) => devenir(code).apprenant!(cle),
     creer: ouvrirCreer,
-    redessiner: actualiser,
   }));
 }
 
@@ -191,7 +190,7 @@ function suivre(classe: ClasseGardee): Suivi {
     },
     auBureau: () => !!bureau(),
     leBureau: () => montrerLeBureau(false),
-    change: () => leBureau?.change(),
+    change: () => leBureau && bientot(),
     plusieurs: () => suivis.size > 1 && !yALaPlace('cote'),
     mesCours: ouvrirMesCours,
     versLesClasses: () => (bureau() ? 'retour' : 'mesCours'),
@@ -248,7 +247,7 @@ export function ouvrirLesClasses(contexte: Contexte, code?: string): void {
     suivis.delete(c);
   }
   for (const classe of gardees) if (!suivis.has(classe.code)) suivis.set(classe.code, suivre(classe));
-  contexte.relais.changement = actualiser;
+  contexte.relais.changement = bientot;
   if (!minuteEcoulee) {
     document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && reconsiderer());
     minuteEcoulee = setInterval(suivreLHeure, 1000);
@@ -361,6 +360,21 @@ function reconsiderer(): void {
   const meilleure = duMoment()!;
   if (meilleure.suivi.code !== affichee && meilleure.moment.urgence > actuelle.moment().urgence) montrer(meilleure.suivi.code);
 }
+
+// Des lettres arrivent ensemble, et des envois partent d'un coup : l'écran se redessine une fois pour tous. Ce que
+// fait un geste se voit dès qu'il finit. Une case, elle, se coche après le clic : la réécrire avant perdrait la réponse.
+let prevu: ReturnType<typeof setTimeout> | undefined;
+function bientot(): void {
+  prevu ??= setTimeout(redessiner, 100);
+}
+function redessiner(): void {
+  clearTimeout(prevu);
+  prevu = undefined;
+  actualiser();
+}
+document.addEventListener('click', (e) => {
+  if (prevu && (e.target as Element).closest('[data-geste]')) redessiner();
+});
 
 function actualiser(): void {
   dessinerACote();

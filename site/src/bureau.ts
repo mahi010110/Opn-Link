@@ -44,7 +44,6 @@ export interface PourLeBureau {
   quitterLaRecherche: () => void;
   apprenant: (code: string, cle: string) => void;
   creer: () => void;
-  redessiner: () => void;
 }
 
 /// « vendredi 13 novembre »
@@ -67,7 +66,6 @@ export function leBureau(o: PourLeBureau) {
   // Une ligne réglée pendant qu'on est là reste à sa place, avec ce qu'on en a fait. Elle s'en va à la visite
   // suivante.
   const vues = new Set<string>();
-  let prevu: ReturnType<typeof setTimeout> | undefined;
 
   // Une classe qui ne s'ouvre pas n'a pas de nom : elle vient après les autres.
   const illisible = (s: Suivi) => !s.porte();
@@ -230,12 +228,5 @@ export function leBureau(o: PourLeBureau) {
     recherche: recherche.rendre,
     /// On arrive au bureau : ce qui était réglé n'y est plus.
     arriver: () => vues.clear(),
-    /// Une classe a changé. Plusieurs lettres arrivent ensemble : le bureau ne se redessine qu'une fois.
-    change: () => {
-      prevu ??= setTimeout(() => {
-        prevu = undefined;
-        o.redessiner();
-      }, 100);
-    },
   };
 }

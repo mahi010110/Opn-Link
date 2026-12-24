@@ -7,9 +7,12 @@ import { donnerLeFichier } from './confier';
 import type { ContexteEntier } from './contexte';
 import type { ClasseGardee } from './etat';
 import { TROIS_SEMAINES_MS, UN_JOUR, classesLues } from './lettres';
-import { publierPorte, publierSurLeFil, sansCopieDepuis } from './publier';
+import { publierPorte, redonnerAuFil, sansCopieDepuis } from './publier';
 
 const UN_JOUR_MS = UN_JOUR * 1000;
+// Une classe a une centaine de textes à la fin d'une année. Tous d'un coup, ils bloqueraient la page, et un
+// relais pourrait nous écarter.
+const PAR_PAQUET = 10;
 
 /// Un texte que le fil garde tant que la classe est ouverte, et le fichier qu'il annonce.
 export interface SurLeFil {
@@ -35,14 +38,20 @@ export function lEntretien(o: PourLEntretien): () => void {
   const redonner = async () => {
     const { code, fil } = o.classe();
     for (const texte of o.aLaPorte()) if (sansCopieDepuis(texte, UN_JOUR_MS)) publierPorte(coeur, relais, code, texte);
-    for (const { texte, arrivee, fichier } of fil ? o.surLeFil() : []) {
-      if (!sansCopieDepuis(texte, TROIS_SEMAINES_MS)) continue;
+    const paquet: SurLeFil[] = [];
+    const partir = async () => {
+      if (paquet.length && !o.arrete()) await redonnerAuFil(coeur, relais, fil!, paquet.splice(0));
+    };
+    for (const x of fil ? o.surLeFil() : []) {
+      if (!sansCopieDepuis(x.texte, TROIS_SEMAINES_MS)) continue;
       // Le fichier d'abord, un seul à la fois : revoir le texte sur le fil dit que son fichier est
       // reparti. Celui que cet appareil n'a pas repart d'un autre.
-      if (fichier && !(await donnerLeFichier(coeur, relais, fichier, arrivee))) continue;
+      if (x.fichier && !(await donnerLeFichier(coeur, relais, x.fichier, x.arrivee))) continue;
+      paquet.push(x);
+      if (paquet.length === PAR_PAQUET) await partir();
       if (o.arrete()) return;
-      publierSurLeFil(coeur, relais, fil!, texte, arrivee);
     }
+    await partir();
     await o.leReste();
   };
   let derniereFois = 0;

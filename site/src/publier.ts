@@ -28,14 +28,23 @@ export function annoncerLeProchain(coeur: CoeurEntier, relais: Relais, fil: stri
   relais.publier(coeur.evenement_nostr(coeur.etiquette_du_fil(fil), Math.max(lendemain, maintenant + UN_JOUR), coeur.chiffrer_pour_le_fil(fil, prochain), maintenant));
 }
 
-/// Un responsable publie une annonce, un envoi ou un retrait sur le fil. Les relais gardent chaque copie
-/// trente jours après son arrivée, ou après son départ (entretien.ts).
-export function publierSurLeFil(coeur: CoeurEntier, relais: Relais, fil: string, texte: string, arrivee: number): void {
+// Les relais gardent chaque copie trente jours après son arrivée, ou après son départ (entretien.ts).
+function copiePourLeFil(coeur: CoeurEntier, fil: string, texte: string, arrivee: number): string {
   const maintenant = secondes();
   const expiration = Math.max(Math.floor(arrivee / 1000), maintenant) + TRENTE_JOURS;
-  relais.publier(coeur.evenement_nostr(coeur.etiquette_du_fil(fil), expiration, coeur.chiffrer_pour_le_fil(fil, texte), maintenant));
   copieVue(texte, maintenant);
+  return coeur.evenement_nostr(coeur.etiquette_du_fil(fil), expiration, coeur.chiffrer_pour_le_fil(fil, texte), maintenant);
 }
+
+/// Un responsable publie une annonce, un envoi ou un retrait sur le fil.
+export function publierSurLeFil(coeur: CoeurEntier, relais: Relais, fil: string, texte: string, arrivee: number): void {
+  relais.publier(copiePourLeFil(coeur, fil, texte, arrivee));
+}
+
+/// Il redonne ceux que les relais vont effacer. Chaque relais les reçoit un par un, comme les morceaux d'un
+/// fichier. Rend quand ils les ont.
+export const redonnerAuFil = (coeur: CoeurEntier, relais: Relais, fil: string, textes: { texte: string; arrivee: number }[]): Promise<void> =>
+  relais.confier(textes.map(({ texte, arrivee }) => copiePourLeFil(coeur, fil, texte, arrivee)));
 
 /// Un responsable publie la porte de la classe, une passation ou son nom corrigé, sous l'étiquette
 /// du code. Les relais les gardent trente jours.

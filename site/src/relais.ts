@@ -176,6 +176,8 @@ export class Relais {
   private recherches = new Map<string, Recherche>();
   private vus = new Set<string>();
   private compteur = 0;
+  private aGarder = false;
+  private aOter?: ReturnType<typeof setTimeout>;
   changement: () => void = () => {};
 
   constructor(
@@ -185,6 +187,7 @@ export class Relais {
     this.principaux = liste.principaux.map((url) => new Connexion(url, this));
     this.secours = liste.secours.map((url) => new Connexion(url, this));
     for (const texte of garde?.lire() ?? []) this.retenir(texte);
+    addEventListener('pagehide', this.oter);
     for (const c of this.principaux) c.ouvrir();
     this.equilibrer();
   }
@@ -300,11 +303,18 @@ export class Relais {
     if (!envoi || envoi.acceptePar.has(c.url)) return;
     const attendait = !envoi.acceptePar.size;
     envoi.acceptePar.add(c.url);
-    if (attendait) {
-      this.garder();
-      this.changement();
-    }
+    if (!attendait) return;
+    this.aOter ??= setTimeout(this.oter, 200);
+    this.changement();
   }
+
+  /// Ce qui est parti quitte la liste, au plus tard quand la page se ferme : il repartirait à l'ouverture suivante.
+  private oter = (): void => {
+    if (!this.aOter) return;
+    clearTimeout(this.aOter);
+    this.aOter = undefined;
+    this.ecrireLaListe();
+  };
 
   private retenir(texte: string): string {
     const e = JSON.parse(texte);
@@ -317,7 +327,16 @@ export class Relais {
     return e.id;
   }
 
+  /// Ce qui part d'un coup n'écrit la liste qu'une fois, avant que la page puisse se fermer.
   private garder(): void {
+    if (this.aGarder) return;
+    this.aGarder = true;
+    queueMicrotask(() => {
+      this.aGarder = false;
+      this.ecrireLaListe();
+    });
+  }
+  private ecrireLaListe(): void {
     const maintenant = Date.now() / 1000;
     this.garde?.ecrire([...this.envois.values()].filter((e) => !e.acceptePar.size && e.expire > maintenant).map((e) => e.texte));
   }

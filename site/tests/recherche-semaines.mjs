@@ -30,8 +30,8 @@ const { code } = classe;
 const [, deYanis, deLea, dInes] = classe.membres;
 const porte = classe.signerLaPorte(responsables, LUNDI_9 + 1, [coeur.regler_la_recherche('alternance', 1, '2026-11-16', QUESTIONS)]);
 const JETON = Buffer.alloc(16, 7).toString('base64url');
-const ouvrir = async (nom, cles, stockage, { options = TEL, url, liste = LISTE } = {}) => {
-  const page = await ouvrirUnAppareil(navigateur, nom, options, { quand: new Date(horloge()), url, cles: cles.secrets(), liste, stockage });
+const ouvrir = async (nom, cles, stockage, { options = TEL, url, liste = LISTE, avant } = {}) => {
+  const page = await ouvrirUnAppareil(navigateur, nom, options, { quand: new Date(horloge()), url, cles: cles.secrets(), liste, stockage, avant });
   page.setDefaultTimeout(15_000);
   return page;
 };
@@ -69,10 +69,29 @@ try {
   await repondre(telYanis, 'J’ai trouvé');
   await jusqua(async () => (await pointsDe('awa', yanis))[0]?.arrive, 'le contrat de Yanis chez Awa');
   await direA([awa, julien], noah, '2026-11-16', 'bloque', [2, 0, 0]);
-  const telLea = await lApprenant('lea', lea, deLea, { liste: { principaux: reseauDeLea.urls, secours: [] } });
+  // Sa connexion tombe pendant qu'elle coche.
+  const cocherALaCoupure = () => {
+    const { WebSocket: Vraie } = window;
+    window.WebSocket = class extends Vraie {
+      constructor(...a) {
+        super(...a);
+        this.addEventListener('close', () => setTimeout(() => window.__aLaCoupure?.()));
+      }
+    };
+  };
+  const telLea = await lApprenant('lea', lea, deLea, { liste: { principaux: reseauDeLea.urls, secours: [] }, avant: cocherALaCoupure });
   await questionnaire(telLea).first().click();
-  reseauDeLea.couper();
   await telLea.fill('#reponse-0', '3');
+  await telLea.evaluate(() => {
+    window.__aLaCoupure = () => {
+      delete window.__aLaCoupure;
+      document.querySelector('.choix input[value="bloque"]').closest('label').click();
+      window.__cochee = document.querySelector('.choix input:checked')?.value ?? 'aucune';
+    };
+  });
+  reseauDeLea.couper();
+  const cochee = await (await telLea.waitForFunction(() => window.__cochee)).jsonValue();
+  verifier(cochee === 'bloque' && (await telLea.locator('.choix input:checked').count()) === 1, `la connexion tombe pendant que Léa coche une réponse : elle reste cochée (${cochee})`);
   await repondre(telLea, 'Ça avance');
   await telLea.getByText(/Pas de réseau/).waitFor();
   await eteindre('lea');
@@ -146,6 +165,8 @@ try {
   verifier((await muets()).map((t) => t.replace(/\s+/g, ' ')).join(' / ') === 'Noah Petit depuis 3 semaines / Léa Martin depuis 2 semaines / Inès Roux depuis 2 semaines', `deux semaines après, celui dont on est sans nouvelles depuis le plus longtemps est en haut (${(await muets()).join(' / ').replace(/\s+/g, ' ')})`);
   await telAwa.click('.touche[data-geste="relancer"]');
   await laLigne(telAwa, 'Noah Petit').getByText(/relance à 10\sh/).waitFor();
+  // Personne n'ouvrira l'app d'ici janvier : c'est cette copie de la porte que Sandrine trouvera.
+  await jusqua(() => sous(coeur.etiquette_de_classe(code)).some((e) => e.created_at > horloge() / 1000 - 60), 'la porte redonnée aux relais');
   await avancer(JOUR);
   await telAwa.locator('.touche', { hasText: 'Relancer les 3' }).waitFor();
   await telAwa.click('[data-geste="retour"]');

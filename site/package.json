@@ -35,6 +35,7 @@
     "hors-ligne": "node tests/hors-ligne.mjs",
     "pannes": "node tests/pannes.mjs",
     "place": "node tests/place.mjs",
+    "beaucoup": "node tests/beaucoup.mjs",
     "avant-apres": "node outils/avant-apres.mjs"
   },
   "devDependencies": {

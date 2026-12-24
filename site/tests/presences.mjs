@@ -217,10 +217,12 @@ try {
   const telAwa = await ouvrir('awa', awa, { appels: { [code]: { journal: appel.journal(), secret: appel.secret() } } });
   await telAwa.click('[data-geste="clore"]');
   await telAwa.locator('[data-geste="annuler"]').waitFor();
-  verifier(!(await telAwa.locator('[data-geste="voirLaFeuille"]').count()) && /La feuille part au registre public dans 30 secondes/.test(await texteDe(telAwa)), 'pendant les trente secondes, la clôture s’annule : la feuille ne se montre pas encore');
+  await telAwa.getByText('La feuille part au registre public dans').waitFor();
+  verifier(!(await telAwa.locator('[data-geste="voirLaFeuille"]').count()), 'pendant les trente secondes, la clôture s’annule : la feuille ne se montre pas encore');
   await avancer(31_000);
   await telAwa.locator('[data-geste="voirLaFeuille"]').waitFor();
-  verifier(/La feuille n’est pas encore au registre public/.test(await texteDe(telAwa)), 'ensuite « Voir la feuille » prend sa place, et la ligne de faits ne dit pas trop tôt qu’elle est au registre');
+  await telAwa.getByText('La feuille n’est pas encore au registre public').waitFor();
+  verifier(!(await telAwa.locator('[data-geste="annuler"]').count()), 'ensuite « Voir la feuille » prend sa place, et la ligne de faits ne dit pas trop tôt qu’elle est au registre');
   await telAwa.getByText(/Feuille déposée au registre public à 9\sh\s12/).waitFor();
   await seTouche(telAwa, '145-formateur-clos', 'l’appel clos');
   await telAwa.click('[data-geste="voirLaFeuille"]');
