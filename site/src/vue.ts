@@ -131,6 +131,38 @@ document.addEventListener('click', (e) => {
   else ecrit.gestes[cible.dataset.geste!]?.(cible);
 });
 
+// À la souris et sur un iPhone, un bouton réécrit entre l'appui et le relâché perd le clic. Ce que le réseau change
+// pendant ce temps s'écrit juste après : cent millisecondes, un iPhone donne le clic un peu plus tard.
+const APPUI_MS = 3000;
+const APRES_MS = 100;
+let appui: ReturnType<typeof setTimeout> | undefined;
+const apresLAppui = new Set<() => void>();
+const appuyer = (ms: number) => {
+  clearTimeout(appui);
+  appui = setTimeout(relacher, ms);
+};
+function relacher(): void {
+  clearTimeout(appui);
+  appui = undefined;
+  const attendent = [...apresLAppui];
+  apresLAppui.clear();
+  attendent.forEach((redessiner) => redessiner());
+}
+addEventListener('pointerdown', () => appuyer(APPUI_MS), true);
+for (const fin of ['pointerup', 'pointercancel']) addEventListener(fin, () => appui && appuyer(APRES_MS), true);
+// Ce que fait le geste, lui, se voit tout de suite.
+addEventListener(
+  'click',
+  () => {
+    clearTimeout(appui);
+    appui = undefined;
+    if (apresLAppui.size) setTimeout(relacher);
+  },
+  true,
+);
+/// Vrai pendant qu'on appuie sur l'écran : ce dessin attend qu'on relâche.
+export const sousLeDoigt = (redessiner: () => void): boolean => appui !== undefined && !!apresLAppui.add(redessiner);
+
 // L'erreur d'un champ s'en va dès qu'on le corrige, sans réécrire l'écran sous le clavier.
 document.addEventListener('input', (e) => {
   const champ = e.target as Element;

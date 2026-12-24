@@ -46,7 +46,7 @@ import { lesSupports } from './supports';
 import { codeDe, enumerer, phrase } from './textes';
 import { ecransDesTuteurs } from './ecrans-tuteurs';
 import { type Apprenant, lesTuteurs } from './tuteurs';
-import { type Gestes, aQuelMoment, afficher, codeAffiche, dateIso, demiJournee, esc, heure, heureCourte, horaire, horloge, ic, jour, monAppareil, paves } from './vue';
+import { type Gestes, aQuelMoment, afficher, codeAffiche, dateIso, demiJournee, esc, heure, heureCourte, horaire, horloge, ic, jour, monAppareil, paves, sousLeDoigt } from './vue';
 
 type Vue =
   | { ecran: 'cours' }
@@ -1453,7 +1453,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     }
   };
   const rendre = () => {
-    if (arrete) return;
+    if (arrete || sousLeDoigt(rendre)) return;
     // Un appel clos n'a plus de gestes pour une personne.
     if ((vue.ecran === 'nom' || vue.ecran === 'lire') && (!appel || appel.close())) quitter({ ecran: 'cours' });
     if (resteOuverte() && estUnOnglet(vue)) [onglet, vue] = [vue.ecran, { ecran: 'cours' }];

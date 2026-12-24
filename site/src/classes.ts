@@ -12,7 +12,7 @@ import { sansClasse } from './entree';
 import { CLASSES_AU_PLUS, type ClasseGardee, classes, ecrire, estResponsable, garderClasse, lire, pourUnResponsable } from './etat';
 import { type Correspondance, afficherLesMessages } from './messages';
 import { attendreLeReseau, charger, oublierLeLien, prendreLaDerniereVersion } from './pages';
-import { afficher, dateIso, esc, horaire, ic, jour } from './vue';
+import { afficher, dateIso, esc, horaire, ic, jour, sousLeDoigt } from './vue';
 
 /// Ce qu'une classe dit de maintenant : de quoi choisir la classe du moment et ranger « Mes cours ».
 export interface Moment {
@@ -353,6 +353,7 @@ const duMoment = (): Rangee | undefined => {
 // Un appel s'ouvre dans une autre classe pendant qu'on regarde l'écran d'entrée d'une classe où
 // rien ne presse : l'app montre celle de l'appel. Au milieu d'un geste, elle ne bouge pas.
 function reconsiderer(): void {
+  if (sousLeDoigt(reconsiderer)) return;
   dessinerACote();
   if (aLEcran !== 'classe' || !affichee || bureau() || document.activeElement?.matches('textarea, input:not([type="radio"])')) return;
   const actuelle = suivis.get(affichee);
@@ -377,6 +378,7 @@ document.addEventListener('click', (e) => {
 });
 
 function actualiser(): void {
+  if (sousLeDoigt(actualiser)) return;
   dessinerACote();
   dessinerHorsClasse();
   if (aLEcran === 'classe' || yALaPlace('entree')) suivis.get(affichee ?? '')?.actualiser();

@@ -30,7 +30,7 @@ import { type CeQueSaitLeTelephone, absences, ajusterLaSemaine, lAbsenceDuJour, 
 import { lesSupportsRecus } from './supports-recus';
 import { enumerer, phrase } from './textes';
 import { ecouter } from './voix';
-import { aQuelMoment, afficher, dateIso, demiJournee, esc, heure, horaire, horloge, ic, installable, installer, jour, surIPhone, surLEcranDAccueil } from './vue';
+import { aQuelMoment, afficher, dateIso, demiJournee, esc, heure, horaire, horloge, ic, installable, installer, jour, sousLeDoigt, surIPhone, surLEcranDAccueil } from './vue';
 
 type Vue =
   | { ecran: 'jour' }
@@ -998,7 +998,7 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
   };
 
   const rendre = () => {
-    if (arrete || !nav.affichee()) return;
+    if (arrete || !nav.affichee() || sousLeDoigt(rendre)) return;
     if (!classe.acceptation) return attente();
     if (vue.ecran === 'page') return vue.page.rendre();
     if (vue.ecran === 'messages') return ecranMessages();
