@@ -249,7 +249,7 @@ export function lecteur(o: ALire): Page {
     rendre: () => {
       afficher(
         'tel',
-        o.titre,
+        `${o.barre}, ${o.titre}`,
         `<header class="barre"><h1 class="barre-titre" tabindex="-1">${esc(o.barre)}</h1><span class="mono" id="page"></span></header>
          <main class="page" id="lu" tabindex="0">
            <section><h2 class="gros">${esc(o.titre)}</h2><p class="mono">${esc(o.sous)}</p></section>
