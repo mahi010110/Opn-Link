@@ -178,6 +178,21 @@ Avec les demandes et la documentation, le même jour : 289 Ko chez un apprenant,
 296 Ko sans les polices chez un responsable. Hors ligne, 404 Ko, et 258 de plus
 chez un responsable.
 
+Mesuré le 24 décembre 2026, avec le bureau du centre : 298 Ko chez un apprenant, dont
+165 pour le cœur et 88 pour les polices. Les polices étaient ce qui pouvait
+s'alléger :
+
+- Public Sans vient maintenant en trois fichiers : les lettres du français (26 Ko),
+  celles des autres langues d'Europe (18), et celles du vietnamien (8). Le navigateur
+  prend les deux derniers quand un nom en a besoin. Comparés lettre par lettre au
+  fichier du kit, les trois ont la même version, et ni une forme ni une largeur ne
+  change. Le premier chargement d'un apprenant fait 286 Ko ;
+- IBM Plex Mono reste entière, 38 Ko. Les fichiers découpés que publie IBM dessinent
+  autrement le « r » et l'astérisque. Ceux de Fontsource ont les mêmes formes et
+  rendraient 24 Ko de plus, mais la licence de Plex réserve son nom, et un fichier
+  modifié n'a pas le droit de le porter ([questions-ouvertes.md](questions-ouvertes.md)) ;
+- découper Silkscreen rendrait moins d'1 Ko.
+
 ## Un mois de feuilles
 
 Quarante demi-journées de vingt-quatre apprenants, mesurées le 23 décembre 2026
@@ -194,6 +209,33 @@ sur la machine de l'environnement cloud :
 - compiler SHA-256 pour la vitesse ne pèse rien de plus. Ouvrir le code d'une
   classe prend 120 ms au lieu de 155 ;
 - le PDF du mois se fait en 0,3 seconde sous Node, et pèse 1 094 Ko.
+
+## Ouvrir l'app avec beaucoup de classes
+
+Mesuré le 24 décembre 2026 dans Chromium, sur la machine de l'environnement cloud, chez
+une personne du centre, avec des classes de vingt-cinq apprenants à la fin d'une année
+ordinaire. « Au ralenti » veut dire un processeur ralenti quatre fois, à peu près un
+ordinateur ou un téléphone d'entrée de gamme :
+
+- avant, dix classes s'ouvraient en 0,85 seconde, et en 3,7 au ralenti. Une seconde de
+  calcul passait à vérifier 1 200 signatures que l'appareil avait déjà vérifiées ;
+- maintenant, l'appareil les retient ([contrat.md](contrat.md), « Les signatures déjà
+  vérifiées »). Dix classes s'ouvrent en 0,24 seconde, et en 0,9 au ralenti. Vingt
+  classes en 0,35, et en 1,3 au ralenti ;
+- après trois semaines sans ouvrir l'app, il fallait 31 secondes. Les 710 textes que les
+  relais allaient effacer repartaient d'un coup, et chaque reçu réécrivait la liste des
+  envois et tout l'écran. Ils repartent par paquets de dix, l'écran se dessine une fois
+  pour tous, et c'est fini en moins de 5 secondes, sans gêner la page ;
+- chez un apprenant, une classe d'une année s'ouvre en 0,05 seconde au lieu de 0,1, et en
+  0,3 au lieu de 0,6 avec un processeur ralenti six fois.
+
+La place, avec les mêmes classes : une classe ordinaire fait 609 000 caractères, une
+classe à temps plein où l'on écrit beaucoup 2 211 000. localStorage en tient cinq
+millions. Y écrire avec sept classes bloquait la page 22 ms à chaque changement, et 187
+sur un processeur ralenti six fois. Dans la base du navigateur, une classe ordinaire
+entière en prend 1,2, et 7,6 au ralenti. Une page qui se ferme peut encore y écrire ce
+qu'un geste vient de faire, mais plus rien une fois l'événement `pagehide` reçu : ce
+qu'elle écrit à ce moment-là se perd dans Chromium.
 
 ## Le code de la classe, dans le navigateur
 

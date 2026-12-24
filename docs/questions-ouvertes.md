@@ -132,22 +132,14 @@ prochain cours s'annonce déjà sur le fil de la classe.
 
 ### Le nombre de classes
 
-L'app s'arrête à dix classes depuis le 24 novembre 2026. La personne du centre décrite
-dans [brief-conception.md](brief-conception.md) en suit douze.
+L'app s'arrêtait à dix classes. La personne du centre décrite dans
+[brief-conception.md](brief-conception.md) en suit douze. Depuis le 24 décembre 2026,
+les classes d'un responsable sont dans la base du navigateur, qui a de la place, et
+vingt classes d'une année s'ouvrent en 1,3 seconde sur un processeur ralenti quatre fois
+([mesures.md](mesures.md)).
 
-Ce qui limite, c'est la place. L'état des classes est dans la petite mémoire du
-navigateur, qui tient cinq millions de caractères. Mesuré le 24 décembre 2026, pour
-vingt-cinq apprenants au bout d'une année : 609 000 caractères pour une classe
-ordinaire, 2 211 000 pour une classe à temps plein où l'on écrit beaucoup. La mémoire
-est pleine à huit classes dans le premier cas, à deux dans le second. L'app dit alors
-qu'elle ne garde plus rien de neuf.
-
-Chaque classe ira donc à part dans la base du navigateur, avec les fichiers et les
-feuilles, comme le prévoit [architecture.md](architecture.md) : c'est le début de
-l'étape 8.
-
-Recommandation : monter ensuite la limite à vingt, si vingt classes d'une année
-s'ouvrent encore vite sur un vieux téléphone.
+La limite est à vingt, à valider par le mainteneur. Elle sert surtout à ce qu'un appareil
+ne grossisse pas sans fin : une classe fermée libère sa place.
 
 ### Deux niveaux au plus, au téléphone
 
@@ -220,13 +212,14 @@ quand la caméra ne marche pas, le QR quand il n'y a pas de réseau.
 
 ## À fixer au prototype
 
-- Le nombre maximum de classes : dix pour l'instant (« Le nombre de classes »,
+- Le nombre maximum de classes : vingt pour l'instant (« Le nombre de classes »,
   plus haut). Les relais ne limitent pas : ils acceptent de 20 à 200 abonnements par
   connexion, et un seul peut suivre plusieurs classes.
 - Le plafond de poids du site de l'apprenant : 300 Ko compressés au premier
-  chargement sont retenus. Mesuré le 24 décembre 2026 : 298 Ko, dont 165 pour
-  le cœur et 88 pour les polices. S'il manque de la place, des polices réduites à
-  l'alphabet latin en rendraient environ 40.
+  chargement sont retenus. Mesuré le 24 décembre 2026 : 286 Ko, dont 167 pour
+  le cœur et 73 pour les polices. S'il manque de la place, IBM Plex Mono réduite aux
+  lettres du français en rendrait 24. Sa licence veut alors qu'elle change de nom dans
+  les styles, ou l'accord d'IBM. Recommandation : ne pas y toucher tant que ça tient.
 - Les largeurs où l'écran passe à deux puis à trois fenêtres : 600 et 901 px
   sont retenus, et gardés après essai le 23 décembre 2026.
 

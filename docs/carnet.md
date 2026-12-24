@@ -875,3 +875,19 @@ refusés.
   partie « Les choix du prototype, à valider ». Deux questions attendent le mainteneur
   dans [questions-ouvertes.md](questions-ouvertes.md) : le cours annoncé dont personne n'a
   lancé l'appel, et le nombre de classes.
+
+## 24 décembre 2026 : l'app s'ouvre vite, même avec vingt classes
+
+- Le mainteneur a demandé de mettre tout le travail sur `main`, pour l'essayer en entier.
+  Le site en ligne est cette version. Il est essayé avec les vrais relais : créer une
+  classe, y entrer, accepter, lancer l'appel, signer et clore.
+- Les classes d'un responsable sont dans la base du navigateur. Un appareil en suit vingt,
+  au lieu de dix, à valider.
+- Dix classes d'une année s'ouvrent en 0,24 seconde au lieu de 0,85, et en moins de 5 au
+  lieu de 31 après trois semaines d'absence ([mesures.md](mesures.md)). L'appareil
+  retient les signatures qu'il a vérifiées, dans un format du contrat.
+- Le premier chargement d'un apprenant fait 286 Ko au lieu de 298 : Public Sans vient en
+  trois fichiers. IBM Plex Mono reste entière, à cause de sa licence.
+- Corrigé : relancer un appel à la seconde où l'ancien devenait définitif perdait la
+  feuille de l'ancien.
+- La suite de l'étape 8 est la phrase de secours et les appareils reliés.

@@ -114,7 +114,7 @@ personne, la fermeture d'une classe, et l'app pour ordinateur. L'ordre est dans
 - Les formats sont décrits à l'octet près dans
   [docs/contrat.md](docs/contrat.md), chacun avec son vecteur de test et un
   numéro de version. Une version future devra toujours lire les anciennes.
-- Un site léger. Le premier chargement d'un apprenant pèse 298 Ko
+- Un site léger. Le premier chargement d'un apprenant pèse 286 Ko
   compressés, pour un plafond de 300 Ko. Le cœur se compile en deux versions :
   celle d'un apprenant laisse de côté ce que seuls les responsables appellent.
   Leurs écrans, la page du tuteur et ce qui lit un PDF se chargent à part.
@@ -129,12 +129,12 @@ personne, la fermeture d'une classe, et l'app pour ordinateur. L'ordre est dans
 
 ## Comment c'est testé
 
-- 172 tests du cœur, lancés en natif puis dans Chromium, en WebAssembly. Les
+- 178 tests du cœur, lancés en natif puis dans Chromium, en WebAssembly. Les
   formats sont vérifiés contre leurs vecteurs. 65 autres tests portent sur ce qui
   fabrique les PDF. Un programme à part fait relire 25 sortes de documents signés
   par poppler, OpenSSL et pyHanko, et les feuilles de présence par veraPDF.
-- Vingt-sept scénarios Playwright jouent la classe de bout en bout, sur plusieurs
-  appareils et des relais locaux : 994 vérifications. Le plus long crée une
+- Vingt-neuf scénarios Playwright jouent la classe de bout en bout, sur plusieurs
+  appareils et des relais locaux : 1 028 vérifications. Le plus long crée une
   classe, la rejoint, fait l'appel sur dix appareils, coupe le réseau, décale les
   horloges et essaie de tricher. Les autres jouent le justificatif d'une absence,
   le tuteur, les annonces avec un fichier, les documents à signer et les jours
@@ -223,7 +223,7 @@ course material, job-search follow-up, private messages, absence reporting, and 
 office for the centre that lists what is missing across all its classes. Data stays
 on the devices and travels end-to-end encrypted through public Nostr relays. The core
 is written in Rust and compiled to WebAssembly; the site is TypeScript without a
-framework. It is tested by 172 core tests and twenty-seven Playwright scenarios (994
+framework. It is tested by 178 core tests and twenty-nine Playwright scenarios (1,028
 checks, up to ten devices at once), and every new check is proven by breaking on
 purpose what it guards.
 

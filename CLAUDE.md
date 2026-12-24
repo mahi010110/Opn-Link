@@ -19,7 +19,7 @@ novembre 2026, le formateur lit le QR d'un apprenant sans réseau avec sa
 caméra, l'apprenant voit sa semaine et « En règle », et le prochain cours
 s'annonce à la clôture. Le même jour, le chef nomme des adjoints, passe la
 main et change les horaires, et l'apprenant corrige son nom. Le 24 novembre
-2026, un téléphone suit plusieurs classes, dix au plus : l'app s'ouvre sur
+2026, un téléphone suit plusieurs classes, vingt au plus : l'app s'ouvre sur
 la classe du moment, et « Mes cours » range celles du formateur. Un
 responsable corrige son nom, comme l'apprenant. Les responsables publient
 des annonces sur le fil de la classe, et l'apprenant les lit ou les écoute.

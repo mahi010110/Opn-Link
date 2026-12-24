@@ -26,13 +26,13 @@ Pour une nouvelle discussion, dans un conteneur neuf.
    `maquettes/outils/prendre-style.mjs`), cloner `Open-Contact` à côté de
    `opn-link`, puis lancer `npm run style` dans `maquettes/`.
 3. Vérifier que tout passe, comme le 24 décembre 2026 :
-   - `cd coeur && cargo test` : 172 tests ;
+   - `cd coeur && cargo test` : 178 tests ;
    - `cargo test --target wasm32-unknown-unknown` : les mêmes, dans
      Chromium ;
    - `cd ../papier && cargo test` : 65 tests, sur ce qui fabrique les PDF ;
    - `cd ../site && npm run construire && npm run verifier` : le cœur
      d'abord, dont les types de l'interface ont besoin ;
-   - les vingt-sept scénarios de « Lancer les tests », plus bas, sans aucun échec ;
+   - les vingt-neuf scénarios de « Lancer les tests », plus bas, sans aucun échec ;
    - `node outils/planches.mjs` : les captures en planches, à regarder.
 4. Reprendre la suite, dans l'ordre de « La suite » plus bas. Les
    questions qui attendent le mainteneur sont dans
@@ -1057,6 +1057,38 @@ apprenant : 117 vérifications, et 164 défauts posés exprès, tous vus.
 
 « Archives » n'est pas dans la colonne : une classe fermée viendra avec l'étape 9.
 
+## Étape 8 : plusieurs appareils et la phrase de secours
+
+Fait le 24 décembre 2026, avant les appareils eux-mêmes, la place et la vitesse. Deux
+appareils d'une même personne se diront tout : il fallait d'abord que chacun puisse tout
+garder, et s'ouvre vite avec ça.
+
+- Les classes d'un responsable sont dans la base du navigateur, un champ par rangée. Un
+  message qui arrive ne réécrit que les messages. La petite mémoire du navigateur n'en
+  garde qu'une copie, avec de quoi rester responsable si le navigateur efface la base.
+- Quand la place manque, l'écran le dit, et rien de ce qui était gardé ne se perd. Quand
+  la base ne s'ouvre plus, l'app s'arrête et le dit, au lieu de repartir d'une classe
+  vide.
+- Un appareil suit vingt classes au lieu de dix. Vingt classes d'une année s'ouvrent plus
+  vite que dix avant ([mesures.md](mesures.md), « Ouvrir l'app avec beaucoup de
+  classes »).
+- L'appareil retient les signatures qu'il a vérifiées, et ne les revérifie pas à chaque
+  ouverture.
+- Ce que les relais vont effacer repart par petits groupes, et l'écran se dessine une
+  fois pour tout ce qui arrive ensemble.
+- Le premier chargement d'un apprenant fait 286 Ko au lieu de 298 : les lettres rares se
+  chargent quand un nom en a besoin.
+
+`place.mjs` joue la base : elle se ferme, se vide, se coupe, n'a plus de place, et le
+téléphone tue l'app juste après un geste. 24 vérifications, et 28 défauts posés exprès,
+tous vus. `beaucoup.mjs` joue ce qui arrive en nombre : 8 vérifications, et 11 défauts.
+Cinq autres défauts, sur les envois, le dessin des écrans et les polices, sont vus par
+les scénarios qui les gardaient déjà. Le cœur en a quinze sur les signatures retenues.
+
+Corrigé en passant : un formateur qui relançait un appel à la seconde où l'ancien
+devenait définitif perdait la feuille de l'ancien. Le scénario `place` a échoué une fois
+là-dessus, et c'était l'app qui avait tort.
+
 ## La suite : la première version complète
 
 Le mainteneur ne veut ni bêta ni essai avec une classe (17 novembre 2026) :
@@ -1103,9 +1135,8 @@ on construit directement la première version complète
 7. Le suivi de la recherche, le tableau de la classe et le bureau du centre. Fait les
    23 et 24 décembre 2026 (« Étape 7 », plus haut).
 8. Plusieurs appareils et la phrase de secours. « J'ai une phrase de secours » va
-   sur le premier écran, et sur « Opn-Link ne s'ouvre pas ». Avant, chaque classe
-   sort de la petite mémoire du navigateur : huit classes d'une année la remplissent
-   ([questions-ouvertes.md](questions-ouvertes.md), « Le nombre de classes »).
+   sur le premier écran, et sur « Opn-Link ne s'ouvre pas ». La place et la vitesse
+   sont faites le 24 décembre 2026 (« Étape 8 », plus haut).
 9. Fermer la classe. C'est aussi ce qui rendra de la place sur un appareil plein,
    et la façon de se défaire d'une classe qui ne s'ouvre plus.
 
@@ -1164,11 +1195,13 @@ npm run identite-preuves                        # l'identité dans les PDF, un n
 npm run ouvertures                              # rouvrir l'app : rien ne se redit, rien ne se perd
 npm run hors-ligne                              # sans réseau, puis avec une nouvelle version
 npm run pannes                                  # l'app, une classe ou la salle ne s'ouvre pas, rien ne se garde
+npm run place                                   # la base des classes : reprise, fermée, vidée, pleine
+npm run beaucoup                                # beaucoup de textes d'un coup, et les signatures retenues
 node outils/planches.mjs                        # les captures en planches
 ```
 
-Les vingt-sept scénarios ont chacun leurs relais. Quatre se jouent en même temps sur
-une machine à quatre cœurs. `classe` prend moins de trois minutes, les autres
+Les vingt-neuf scénarios ont chacun leurs relais. Quatre se jouent en même temps sur
+une machine à quatre cœurs. `classe` prend moins de quatre minutes, les autres
 moins d'une.
 
 ## Le plan de départ : l'appel, de bout en bout
@@ -1347,9 +1380,9 @@ Pour plusieurs classes (24 novembre 2026) :
   sous le lieu, quelle que soit la longueur de la date. Tant que la demande
   attend, la barre porte déjà le nom de la classe : le bouton dit alors
   « Mes classes » ;
-- un téléphone suit dix classes au plus
-  ([questions-ouvertes.md](questions-ouvertes.md)). Au-delà, l'écran dit
-  « Une classe fermée libère sa place » ;
+- un appareil suit vingt classes au plus
+  ([questions-ouvertes.md](questions-ouvertes.md)). C'était dix jusqu'au 24 décembre
+  2026. Au-delà, l'écran dit « Une classe fermée libère sa place » ;
 - la salle montre la classe de la dernière lettre « appel » ou « montrer »
   du téléphone, et sa seule classe s'il n'en a qu'une ;
 - les secrets d'une classe se gardent sur l'appareil, avec elle.
@@ -1808,6 +1841,17 @@ Pour le bureau du centre (24 décembre 2026) :
 - « Créer une classe » demande si on est formateur ou du centre ;
 - une classe que l'app ne sait pas lire vient en dernier, et le bureau dit qu'il ne la
   compte pas.
+
+Pour la place et la vitesse (24 décembre 2026) :
+
+- vingt classes au plus par appareil ;
+- quand la base du navigateur ne s'ouvre pas, l'app s'arrête sur « Opn-Link ne s'ouvre
+  pas », avec « Réessayer ». Repartir de la copie montrerait des classes sans leurs
+  messages ni leurs feuilles, comme si tout s'était perdu ;
+- quand le navigateur a effacé la base, l'app repart de la copie, sans encore le dire.
+  Redemander aux autres responsables ce qu'ils gardent vient avec les appareils reliés ;
+- Public Sans vient de Fontsource, en trois fichiers. Le kit et les maquettes gardent le
+  leur : la même version, avec les mêmes formes.
 
 ## Ce qu'il tranche
 
