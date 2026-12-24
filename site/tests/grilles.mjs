@@ -319,7 +319,8 @@ try {
   await tablette.locator('main .rangee', { hasText: 'Noah Petit' }).waitFor();
   verifier(!enListe && !enSemaines && !(await tablette.locator('.tableau').count()), 'à la tablette, « Suivi », « Présences » et « Tableau » gardent leurs listes et leurs semaines');
 
-  await tablette.setViewportSize({ width: 390, height: 844 });
+  // Assez bas pour que la page de Zoé défile aussi.
+  await tablette.setViewportSize({ width: 390, height: 480 });
   await tablette.locator('.plan').waitFor({ state: 'detached' });
   const zoe = tablette.locator('main .rangee', { hasText: 'Zoé Perrin' });
   await defilerJusqua(zoe);
