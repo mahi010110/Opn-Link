@@ -8,7 +8,7 @@
 // npm run construire, puis npm run semaines.
 
 import { lancerRelais } from '../outils/relais.mjs';
-import { ORDI, TEL, aLaDocumentation, auSuivi, choisirUnFichier, coeur, demander, deposer, horloge, lancerLeNavigateur, leSupportDepose, regler, serveur, uneClasse } from './banc.mjs';
+import { ORDI, TEL, aLaDocumentation, auSuivi, choisirUnFichier, coeur, demander, deposer, horloge, laColonne, lancerLeNavigateur, leSupportDepose, regler, serveur, uneClasse } from './banc.mjs';
 import { avancer, boiteDe, capturer, capturerLEchec, classeDe, conclure, enPdf, eteindre, gardesDe, jusqua, ouvrirUnAppareil, publierSur, rallumer, reseau, texteDe, verifier } from './banc.mjs';
 
 const HEURE = 3_600_000;
@@ -131,7 +131,7 @@ try {
   const relances = [noah, yanis, ines, lea].map((x) => lettresDe(x, 'relance-demande').length).join();
   const ordiJulien = await ouvrir('julien', julien, { classes: [classe.chezUnResponsable('adjoint')], moi: { prenom: 'Julien', nom: 'Morel' } }, { options: ORDI });
   await auSuivi(ordiJulien);
-  await laLigne(ordiJulien, ATTESTATION).click();
+  await laColonne(ordiJulien, ATTESTATION).click();
   await ordiJulien.getByText(/Relance le jeu\. 19 nov\., 10\sh\s\d\d, par Awa Diallo\./).waitFor();
   verifier(relances === '1,1,1,0' && (await ordiJulien.locator('.touche[data-geste="relancer"]').count()) === 0 && !(await aSuivre(ordiJulien)).some((t) => t.includes(ATTESTATION)), 'Awa relance les trois autres, une fois par jour pour tous les responsables, et rien ne part à Léa');
   await laLigne(ordiJulien, 'Léa Martin').getByText('attestation-rc.pdf').waitFor();
@@ -245,7 +245,7 @@ try {
 
   // Léa rouvre l'app : Julien n'a jamais eu son PDF.
   await auSuivi(ordiJulien);
-  await laLigne(ordiJulien, ATTESTATION).click();
+  await laColonne(ordiJulien, ATTESTATION).click();
   await laLigne(ordiJulien, 'Léa Martin').click();
   await depliee(ordiJulien, 'Léa Martin').getByText('le fichier arrive').waitFor();
   await rallumer('lea');

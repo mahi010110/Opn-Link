@@ -3,7 +3,7 @@
 
 import { nomDe } from './contexte';
 import { enJour, estArrive } from './creneaux';
-import { avantLe, enCours, enRetard } from './documents';
+import { avantLe, enCours, estEnRetard } from './documents';
 import type { Partage, Suivis } from './envoyes';
 import type { Apprenant } from './tuteurs';
 import { aQuelMoment, esc, heure, ic, jour } from './vue';
@@ -37,8 +37,7 @@ export const uneLigne = (parties: string[]): string => esc(parties.filter(Boolea
 /// Où en est un envoi : à qui il est parti, combien ont répondu, et le dernier jour.
 export function ouEnSont<T extends Partage>(suivis: Suivis<T>) {
   const combien = (x: T) => ({ fait: suivis.ontRepondu(x).length, total: suivis.destinataires(x).length });
-  // Celui qui est entré dans la classe après le dernier jour n'est pas en retard.
-  const lesRetards = (x: T) => (enRetard(x) ? suivis.sansReponse(x).filter((a) => a.entree <= x.avant!) : []);
+  const lesRetards = (x: T) => suivis.sansReponse(x).filter((a) => estEnRetard(x, a));
   /// « arrivera lundi, 8 h », puis « avant ven. 20 nov. », puis « 5 en retard, depuis le ven. 20 nov. »
   const dernierJour = (x: T): string => {
     if (!estArrive(x)) return `arrivera ${aQuelMoment(x.arrivee)}`;

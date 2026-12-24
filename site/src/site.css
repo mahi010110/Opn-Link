@@ -162,12 +162,117 @@ button.rangee:first-child {
 }
 
 /* Une demi-journée qui a une feuille s'ouvre : sa case a le relief d'un bouton. */
-button.case {
+.semaine button.case {
   color: var(--text-body);
   background: var(--surface-chrome);
   border-color: var(--border-strong);
   box-shadow: var(--bevel-up), var(--shadow-raised);
   cursor: pointer;
+}
+
+/* La grille de la classe, à l'ordinateur (grille.ts) : elle défile dans son cadre, et ses titres et ses
+   noms restent en vue. */
+.page > .defile {
+  flex: 0 1 auto;
+  overflow: auto;
+  scroll-padding: 6rem 0 0 12rem;
+}
+.defile > .grille {
+  width: max-content;
+  min-width: 100%;
+  padding: 0;
+}
+.grille > div {
+  display: contents;
+}
+.grille .tete,
+.grille .nom {
+  position: sticky;
+  z-index: 1;
+  background: var(--surface-window);
+  box-shadow: 0 0 0 2px var(--surface-window);
+}
+.grille .tete {
+  top: 0;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+.grille .nom,
+.grille .coin {
+  left: 0;
+}
+.grille .nom {
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  white-space: normal;
+}
+.grille .coin {
+  z-index: 2;
+  padding-right: 12px;
+  text-align: left;
+}
+/* Un titre ne donne pas sa largeur à la colonne, et n'y prend pas toute la hauteur. */
+.grille .tete button {
+  width: 0;
+  min-width: 100%;
+}
+.grille .tete b {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  font-weight: inherit;
+}
+.grille .tete .mono {
+  font-size: var(--text-11);
+}
+.grille .case {
+  min-height: 1.5rem;
+}
+.grille button {
+  cursor: pointer;
+}
+/* Ses voisines cacheraient un trait posé autour. */
+.grille :is(.case, .compte):focus-visible {
+  outline-offset: -4px;
+}
+.reponse > .btn {
+  flex: none;
+  margin-left: auto;
+}
+/* Un nom ou un titre qui s'ouvre, dans une grille ou un tableau. */
+.ouvre {
+  min-height: var(--control-h);
+  padding: 0;
+  font: inherit;
+  text-align: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.ouvre b {
+  text-decoration: underline;
+}
+.tableau > .tete {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+.tableau .case {
+  display: inline-grid;
+}
+.ordi .tableau .btn {
+  min-height: var(--control-h);
+}
+kbd {
+  font-family: var(--font-mono);
+  font-size: var(--text-11);
+  letter-spacing: 0;
+  text-transform: none;
 }
 
 /* Ce qui prouve une présence, sous la ligne qui l'ouvre. */
@@ -209,7 +314,14 @@ body.ordi {
 .tab > .plan,
 .ordi > .plan {
   flex: 1;
-  grid-template-rows: minmax(0, 1fr);
+  grid-template: minmax(0, 1fr) / var(--fenetres);
+}
+/* Un tableau prend la place du cours et de la classe. */
+.ordi:has(main.large) > .plan {
+  grid-template-columns: 250px minmax(0, 1fr);
+}
+.ordi:has(main.large) :is(.plan, .gestes, .les-faits) > [data-place="entree"] {
+  display: none;
 }
 @media (max-width: 720px), (max-height: 500px) {
   .tab > .plan {
@@ -243,7 +355,7 @@ body.ordi {
   justify-content: space-between;
   gap: 0 24px;
 }
-.les-faits > [data-place="entree"] ~ [data-place="ouverte"] .commun {
+body:not(:has(main.large)) .les-faits > [data-place="entree"] ~ [data-place="ouverte"] .commun {
   display: none;
 }
 /* Ce qu'on envoie depuis un onglet de la classe, à côté de l'entrée : un bouton, avec ce que disait la

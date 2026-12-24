@@ -107,7 +107,7 @@ try {
   const ordiJulien = await ouvrir('julien', julien, { classes: [{ ...classe.chezUnResponsable('adjoint'), porte }], moi: { prenom: 'Julien', nom: 'Morel' } }, { options: ORDI });
   await aSuivre(ordiJulien).getByText('1 bloque', { exact: true }).waitFor();
   await aSuivre(ordiJulien).click();
-  await laLigne(ordiJulien, 'Inès Roux').click();
+  await ordiJulien.getByRole('button', { name: 'Inès Roux' }).click();
   await ordiJulien.getByText(/Relance le lun\. 23 nov\., 10\sh\s\d\d, par Awa Diallo\./).waitFor();
   verifier((await ordiJulien.locator('[data-geste="relancer"]').count()) === 0, 'une relance par jour pour tous les responsables : Julien, qui ouvre l’app après, voit celle d’Awa');
 

@@ -9,6 +9,8 @@ export type Place = 'cote' | 'entree' | 'ouverte';
 // Les largeurs de docs/regles.md, partie 2. En rem : avec un texte agrandi, il tient moins de fenêtres.
 const DEUX = 600 / 16;
 const TROIS = 901 / 16;
+// Un tableau à sept colonnes, à côté de « Mes cours ».
+const TABLEAU = 1270 / 16;
 // Celles des maquettes. À l'ordinateur, la classe a plus de place que le cours.
 const LARGEURS = {
   tablette: { cote: '15rem', entree: 'minmax(0, 1fr)', ouverte: 'minmax(0, 1fr)' },
@@ -17,6 +19,7 @@ const LARGEURS = {
 
 let places: Place[] = [];
 let ordinateur = false;
+let largePourUnTableau = false;
 const ecrits = new Map<Place, Ecrit>();
 const contenus = new WeakMap<Element, string>();
 /// Où s'écrit le prochain écran.
@@ -30,6 +33,8 @@ let touche: { repere: string; ligne: boolean } | undefined;
 
 export const yALaPlace = (place: Place): boolean => places.includes(place);
 export const aLOrdinateur = (): boolean => ordinateur;
+/// Une fenêtre dont le `main` est `large` peut prendre la place du cours et de la classe.
+export const tientUnTableau = (): boolean => largePourUnTableau;
 /// Le dernier geste vient d'une autre fenêtre que celle de droite.
 export const dAilleurs = (): boolean => !!touche;
 /// À droite revient ce qu'on y faisait : l'entrée n'a pas ouvert cette fenêtre-là.
@@ -74,10 +79,18 @@ function repartir(html: string, place: Place): Record<string, string> {
 function remplir(zone: HTMLElement, contenu: string, ouvre: boolean): void {
   if (!ouvre && contenus.get(zone) === contenu) return;
   const page = () => zone.querySelector('.page, .fen-corps');
+  const grilles = () => [...zone.querySelectorAll<HTMLElement>('.defile')];
   const defile = ouvre ? 0 : (page()?.scrollTop ?? 0);
+  // Une grille qui suit le temps s'ouvre sur sa fin, et y reste quand une colonne s'ajoute.
+  const suitLaFin = (g: HTMLElement) => 'fin' in g.dataset && g.scrollLeft + g.clientWidth >= g.scrollWidth - 1;
+  const defilent = new Map(ouvre ? [] : grilles().map((g) => [g.dataset.defile, { x: suitLaFin(g) ? undefined : g.scrollLeft, y: g.scrollTop }]));
   zone.innerHTML = contenu;
   contenus.set(zone, contenu);
   page()?.scrollTo(0, defile);
+  for (const g of grilles()) {
+    const { x, y = 0 } = defilent.get(g.dataset.defile) ?? {};
+    g.scrollTo(x ?? ('fin' in g.dataset ? g.scrollWidth : 0), y);
+  }
 }
 
 function ecrire(titre: string, html: string, gestes: Gestes): void {
@@ -143,7 +156,7 @@ const cadre = (): string => {
   };
   const largeurs = LARGEURS[ordinateur ? 'ordinateur' : 'tablette'];
   return `${ordinateur && yALaPlace('entree') ? '<header class="barre" data-place="entree" data-partie="haut"></header>' : ''}
-    <div class="plan" style="grid-template-columns: ${places.map((p) => largeurs[p]).join(' ')}">${places.map(fenetre).join('')}</div>
+    <div class="plan" style="--fenetres: ${places.map((p) => largeurs[p]).join(' ')}">${places.map(fenetre).join('')}</div>
     <footer class="bas"><div class="gestes">${zone('ouverte', 'gestes')}${zone('entree', 'gestes')}</div><div class="les-faits">${zone('entree', 'faits')}${zone('ouverte', 'faits')}</div></footer>`;
 };
 
@@ -157,7 +170,8 @@ export function disposer(voulues: Place[], redessiner: () => void): void {
   const tiennent = largeur >= TROIS ? voulues : largeur >= DEUX ? voulues.filter((p) => p !== 'cote') : [];
   const suite = tiennent.length > 1 ? tiennent : [];
   const souris = suite.includes('cote') && matchMedia('(pointer: fine)').matches;
-  if (suite.join() === places.join() && souris === ordinateur) return;
+  const large = souris && largeur >= TABLEAU;
+  if (suite.join() === places.join() && souris === ordinateur && large === largePourUnTableau) return;
 
   const autreClasse = places.length > 0 && !ecrits.has('ouverte');
   const tapes = new Map(champs().map((c) => [c.id, c.value]));
@@ -166,7 +180,7 @@ export function disposer(voulues: Place[], redessiner: () => void): void {
   // Tourner la tablette laisse ouverte la fenêtre de droite, et sa ligne marquée.
   if (!yALaPlace('entree') || !suite.includes('entree')) oublier();
   ecrits.clear();
-  [places, ordinateur] = [suite, souris];
+  [places, ordinateur, largePourUnTableau] = [suite, souris, large];
   if (places.length) {
     document.body.className = ordinateur ? 'ordi' : 'tab';
     document.body.innerHTML = cadre();

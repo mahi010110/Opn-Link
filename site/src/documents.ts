@@ -97,6 +97,8 @@ export const parEnvoi = (a: DocumentGarde, b: DocumentGarde): number => (a.envoi
 
 /// Le dernier jour compte encore.
 export const enRetard = (x: { avant?: string }, maintenant = Date.now()): boolean => !!x.avant && x.avant < dateIso(maintenant);
+/// Celui qui est entré dans la classe après le dernier jour n'est pas en retard.
+export const estEnRetard = (x: { avant?: string }, a: { entree: string }): boolean => enRetard(x) && a.entree <= x.avant!;
 
 /// « avant ven. 20 nov. », ou rien.
 export const avantLe = (x: { avant?: string }): string => (x.avant ? `avant ${jour(enJour(x.avant).getTime())}` : '');

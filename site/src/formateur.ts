@@ -256,12 +256,13 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
       if (seVoit('cours', 'conversation', 'presences', 'page')) rendre();
     },
   });
-  const faitsDesPresences = () => faits(relais, classe.correctionsEnAttente?.length ? 'La correction part dans 30 secondes' : undefined);
+  const faitsDesPresences = (legende?: string) => faits(relais, classe.correctionsEnAttente?.length ? 'La correction part dans 30 secondes' : legende);
   const presences = ecransDesFeuilles({
     ctx,
     feuilles,
     classe: () => classe,
     nomDeLaClasse: () => porte.nom,
+    apprenants,
     maintenant: () => creneauDuMoment(),
     justifiee: (cle, c) => justifications.some((j) => j.cle === cle && pareil(j, c)),
     tuteur: (cle) => !!tuteurs.de(cle),
@@ -341,7 +342,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     saSemaine: (cle) => saSemaine(cle),
     sesPresences: (cle) => ouvrirSesPresences(cle),
     ecrire: (cle) => vers({ ecran: 'conversation', cle, retour: vue }),
-    faits: () => faits(relais),
+    faits: (texte) => faits(relais, texte),
     vers: (page) => vers({ ecran: 'page', page }),
     redessiner: () => rendre(),
   });
@@ -1044,8 +1045,8 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
   };
 
   const ecranPresences = () => {
-    const { contenu, touche, erreur } = presences.onglet();
-    fenetreClasse('presences', contenu, { touche, erreur, bas: faitsDesPresences() });
+    const { contenu, touche, erreur, legende } = presences.onglet();
+    fenetreClasse('presences', contenu, { touche, erreur, bas: faitsDesPresences(legende) });
     presences.ajuster();
   };
 

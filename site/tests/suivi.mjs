@@ -8,7 +8,7 @@
 // npm run construire, puis npm run suivi.
 
 import { lancerRelais } from '../outils/relais.mjs';
-import { ORDI, TEL, coeur, dessiner, enregistre, horloge, lancerLeNavigateur, lireJusquAuBout, regler, serveur, uneClasse } from './banc.mjs';
+import { ORDI, TEL, coeur, dessiner, enregistre, horloge, laColonne, lancerLeNavigateur, lireJusquAuBout, regler, serveur, uneClasse } from './banc.mjs';
 import { auSuivi, avancer, boiteDe, capturer, capturerLEchec, choisirUnFichier, classeDe, conclure, enPdf, envoyerASigner, eteindre, gardesDe, jusqua, lireEtSigner, ouvrirUnAppareil, pagesDuPdf, publierSur, rallumer, rendreAuRelais, reseau, texteDe, verifier } from './banc.mjs';
 
 const HEURE = 3_600_000;
@@ -81,7 +81,7 @@ try {
   await laLigne(ordiJulien, 'Attestation de stage').waitFor();
   await telAwa.click('[data-geste="relancer"]');
   await telAwa.getByText('relance à 10 h').waitFor();
-  await laLigne(ordiJulien, 'Règlement intérieur').click();
+  await laColonne(ordiJulien, 'Règlement intérieur').click();
   await ordiJulien.getByText(/Relance le jeu\. 19 nov\., 10\sh\s\d\d, par Awa Diallo\./).waitFor();
   await capturer(ordiJulien, '101-formateur-relance-ordinateur');
   verifier(
@@ -216,7 +216,7 @@ try {
   await envoyerASigner(telAwa, 'Autorisation de sortie', sortie);
   await rallumer('julien');
   await auSuivi(ordiJulien);
-  await laLigne(ordiJulien, 'Autorisation de sortie').click();
+  await laColonne(ordiJulien, 'Autorisation de sortie').click();
   await telInes.click('.touche[data-geste="lireEtSigner"]');
   await telInes.locator('.feuille').waitFor();
   await telNoah.click('.touche[data-geste="lireEtSigner"]');

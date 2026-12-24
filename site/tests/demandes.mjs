@@ -6,7 +6,7 @@
 // npm run construire, puis npm run demandes.
 
 import { lancerRelais } from '../outils/relais.mjs';
-import { ORDI, TEL, adresses, auSuivi, choisirUnFichier, coeur, enregistre, horloge, lancerLeNavigateur, regler, registre, serveur, uneClasse } from './banc.mjs';
+import { ORDI, TEL, adresses, auSuivi, choisirUnFichier, coeur, enregistre, horloge, laColonne, lancerLeNavigateur, regler, registre, serveur, uneClasse } from './banc.mjs';
 import { agrandir, avancer, boiteDe, capturer, capturerLEchec, classeDe, conclure, enPdf, gardesDe, jusqua, ouvrirUnAppareil, seRecouvrent, texteDe, tropPetits, verifier } from './banc.mjs';
 
 regler(new Date('2026-11-16T10:00:00+01:00'));
@@ -160,8 +160,8 @@ try {
   // Julien ouvre l'app plus tard : il a tout. Le PDF de Léa ne va pas, il le lui redemande.
   const ordiJulien = await ouvrir('julien', julien, { classes: [classe.chezUnResponsable('adjoint')], moi: { prenom: 'Julien', nom: 'Morel' } }, ORDI);
   await auSuivi(ordiJulien);
-  await laLigne(ordiJulien, ATTESTATION).getByText('3 sur 4').waitFor();
-  await laLigne(ordiJulien, ATTESTATION).click();
+  await laColonne(ordiJulien, ATTESTATION).getByText('3 sur 4').waitFor();
+  await laColonne(ordiJulien, ATTESTATION).click();
   await laLigne(ordiJulien, 'Léa Martin').click();
   await depliee(ordiJulien, 'Léa Martin').locator('[data-geste="ouvrir"]').waitFor();
   verifier((await texteDe(ordiJulien)).includes('Awa Diallo · lun. 16 nov., 10 h'), 'Julien ouvre l’app après : il a la demande d’Awa, les trois réponses, et le fichier');
@@ -239,7 +239,7 @@ try {
   await telAwa.getByText(/part à 2 apprenants dans/).waitFor();
   await avancer(31_000);
   await ordiJulien.click('[data-geste="retour"]');
-  await laLigne(ordiJulien, PHOTO).getByText('0 sur 2').waitFor();
+  await laColonne(ordiJulien, PHOTO).getByText('0 sur 2').waitFor();
   const telInes = await lApprenant('ines', ines, dInes);
   await telInes.locator('.rangee', { hasText: PHOTO }).waitFor();
   verifier(sous(LE_FIL).length === surLeFil && lettresDe(ines, 'demande-suivie').length === 1 && lettresDe(noah, 'demande-suivie').length === 1 && ![lea, yanis].some((x) => lettresDe(x, 'demande-suivie').length), 'une demande à deux apprenants part dans leurs deux boîtes, jamais sur le fil, et Julien la suit aussi');

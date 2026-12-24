@@ -9,11 +9,14 @@ import { enregistrer } from './enregistrer';
 import type { ClasseGardee } from './etat';
 import { type FeuilleEntiere, enMots, sesHeures } from './feuilles';
 import type { FeuillesCloses } from './feuilles-closes';
+import { aLOrdinateur } from './fenetres';
+import { type Colonne, grilleDeLaClasse } from './grille';
 import { garderPourLongtemps } from './magasin';
 import { type Page, charger } from './pages';
 import { estComplete } from './registre';
 import { deborde, grilleHtml, laDemiJournee, nomDeLaSemaine } from './semaine';
 import { codeDe, enumerer } from './textes';
+import type { Apprenant } from './tuteurs';
 import { afficher, dateIso, esc, heure, ic, jour, ligneDErreur } from './vue';
 
 export interface PourLesEcransDesFeuilles {
@@ -21,6 +24,7 @@ export interface PourLesEcransDesFeuilles {
   feuilles: FeuillesCloses;
   classe: () => ClasseGardee;
   nomDeLaClasse: () => string;
+  apprenants: () => Apprenant[];
   /// La demi-journée de maintenant.
   maintenant: () => Creneau;
   /// Cette personne a justifié son absence de cette demi-journée.
@@ -135,21 +139,50 @@ export function ecransDesFeuilles(o: PourLesEcransDesFeuilles) {
     );
   };
   const lundis = () => [...new Set(duMois.map((f) => lundiDe(f.date)))].sort().reverse();
+  const lesSemaines = (): string => {
+    const cetteSemaine = lundiDe(o.maintenant().date);
+    return lundis()
+      .map((lundi) => `<section class="bloc"><p class="etiquette">${lundi === cetteSemaine ? 'Cette semaine · ' : ''}${nomDeLaSemaine(lundi)}</p>${semaine(lundi)}</section>`)
+      .join('');
+  };
+
+  /// À l'ordinateur, la classe entière : une colonne par demi-journée qui a une feuille.
+  const grille = (): string => {
+    const demis = [...new Map(duMois.map((f): [string, Creneau] => [rang(f), f]))].sort(([a], [b]) => a.localeCompare(b)).map(([, c]) => c);
+    const colonnes = demis.map((c): Colonne => {
+      const feuilles = cellesDe(c);
+      const [presents, absents] = [new Set(feuilles.flatMap((f) => Object.keys(f.presents))), new Set(feuilles.flatMap((f) => f.absents))];
+      const { la, tous: inscrits } = compte(feuilles);
+      const [semaine, date] = [new Intl.DateTimeFormat('fr-FR', { weekday: 'short' }).format(enJour(c.date)).replace('.', ''), enJour(c.date).getDate()];
+      return {
+        ouvre: `data-geste="feuille" data-feuille="${enTexte(c)}"`,
+        titre: `${semaine}<b>${date}</b>${c.demi === 'matin' ? 'mat.' : 'apr.'}`,
+        dit: `${laDemiJournee(c)} : ${pluriel(la, 'présence')} sur ${inscrits}`,
+        ici: pareil(c, o.maintenant()),
+        laCase: (cle) => {
+          if (presents.has(cle)) return { etat: 'faite', dit: 'présence' };
+          if (!absents.has(cle)) return { etat: 'ailleurs', dit: 'pas sur la feuille' };
+          return o.justifiee(cle, c) ? { etat: 'justifiee', mot: 'J', dit: 'absence justifiée' } : { etat: 'absent', mot: 'A', dit: 'absence' };
+        },
+      };
+    });
+    const absences = (cle: string) => demis.filter((c) => cellesDe(c).some((f) => f.absents.includes(cle)) && !cellesDe(c).some((f) => cle in f.presents)).length;
+    return grilleDeLaClasse({ nom: `Présences, ${nomDuMois(mois)}`, colonnes, apprenants: o.apprenants(), compte: { titre: 'abs.', de: (cle) => `${absences(cle) || ''}` } });
+  };
 
   /// L'onglet « Présences » de la classe : un mois à la fois.
-  const onglet = (): { contenu: string; touche?: string; erreur?: string } => {
+  const onglet = (): { contenu: string; touche?: string; erreur?: string; legende?: string } => {
     if (!duMois.length) return { contenu: '<p class="mono">Pas encore de feuille. Elle arrive ici quand un appel est clos.</p>' };
     const ici = tous.indexOf(mois);
     const [avant, apres] = [tous[ici - 1], tous[ici + 1]];
     const enCours = mois === moisDe(o.maintenant().date);
     const dernier = duMois.map((f) => f.date).sort().pop()!;
-    const cetteSemaine = lundiDe(o.maintenant().date);
+    const enGrille = aLOrdinateur();
     return {
       contenu: `<section class="bloc"><h2 class="gros">${enMajuscule(nomDuMois(mois))}</h2>
         ${avant || apres ? `<div class="note-gestes">${avant ? `<button class="btn" id="mois-avant" data-geste="mois" data-mois="${avant}">${ic('chevron-left')}${enMajuscule(nomDuMois(avant, mois))}</button>` : ''}${apres ? `<button class="btn" id="mois-apres" data-geste="mois" data-mois="${apres}">${enMajuscule(nomDuMois(apres, mois))}${ic('chevron-right')}</button>` : ''}</div>` : ''}</section>
-        ${lundis()
-          .map((lundi) => `<section class="bloc"><p class="etiquette">${lundi === cetteSemaine ? 'Cette semaine · ' : ''}${nomDeLaSemaine(lundi)}</p>${semaine(lundi)}</section>`)
-          .join('')}`,
+        ${enGrille ? grille() : lesSemaines()}`,
+      legende: enGrille && duMois.some((f) => f.absents.length) ? 'A : absence · J : absence justifiée' : undefined,
       erreur: ligneDeLErreur(),
       touche: toucheExporter(`Exporter ${nomDuMois(mois, mois)}`, `${pluriel(duMois.length, 'feuille')}${enCours ? `, jusqu’au ${jour(enJour(dernier).getTime())}` : ''}`),
     };

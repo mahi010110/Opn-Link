@@ -2,7 +2,7 @@
 // lui reste à rendre. De quoi le relancer, ou lui écrire.
 
 import { nomDe } from './contexte';
-import { avantLe, enRetard } from './documents';
+import { avantLe, estEnRetard } from './documents';
 import type { PourLesTableaux } from './ecran-tableau';
 import type { PointRecu } from './etat';
 import { retour, uneLigne } from './page-suivie';
@@ -78,8 +78,7 @@ export function pageDUnApprenant(o: PourLesTableaux, cle: string, retourA: () =>
   };
   const aRendre = (a: Apprenant): string => {
     const dus = lignesDuTableau(o).find((l) => l.a.cle === cle)?.aRendre ?? [];
-    // Entré dans la classe après le dernier jour, il n'est pas en retard.
-    const ligne = (x: (typeof dus)[number]) => [x.fichier ? 'à signer' : 'à faire', enRetard(x) && a.entree <= x.avant! ? 'en retard' : '', avantLe(x)];
+    const ligne = (x: (typeof dus)[number]) => [x.fichier ? 'à signer' : 'à faire', estEnRetard(x, a) ? 'en retard' : '', avantLe(x)];
     return dus.length ? `<section class="bloc"><p class="etiquette">À rendre</p><div class="liste">${dus.map((x) => `<div class="rangee"><div><b>${esc(x.titre)}</b><span class="mono">${uneLigne(ligne(x))}</span></div></div>`).join('')}</div></section>` : '';
   };
 

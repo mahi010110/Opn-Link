@@ -4,12 +4,14 @@
 import type { ContexteEntier } from './contexte';
 import type { DemandesEnvoyees } from './demandes-envoyees';
 import { demander } from './demander';
-import { parUrgence } from './documents';
+import { avantLe, estEnRetard, parUrgence } from './documents';
 import type { DocumentsEnvoyes } from './documents-envoyes';
 import type { Depart } from './envoyer';
 import type { Partage, Suivis } from './envoyes';
 import type { ClasseGardee, DemandeEnAttente, DemandeGardee, DocumentGarde } from './etat';
+import { aLOrdinateur } from './fenetres';
 import { garderLesFichiers, lireLeFichier } from './fichiers';
+import { type CaseDeGrille, type Colonne, grilleDeLaClasse } from './grille';
 import { choisir } from './joindre';
 import { type PourUneDemande, pageDUneDemande } from './page-demande';
 import { type PourUnDocument, pageDUnDocument } from './page-document';
@@ -102,6 +104,34 @@ export function ecransDuSuivi(o: PourLeSuivi) {
   };
   const lesDocuments = (liste: DocumentGarde[]) => liste.map((d) => rangee('document', d, etatDuDocument(d)));
   const lesDemandes = (liste: DemandeGardee[]) => liste.map((d) => rangee('demande', d, etatDeLaDemande(d)));
+  const seRetire = ({ id }: Partage) => !!documents.retrait(id);
+
+  /// Ce qui n'est demandé qu'à une personne n'a pas sa colonne : ses autres cases seraient vides.
+  const enColonne = ({ pour }: Partage) => pour?.length !== 1;
+  /// À l'ordinateur, la classe entière : une colonne par demande et par document à signer. Ce qui manque
+  /// encore d'abord, et le plus pressé en tête.
+  const grille = (aSigner: DocumentGarde[]): string => {
+    const colonne =
+      <T extends Partage>(suivis: Suivis<T>, geste: string, { combien }: ReturnType<typeof ouEnSont<T>>, oui: string, non: string) =>
+      (x: T): { x: Partage; manque: boolean; colonne: Colonne } => {
+        const { fait, total } = combien(x);
+        const concernes = new Map(suivis.destinataires(x).map((a) => [a.cle, a]));
+        const manquent = new Set(suivis.sansReponse(x).map((a) => a.cle));
+        const laCase = (cle: string): CaseDeGrille => {
+          const a = concernes.get(cle);
+          if (!a) return { etat: 'ailleurs', dit: 'pas demandé' };
+          if (!manquent.has(cle)) return { etat: 'faite', mot: oui, dit: oui };
+          return estEnRetard(x, a) ? { etat: 'absent', mot: 'en retard', dit: 'en retard' } : { dit: non };
+        };
+        return { x, manque: manquent.size > 0, colonne: { ouvre: `data-geste="${geste}" data-envoi="${x.id}"`, titre: `<b>${esc(x.titre)}</b><span class="mono">${fait} sur ${total}${avantLe(x) && `<br>${avantLe(x)}`}</span>`, laCase } };
+      };
+    const colonnes = [
+      ...demandes.enVigueur().filter(enColonne).map(colonne(demandes, 'demande', desDemandes, 'reçue', 'pas encore répondu')),
+      ...aSigner.filter(enColonne).map(colonne(documents, 'document', desDocuments, 'signé', 'pas encore signé')),
+    ].sort((a, b) => Number(b.manque) - Number(a.manque) || parUrgence(a.x, b.x));
+    const apprenants = o.apprenants();
+    return colonnes.length && apprenants.length ? grilleDeLaClasse({ nom: 'Qui a répondu, qui a signé', colonnes: colonnes.map((c) => c.colonne), apprenants, large: true }) : '';
+  };
   const bloc = (titre: string, lignes: string[]) => (lignes.length ? `<section class="bloc"><p class="etiquette">${titre}</p><div class="liste">${lignes.join('')}</div></section>` : '');
   const quiPart = (titre: string, { pour, part }: { pour?: string[]; part: number }, geste: string) =>
     `<div class="rangee"><div><b>${esc(titre)}</b><span class="mono">part ${pour ? `à ${esc(quelques(pour))}` : 'à la classe'} ${dans(part)}</span></div><button class="btn" data-geste="${geste}">${ic('undo')}Annuler</button></div>`;
@@ -110,13 +140,18 @@ export function ecransDuSuivi(o: PourLeSuivi) {
   const onglet = (): { contenu: string; touche: string; boutons: string } => {
     const { envoiEnAttente, demandeEnAttente } = o.classe();
     const enVigueur = documents.enVigueur();
+    const aSigner = enVigueur.filter((d) => d.aSigner);
+    const enGrille = aLOrdinateur() ? grille(aSigner) : '';
+    // Ce que la grille ne dit pas : un retrait qu'on peut encore annuler, et ce qui ne concerne qu'une personne.
+    const horsGrille = (x: Partage) => !enGrille || seRetire(x) || !enColonne(x);
     const partent = [
       demandeEnAttente ? quiPart(demandeEnAttente.titre, demandeEnAttente, 'annulerLaDemande') : '',
       envoiEnAttente ? quiPart(envoiEnAttente.documents.map((d) => d.titre).join(', '), envoiEnAttente, 'annulerEnvoi') : '',
     ].join('');
     const blocs = [
-      bloc('Demandes', lesDemandes(demandes.enVigueur())),
-      bloc('À signer', lesDocuments(enVigueur.filter((d) => d.aSigner))),
+      enGrille,
+      bloc('Demandes', lesDemandes(demandes.enVigueur().filter(horsGrille))),
+      bloc('À signer', lesDocuments(aSigner.filter(horsGrille))),
       bloc('À garder', lesDocuments(enVigueur.filter((d) => !d.aSigner))),
       bloc('Retirés', [...lesDemandes(demandes.retires()), ...lesDocuments(documents.retires())]),
     ].join('');

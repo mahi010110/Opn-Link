@@ -6,7 +6,7 @@
 // npm run construire, puis npm run centre.
 
 import { lancerRelais } from '../outils/relais.mjs';
-import { ORDI, TEL, choisirUnFichier, coeur, dessiner, horloge, lancerLeNavigateur, lireJusquAuBout, pages, regler, serveur, uneClasse } from './banc.mjs';
+import { ORDI, TEL, choisirUnFichier, coeur, dessiner, horloge, laColonne, lancerLeNavigateur, lireJusquAuBout, pages, regler, serveur, uneClasse } from './banc.mjs';
 import { agrandir, auSuivi, avancer, boiteDe, capturer, capturerLEchec, classeDe, conclure, enPdf, envoyerASigner, gardesDe, jusqua, lireEtSigner, ouvrirUnAppareil, seRecouvrent, texteDe, tropPetits, verifier } from './banc.mjs';
 
 regler(new Date('2026-11-17T10:00:00+01:00'));
@@ -83,7 +83,7 @@ try {
   await envoyerASigner(telAwa, 'Règlement intérieur', reglement);
   await telAwa.click('[data-geste="retour"]');
   await auSuivi(ordiJulien);
-  await laLigne(ordiJulien, 'Règlement intérieur').waitFor();
+  await laColonne(ordiJulien, 'Règlement intérieur').waitFor();
 
   // Personne du centre dans la classe : le réglage propose de l'inviter.
   await auxReglages(telAwa);
@@ -106,7 +106,7 @@ try {
   const tous = await jusquAuCadre(telLea);
   verifier(tous === 'Awa Diallo, Julien Morel et Sandrine Robert', `le réglage est éteint : la signature de Léa part à tous les responsables (${tous})`);
   await signer(telLea);
-  await laLigne(ordiJulien, 'Règlement intérieur').getByText('1 sur 2').waitFor();
+  await laColonne(ordiJulien, 'Règlement intérieur').getByText('1 sur 2').waitFor();
   await auSuivi(telSandrine);
   await laLigne(telSandrine, 'Règlement intérieur').getByText('1 sur 2').waitFor();
 
@@ -125,7 +125,7 @@ try {
   await jusqua(async () => (await laPorteDe('lea')).reglages.length === 2, 'la nouvelle porte chez Léa');
   verifier((await laPorteDe('julien')).reglages.join() === 'documents-au-centre,reglage-a-venir', 'le réglage part avec la porte de la classe, à côté de celui que l’app ne connaît pas');
   verifier(
-    (await ordiJulien.locator('[data-geste="documentASigner"]').count()) === 0 && (await ordiJulien.locator('[data-geste="documentAGarder"]').count()) === 1 && (await ordiJulien.locator('[data-geste="nouvelleDemande"]').count()) === 1 && (await laLigne(ordiJulien, 'Règlement intérieur').innerText()).includes('1 sur 2'),
+    (await ordiJulien.locator('[data-geste="documentASigner"]').count()) === 0 && (await ordiJulien.locator('[data-geste="documentAGarder"]').count()) === 1 && (await ordiJulien.locator('[data-geste="nouvelleDemande"]').count()) === 1 && (await laColonne(ordiJulien, 'Règlement intérieur').innerText()).includes('1 sur 2'),
     'chez Julien, tout de suite : plus de document à signer, « Document à garder » et « Nouvelle demande » restent, et le règlement aussi',
   );
   await choisirUnFichier(ordiJulien, '[data-geste="documentAGarder"]', 'plan-du-centre.pdf', attestation);

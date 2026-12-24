@@ -4,10 +4,11 @@
 import type { DemandesEnvoyees } from './demandes-envoyees';
 import { enCours, parUrgence } from './documents';
 import type { DocumentsEnvoyes } from './documents-envoyes';
+import type { PointGarde } from './etat';
 import type { Partage, Suivis } from './envoyes';
 import { enregistrer } from './enregistrer';
 import { parNom } from './page-suivie';
-import { lireLaQuestion } from './point';
+import { enCourts, lireLaQuestion } from './point';
 import type { Etat, Recherches, SaRecherche } from './recherches';
 import { type CeQueSaitLeTelephone, toutesLesAbsences } from './semaine';
 import type { Apprenant } from './tuteurs';
@@ -47,6 +48,15 @@ export function lignesDuTableau({ recherches, documents, demandes, apprenants }:
   return apprenants()
     .map((a): LigneDuTableau => ({ a, recherche: recherches.ouEnEst(a), aRendre: (dus.get(a.cle) ?? []).sort(parUrgence) }))
     .sort((x, y) => presse(x) - presse(y) || (y.recherche?.semaines ?? 0) - (x.recherche?.semaines ?? 0) || parNom(x.a, y.a));
+}
+
+/// Les nombres d'un point, dans l'ordre du questionnaire : « cand. · rép. · entr. », puis « 4 · 1 · 0 ».
+export function lesNombres(questions: string[]): { titre: string; de: (point: PointGarde) => string } {
+  const quiComptent = questions.filter((q) => lireLaQuestion(q).nombre);
+  return {
+    titre: enCourts(quiComptent.map((q) => lireLaQuestion(q).libelle)).join(' · '),
+    de: ({ questions: posees, reponses }) => quiComptent.map((q) => reponses[posees.indexOf(q)] ?? '–').join(' · '),
+  };
 }
 
 /// Ses absences des huit dernières semaines, et combien il en a justifié.

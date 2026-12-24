@@ -215,10 +215,15 @@ try {
   await laLigne(ordiJulien, 'Recherche d’alternance').getByText('1 bloque').waitFor();
   await capturer(ordiJulien, '238-formateur-a-suivre-recherche');
   await laLigne(ordiJulien, 'Recherche d’alternance').click();
-  await laLigne(ordiJulien, 'Yanis Haddad').waitFor();
+  await ordiJulien.locator('.tableau').waitFor();
   await capturer(ordiJulien, '239-formateur-tableau-ordi');
-  verifier(/1 a trouvé, 1 bloque .*Bloque Noah Petit cand\. 12 · rép\. 0 · entr\. 0 · lun\. 16 nov\. Pas encore répondu Inès Roux Ça avance Léa Martin .*Trouvé Yanis Haddad lun\. 16 nov\. Retour Relancer Inès Roux/i.test(await texteDe(ordiJulien)), 'chez Julien, « À suivre » dit qui bloque, et le tableau met en haut celui qui a besoin de lui');
-  await laLigne(ordiJulien, 'Noah Petit').click();
+  const auTableau = (await ordiJulien.locator('.tableau [role="row"]').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim());
+  verifier(
+    auTableau.slice(1).join(' / ') === 'Noah Petit bloque 12 · 0 · 0 lun. 16 nov. Lui écrire / Inès Roux pas encore répondu Relancer / Léa Martin ça avance 4 · 1 · 0 lun. 16 nov. / Yanis Haddad trouvé lun. 16 nov.' &&
+      /1 a trouvé, 1 bloque .* Retour Relancer Inès Roux/.test(await texteDe(ordiJulien)),
+    `chez Julien, « À suivre » dit qui bloque, et le tableau met en haut celui qui a besoin de lui, avec son geste (${auTableau.join(' / ')})`,
+  );
+  await ordiJulien.getByRole('button', { name: 'Noah Petit' }).click();
   await ordiJulien.getByText('=HYPERLINK').waitFor();
   await ordiJulien.click('.touche[data-geste="ecrire"]');
   await ordiJulien.fill('textarea', 'On regarde ça ensemble demain ?');

@@ -220,9 +220,10 @@ export async function capturerLEchec() {
   for (const [nom, { page }] of Object.entries(pages)) await page.screenshot({ path: join(CAPTURES, `echec-${nom}.png`) }).catch(() => {});
 }
 /// Rien ne sort en largeur, ni de l'écran, ni d'une partie qui défile : là, le document ne grandit pas.
+/// Une grille, elle, défile de côté dans son cadre.
 export const tientEnLargeur = (page) =>
   page.evaluate(() =>
-    [document.documentElement, ...document.querySelectorAll('header, nav, main, footer, section, div')].every((e) => (e !== document.documentElement && getComputedStyle(e).overflowX === 'visible') || e.scrollWidth <= e.clientWidth),
+    [document.documentElement, ...document.querySelectorAll('header, nav, main, footer, section, div:not(.defile)')].every((e) => (e !== document.documentElement && getComputedStyle(e).overflowX === 'visible') || e.scrollWidth <= e.clientWidth),
   );
 /// Les gestes trop petits pour un doigt : moins de 44 pixels (docs/regles.md).
 export const tropPetits = (page) =>
@@ -233,12 +234,19 @@ export const tropPetits = (page) =>
       .map(([t, r]) => `${t} ${Math.round(r.width)} × ${Math.round(r.height)}`),
   );
 /// Les gestes qui se recouvrent : le doigt ouvrirait l'un pour l'autre. Ce qui a défilé hors de sa
-/// fenêtre ne compte pas.
+/// fenêtre, ou de sa grille, ne compte pas.
 export const seRecouvrent = (page) =>
   page.evaluate(() => {
+    const DEFILENT = '.page, .fen-corps, .defile';
     const cibles = [...document.querySelectorAll('button, a')].flatMap((e) => {
-      const { top, bottom } = e.closest('.page, .fen-corps')?.getBoundingClientRect() ?? { top: 0, bottom: innerHeight };
-      return [...e.getClientRects()].filter((r) => r.top < bottom && r.bottom > top).map((r) => ({ e, r: { left: r.left, right: r.right, top: Math.max(r.top, top), bottom: Math.min(r.bottom, bottom) } }));
+      const cadres = [{ left: 0, top: 0, right: innerWidth, bottom: innerHeight }];
+      for (let c = e.parentElement.closest(DEFILENT); c; c = c.parentElement.closest(DEFILENT)) cadres.push(c.getBoundingClientRect());
+      const [left, top] = ['left', 'top'].map((bord) => Math.max(...cadres.map((c) => c[bord])));
+      const [right, bottom] = ['right', 'bottom'].map((bord) => Math.min(...cadres.map((c) => c[bord])));
+      return [...e.getClientRects()]
+        .map((r) => ({ left: Math.max(r.left, left), right: Math.min(r.right, right), top: Math.max(r.top, top), bottom: Math.min(r.bottom, bottom) }))
+        .filter((r) => r.left < r.right && r.top < r.bottom)
+        .map((r) => ({ e, r }));
     });
     const ensemble = ({ r: a }, { r: b }) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
     return cibles.flatMap((x, n) => cibles.slice(n + 1).flatMap((y) => (x.e !== y.e && ensemble(x, y) ? [`${x.e.textContent.trim()} et ${y.e.textContent.trim()}`] : [])));
@@ -413,6 +421,25 @@ export async function auSuivi(page) {
   await aLaClasse(page);
   await page.click('[data-onglet="suivi"]');
 }
+/// Avance au clavier jusqu'à cet élément, et rend ce qui a pris le focus en chemin sans le montrer : il
+/// y faut un trait de 2 pixels (docs/regles.md).
+export async function tabuler(page, selecteur) {
+  const sansTrait = [];
+  for (let n = 0; n < 80; n++) {
+    await page.keyboard.press('Tab');
+    const ici = await page.evaluate((s) => {
+      const e = document.activeElement;
+      if (e === document.body) return { trait: true };
+      const { outlineStyle, outlineWidth } = getComputedStyle(e.closest('.choix label') ?? e);
+      return { arrive: e.matches(s), quoi: e.textContent.trim() || e.id, trait: outlineStyle !== 'none' && parseFloat(outlineWidth) >= 2 };
+    }, selecteur);
+    if (!ici.trait) sansTrait.push(ici.quoi);
+    if (ici.arrive) return sansTrait;
+  }
+  throw new Error(`Le clavier n’atteint pas ${selecteur}`);
+}
+/// À l'ordinateur, une demande ou un document à signer est une colonne de « Suivi ». Son titre l'ouvre.
+export const laColonne = (page, titre) => page.locator('.grille .tete button', { hasText: titre });
 /// Il envoie un document à signer depuis « Suivi », à toute la classe ou à une personne, et les
 /// trente secondes passent.
 export async function envoyerASigner(page, titre, pdf, pour) {

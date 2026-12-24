@@ -7,7 +7,7 @@
 
 import { lancerRelais } from '../outils/relais.mjs';
 import { ORDI, avancer, capturer, capturerLEchec, coeur, conclure, horloge, lancerLeNavigateur, pages, regler, serveur, uneClasse, verifier } from './banc.mjs';
-import { boiteDe, jusqua, ouvrirUnAppareil, publierSur, reseau, seRecouvrent, stocke, texteDe, tientEnLargeur } from './banc.mjs';
+import { boiteDe, jusqua, ouvrirUnAppareil, publierSur, reseau, seRecouvrent, stocke, tabuler, texteDe, tientEnLargeur } from './banc.mjs';
 
 const TABLETTE = { viewport: { width: 820, height: 1180 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 };
 const COUCHEE = { width: 1180, height: 820 };
@@ -252,22 +252,11 @@ try {
 
   // Le cours de BTS SIO 1, au clavier. À chaque arrêt, le focus se voit : un trait de 2 pixels.
   const sansTrait = new Set();
-  const tabuler = async (selecteur) => {
-    for (let n = 0; n < 80; n++) {
-      await ordi.keyboard.press('Tab');
-      const ici = await ordi.evaluate((s) => {
-        const e = document.activeElement;
-        if (e === document.body) return { trait: true };
-        const { outlineStyle, outlineWidth } = getComputedStyle(e.closest('.choix label') ?? e);
-        return { arrive: e.matches(s), quoi: e.textContent.trim() || e.id, trait: outlineStyle !== 'none' && parseFloat(outlineWidth) >= 2 };
-      }, selecteur);
-      if (!ici.trait) sansTrait.add(ici.quoi);
-      if (ici.arrive) return;
-    }
-    throw new Error(`Le clavier n’atteint pas ${selecteur}`);
+  const aller = async (selecteur) => {
+    for (const quoi of await tabuler(ordi, selecteur)) sansTrait.add(quoi);
   };
   const entrer = async (selecteur) => {
-    await tabuler(selecteur);
+    await aller(selecteur);
     await ordi.keyboard.press('Enter');
   };
   await entrer(`.cote [data-code="${sio1.code}"]`);
@@ -281,18 +270,18 @@ try {
   await entrer('.touche[data-geste="clore"]');
   await aGauche(ordi).getByText('Clos et signé').waitFor();
   await entrer('[data-onglet="fil"]');
-  await tabuler('#annonce');
+  await aller('#annonce');
   await ordi.keyboard.type('Demain, on commence à dix heures.');
   await entrer('[data-geste="publier"]');
   await ordi.locator('[data-geste="annulerAnnonce"]').waitFor();
   await entrer('[data-onglet="suivi"]');
   await entrer('[data-geste="nouvelleDemande"]');
-  await tabuler('#titre');
+  await aller('#titre');
   await ordi.keyboard.type('Attestation d’assurance');
   await entrer('.touche[data-geste="partir"]');
   await ordi.locator('[data-geste="annulerLaDemande"]').waitFor();
   await entrer('.barre [data-geste="moi"]');
-  await tabuler('input[name="theme"]');
+  await aller('input[name="theme"]');
   await ordi.keyboard.press('ArrowDown');
   await ordi.keyboard.press('ArrowDown');
   await seTient(ordi, '255-ordinateur-moi-sombre', '« Moi », en sombre', 32);
