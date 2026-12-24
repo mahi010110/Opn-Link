@@ -13,11 +13,16 @@ const PREFIXE: &str = "OPC1.";
 /// qui chiffre. HKDF-SHA-256, 48 octets.
 pub(crate) fn deriver(secret: &[u8], sel: &str, info: &str) -> ([u8; 16], [u8; 32]) {
     let mut sortie = [0u8; 48];
-    Hkdf::<Sha256>::new(Some(sel.as_bytes()), secret).expand(info.as_bytes(), &mut sortie).expect("48 octets tiennent dans HKDF-SHA-256");
+    tirer(secret, sel, info, &mut sortie);
     let (mut etiquette, mut cle) = ([0u8; 16], [0u8; 32]);
     etiquette.copy_from_slice(&sortie[..16]);
     cle.copy_from_slice(&sortie[16..]);
     (etiquette, cle)
+}
+
+/// Remplit `sortie` d'octets tirés du secret : HKDF-SHA-256. Un autre `info` en donne d'autres.
+pub(crate) fn tirer(secret: &[u8], sel: &str, info: &str, sortie: &mut [u8]) {
+    Hkdf::<Sha256>::new(Some(sel.as_bytes()), secret).expand(info.as_bytes(), sortie).expect("quelques clés tiennent dans HKDF-SHA-256");
 }
 
 /// Chiffre pour qui a la clé : AES-256-GCM, un IV neuf à chaque fois.

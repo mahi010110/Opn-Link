@@ -26,6 +26,7 @@ pub enum Erreur {
     FichierTropLourd,
     FichierAbime,
     PreuveIllisible,
+    PhraseInvalide,
 }
 
 impl Erreur {
@@ -56,6 +57,7 @@ impl Erreur {
             Erreur::FichierTropLourd => "fichier-trop-lourd",
             Erreur::FichierAbime => "fichier-abime",
             Erreur::PreuveIllisible => "preuve-illisible",
+            Erreur::PhraseInvalide => "phrase-invalide",
         }
     }
 }

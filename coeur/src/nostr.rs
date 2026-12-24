@@ -1,4 +1,4 @@
-//! Le peu de Nostr dont Opn-Link a besoin : signer un événement d'une clé jetable.
+//! Le peu de Nostr dont Opn-Link a besoin : signer un événement, d'une clé jetable ou de celle d'un coffre.
 //! rust-nostr ajouterait 1,2 Mo au site (docs/mesures.md).
 
 use k256::schnorr::SigningKey;
@@ -17,23 +17,37 @@ pub const SORTE: u16 = 8571;
 pub fn evenement(etiquette: &str, expiration_s: u64, contenu: &str, maintenant_s: u64) -> Result<String, Erreur> {
     loop {
         if let Ok(cle) = SigningKey::from_bytes(&hasard::octets::<32>()?.into()) {
-            return evenement_avec(&cle, etiquette, expiration_s, contenu, maintenant_s);
+            return evenement_avec(&cle, SORTE, 'x', etiquette, expiration_s, contenu, maintenant_s);
         }
     }
 }
 
-fn evenement_avec(cle: &SigningKey, etiquette: &str, expiration_s: u64, contenu: &str, maintenant_s: u64) -> Result<String, Erreur> {
-    let auteur = hex(&cle.verifying_key().to_bytes());
-    let etiquettes = format!("[[\"x\",{}],[\"expiration\",\"{expiration_s}\"]]", chaine(etiquette));
-    let serialise = format!("[0,\"{auteur}\",{maintenant_s},{SORTE},{etiquettes},{}]", chaine(contenu));
+/// `nom` est la lettre de l'étiquette : `x` pour ce qu'on cherche, `d` pour ce qui se remplace (NIP-01).
+pub(crate) fn evenement_avec(
+    cle: &SigningKey,
+    sorte: u16,
+    nom: char,
+    etiquette: &str,
+    expiration_s: u64,
+    contenu: &str,
+    maintenant_s: u64,
+) -> Result<String, Erreur> {
+    let auteur = auteur(cle);
+    let etiquettes = format!("[[\"{nom}\",{}],[\"expiration\",\"{expiration_s}\"]]", chaine(etiquette));
+    let serialise = format!("[0,\"{auteur}\",{maintenant_s},{sorte},{etiquettes},{}]", chaine(contenu));
     let id = sha256(&[serialise.as_bytes()]);
     let signature = cle.sign_prehash(&id).map_err(|_| Erreur::Hasard)?;
     Ok(format!(
-        "{{\"id\":\"{}\",\"pubkey\":\"{auteur}\",\"created_at\":{maintenant_s},\"kind\":{SORTE},\"tags\":{etiquettes},\"content\":{},\"sig\":\"{}\"}}",
+        "{{\"id\":\"{}\",\"pubkey\":\"{auteur}\",\"created_at\":{maintenant_s},\"kind\":{sorte},\"tags\":{etiquettes},\"content\":{},\"sig\":\"{}\"}}",
         hex(&id),
         chaine(contenu),
         hex(&signature.to_bytes())
     ))
+}
+
+/// L'auteur d'un événement, comme les relais le lisent.
+pub(crate) fn auteur(cle: &SigningKey) -> String {
+    hex(&cle.verifying_key().to_bytes())
 }
 
 /// Une chaîne JSON, échappée comme NIP-01 le demande pour calculer l'identifiant.
@@ -75,7 +89,7 @@ mod tests {
     #[test]
     fn l_identifiant_suit_nip_01() {
         let cle = SigningKey::from_bytes(&[0x41u8; 32].into()).unwrap();
-        let e = evenement_avec(&cle, "opl-x", 2, "ligne\n\"citée\"", 1).unwrap();
+        let e = evenement_avec(&cle, SORTE, 'x', "opl-x", 2, "ligne\n\"citée\"", 1).unwrap();
         let auteur = hex(&cle.verifying_key().to_bytes());
         let attendu =
             sha256(&[format!("[0,\"{auteur}\",1,8571,[[\"x\",\"opl-x\"],[\"expiration\",\"2\"]],\"ligne\\n\\\"citée\\\"\"]").as_bytes()]);

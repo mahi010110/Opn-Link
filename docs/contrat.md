@@ -33,6 +33,11 @@ se régénèrent pas : une version future doit toujours les relire.
 - La forme courte (33 octets, 44 caractères) sert seulement à faire tenir
   une clé dans un QR.
 - Une signature fait 64 octets, r puis s, comme WebCrypto : 86 caractères.
+- Les clés d'un appareil neuf sortent de la phrase de secours de la personne
+  (« La phrase de secours », plus bas). Un appareil d'avant le 24 décembre 2026
+  garde les siennes, tirées au hasard : le coffre les porte.
+- Les appareils d'une même personne ont les mêmes clés. Pour les autres, c'est
+  une seule personne, avec une seule boîte.
 
 ## Le code de la classe
 
@@ -96,6 +101,87 @@ après l'autre. Elles sont rangées de la plus petite à la plus grande.
 - Il ne sort pas de l'appareil.
 
 Vecteur : `coeur/tests/vecteurs/verifiees-v1.txt`.
+
+## La phrase de secours
+
+Douze mots à garder sur papier. Ils rendent sa place à quelqu'un qui a perdu son
+téléphone.
+
+- La graine : 16 octets tirés au hasard. L'appareil la garde en base64url.
+- Les mots : ceux de BIP-39 et de sa liste française, 2 048 mots. À la suite des
+  128 bits de la graine viennent les 4 premiers bits de son SHA-256. Chaque mot
+  porte 11 de ces 132 bits : son rang dans la liste, à partir de zéro.
+- À la lecture, les majuscules et les accents ne comptent pas. Une faute de mot ou
+  d'ordre se voit quinze fois sur seize.
+
+Tout le reste sort de la graine par HKDF-SHA-256, sel `opn-link·phrase·v1`, 32 octets
+chaque fois :
+
+| Info | Ce que ça donne |
+|---|---|
+| `signe` | la clé P-256 qui signe |
+| `boite` | la clé P-256 de la boîte aux lettres |
+| `auteur` | la clé secp256k1 qui signe les morceaux du coffre |
+| `coffre` | la clé AES-256 qui les chiffre |
+
+Une graine dont l'une de ces clés n'en serait pas une ne sert pas : l'appareil en tire
+une autre. C'est une fois sur quatre milliards.
+
+Vecteur : les octets 0 à 15 donnent « abaisser agréable inductif agréable éligible achat
+bolide boucle amateur exister dérober bloquer ». La suite est dans
+`coeur/tests/vecteurs.rs`, calculée par un autre programme.
+
+## Le coffre
+
+La copie de ses classes, que les relais gardent pour le jour où la personne perd son
+téléphone. Elle n'existe qu'une fois la phrase notée.
+
+- Un événement Nostr de sorte 30078 (NIP-78), signé par la clé `auteur`, toujours la
+  même. Un relais ne garde que le dernier par auteur et par étiquette `d` : un morceau
+  prend la place du précédent. Mesuré le 24 décembre 2026 sur les quatre relais
+  ([mesures.md](mesures.md)).
+- L'étiquette `d` : `opl-coffre-`, puis les 16 premiers des 48 octets tirés de la clé
+  `coffre` par HKDF-SHA-256, sel `opn-link·coffre·v1`, info le nom du morceau, en
+  hexadécimal. Un relais ne sait donc pas de quelle classe il s'agit.
+- Le contenu : `OPC1.`, chiffré par la clé `coffre`, comme tout ce qui se chiffre par
+  une clé partagée.
+- Il expire 180 jours après son envoi. C'est la seule chose que les relais gardent plus
+  de trente jours.
+
+Vecteur : `coeur/tests/vecteurs/coffre-chiffre-v1.txt`, avec la phrase ci-dessus.
+
+## Le fil de ses appareils
+
+Ce qu'une personne fait sur un de ses appareils, ses autres appareils l'apprennent par un
+fil à elle. Il marche comme celui d'une classe (« Le secret du fil »), mais son secret ne
+se remet à personne : HKDF-SHA-256 sur la clé secrète qui signe puis celle de la boîte,
+sel `opn-link·mes-appareils·v1`, info `fil`, 32 octets. Seuls les appareils de la
+personne le lisent, et ce qui s'y trouve vient forcément de l'un d'eux.
+
+## Relier un autre appareil
+
+Le téléphone montre un QR et un code. L'autre appareil le lit, les deux écrans montrent
+le même nombre, et rien ne passe sans un oui sur le téléphone. Le code a la forme de
+celui d'une classe, et donne de la même façon une étiquette et une clé, sous lesquelles
+les deux appareils s'écrivent.
+
+Quelqu'un qui a lu le code par-dessus une épaule peut lire et écrire sous cette
+étiquette. Le nombre sert à ça :
+
+1. l'appareil qui demande tire une boîte jetable et 16 octets au hasard, l'aléa. Il
+   envoie leur empreinte, l'engagement : SHA-256 de `opn-link·liaison·v1`, la boîte
+   et l'aléa, un par ligne ;
+2. le téléphone répond par 16 octets au hasard, le défi. Il n'en tire qu'un par code,
+   pour le premier engagement qu'il reçoit ;
+3. l'appareil montre sa boîte et son aléa. Le téléphone vérifie qu'ils vont avec
+   l'engagement ;
+4. chacun calcule le nombre : SHA-256 de `opn-link·nombre·v1`, la boîte, l'aléa et le
+   défi, un par ligne. Les 8 premiers octets, gros-boutistes, modulo 10 000, sur
+   quatre chiffres.
+
+Quelqu'un qui se glisse entre les deux a dû choisir sa clé avant de connaître le défi :
+les deux nombres ne se ressemblent qu'une fois sur dix mille. Après le oui, le
+téléphone scelle ses clés pour la boîte jetable.
 
 ## La séance
 
@@ -1286,14 +1372,16 @@ données possible ». Pour l'appel :
 - Le contenu : une lettre `OPB1.` pour une boîte, `OPC1.` pour le reste.
 - Une clé jetable secp256k1 par événement, qui signe l'identifiant calculé
   comme NIP-01 le demande (`coeur/src/nostr.rs`).
+- Un morceau de coffre a une autre sorte, une étiquette `d` au lieu de `x`, et
+  toujours le même auteur (« Le coffre »).
 
 ## Ce que les relais gardent
 
-Un événement expire au plus tard trente jours après son arrivée. Ce que la
-classe doit encore pouvoir lire repart avant, depuis l'appareil d'un
-responsable, celui qui l'a écrit ou un autre. L'appareil regarde une fois par
-jour, quand il a relu tout le fil et la porte : il sait alors ce qu'un autre a
-retiré, et ce qu'un autre a déjà redonné.
+Un événement expire au plus tard trente jours après son arrivée, sauf un morceau
+de coffre, au bout de 180 jours. Ce que la classe doit encore pouvoir lire repart
+avant, depuis l'appareil d'un responsable, celui qui l'a écrit ou un autre.
+L'appareil regarde une fois par jour, quand il a relu tout le fil et la porte : il
+sait alors ce qu'un autre a retiré, et ce qu'un autre a déjà redonné.
 
 - La porte, les passations et les noms corrigés des responsables repartent
   quand aucune copie n'a moins d'un jour.

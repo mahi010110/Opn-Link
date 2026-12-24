@@ -16,6 +16,7 @@ use crate::annonce_de_la_classe::{AnnonceDeLaClasse, EtatDeLAnnonce};
 use crate::appel::{Demi, IdSeance, Presence, Qr};
 use crate::classe::{Acceptation, CodeDeClasse, Membre, SecretsDeClasse};
 use crate::cles::{CleAppareil, ClePublique};
+use crate::coffre;
 use crate::demande_suivie::{DemandeSuivie, Reponse};
 use crate::document::{Destinataires, Document, Usage};
 use crate::entree::{Demande, Porte};
@@ -25,7 +26,9 @@ use crate::fil::SecretDuFil;
 use crate::identite::{Identite, Telephone};
 use crate::justification::{Justification, Motif};
 use crate::lettre;
+use crate::liaison;
 use crate::message::MessagePrive;
+use crate::phrase;
 use crate::recherche::{Avancee, Point, Question, Questionnaire, Repondu};
 use crate::responsables::{CorrectionDeNom, EntreResponsables, Passation};
 use crate::retrait::Retrait;
@@ -102,6 +105,12 @@ impl Appareil {
 
     pub fn ouvrir(&self, lettre: &str) -> Result<String, Erreur> {
         String::from_utf8(self.0.ouvrir(lettre)?).map_err(|_| Erreur::LettreIllisible)
+    }
+
+    /// Le secret du fil que cette personne partage avec ses autres appareils. Il se lit et s'écrit
+    /// comme celui d'une classe.
+    pub fn fil(&self) -> String {
+        self.0.fil().texte()
     }
 
     /// Signe sa présence avec le QR lu par la caméra. Rend la présence en texte.
@@ -881,6 +890,83 @@ pub fn lire_annonce_de_l_appel(code: &str, fil: &str, texte: &str, responsables:
         quand: a.quand as f64,
         par: a.par.texte(),
     })
+}
+
+/// La phrase de secours d'une personne. Le site a la liste des mots, le cœur n'en connaît que les rangs.
+#[wasm_bindgen]
+pub struct Phrase(phrase::Phrase);
+
+#[wasm_bindgen]
+impl Phrase {
+    #[wasm_bindgen(constructor)]
+    pub fn nouvelle() -> Result<Phrase, Erreur> {
+        Ok(Phrase(phrase::Phrase::nouvelle()?))
+    }
+
+    /// Relit la phrase gardée : le texte rendu par `texte()`.
+    pub fn relire(texte: &str) -> Result<Phrase, Erreur> {
+        Ok(Phrase(phrase::Phrase::lire(texte)?))
+    }
+
+    /// Relit la phrase tapée, d'après le rang de chaque mot dans la liste.
+    pub fn depuis_mots(rangs: Vec<u16>) -> Result<Phrase, Erreur> {
+        Ok(Phrase(phrase::Phrase::depuis_mots(&rangs)?))
+    }
+
+    pub fn texte(&self) -> String {
+        self.0.texte()
+    }
+
+    pub fn mots(&self) -> Vec<u16> {
+        self.0.mots().to_vec()
+    }
+
+    /// Les clés que donne la phrase, toujours les mêmes.
+    pub fn appareil(&self) -> Result<Appareil, Erreur> {
+        Ok(Appareil(self.0.cles()?))
+    }
+
+    pub fn coffre(&self) -> Result<Coffre, Erreur> {
+        Ok(Coffre(self.0.coffre()?))
+    }
+}
+
+/// Le coffre où les relais gardent la copie de ses classes.
+#[wasm_bindgen]
+pub struct Coffre(coffre::Coffre);
+
+#[wasm_bindgen]
+impl Coffre {
+    /// L'auteur sous lequel on cherche ses morceaux.
+    pub fn auteur(&self) -> String {
+        self.0.auteur()
+    }
+
+    /// L'étiquette `d` d'un morceau.
+    pub fn etiquette(&self, nom: &str) -> String {
+        self.0.etiquette(nom)
+    }
+
+    /// Un morceau chiffré, prêt à partir : il remplace celui de même nom. Les heures sont en secondes.
+    pub fn evenement(&self, nom: &str, contenu: &[u8], expiration_s: f64, maintenant_s: f64) -> Result<String, Erreur> {
+        self.0.evenement(nom, contenu, heure(expiration_s), heure(maintenant_s))
+    }
+
+    pub fn ouvrir(&self, contenu: &str) -> Result<Vec<u8>, Erreur> {
+        self.0.ouvrir(contenu)
+    }
+}
+
+/// Ce qu'un appareil qui demande à se relier envoie d'abord, avant de montrer sa boîte.
+#[wasm_bindgen]
+pub fn engagement(boite: &str, alea: &str) -> Result<String, Erreur> {
+    liaison::engagement(&ClePublique::lire(boite)?, alea)
+}
+
+/// Les quatre chiffres que montrent les deux écrans.
+#[wasm_bindgen]
+pub fn nombre_de_liaison(boite: &str, alea: &str, defi: &str) -> Result<String, Erreur> {
+    liaison::nombre(&ClePublique::lire(boite)?, alea, defi)
 }
 
 /// Une clé publique sous sa forme courte, pour la faire tenir dans un lien.

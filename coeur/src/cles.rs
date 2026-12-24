@@ -3,11 +3,15 @@ use p256::ecdsa::{SigningKey, VerifyingKey};
 use p256::elliptic_curve::sec1::ToSec1Point;
 use p256::{PublicKey, SecretKey};
 
+use crate::chiffre;
 use crate::encodage::{b64, de_b64};
 use crate::erreur::Erreur;
+use crate::fil::SecretDuFil;
 use crate::hasard;
 use crate::lettre;
 use crate::verifiees;
+
+const FIL: &str = "opn-link·mes-appareils·v1";
 
 /// Les deux clés d'un appareil : une pour signer, une pour recevoir des lettres.
 /// Ce sont les mêmes familles qu'OpenContact (P-256).
@@ -39,6 +43,14 @@ impl CleAppareil {
     /// Les deux clés secrètes en un texte, pour que l'appareil les garde.
     pub fn secrets(&self) -> String {
         b64(&[self.signe.to_bytes(), self.boite.to_bytes()].concat())
+    }
+
+    /// Le fil que cette personne partage avec elle-même, d'un de ses appareils à l'autre. Il sort de ses
+    /// deux clés secrètes : personne d'autre ne peut le lire, ni y écrire.
+    pub fn fil(&self) -> SecretDuFil {
+        let mut secret = [0u8; 32];
+        chiffre::tirer(&[self.signe.to_bytes(), self.boite.to_bytes()].concat(), FIL, "fil", &mut secret);
+        SecretDuFil::depuis_octets(secret)
     }
 
     /// Relit le texte rendu par `secrets`.

@@ -76,7 +76,7 @@ impl SecretsDeClasse {
     }
 
     /// Les secrets en texte, à garder sur l'appareil avec le code : les tirer du code prend
-    /// 140 ms dans un navigateur, à chaque ouverture, et un téléphone suit jusqu'à dix classes.
+    /// 140 ms dans un navigateur, à chaque ouverture, et un appareil suit jusqu'à vingt classes.
     pub fn texte(&self, code: &CodeDeClasse) -> String {
         [SECRETS_GARDES, code.texte(), &self.etiquette, &b64(&self.cle)].join("\n")
     }
@@ -101,8 +101,6 @@ impl SecretsDeClasse {
         Ok(SecretsDeClasse { etiquette: etiquette.into(), cle })
     }
 
-    /// L'identifiant d'une demi-journée de cette classe. Il se calcule des deux côtés,
-    /// chez le formateur et chez l'apprenant, sans rien échanger.
     /// Chiffre pour qui a le code, comme la porte de la classe.
     pub fn chiffrer(&self, texte: &[u8]) -> Result<String, Erreur> {
         crate::chiffre::chiffrer(&self.cle, texte)
@@ -112,6 +110,8 @@ impl SecretsDeClasse {
         crate::chiffre::dechiffrer(&self.cle, texte)
     }
 
+    /// L'identifiant d'une demi-journée de cette classe. Il se calcule des deux côtés,
+    /// chez le formateur et chez l'apprenant, sans rien échanger.
     pub fn seance(&self, date: &str, demi: Demi) -> Result<IdSeance, Erreur> {
         let mut mac = <Hmac<Sha256> as KeyInit>::new_from_slice(&self.cle).map_err(|_| Erreur::Encodage)?;
         mac.update(&a_signer("opn-link·seance·v1", &[champ(date)?, demi.texte()])?);

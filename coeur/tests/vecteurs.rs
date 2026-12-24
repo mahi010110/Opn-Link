@@ -390,6 +390,37 @@ fn les_secrets_gardes() {
     assert_eq!(relus.seance("2026-11-17", Demi::Matin).unwrap().texte(), SEANCE_MATIN);
 }
 
+/// Calculés par un autre programme : la bibliothèque BIP-39 de Node, son HKDF, ses courbes et son AES.
+#[test]
+fn la_phrase_de_secours_et_le_coffre() {
+    let phrase = Phrase::lire("AAECAwQFBgcICQoLDA0ODw").unwrap();
+    // abaisser agréable inductif agréable éligible achat bolide boucle amateur exister dérober bloquer
+    let mots = [0, 64, 1030, 64, 643, 28, 257, 266, 88, 771, 540, 251];
+    assert_eq!(phrase.mots(), mots);
+    assert_eq!(Phrase::depuis_mots(&mots).unwrap(), phrase);
+    let cles = phrase.cles().unwrap();
+    assert_eq!(cles.publique().texte(), "BE-ucssUDmYbJF4foIwKfB8yCOqqAzaKZKiIiSB72tXySmIJGETzcR2gVX5KTWm09xjk6qqX_FHEgytkjPiBWvA");
+    assert_eq!(cles.boite().texte(), "BKSsO15VbbRbgt7HPN3hutgiP5BxGkkZyf4pA3FQVJPbmsutEA4rdZX5Pa2iHXwvjAqxP-qLMeWhhaguy-YhZm4");
+    let coffre = phrase.coffre().unwrap();
+    assert_eq!(coffre.auteur(), "1d606d1982fa878a25393b6dc56cec8f01d9d0f8528e9ab3f5e5e208eac5a3d5");
+    assert_eq!(coffre.etiquette("moi"), "opl-coffre-b3d2773a58cc992e3b619294fdf5b066");
+    assert_eq!(coffre.etiquette("rj4kp7mx2dw8qhn"), "opl-coffre-758e2e6640d54a2b3942a4040b2a0acc");
+    let morceau = include_str!("vecteurs/coffre-chiffre-v1.txt").trim();
+    assert_eq!(coffre.ouvrir(morceau).unwrap(), b"{\"v\":1,\"t\":\"moi\"}");
+}
+
+/// Calculés par le même autre programme.
+#[test]
+fn le_fil_de_ses_appareils_et_la_liaison() {
+    assert_eq!(awa().fil().texte(), "HEduU78sixX1UwtoV0-rCJHOhBGI4_kwJ6nXCtocp-8");
+    assert_eq!(awa().fil().etiquette(), "opl-fil-b3c096e11cc47fba1b5def6b1104176c");
+    let (alea, defi) = ("AQEBAQEBAQEBAQEBAQEBAQ", "AgICAgICAgICAgICAgICAg");
+    assert_eq!(engagement(&awa().boite(), alea).unwrap(), "oWtxmut7WOQvBGyytLABUWx1llfEXilINhbsxYwHSNI");
+    assert_eq!(nombre_de_liaison(&awa().boite(), alea, defi).unwrap(), "2909");
+    // Quatre chiffres, même quand le nombre commence par zéro.
+    assert_eq!(nombre_de_liaison(&awa().boite(), alea, "CgoKCgoKCgoKCgoKCgoKCg").unwrap(), "0771");
+}
+
 #[test]
 fn les_signatures_deja_verifiees() {
     // Cette liste tient pour bonne une signature qui ne va pas avec ce texte : quand elle passe, c'est la liste qui
