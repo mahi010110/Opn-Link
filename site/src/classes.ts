@@ -99,8 +99,9 @@ export async function chargerLesEcransDesResponsables(contexte: Contexte): Promi
     location.reload();
     return new Promise(() => {});
   }
-  const ecrans = await charger(() => Promise.all([import('./formateur'), import('./creer'), import('./adjoint'), import('./fenetres'), import('./bureau')])).catch(attendreLeReseau);
-  const [formateur, creer, adjoint, fenetres, bureau] = ecrans;
+  const ecrans = await charger(() => Promise.all([import('./formateur'), import('./creer'), import('./adjoint'), import('./fenetres'), import('./bureau'), import('./base-des-classes')])).catch(attendreLeReseau);
+  const [formateur, creer, adjoint, fenetres, bureau, { ouvrirLaBase }] = ecrans;
+  await ouvrirLaBase();
   responsables ??= { ...formateur, ...creer, ...adjoint, ...fenetres, ...bureau, ctx: contexte };
   return responsables;
 }
@@ -236,7 +237,8 @@ function classeIllisible(code: string, nav: Navigation): Suivi {
 export function ouvrirLesClasses(contexte: Contexte, code?: string): void {
   ctx = contexte;
   const gardees = classes();
-  if (!responsables && pourUnResponsable()) {
+  // Un autre onglet a pu créer une classe : cette page n'en a que la copie.
+  if (pourUnResponsable() && (!responsables || gardees.some((c) => c.enBase))) {
     chargerLesEcransDesResponsables(contexte).then(() => ouvrirLesClasses(contexte, code));
     return;
   }
@@ -251,6 +253,7 @@ export function ouvrirLesClasses(contexte: Contexte, code?: string): void {
     document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && reconsiderer());
     minuteEcoulee = setInterval(suivreLHeure, 1000);
     addEventListener('resize', disposer);
+    addEventListener('place', actualiser);
   }
   if (!suivis.size) {
     affichee = undefined;

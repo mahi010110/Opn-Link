@@ -10,7 +10,7 @@
 
 import { lancerRelais } from '../outils/relais.mjs';
 import { TEL, adresses, coeur, horloge, lancerLeNavigateur, pages, regler, registre, serveur, uneClasse } from './banc.mjs';
-import { aLaClasse, agrandir, avancer, boiteDe, capturer, capturerLEchec, classeDe, conclure, eteindre, gardesDe, jusqua, ouvrirUnAppareil, publierSur, rallumer, seRecouvrent, texteDe, tropPetits, verifier } from './banc.mjs';
+import { aLaClasse, agrandir, avancer, boiteDe, capturer, capturerLEchec, classeDe, conclure, ecrireDansLaBase, eteindre, eteindreSurPlace, gardesDe, jusqua, ouvrirUnAppareil, publierSur, rallumer, seRecouvrent, texteDe, tropPetits, verifier } from './banc.mjs';
 
 const MINUTE = 60_000;
 /// L'heure de Paris, l'été comme l'hiver.
@@ -227,12 +227,9 @@ try {
   await seTouche(telAwa, '154-formateur-feuille-corrigee', 'une feuille corrigée');
 
   // L'app fermée juste après avoir gardé la feuille, avant d'avoir noté que c'est fait.
-  await eteindre('awa');
-  await telAwa.goto(pages.awa.adresse.replace('index.html', 'icone-192.png'));
-  await telAwa.evaluate(([cle, correction]) => {
-    const classes = JSON.parse(localStorage.getItem(cle));
-    localStorage.setItem(cle, JSON.stringify(classes.map((c) => ({ ...c, correctionsEnAttente: [correction] }))));
-  }, ['opl_proto_awa_classes', { cle: karim.cle(), date: '2026-11-17', demi: 'matin', present: true, arrivee: a('2026-11-17T09:35'), motif: 'bus en panne', part: horloge() - 1000 }]);
+  await eteindreSurPlace('awa');
+  const encore = { cle: karim.cle(), date: '2026-11-17', demi: 'matin', present: true, arrivee: a('2026-11-17T09:35'), motif: 'bus en panne', part: horloge() - 1000 };
+  await ecrireDansLaBase('awa', 'classes', [[`${code} correctionsEnAttente`, { correctionsEnAttente: [encore] }]]);
   await rallumer('awa');
   await jusqua(async () => !(await classeDe('awa')).correctionsEnAttente.length, 'la correction déjà faite');
   verifier((await laFeuille('awa')).longueur === apres.longueur, 'la même correction ne s’écrit pas deux fois');

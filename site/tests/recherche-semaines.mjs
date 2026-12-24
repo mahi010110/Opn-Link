@@ -10,7 +10,7 @@
 
 import { lancerRelais } from '../outils/relais.mjs';
 import { ORDI, TEL, choisirUnFichier, coeur, horloge, lancerLeNavigateur, regler, serveur, uneClasse } from './banc.mjs';
-import { avancer, boiteDe, capturer, capturerLEchec, classeDe, conclure, enPdf, eteindre, gardesDe, jusqua, ouvrirUnAppareil, publierSur, rallumer, reseau, texteDe, verifier } from './banc.mjs';
+import { avancer, boiteDe, capturer, capturerLEchec, classeDe, conclure, ecrireDansLaBase, enPdf, eteindre, gardesDe, jusqua, ouvrirUnAppareil, publierSur, rallumer, reseau, texteDe, verifier } from './banc.mjs';
 
 const HEURE = 3_600_000;
 const JOUR = 24 * HEURE;
@@ -226,10 +226,7 @@ try {
 
   // Un suivi qu'on allume le samedi commence le lundi.
   const sansSuivi = autre.signerLaPorte([['Karim', 'Benali', karim]], horloge() + 60_000);
-  await ordiKarim.evaluate(([cle, porte]) => {
-    const [c] = JSON.parse(localStorage.getItem(cle));
-    localStorage.setItem(cle, JSON.stringify([{ ...c, porte, questionnaireEteint: undefined }]));
-  }, ['opl_proto_karim_classes', sansSuivi]);
+  await ecrireDansLaBase('karim', 'classes', [[`${autre.code} porte`, { porte: sansSuivi }], [`${autre.code} questionnaireEteint`]]);
   await ordiKarim.reload();
   await ordiKarim.click('[data-onglet="membres"]');
   await ordiKarim.click('[data-geste="reglages"]');

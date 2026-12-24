@@ -107,7 +107,7 @@ const demandesPar = (depart, { sauf = [], sortes = ['import-statement', 'dynamic
   return [...vus].map((f) => relative('dist', f));
 };
 const APP = 'dist/app.js';
-const ECRANS_DES_RESPONSABLES = ['formateur', 'creer', 'adjoint', 'fenetres', 'bureau', 'salle'].map(morceauDe);
+const ECRANS_DES_RESPONSABLES = ['formateur', 'creer', 'adjoint', 'fenetres', 'bureau', 'base-des-classes', 'salle'].map(morceauDe);
 
 // Les couleurs du manifeste et de l'icône viennent des jetons du matériel, jamais écrites à la main.
 const jetons = readFileSync(join(DIST, 'kit', 'styles', 'tokens', 'colors.css'), 'utf8');
@@ -171,7 +171,7 @@ const ko = (o) => `${(o / 1024).toFixed(1)} Ko`;
 const dEmblee = { sortes: ['import-statement'] };
 const chargements = {
   'un apprenant': ['leger', [APP]],
-  'un responsable': ['entier', [APP, ...['formateur', 'creer', 'adjoint', 'fenetres', 'bureau'].map(morceauDe)]],
+  'un responsable': ['entier', [APP, ...['formateur', 'creer', 'adjoint', 'fenetres', 'bureau', 'base-des-classes'].map(morceauDe)]],
 };
 const lignes = Object.entries(chargements).map(([qui, [version, depart]]) => {
   const parts = {

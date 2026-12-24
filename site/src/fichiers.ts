@@ -37,6 +37,8 @@ const cites = (c: ClasseGardee): string[] => [
 export async function balayer(coeur: Coeur): Promise<Set<string>> {
   // Les fichiers d'abord : celui qui s'ajoute pendant ce temps n'est pas dans la liste.
   const gardes = await fichiers.cles();
+  // D'une classe d'un responsable, tant que la base n'est pas relue, on ne sait pas quels fichiers elle cite.
+  if (classes().some((c) => c.enBase)) return new Set(gardes);
   const utiles = new Set(classes().flatMap(cites).map((texte) => coeur.lire_fichier(texte).empreinte));
   await fichiers.effacer(gardes.filter((empreinte) => !utiles.has(empreinte)));
   if (!utiles.size) ecrire('fichiers', null);

@@ -8,7 +8,7 @@
 
 import { lancerRelais } from '../outils/relais.mjs';
 import { TEL, coeur, enPdf, enregistre, horloge, lancerLeNavigateur, pages, regler, serveur, uneClasse } from './banc.mjs';
-import { aLaClasse, agrandir, auSuivi, avancer, boiteDe, capturer, capturerLEchec, classeDe, conclure, envoyerASigner, eteindre, filmer, jusqua, lireEtSigner, ouvrirUnAppareil } from './banc.mjs';
+import { aLaClasse, agrandir, auSuivi, avancer, boiteDe, capturer, capturerLEchec, classeDe, conclure, ecrireDansLaBase, envoyerASigner, eteindreSurPlace, filmer, jusqua, lireEtSigner, ouvrirUnAppareil } from './banc.mjs';
 import { pagesDuPdf, photoDuQr, rallumer, seRecouvrent, simulerUneCamera, texteDe, tropPetits, verifier } from './banc.mjs';
 
 const a = (quand) => new Date(`${quand}:00+01:00`).getTime();
@@ -184,18 +184,13 @@ try {
   );
 
   // Un mois plus tard, les relais ont tout oublié. Awa rouvre l'app, puis Julien.
-  await eteindre('awa');
+  await eteindreSurPlace('awa');
   await avancer(31 * 86_400_000);
   const anciennes = lettresDIdentites(julien).length;
   // Une longue année : la classe a vu passer du monde, et une lettre ne porte pas plus de 64 Ko.
   const autres = Array.from({ length: 130 }, (_, n) => verifiee(new coeur.Appareil(), 'Personne', `Exemple ${n + 1}`, awa));
-  await pages.awa.contexte.addInitScript((autres) => {
-    if (location.protocol === 'about:' || localStorage.getItem('dites')) return;
-    localStorage.setItem('dites', '1');
-    const classes = JSON.parse(localStorage.getItem('opl_proto_awa_classes'));
-    classes[0].identites.push(...autres);
-    localStorage.setItem('opl_proto_awa_classes', JSON.stringify(classes));
-  }, autres);
+  const { code: laClasse, identites } = await classeDe('awa');
+  await ecrireDansLaBase('awa', 'classes', [[`${laClasse} identites`, { identites: [...identites, ...autres] }]]);
   await rallumer('awa');
   await jusqua(() => lettresDIdentites(julien).slice(anciennes).flatMap((l) => l.contenu.identites).length === 133, 'les identités redites à Julien');
   const redites = lettresDIdentites(julien).slice(anciennes);

@@ -20,6 +20,7 @@ export const aLeCoeurEntier = (ctx: Contexte): ctx is ContexteEntier => 'Appel' 
 const PERTE = {
   plein: 'Plus de place sur cet appareil · la suite ne se garde pas',
   ferme: 'Ce navigateur ne garde rien · tout s’efface en fermant la page',
+  panne: 'Ce navigateur n’écrit plus · la suite ne se garde pas',
 };
 
 /// La ligne de faits, en bas de l'écran : ce qui est parti, ce qui attend, et ce qui ne se garde pas.

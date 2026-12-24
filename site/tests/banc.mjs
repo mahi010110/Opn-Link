@@ -299,12 +299,23 @@ export async function eteindre(nom) {
   pages[nom].adresse ??= pages[nom].page.url();
   await pages[nom].page.goto('about:blank');
 }
+/// Fermée, sur une adresse du site qui n'est pas l'app : son stockage se lit et se change.
+export async function eteindreSurPlace(nom) {
+  await eteindre(nom);
+  await pages[nom].page.goto(`${site}/icone-192.png`);
+}
 export async function rallumer(nom) {
   await pages[nom].contexte.clock.setSystemTime(new Date(horloge()));
   await pages[nom].page.goto(pages[nom].adresse);
 }
-/// Ce que garde un appareil, sous une clé.
-export const stocke = async (page, nom, cle) => JSON.parse(await page.evaluate((c) => localStorage.getItem(c), `opl_proto_${nom}_${cle}`));
+/// Ce que garde un appareil, sous une clé de localStorage. La classe d'un responsable est dans la base :
+/// elle se lit en entier, comme l'app la relit.
+export async function stocke(page, nom, cle) {
+  const garde = JSON.parse(await page.evaluate((c) => localStorage.getItem(c), `opl_proto_${nom}_${cle}`));
+  if (cle !== 'classes' || !garde?.some((c) => c.enBase)) return garde;
+  const rangees = [...(await laBase(page, nom, 'classes'))];
+  return garde.map((c) => (c.enBase ? Object.assign({}, ...rangees.filter(([ou]) => ou.startsWith(`${c.code} `)).map(([, champ]) => champ)) : c));
+}
 /// Sa première classe.
 export const classeDe = async (nom) => (await stocke(pages[nom].page, nom, 'classes'))[0];
 /// Tout ce qu'on lit à l'écran, sur une ligne.
@@ -313,8 +324,9 @@ export const texteDe = async (page) => (await page.evaluate(() => document.body.
 export const boiteDe = (cles) => coeur.etiquette_de_boite(cles.boite());
 
 /// Ce que garde un appareil dans IndexedDB, sous une base : la clé de chaque chose, et la chose.
-export async function gardesDe(nom, base) {
-  const gardes = await pages[nom].page.evaluate(async (base) => {
+export const gardesDe = (nom, base) => laBase(pages[nom].page, nom, base);
+async function laBase(page, nom, base) {
+  const gardes = await page.evaluate(async (base) => {
     if (!(await indexedDB.databases()).some((b) => b.name === base)) return [];
     return new Promise((ok, refus) => {
       const demande = indexedDB.open(base);
@@ -332,6 +344,26 @@ export async function gardesDe(nom, base) {
   }, `opl_proto_${nom}_${base}`);
   return new Map(gardes.map(([cle, { octets, chose }]) => [cle, octets === undefined ? chose : Buffer.from(octets, 'base64')]));
 }
+/// Change ce que garde un appareil dans une base. Une chose absente s'efface.
+export const ecrireDansLaBase = (nom, base, choses) =>
+  pages[nom].page.evaluate(
+    ([base, choses]) =>
+      new Promise((ok, refus) => {
+        const demande = indexedDB.open(base);
+        demande.onerror = () => refus(demande.error);
+        demande.onupgradeneeded = () => demande.result.createObjectStore('fichiers');
+        demande.onsuccess = () => {
+          const transaction = demande.result.transaction('fichiers', 'readwrite');
+          const magasin = transaction.objectStore('fichiers');
+          for (const [cle, chose] of choses) chose === undefined ? magasin.delete(cle) : magasin.put(chose, cle);
+          transaction.oncomplete = () => {
+            demande.result.close();
+            ok();
+          };
+        };
+      }),
+    [`opl_proto_${nom}_${base}`, choses],
+  );
 
 /// La photo d'un QR qu'aucun appareil du scénario ne montre.
 export const photoDuQr = (navigateur, texte) => photoDuDessin(navigateur, coeur.svg_du_qr(texte));

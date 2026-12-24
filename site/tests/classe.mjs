@@ -18,7 +18,7 @@ import { gzipSync } from 'node:zlib';
 import { WebSocket } from 'ws';
 import { lancerRelais, lancerRelaisMort } from '../outils/relais.mjs';
 import { CAPTURES, DIST, ORDI, TEL, adresses, avancer, chromium, coeur, horloge, pages, regler, serveur, site } from './banc.mjs';
-import { capturer, capturerLEchec, conclure, ditsALaVoix, ouvrirUnAppareil, publierSur, reseau, simulerUneVoix, tientEnLargeur, verifier } from './banc.mjs';
+import { capturer, capturerLEchec, conclure, ditsALaVoix, ecrireDansLaBase, ouvrirUnAppareil, publierSur, reseau, simulerUneVoix, stocke, tientEnLargeur, verifier } from './banc.mjs';
 
 // Les appareils vivent le mardi 17 novembre 2026 au matin, comme dans les maquettes, et les
 // relais avec eux.
@@ -494,7 +494,7 @@ try {
   // vérifie et la garde, pour la semaine de chaque apprenant.
   let feuilleChezJulien;
   for (let essai = 0; essai < 30 && !feuilleChezJulien; essai++) {
-    const classeChezJulien = JSON.parse(await telJulien.evaluate(() => localStorage.getItem('opl_proto_julien_classes'))).find((c) => c.code === code);
+    const classeChezJulien = (await stocke(telJulien, 'julien', 'classes')).find((c) => c.code === code);
     feuilleChezJulien = (classeChezJulien.feuilles ?? []).find((f) => f.date === '2026-11-17' && f.demi === 'matin');
     if (!feuilleChezJulien) await telJulien.waitForTimeout(500);
   }
@@ -509,7 +509,7 @@ try {
     coeur.sceller(boiteDeJulien, JSON.stringify({ v: 1, t: 'feuille', code, journal: fauxAppel.journal() })),
   );
   await telJulien.waitForTimeout(1500);
-  const feuillesChezJulien = JSON.parse(await telJulien.evaluate(() => localStorage.getItem('opl_proto_julien_classes'))).find((c) => c.code === code).feuilles;
+  const feuillesChezJulien = (await stocke(telJulien, 'julien', 'classes')).find((c) => c.code === code).feuilles;
   verifier(
     feuillesChezJulien.length === 1 && feuillesChezJulien[0].par === coeur.Appareil.relire(clesDAwa).cle(),
     'une feuille tenue par un apprenant ne compte pas : Julien ne garde que celle d’Awa',
@@ -598,7 +598,7 @@ try {
   await tel.click('[data-geste="passer"]');
   await tel.click('[data-geste="passerLaMain"]');
   await tel.click('[data-geste="annulerPassation"]');
-  const passationGardee = () => tel.evaluate(() => JSON.parse(localStorage.getItem('opl_proto_awa-tel_classes'))[0].passationEnAttente);
+  const passationGardee = async () => (await stocke(tel, 'awa-tel', 'classes'))[0].passationEnAttente;
   verifier(
     (await passationGardee()) === undefined && (await tel.locator('[data-geste="passer"]').count()) === 1,
     '« Annuler » pendant les trente secondes : Awa reste chef, et rien n’attend de partir',
@@ -845,7 +845,7 @@ try {
   await tel.reload();
   await tel.getByText('1 sur 1').first().waitFor({ timeout: 15_000 });
   verifier(true, 'rouverte, l’app d’Awa revient à la classe du moment : l’appel ouvert de BTS SIO 1');
-  const secretsDAwa = await tel.evaluate(() => JSON.parse(localStorage.getItem('opl_proto_awa-tel_classes')).map((c) => c.secrets?.split('\n')[0]));
+  const secretsDAwa = (await stocke(tel, 'awa-tel', 'classes')).map((c) => c.secrets?.split('\n')[0]);
   verifier(secretsDAwa.length === 2 && secretsDAwa.every((s) => s === 'opn-link·secrets·v1'), 'chaque classe garde ses secrets : le téléphone ne les tire plus du code à chaque ouverture');
   verifier(coeur.etiquette_de_classe(codeSio1) !== etiquetteDeLaClasse, 'les deux classes ont chacune leur étiquette sur les relais');
   // Jeudi, rouverte, l'app d'Awa a republié ce qui voyage avec la porte de BTS SIO 2 : son nom
@@ -1172,7 +1172,7 @@ try {
     'justifiée, l’absence ne demande plus rien : la touche s’en va, et la case de mardi le dit',
   );
   const justificationChez = async (page, qui) =>
-    (JSON.parse(await page.evaluate((q) => localStorage.getItem(`opl_proto_${q}_classes`), qui)).find((c) => c.code === code).justifications ?? []).find(
+    ((await stocke(page, qui, 'classes')).find((c) => c.code === code).justifications ?? []).find(
       (j) => j.date === '2026-11-17' && j.demi === 'matin',
     );
   let chezAwa;
@@ -1191,7 +1191,7 @@ try {
     coeur.sceller(boiteDAwaPourJustifier, JSON.stringify({ v: 1, t: 'justification', code, justification: justificationDeLIntrus })),
   );
   await tel.waitForTimeout(1500);
-  const justificationsChezAwa = JSON.parse(await tel.evaluate(() => localStorage.getItem('opl_proto_awa-tel_classes'))).find((c) => c.code === code).justifications;
+  const justificationsChezAwa = (await stocke(tel, 'awa-tel', 'classes')).find((c) => c.code === code).justifications;
   verifier(justificationsChezAwa.length === 1 && justificationsChezAwa[0].motif === 'transport', 'la justification de quelqu’un qui n’est pas dans la classe ne compte pas');
   verifier(
     [...principal.gardes, ...secours.gardes].every((e) => !e.content.includes('opn-link·justification')),
@@ -1261,10 +1261,7 @@ try {
     return Date.now() - depart;
   };
   const avecSecrets = await ouvrir();
-  await telSandrine.evaluate(() => {
-    const cle = 'opl_proto_sandrine_classes';
-    localStorage.setItem(cle, JSON.stringify(JSON.parse(localStorage.getItem(cle)).map(({ secrets, ...reste }) => reste)));
-  });
+  await ecrireDansLaBase('sandrine', 'classes', dixClasses.map((c) => [`${c.code} secrets`]));
   const sansSecrets = await ouvrir();
   verifier(
     avecSecrets < sansSecrets - 700,

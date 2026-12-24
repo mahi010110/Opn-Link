@@ -415,6 +415,10 @@ export interface ClasseGardee {
   arretsEnAttente?: { cle: string; quand: number; part: number }[];
   /// L'apprenant : si un tuteur voit ses présences.
   tuteur?: { suit: boolean; quand: number };
+  /// Chez un responsable, dans la liste de localStorage : le reste de la classe est dans la base.
+  enBase?: true;
+  /// Quand on a vu que le navigateur avait effacé la base : il ne reste que ce que dit la liste.
+  effacee?: number;
 }
 
 /// Un envoi préparé : ses documents, à qui, et le dernier jour pour les signer.
@@ -455,10 +459,17 @@ const cle = (nom: string) => `opl_proto_${appareil}_${nom}`;
 // Ce que le navigateur n'a pas voulu garder : l'appareil marche avec, le temps de la page, et
 // réessaie à chaque écriture.
 const enMemoire = new Map<string, string>();
-let refus: 'plein' | 'ferme' = 'ferme';
 /// Pourquoi ce que l'app écrit ne se garde pas : `plein` quand il n'y a plus de place, `ferme` quand
-/// le navigateur ne garde rien. Rien si tout se garde.
-export const neSeGardePas = (): 'plein' | 'ferme' | undefined => (enMemoire.size ? refus : undefined);
+/// le navigateur ne garde rien, `panne` quand c'est la base qui n'écrit plus.
+export type Perte = 'plein' | 'ferme' | 'panne';
+const refus = new Map<string, Perte>();
+/// L'endroit où l'app écrit a refusé, ou de nouveau accepté.
+export function noterUnRefus(ou: string, pourquoi?: Perte): void {
+  if (pourquoi) refus.set(ou, pourquoi);
+  else refus.delete(ou);
+}
+/// Rien si tout se garde.
+export const neSeGardePas = (): Perte | undefined => refus.get('localStorage') ?? refus.values().next().value;
 
 function garde(nom: string): string | null {
   try {
@@ -477,15 +488,17 @@ export function lire<T>(nom: string): T | undefined {
 
 export function ecrire(nom: string, valeur: unknown): void {
   enMemoire.set(nom, valeur === undefined || valeur === null ? '' : JSON.stringify(valeur));
+  let perte: Perte | undefined;
   for (const [n, texte] of enMemoire) {
     try {
       if (texte) localStorage.setItem(cle(n), texte);
       else localStorage.removeItem(cle(n));
       enMemoire.delete(n);
     } catch (e) {
-      refus = (e as DOMException).name === 'QuotaExceededError' ? 'plein' : 'ferme';
+      perte = (e as DOMException).name === 'QuotaExceededError' ? 'plein' : 'ferme';
     }
   }
+  noterUnRefus('localStorage', perte);
 }
 
 /// Les clés de cet appareil, tirées la première fois.
@@ -497,23 +510,38 @@ export function clesDeLAppareil(coeur: Coeur): Appareil {
   return neuves;
 }
 
-export const classes = (): ClasseGardee[] => lire<ClasseGardee[]>('classes') ?? [];
+/// Où vont les classes d'un responsable, trop grosses pour localStorage (base-des-classes.ts). La liste de
+/// localStorage n'en a plus qu'une copie, avec de quoi en rester responsable.
+export interface BaseDesClasses {
+  lire(code: string): ClasseGardee | undefined;
+  garder(classe: ClasseGardee): void;
+  oublier(code: string): void;
+}
+let base: BaseDesClasses | undefined;
+export const brancherLaBase = (b: BaseDesClasses): void => {
+  base = b;
+};
+
+const liste = (): ClasseGardee[] => lire<ClasseGardee[]>('classes') ?? [];
+export const classes = (): ClasseGardee[] => liste().map((c) => base?.lire(c.code) ?? c);
 
 /// Ce téléphone suit une classe autrement qu'en apprenant : il lui faut les écrans des responsables.
 export const pourUnResponsable = (): boolean => classes().some((c) => c.role !== 'apprenant');
 
-/// Garde une classe à sa place dans la liste, ou à la fin si elle est neuve.
-export function garderClasse(classe: ClasseGardee): void {
-  const liste = classes();
-  const ici = liste.findIndex((c) => c.code === classe.code);
-  if (ici < 0) liste.push(classe);
-  else liste[ici] = classe;
-  ecrire('classes', liste);
+/// Met une classe à sa place dans la liste de localStorage, ou à la fin si elle est neuve.
+export function inscrire(classe: ClasseGardee): void {
+  const toutes = liste();
+  const ici = toutes.findIndex((c) => c.code === classe.code);
+  if (ici < 0) toutes.push(classe);
+  else toutes[ici] = classe;
+  ecrire('classes', toutes);
 }
+export const garderClasse = (classe: ClasseGardee): void => (base && estResponsable(classe) ? base.garder(classe) : inscrire(classe));
 
 /// Oublie une classe, et ce qui partait avec elle : son appel, et la dernière classe montrée.
 export function oublierClasse(code: string): void {
-  ecrire('classes', classes().filter((c) => c.code !== code));
+  ecrire('classes', liste().filter((c) => c.code !== code));
+  base?.oublier(code);
   if (appelGarde(code)) garderAppel(code, undefined);
   if (lire<string>('derniere-classe') === code) ecrire('derniere-classe', null);
 }
@@ -548,11 +576,11 @@ export function garderAppel(code: string, appel: AppelGarde | undefined): void {
 /// présences, les annonces et le prochain cours de l'apprenant, étaient gardés à part. Ils
 /// rejoignent leur classe, sans rien perdre.
 export function rangerParClasse(): void {
-  const liste = classes();
+  const gardees = liste();
   const appel = lire<AppelGarde>('appel');
-  const responsable = liste.find(estResponsable);
+  const responsable = gardees.find(estResponsable);
   if (appel && responsable && !appelGarde(responsable.code)) garderAppel(responsable.code, appel);
-  const apprenant = liste.find((c) => c.role === 'apprenant');
+  const apprenant = gardees.find((c) => c.role === 'apprenant');
   const anciennes = { presences: lire<PresenceGardee[]>('presences'), annoncesAppel: lire<AnnonceGardee[]>('annonces-appel'), prochain: lire<ClasseGardee['prochain']>('prochain') };
   if (apprenant && Object.values(anciennes).some(Boolean)) garderClasse({ ...anciennes, ...apprenant });
   for (const ancienne of ['appel', 'presence', 'presences', 'annonces-appel', 'prochain']) ecrire(ancienne, null);

@@ -91,7 +91,7 @@ try {
   await auxPresences(telSandrine);
   await telSandrine.getByText('Pas encore de feuille.').waitFor();
   await capturer(telSandrine, '140-centre-presences-vide');
-  verifier(!(await telSandrine.locator('.touche, .case').count()) && (await telSandrine.evaluate(() => window.demandes)) === 0, 'sans feuille, « Présences » dit quand la première arrive, et ne propose pas d’export');
+  verifier(!(await telSandrine.locator('.touche, .case').count()), 'sans feuille, « Présences » dit quand la première arrive, et ne propose pas d’export');
   await envoyerLaFeuille(lundi[0], sandrine);
   await uneCase(telSandrine, '2026-11-16 matin').getByText('4/9').waitFor();
   await envoyerLaFeuille(lundi[1], sandrine);
@@ -122,7 +122,7 @@ try {
     'novembre : une case par demi-journée, la semaine en cours d’abord, et les semaines sans feuille n’y sont pas',
   );
   verifier(/Novembre 2026 Octobre Cette semaine · 16 au 20 nov\..* 9 au 13 nov\..*Exporter novembre 4 feuilles, jusqu’au lun\. 16 nov\./i.test(await texteDe(telSandrine)), 'le mois, celui d’avant, et ce que l’export emporte');
-  verifier((await telSandrine.evaluate(() => window.demandes)) === 1, 'Sandrine ne clôt pas d’appel : l’app demande ici au navigateur de garder les feuilles');
+  verifier((await telSandrine.evaluate(() => window.demandes)) === 1, 'l’app a demandé au navigateur de garder les feuilles en ouvrant, et ne le redemande pas à l’export');
   let enRangs;
   await seTouche(telSandrine, '141-centre-presences', '« Présences »', async () => {
     for (const onglet of ['membres', 'presences']) await telSandrine.click(`[data-onglet="${onglet}"]`);

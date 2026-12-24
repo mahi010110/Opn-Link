@@ -84,7 +84,7 @@ try {
   await telAwa.locator('[data-geste="annuler"]').waitFor();
   await telAwa.waitForTimeout(1200);
   verifier(!registre.depots.length && !lettresDe(julien, 'feuille').length, 'pendant les trente secondes, la feuille attend');
-  verifier((await telAwa.evaluate(() => window.demandes)) === 1, 'à la première clôture, l’app demande une fois au navigateur de ne rien effacer d’ici');
+  verifier((await telAwa.evaluate(() => window.demandes)) === 1, 'dès sa première classe, l’app demande une fois au navigateur de ne rien effacer d’ici');
 
   // Les trente secondes passent. Le registre public ne répond pas : la feuille part quand même aux autres.
   registre.muet = true;

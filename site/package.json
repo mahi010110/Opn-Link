@@ -34,6 +34,7 @@
     "ouvertures": "node tests/ouvertures.mjs",
     "hors-ligne": "node tests/hors-ligne.mjs",
     "pannes": "node tests/pannes.mjs",
+    "place": "node tests/place.mjs",
     "avant-apres": "node outils/avant-apres.mjs"
   },
   "devDependencies": {

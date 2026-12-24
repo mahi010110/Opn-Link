@@ -204,7 +204,7 @@ try {
     for (const sorte of ['sessionStorage', 'indexedDB']) Object.defineProperty(window, sorte, { get: refuser });
   };
   const AVIS = /Ce navigateur ne garde rien\s*Ta classe s’effacerait en fermant la page/;
-  const telInes = await ouvrir('ines', undefined, { avant: rienNeSeGarde });
+  const telInes = await ouvrir('ines', undefined, { avant: rienNeSeGarde, attendues: /WebSocket|Failed to load resource|SecurityError/ });
   await telInes.getByText('Rejoins ta classe').waitFor();
   verifier(AVIS.test(await texteDe(telInes)), 'un navigateur qui ne garde rien : le premier écran le dit, et quoi faire');
   await capturer(telInes, '148-ne-garde-rien');
@@ -234,24 +234,29 @@ try {
   verifier((await texteDe(telInes)).includes('Ce navigateur ne garde rien · tout s’efface en fermant la page'), 'elle entre quand même, le temps de la page, et la ligne de faits le rappelle');
   await capturer(telInes, '151-ne-garde-rien-classe');
 
-  // L'ordinateur de Julien n'a plus de place.
-  const ordiJulien = await ouvrir('julien', julien, { stockage: { classes: [x.chezUnResponsable('adjoint')], moi: { prenom: 'Julien', nom: 'Morel' } } }, ORDI);
-  await ordiJulien.locator('[data-onglet="fil"]').waitFor();
-  await ordiJulien.evaluate(() => {
-    for (let n = 1 << 22; n; n >>= 1) {
-      try {
-        localStorage.setItem('remplissage', (localStorage.getItem('remplissage') ?? '') + 'x'.repeat(n));
-      } catch {
-        // C'est ce qu'on veut : il ne reste pas la place de n caractères.
+  // L'ordinateur de Julien n'a plus de place : le navigateur refuse d'agrandir la base où est sa classe, et
+  // abandonne l'écriture. Chromium ne recompte la place que toutes les trente secondes : on le joue ici.
+  const placeComptee = () => {
+    const { transaction } = IDBDatabase.prototype;
+    IDBDatabase.prototype.transaction = function (...demande) {
+      const t = transaction.apply(this, demande);
+      if (window.__plein && demande[1] === 'readwrite') {
+        Object.defineProperty(t, 'error', { value: new DOMException('', 'QuotaExceededError') });
+        t.commit = () => t.abort();
       }
-    }
-  });
+      return t;
+    };
+  };
+  const ordiJulien = await ouvrir('julien', julien, { avant: placeComptee, stockage: { classes: [x.chezUnResponsable('adjoint')], moi: { prenom: 'Julien', nom: 'Morel' } } }, ORDI);
+  await ordiJulien.locator('[data-onglet="fil"]').waitFor();
+  await ordiJulien.evaluate(() => (window.__plein = true));
   const PLEIN = 'Plus de place sur cet appareil · la suite ne se garde pas';
   await ordiJulien.click('[data-onglet="fil"]');
   await ordiJulien.fill('#annonce', 'Le cours de demain commence à 10 h.');
   await ordiJulien.click('[data-geste="publier"]');
   await ordiJulien.locator('[data-geste="annulerAnnonce"]').waitFor();
-  verifier((await texteDe(ordiJulien)).includes(PLEIN), 'plus de place sur l’ordinateur : ce que Julien fait reste à l’écran, et la ligne de faits le dit');
+  await ordiJulien.getByText(PLEIN).first().waitFor();
+  verifier(true, 'plus de place sur l’ordinateur : ce que Julien fait reste à l’écran, et la ligne de faits le dit');
   await capturer(ordiJulien, '152-plus-de-place');
   await ordiJulien.click('[data-geste="moi"]');
   await ordiJulien.locator('input[value="sombre"]').check({ force: true });
@@ -259,11 +264,12 @@ try {
   await avancer(31_000);
   await ordiJulien.locator('article.note', { hasText: 'Le cours de demain commence à 10 h.' }).waitFor();
   verifier(!(await stocke(ordiJulien, 'julien', 'classes'))[0].annoncesDeLaClasse?.length, 'rien ne s’est écrit sur l’appareil, et l’annonce est partie quand même');
-  await ordiJulien.evaluate(() => localStorage.removeItem('remplissage'));
+  await ordiJulien.evaluate(() => (window.__plein = false));
   await ordiJulien.fill('#annonce', 'Et finit à midi.');
   await ordiJulien.click('[data-geste="publier"]');
   await ordiJulien.locator('[data-geste="annulerAnnonce"]').waitFor();
-  verifier(!(await texteDe(ordiJulien)).includes(PLEIN) && (await stocke(ordiJulien, 'julien', 'classes'))[0].annoncesDeLaClasse.length === 1 && (await stocke(ordiJulien, 'julien', 'theme')) === 'sombre', 'la place revient : tout s’écrit au geste suivant, avec ce qui n’avait pas pu se garder');
+  await ordiJulien.getByText(PLEIN).first().waitFor({ state: 'detached' });
+  verifier((await stocke(ordiJulien, 'julien', 'classes'))[0].annoncesDeLaClasse.length === 1 && (await stocke(ordiJulien, 'julien', 'theme')) === 'sombre', 'la place revient : tout s’écrit au geste suivant, avec ce qui n’avait pas pu se garder');
 } catch (e) {
   await capturerLEchec();
   throw e;

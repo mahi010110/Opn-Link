@@ -59,7 +59,7 @@ export async function charger<T>(importer: () => Promise<T>): Promise<T> {
   }
 }
 
-const ecranDArret = (titre: string, pictogramme: string, mot: string): void =>
+export const ecranDArret = (titre: string, pictogramme: string, mot: string): void =>
   afficher(
     'tel',
     titre,

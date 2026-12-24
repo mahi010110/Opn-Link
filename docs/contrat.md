@@ -1462,7 +1462,9 @@ nom de l'appareil. Elles disparaîtront avec lui.
 
 - `cles`, `moi` : les clés de l'appareil, et le prénom et le nom de la
   personne ;
-- `classes` : les classes que suit l'appareil, dix au plus ;
+- `classes` : les classes que suit l'appareil, dix au plus. Celle d'un
+  apprenant y est entière. Celle d'un responsable n'y a qu'une copie, marquée
+  `enBase` : la classe entière est dans la base `classes`, plus bas ;
 - `appels` : chez un responsable, l'appel qu'il tient dans chaque classe,
   son journal et son secret, par code de classe, et la fin des présences qui
   ont eu leur réponse (`repondues`) : les relais les rendent à chaque
@@ -1479,24 +1481,47 @@ nom de l'appareil. Elles disparaîtront avec lui.
 - `registre` : les serveurs du registre public et les adresses où demander la
   suite d'une preuve, `{"serveurs": [...], "suite": <expression>}`. Seuls les
   tests l'écrivent aussi ;
-- `garder-demande` : quand l'app a demandé au navigateur de ne rien effacer
-  d'ici, à la première clôture ;
+- `garder-demande` : quand l'app a demandé pour la dernière fois au navigateur
+  de ne rien effacer d'ici. Elle le demande quand une classe passe dans la
+  base, puis à une clôture ou à un export, une fois par mois au plus ;
 - `envois` : les événements Nostr qu'aucun relais n'a encore acceptés, en
   texte. Les morceaux d'un fichier n'y sont pas : le fichier reste sur
   l'appareil, et repart en entier à l'ouverture suivante ;
 - `fichiers` : vrai quand l'appareil garde des fichiers joints ou des
   documents.
 
-Ces fichiers sont dans IndexedDB, dans la base
+Le reste est dans des bases IndexedDB, nommées de même. Chacune a un seul
+magasin, `fichiers`.
+
+Les classes d'un responsable sont dans la base `opl_proto_<appareil>_classes`.
+Chaque champ d'une classe a sa rangée, sous le code de la classe et le nom du
+champ, séparés par un espace. La rangée est un objet qui a ce seul champ. Un
+message qui arrive ne réécrit donc que les messages.
+
+C'est la liste de localStorage qui dit quelles classes suit l'appareil, et dans
+quel ordre. La copie qu'elle garde a de quoi rester responsable de la classe :
+`code`, `role`, `porte`, `passations`, `fil`, `secrets`, `demande`, `venuLe`,
+`membres`, `noms`, `tuteurs` et `mailDuCentre`. Quand la place manque, un
+navigateur peut effacer les bases d'un site et laisser localStorage. La classe
+repart alors de sa copie, et `effacee` dit quand l'app l'a vu.
+
+Une classe de la liste sans `enBase` y est entière : elle vient d'une version
+d'avant, ou la base l'a refusée. Elle passe devant ce que la base en a, et ne
+se réduit à sa copie qu'une fois la base écrite. Sans IndexedDB, elle reste
+entière dans la liste. Quand la base a des classes et ne s'ouvre pas, l'app
+s'arrête et le dit : elle ne repart pas des copies. Elle ne lit pas les rangées
+d'une classe qui n'est pas dans la liste.
+
+Les fichiers joints et les documents sont dans la base
 `opl_proto_<appareil>_fichiers`, chacun sous son empreinte. À l'ouverture,
 l'app efface ceux qu'aucune classe ne cite plus.
 
-Un responsable a une deuxième base, `opl_proto_<appareil>_preuves` : les
+Un responsable a aussi la base `opl_proto_<appareil>_preuves` : les
 textes signés de chaque document. Ils y sont sous `signature`, `recu` ou
 `contreseing`, puis l'identifiant du document et la clé de l'apprenant,
 séparés par des espaces.
 
-Il en a une troisième, `opl_proto_<appareil>_feuilles` : les feuilles closes
+Et la base `opl_proto_<appareil>_feuilles` : les feuilles closes
 entières, sous le code de la classe, la date, la demi-journée et la clé de qui a
 tenu l'appel, séparés par des espaces. Chacune reprend ce qu'en dit `feuilles`,
 et y ajoute le journal (`journal`), la porte ce jour-là (`porte`) et ses preuves
@@ -1504,7 +1529,7 @@ du registre public (`preuves`) : la preuve, l'heure du dépôt et le nombre de
 lignes qu'elle date (`texte`, `quand`, `longueur`). À l'ouverture, l'app efface
 celles de plus de dix ans.
 
-Chaque classe de `classes` garde son code, le rôle de la personne, la porte
+Une classe garde son code, le rôle de la personne, la porte
 et ses passations (`passations`), le secret du fil, et ses secrets gardés
 (`secrets`, partie « Les secrets gardés »). Le rôle `adjoint` marque un
 responsable qui n'est pas chef, ou qui attend l'accord du chef tant qu'il
@@ -1588,7 +1613,8 @@ n'a pas le secret du fil. En plus :
   retraits qui partent dans trente secondes (`envoiEnAttente`,
   `demandeEnAttente`, `supportEnAttente`, `retraitsEnAttente`). Quand l'appareil
   a ouvert la classe pour la dernière fois, au jour près (`portePubliee`) : après
-  plus de sept jours, il redit aux autres responsables tout ce qu'il sait ;
+  plus de sept jours, il redit aux autres responsables tout ce qu'il sait. Quand
+  il a vu que le navigateur avait effacé la classe de la base (`effacee`) ;
 - chez le chef : les invitations d'adjoint de moins de sept jours
   (`invitations`), les demandes d'adjoint qui attendent son accord
   (`candidats`), la main qu'il passe (`passationEnAttente`), les horaires
@@ -1609,8 +1635,8 @@ clés d'appareil, une liste de classes ou un appel illisibles ne passent pas pou
 une absence : l'app le dit au lieu d'en créer d'autres.
 
 Ce que le navigateur refuse d'écrire, faute de place ou de droit, reste en mémoire
-le temps de la page. Chaque écriture suivante essaie de nouveau tout ce qui
-attend.
+le temps de la page, et l'écran le dit. Chaque écriture suivante essaie de
+nouveau tout ce qui attend, dans localStorage et dans toutes les bases.
 
 La page d'un tuteur n'écrit aucune de ces clés, et n'installe pas le service
 worker.
