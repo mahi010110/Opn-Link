@@ -890,4 +890,6 @@ refusés.
   trois fichiers. IBM Plex Mono reste entière, à cause de sa licence.
 - Corrigé : relancer un appel à la seconde où l'ancien devenait définitif perdait la
   feuille de l'ancien.
+- Corrigé : appuyer sur un bouton au moment où un message arrivait pouvait ne rien faire,
+  à la souris et sur un iPhone.
 - La suite de l'étape 8 est la phrase de secours et les appareils reliés.

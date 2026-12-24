@@ -1076,12 +1076,15 @@ garder, et s'ouvre vite avec ça.
   ouverture.
 - Ce que les relais vont effacer repart par petits groupes, et l'écran se dessine une
   fois pour tout ce qui arrive ensemble.
+- Un bouton redessiné pendant qu'on appuie dessus perdait le geste, à la souris et sur un
+  iPhone. Ce qui arrive pendant ce temps s'écrit quand on relâche.
 - Le premier chargement d'un apprenant fait 286 Ko au lieu de 298 : les lettres rares se
   chargent quand un nom en a besoin.
 
 `place.mjs` joue la base : elle se ferme, se vide, se coupe, n'a plus de place, et le
 téléphone tue l'app juste après un geste. 24 vérifications, et 28 défauts posés exprès,
-tous vus. `beaucoup.mjs` joue ce qui arrive en nombre : 8 vérifications, et 11 défauts.
+tous vus. `beaucoup.mjs` joue ce qui arrive en nombre, et ce qui arrive pendant qu'on
+appuie : 13 vérifications, et 21 défauts.
 Cinq autres défauts, sur les envois, le dessin des écrans et les polices, sont vus par
 les scénarios qui les gardaient déjà. Le cœur en a quinze sur les signatures retenues.
 

@@ -134,7 +134,7 @@ personne, la fermeture d'une classe, et l'app pour ordinateur. L'ordre est dans
   fabrique les PDF. Un programme à part fait relire 25 sortes de documents signés
   par poppler, OpenSSL et pyHanko, et les feuilles de présence par veraPDF.
 - Vingt-neuf scénarios Playwright jouent la classe de bout en bout, sur plusieurs
-  appareils et des relais locaux : 1 028 vérifications. Le plus long crée une
+  appareils et des relais locaux : 1 033 vérifications. Le plus long crée une
   classe, la rejoint, fait l'appel sur dix appareils, coupe le réseau, décale les
   horloges et essaie de tricher. Les autres jouent le justificatif d'une absence,
   le tuteur, les annonces avec un fichier, les documents à signer et les jours
@@ -223,7 +223,7 @@ course material, job-search follow-up, private messages, absence reporting, and 
 office for the centre that lists what is missing across all its classes. Data stays
 on the devices and travels end-to-end encrypted through public Nostr relays. The core
 is written in Rust and compiled to WebAssembly; the site is TypeScript without a
-framework. It is tested by 178 core tests and twenty-nine Playwright scenarios (1,028
+framework. It is tested by 178 core tests and twenty-nine Playwright scenarios (1,033
 checks, up to ten devices at once), and every new check is proven by breaking on
 purpose what it guards.
 
