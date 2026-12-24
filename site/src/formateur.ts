@@ -575,6 +575,8 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
   }
 
   const lancer = () => {
+    // L'appel d'avant a pu devenir définitif depuis la dernière seconde : sa feuille part avant qu'il laisse la place.
+    feuilles.chaqueSeconde(appel);
     const maintenant = Date.now();
     const inscrits = membres()
       .map((m) => {

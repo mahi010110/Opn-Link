@@ -193,18 +193,24 @@ try {
     window.__demandes = 0;
     navigator.storage.persist = async () => !!++window.__demandes;
   });
-  const cloreUnAppel = async () => {
-    await tel.click('[data-geste="lancer"]');
+  const clore = async () => {
     await tel.click('[data-geste="clore"]');
     await tel.getByText('Annuler la clôture').waitFor();
   };
   await tel.click('[data-geste="mesCours"]');
   await mesCours(tel).filter({ hasText: 'BTS SIO 2' }).click();
-  await cloreUnAppel();
+  await tel.click('[data-geste="lancer"]');
+  await clore();
   const leJourMeme = await tel.evaluate(() => window.__demandes);
   await avancer(31 * 86_400_000);
-  await lancer(tel).waitFor();
-  await cloreUnAppel();
+  // Le doigt est plus rapide que la seconde de l'app : la feuille de l'appel d'avant n'est pas encore partie.
+  await tel.evaluate(() => {
+    dispatchEvent(new Event('place'));
+    document.querySelector('[data-geste="lancer"]').click();
+  });
+  await jusqua(async () => (await gardesDe('awa', 'feuilles')).size === 1, 'la feuille de l’appel d’avant chez Awa');
+  verifier(true, 'un appel lancé dès que celui d’avant est définitif : sa feuille se garde');
+  await clore();
   verifier(leJourMeme === 0 && (await tel.evaluate(() => window.__demandes)) === 1, 'l’app a demandé au navigateur de garder ses classes en les rangeant : à la clôture, elle ne le redemande qu’au bout d’un mois');
   regler(MERCREDI);
 
