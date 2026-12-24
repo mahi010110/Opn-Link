@@ -4,6 +4,7 @@
 // responsable, une tablette ou un ordinateur montre plusieurs fenêtres à la fois (fenetres.ts).
 
 import { apprenant } from './apprenant';
+import type { SaPart, leBureau as faireLeBureau } from './bureau';
 import type { Coeur } from './coeur';
 import { type Contexte, type ContexteEntier, aLeCoeurEntier, faits } from './contexte';
 import { joursEntre } from './creneaux';
@@ -29,8 +30,11 @@ export interface Suivi {
   readonly code: string;
   /// Son nom et son centre. Rien si cette version de l'app ne sait pas lire la classe.
   porte(): { nom: string; centre: string } | undefined;
-  /// Son écran d'entrée se montre à côté de la fenêtre ouverte, s'il y a la place.
-  entreeACote?: true;
+  /// Son écran d'entrée se montre à côté de la fenêtre ouverte, s'il y a la place. Au bureau du centre,
+  /// une classe n'en a un que pendant l'appel.
+  entreeACote?(): boolean;
+  /// Chez un responsable : ce que la classe donne au bureau du centre.
+  bureau?: SaPart;
   rendre(): void;
   /// Remet la classe à son écran d'entrée, sans dessiner.
   revenir(): void;
@@ -49,11 +53,17 @@ export interface Suivi {
 export interface Navigation {
   /// Sa classe est à l'écran : lui seul dessine. Avec plusieurs fenêtres, celle de droite est la sienne.
   affichee(): boolean;
-  /// Dessine son écran d'entrée à côté de la fenêtre ouverte. Rend faux s'il n'y a qu'une fenêtre, ou si
-  /// une autre classe est à l'écran.
-  aCote(entree: () => void): boolean;
-  /// La fenêtre de droite devient la sienne : on y ouvre quelque chose de sa classe.
-  prendre(): void;
+  /// Dessine ce qui est à côté de la fenêtre ouverte, quand il y a la place : son écran d'entrée, et la
+  /// liste des classes.
+  aCote(entree: () => void): void;
+  /// La fenêtre de droite devient la sienne : on y ouvre quelque chose de sa classe. Depuis une ligne du
+  /// bureau, sa classe passe à l'écran.
+  prendre(depuisLeBureau: boolean): void;
+  /// Ce responsable a le bureau du centre.
+  auBureau(): boolean;
+  leBureau(): void;
+  /// Ce que sait sa classe a changé : le bureau suit.
+  change(): void;
   /// Le téléphone suit plusieurs classes, et leur liste n'est pas à côté.
   plusieurs(): boolean;
   mesCours(): void;
@@ -73,7 +83,7 @@ const suivis = new Map<string, Suivi>();
 
 // Les écrans des responsables se chargent à part : un apprenant ne les télécharge pas, et son
 // premier chargement tient sous 300 Ko (docs/regles.md, partie 4).
-type EcransDesResponsables = typeof import('./formateur') & typeof import('./creer') & typeof import('./adjoint') & typeof import('./fenetres') & { ctx: ContexteEntier };
+type EcransDesResponsables = typeof import('./formateur') & typeof import('./creer') & typeof import('./adjoint') & typeof import('./fenetres') & typeof import('./bureau') & { ctx: ContexteEntier };
 let responsables: EcransDesResponsables | undefined;
 export async function chargerLesEcransDesResponsables(contexte: Contexte): Promise<EcransDesResponsables> {
   if (!aLeCoeurEntier(contexte)) {
@@ -82,20 +92,39 @@ export async function chargerLesEcransDesResponsables(contexte: Contexte): Promi
     location.reload();
     return new Promise(() => {});
   }
-  const [formateur, creer, adjoint, fenetres] = await charger(() =>
-    Promise.all([import('./formateur'), import('./creer'), import('./adjoint'), import('./fenetres')]),
-  ).catch(attendreLeReseau);
-  responsables ??= { ...formateur, ...creer, ...adjoint, ...fenetres, ctx: contexte };
+  const ecrans = await charger(() => Promise.all([import('./formateur'), import('./creer'), import('./adjoint'), import('./fenetres'), import('./bureau')])).catch(attendreLeReseau);
+  const [formateur, creer, adjoint, fenetres, bureau] = ecrans;
+  responsables ??= { ...formateur, ...creer, ...adjoint, ...fenetres, ...bureau, ctx: contexte };
   return responsables;
 }
 // La classe à l'écran, ou la dernière, quand « Mes cours » ou « Créer une classe » la recouvre.
 let affichee: string | undefined;
-let aLEcran: 'classe' | 'mes-cours' | 'messages' | 'creer' | 'ailleurs' = 'classe';
+let aLEcran: 'classe' | 'bureau' | 'mes-cours' | 'messages' | 'creer' | 'ailleurs' = 'classe';
+// Là où ramène ce qui s'ouvre : « À compléter », ou la classe.
+let duBureau = false;
 let ecranCreer = () => {};
 let minuteEcoulee: ReturnType<typeof setInterval> | undefined;
 
-/// « Mes cours » chez un formateur ou le centre, « Mes classes » chez un apprenant.
-export const titreDesClasses = (): string => (classes().some(estResponsable) ? 'Mes cours' : 'Mes classes');
+let leBureau: ReturnType<typeof faireLeBureau> | undefined;
+/// Le bureau du centre, quand ce responsable en est dans une classe au moins.
+function bureau(): typeof leBureau {
+  if (!responsables || ![...suivis.values()].some((s) => s.bureau?.duCentre())) return undefined;
+  return (leBureau ??= responsables.leBureau({
+    ctx: responsables.ctx,
+    suivis: () => [...suivis.values()],
+    classe: () => affichee,
+    estOuvert: () => duBureau,
+    ouvrir: () => montrerLeBureau(true),
+    choisir: montrer,
+    classes: ouvrirMesCours,
+    messages: () => ouvrirMessages(true),
+    creer: ouvrirCreer,
+    redessiner: actualiser,
+  }));
+}
+
+/// « Classes » au bureau du centre, « Mes cours » chez un formateur, « Mes classes » chez un apprenant.
+export const titreDesClasses = (): string => (bureau() ? 'Classes' : classes().some(estResponsable) ? 'Mes cours' : 'Mes classes');
 
 /// Les secrets d'une classe se tirent de son code en 140 ms, à chaque ouverture : le téléphone les
 /// garde avec la classe, et le cœur les reprend (docs/mesures.md).
@@ -130,14 +159,24 @@ function suivre(classe: ClasseGardee): Suivi {
   const nav: Navigation = {
     affichee: () => aLEcran === 'classe' && affichee === code,
     aCote: (entree) => {
-      if (affichee !== code || !yALaPlace('entree')) return false;
-      responsables!.dessiner('entree', entree);
-      dessinerLaColonne();
-      return true;
+      if (affichee !== code) return;
+      if (yALaPlace('entree') && !responsables!.auBureau()) responsables!.dessiner('entree', entree);
+      dessinerACote();
     },
-    prendre: () => {
-      if (affichee === code && yALaPlace('entree')) aLEcran = 'classe';
+    prendre: (depuisLeBureau) => {
+      if (depuisLeBureau) {
+        if (affichee !== code) {
+          suivis.get(affichee ?? '')?.revenir();
+          // Couchée, une tablette montre une classe à côté d'« À compléter » : celle-ci la remplace.
+          if (aLEcran === 'classe') responsables!.oublier();
+        }
+        [affichee, aLEcran] = [code, 'classe'];
+      } else if (affichee === code && yALaPlace('entree')) aLEcran = 'classe';
+      if (affichee === code) disposer();
     },
+    auBureau: () => !!bureau(),
+    leBureau: () => montrerLeBureau(false),
+    change: () => leBureau?.change(),
     plusieurs: () => suivis.size > 1 && !yALaPlace('cote'),
     mesCours: ouvrirMesCours,
     aChange: reconsiderer,
@@ -200,19 +239,35 @@ export function ouvrirLesClasses(contexte: Contexte, code?: string): void {
     disposer();
     return sansClasse(contexte);
   }
-  montrer(code && suivis.has(code) ? code : duMoment().suivi.code);
+  if (code && suivis.has(code)) return montrer(code);
+  const { suivi, moment } = duMoment()!;
+  // Le centre arrive à son bureau, sauf pendant un appel qu'il tient.
+  if (!bureau() || moment.urgence === 2) return montrer(suivi.code);
+  if (!suivis.has(affichee ?? '')) affichee = suivi.code;
+  montrerLeBureau(true);
+}
+
+/// « À compléter » passe à l'écran. `deNouveau` : on y arrive, on ne revient pas d'une de ses lignes.
+function montrerLeBureau(deNouveau: boolean): void {
+  if (!bureau()) return ouvrirLesClasses(ctx!, affichee);
+  ouvrir('bureau');
+  duBureau = true;
+  if (deNouveau) leBureau!.arriver();
+  disposer();
+  dessiner();
 }
 
 function montrer(code: string): void {
-  const suivi = devenir(code);
-  suivi.revenir();
-  suivi.rendre();
-  dessinerLaColonne();
+  duBureau = false;
+  // D'abord : au bureau, une classe n'a plus d'écran d'entrée une fois son appel fini.
+  suivis.get(code)!.revenir();
+  devenir(code).rendre();
+  dessinerACote();
 }
 
-/// Cette classe passe à l'écran, à la place de celle qui y était.
+/// Cette classe passe à l'écran, à la place de celle qui y était, ou du bureau.
 function devenir(code: string): Suivi {
-  if (affichee !== code) {
+  if (affichee !== code || aLEcran === 'bureau') {
     suivis.get(affichee ?? '')?.revenir();
     responsables?.oublier();
   }
@@ -228,20 +283,30 @@ const yALaPlace = (place: 'cote' | 'entree'): boolean => !!responsables?.yALaPla
 /// Autant de fenêtres que l'écran en tient, chez un responsable qui suit une classe.
 function disposer(): void {
   const suivi = suivis.get(affichee ?? '');
-  responsables?.disposer(!suivi ? [] : suivi.entreeACote ? ['cote', 'entree', 'ouverte'] : ['cote', 'ouverte'], dessiner);
+  const seule = bureau() ? 'bureau' : 'seule';
+  responsables?.disposer(!suivi ? undefined : aLEcran !== 'bureau' && suivi.entreeACote?.() ? 'cours' : seule, dessiner);
 }
 
 function dessiner(): void {
-  if (aLEcran === 'mes-cours' && yALaPlace('cote')) aLEcran = 'classe';
-  dessinerLaColonne();
+  if (aLEcran === 'mes-cours' && yALaPlace('cote')) aLEcran = duBureau ? 'bureau' : 'classe';
+  // Couchée, une tablette garde « À compléter » au milieu : à droite, il y a une classe.
+  if (aLEcran === 'bureau' && yALaPlace('entree')) [aLEcran, duBureau] = ['classe', false];
+  dessinerACote();
   suivis.get(affichee ?? '')?.rendre();
+  dessinerHorsClasse();
+  if (aLEcran === 'creer') ecranCreer();
+}
+/// Ce qui est à l'écran sans être d'une classe.
+function dessinerHorsClasse(): void {
   if (aLEcran === 'mes-cours') ecranMesCours();
   else if (aLEcran === 'messages') ecranMessages();
-  else if (aLEcran === 'creer') ecranCreer();
+  else if (aLEcran === 'bureau') responsables!.dessiner('repos', bureau()!.aCompleter);
 }
 
-function dessinerLaColonne(): void {
+/// Ce qui est à côté de la classe sans être à elle : la liste des classes, et « À compléter ».
+function dessinerACote(): void {
   if (yALaPlace('cote')) responsables!.dessiner('cote', ecranMesCours);
+  if (yALaPlace('entree') && responsables!.auBureau()) responsables!.dessiner('entree', bureau()!.aCompleter);
 }
 
 // La classe du moment : un appel ouvert, puis un cours aujourd'hui qui n'est pas fini, puis le
@@ -256,7 +321,7 @@ const rangees = (aEgalite: (a: Suivi, b: Suivi) => number): Rangee[] => {
     .map((suivi) => ({ suivi, moment: suivi.moment() }))
     .sort((a, b) => b.moment.urgence - a.moment.urgence || tard(a.moment) - tard(b.moment) || aEgalite(a.suivi, b.suivi));
 };
-const duMoment = (): Rangee => {
+const duMoment = (): Rangee | undefined => {
   const derniere = lire<string>('derniere-classe');
   return rangees((a, b) => Number(b.code === derniere) - Number(a.code === derniere))[0];
 };
@@ -264,18 +329,17 @@ const duMoment = (): Rangee => {
 // Un appel s'ouvre dans une autre classe pendant qu'on regarde l'écran d'entrée d'une classe où
 // rien ne presse : l'app montre celle de l'appel. Au milieu d'un geste, elle ne bouge pas.
 function reconsiderer(): void {
-  dessinerLaColonne();
-  if (aLEcran !== 'classe' || !affichee || document.activeElement?.matches('textarea, input:not([type="radio"])')) return;
+  dessinerACote();
+  if (aLEcran !== 'classe' || !affichee || bureau() || document.activeElement?.matches('textarea, input:not([type="radio"])')) return;
   const actuelle = suivis.get(affichee);
   if (!actuelle?.aLEntree()) return;
-  const meilleure = duMoment();
+  const meilleure = duMoment()!;
   if (meilleure.suivi.code !== affichee && meilleure.moment.urgence > actuelle.moment().urgence) montrer(meilleure.suivi.code);
 }
 
 function actualiser(): void {
-  dessinerLaColonne();
-  if (aLEcran === 'mes-cours') ecranMesCours();
-  else if (aLEcran === 'messages') ecranMessages();
+  dessinerACote();
+  dessinerHorsClasse();
   if (aLEcran === 'classe' || yALaPlace('entree')) suivis.get(affichee ?? '')?.actualiser();
 }
 
@@ -294,20 +358,34 @@ function relancer(code: string): void {
   suivis.delete(code);
   const classe = classes().find((c) => c.code === code);
   if (classe) suivis.set(code, suivre(classe));
-  if (aLEcran === 'mes-cours') ecranMesCours();
-  else if (aLEcran === 'classe' && affichee === code) ouvrirLesClasses(ctx!, classe ? code : undefined);
+  if (aLEcran === 'classe' && affichee === code) return ouvrirLesClasses(ctx!, classe ? code : undefined);
+  // Celle qui n'est plus là ne reste pas derrière ce qui est à l'écran.
+  if (!suivis.has(affichee ?? '')) affichee = duMoment()?.suivi.code;
+  actualiser();
 }
 
 /// Ce qui n'est pas d'une classe s'ouvre à la place de ce qu'on y avait ouvert.
-function ouvrir(quoi: 'mes-cours' | 'messages' | 'creer'): void {
+function ouvrir(quoi: 'bureau' | 'mes-cours' | 'messages' | 'creer'): void {
   suivis.get(affichee ?? '')?.revenir();
   aLEcran = quoi;
 }
+
+/// Revient d'où s'est ouvert « Messages », ou « Créer une classe ».
+const revenir = (): void => (duBureau ? montrerLeBureau(false) : ouvrirLesClasses(ctx!, affichee));
 
 function ouvrirMesCours(): void {
   if (yALaPlace('cote')) return montrer(affichee!);
   ouvrir('mes-cours');
   ecranMesCours();
+}
+
+function ouvrirCreer(): void {
+  const depuis = aLEcran === 'mes-cours' ? ouvrirMesCours : revenir;
+  ouvrir('creer');
+  chargerLesEcransDesResponsables(ctx!).then((r) => {
+    ecranCreer = () => r.creer(r.ctx, depuis, bureau() ? 'centre' : 'formateur');
+    if (aLEcran === 'creer') ecranCreer();
+  });
 }
 
 // « aujourd'hui, 13 h 30 », « mer. 18, 9 h » dans la semaine, puis la date entière.
@@ -325,6 +403,8 @@ function quand(ms: number): string {
 // colonne : la liste seule, et de quoi en créer une.
 function ecranMesCours(): void {
   const enColonne = yALaPlace('cote');
+  const auCentre = bureau();
+  if (auCentre) return enColonne ? auCentre.colonne() : auCentre.liste();
   const titre = titreDesClasses();
   const chevron = enColonne ? '' : ic('chevron-right');
   const nomDe = (s: Suivi) => s.porte()?.nom ?? '';
@@ -355,14 +435,7 @@ function ecranMesCours(): void {
      <footer class="bas"><div class="gestes"><button class="btn retour" data-geste="retour">${ic('arrow-left', 'ic-20')}Retour</button></div>${faits(ctx!.relais)}</footer>`,
     {
       choisir: (c) => ouvrirLesClasses(ctx!, c.dataset.code),
-      creer: () => {
-        const depuis = aLEcran === 'mes-cours' ? ouvrirMesCours : () => montrer(affichee!);
-        ouvrir('creer');
-        chargerLesEcransDesResponsables(ctx!).then((r) => {
-          ecranCreer = () => r.creer(r.ctx, depuis);
-          if (aLEcran === 'creer') ecranCreer();
-        });
-      },
+      creer: ouvrirCreer,
       retour: () => ouvrirLesClasses(ctx!, affichee),
     },
   );
@@ -385,7 +458,7 @@ function ecranMessages(depuisLeMenu = false): void {
       ecrire: (c) => {
         if (suivis.get(c.dataset.code!)?.conversation) devenir(c.dataset.code!).conversation!(c.dataset.cle!);
       },
-      retour: () => ouvrirLesClasses(ctx!, affichee),
+      retour: revenir,
     },
   });
 }

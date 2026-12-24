@@ -10,7 +10,7 @@
 
 import { lancerRelais } from '../outils/relais.mjs';
 import { TEL, adresses, coeur, defilerJusqua, enregistre, gardesDe, horloge, lancerLeNavigateur, pages, regler, registre, serveur, servi, uneClasse } from './banc.mjs';
-import { agrandir, avancer, boiteDe, capturer, capturerLEchec, conclure, jusqua, ouvrirUnAppareil, pagesDuPdf, publierSur, seRecouvrent, texteDe, tropPetits, verifier } from './banc.mjs';
+import { aLaClasse, agrandir, avancer, boiteDe, capturer, capturerLEchec, conclure, jusqua, ouvrirUnAppareil, pagesDuPdf, publierSur, seRecouvrent, texteDe, tropPetits, verifier } from './banc.mjs';
 
 const HEURE = 3_600_000;
 /// L'heure de Paris, l'été comme l'hiver.
@@ -59,7 +59,7 @@ const ouvrir = async (nom, cles, enPlus = {}, saClasse = {}) => {
   return page;
 };
 const auxPresences = async (page) => {
-  await page.click('[data-geste="classe"]');
+  await aLaClasse(page);
   await page.click('[data-onglet="presences"]');
 };
 const leMois = (page, nom) => page.locator('h2', { hasText: new RegExp(`^${nom}$`) }).waitFor();

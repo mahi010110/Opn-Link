@@ -162,7 +162,7 @@ try {
   await telSandrine.click('.touche');
   await rallumer('awa');
   await telAwa.click('[data-geste="accepterAdjoint"]');
-  await telSandrine.locator('[data-geste="classe"]').waitFor();
+  await telSandrine.click('[data-onglet="suivi"]');
   const dejaChezAwa = lettresDe(awa, 'point').length;
   await rallumer('yanis');
   await telSandrine.click('[data-geste="tableau"]');

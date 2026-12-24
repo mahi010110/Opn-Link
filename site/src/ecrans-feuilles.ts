@@ -74,6 +74,8 @@ export function ecransDesFeuilles(o: PourLesEcransDesFeuilles) {
   let mois = '';
   let duMois: FeuilleEntiere[] = [];
   let tous: string[] = [];
+  let lues = false;
+  let premiereLecture: Promise<void> | undefined;
   // Un PDF se fait, et pourquoi le dernier n'a pas pu se faire.
   let prepare = false;
   let erreur = '';
@@ -91,7 +93,7 @@ export function ecransDesFeuilles(o: PourLesEcransDesFeuilles) {
       const lesMois = await o.feuilles.mois();
       const choisi = lesMois.includes(quel()) ? quel() : (lesMois[lesMois.length - 1] ?? moisDe(dateIso(Date.now())));
       const feuilles = await o.feuilles.duMois(choisi);
-      [tous, mois, duMois] = [lesMois, choisi, feuilles];
+      [tous, mois, duMois, lues] = [lesMois, choisi, feuilles, true];
     }));
 
   const exporter = async (feuilles: FeuilleEntiere[], nom: string) => {
@@ -173,6 +175,11 @@ export function ecransDesFeuilles(o: PourLesEcransDesFeuilles) {
 
   /// L'onglet « Présences » de la classe : un mois à la fois.
   const onglet = (): { contenu: string; touche?: string; erreur?: string; legende?: string } => {
+    // Au bureau du centre, une classe s'ouvre ici : ses feuilles se lisent d'abord.
+    if (!lues) {
+      premiereLecture ??= ouvrir().then(o.redessiner);
+      return { contenu: '' };
+    }
     if (!duMois.length) return { contenu: '<p class="mono">Pas encore de feuille. Elle arrive ici quand un appel est clos.</p>' };
     const ici = tous.indexOf(mois);
     const [avant, apres] = [tous[ici - 1], tous[ici + 1]];
@@ -357,15 +364,19 @@ export function ecransDesFeuilles(o: PourLesEcransDesFeuilles) {
     return laPage;
   };
 
+  /// Lit les feuilles : le dernier mois qui en a.
+  const ouvrir = async () => {
+    erreur = '';
+    await lire(() => '');
+    // Le centre ne clôt pas d'appel : c'est ici qu'il a des feuilles à garder.
+    if (duMois.length) garderPourLongtemps();
+  };
+
   return {
     onglet,
     ajuster,
-    /// Lit les feuilles, puis montre l'onglet : le dernier mois qui en a.
     ouvrir: async () => {
-      erreur = '';
-      await lire(() => '');
-      // Le centre ne clôt pas d'appel : c'est ici qu'il a des feuilles à garder.
-      if (duMois.length) garderPourLongtemps();
+      await ouvrir();
       o.onglet();
     },
     /// Ouvre la feuille d'une demi-journée. `fermer` revient d'où elle s'est ouverte.

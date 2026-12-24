@@ -108,7 +108,12 @@ export const adresses = new Set();
 /// à ce qu'on touchait, ou à son voisin. Une fenêtre qui change à côté ne le prend pas.
 const surveillerLeFocus = () => {
   let geste;
-  document.addEventListener('click', ({ target }) => (geste = target.closest('[data-geste]')?.dataset.geste ?? geste), true);
+  let colonne;
+  const noter = ({ target }) => {
+    const touche = target.closest('[data-geste]');
+    if (touche) [geste, colonne] = [touche.dataset.geste, touche.closest('.cote')];
+  };
+  document.addEventListener('click', noter, true);
   const { get, set } = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
   Object.defineProperty(Element.prototype, 'innerHTML', {
     configurable: true,
@@ -122,6 +127,8 @@ const surveillerLeFocus = () => {
       queueMicrotask(() => {
         const ouvre = document.title !== titre;
         const ou = document.activeElement;
+        // Ce qu'on choisit dans la colonne des classes prend le focus, même s'il était déjà à l'écran.
+        if (colonne && ou.matches(':is(h1, h2)[tabindex]')) return;
         const perdu = ouvre && !fenetre ? !ou.matches(geste === 'retour' ? '[tabindex], a, button, input' : ':is(h1, h2)[tabindex], input, [aria-expanded="true"]') : avant !== document.body && (ou === document.body || (!ouvre && aCote && avant.isConnected && ou !== avant));
         if (perdu) console.error(`« ${document.title} » ${ouvre ? 's’ouvre' : 'se redessine'}, et le focus passe de « ${avant.textContent.trim().slice(0, 40)} » (${avant.localName}) à ${ou.localName}`);
       });
@@ -227,13 +234,16 @@ export const tientEnLargeur = (page) =>
   page.evaluate(() =>
     [document.documentElement, ...document.querySelectorAll('header, nav, main, footer, section, div:not(.defile)')].every((e) => (e !== document.documentElement && getComputedStyle(e).overflowX === 'visible') || e.scrollWidth <= e.clientWidth),
   );
-/// Les gestes trop petits pour un doigt : moins de 44 pixels (docs/regles.md).
-export const tropPetits = (page) =>
-  page.evaluate(() =>
-    [...document.querySelectorAll('button, a, .choix label')]
-      .map((e) => [e.textContent.trim(), e.getBoundingClientRect()])
-      .filter(([, r]) => r.width > 0 && (r.width < 43.5 || r.height < 43.5))
-      .map(([t, r]) => `${t} ${Math.round(r.width)} × ${Math.round(r.height)}`),
+/// Les gestes trop petits : moins de 44 pixels au doigt, ou de 32 à la souris (docs/regles.md). À la souris,
+/// une case de grille a au moins 24 pixels, et le titre de sa colonne fait la même chose en 32.
+export const tropPetits = (page, taille = 44) =>
+  page.evaluate(
+    (taille) =>
+      [...document.querySelectorAll('button, a, .choix label')]
+        .map((e) => [e.getAttribute('aria-label') ?? e.textContent.trim(), e.getBoundingClientRect(), (taille < 44 && e.matches('.grille .case') ? 24 : taille) - 0.5])
+        .filter(([, r, mini]) => r.width > 0 && (r.width < mini || r.height < mini))
+        .map(([t, r]) => `${t} ${Math.round(r.width)} × ${Math.round(r.height)}`),
+    taille,
   );
 /// Les gestes qui se recouvrent : le doigt ouvrirait l'un pour l'autre. Ce qui a défilé hors de sa
 /// fenêtre, ou de sa grille, ne compte pas.
@@ -412,11 +422,16 @@ export async function lireEtSigner(page) {
   await page.click('.touche[data-geste="valider"]');
   await page.locator('.semaine').waitFor();
 }
-/// Un responsable ouvre la classe. Sur un écran large, elle est déjà à côté du cours.
+/// Un responsable ouvre sa classe : par « Classe », ou par la liste quand il est du centre. Elle est déjà là
+/// quand elle tient à côté du reste, ou quand l'app s'ouvre dessus.
 export async function aLaClasse(page) {
-  await page.locator('.menu, .plan').first().waitFor();
-  const classe = page.locator('[data-geste="classe"]');
-  if (await classe.count()) await classe.click();
+  const liste = page.locator('main [data-geste="choisir"]');
+  await page.locator('.menu, .plan, .onglets').or(liste).first().waitFor();
+  const [classe, classes] = [page.locator('[data-geste="classe"]'), page.locator('body > .menu [data-geste="mesCours"]')];
+  if (await classe.count()) return classe.click();
+  if (await classes.count()) await classes.click();
+  else if (!(await liste.count())) return;
+  await liste.first().click();
 }
 /// Un responsable ouvre « Suivi ».
 export async function auSuivi(page) {

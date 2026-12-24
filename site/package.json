@@ -22,6 +22,7 @@
     "fenetres": "node tests/fenetres.mjs",
     "retour": "node tests/retour.mjs",
     "grilles": "node tests/grilles.mjs",
+    "bureau": "node tests/bureau.mjs",
     "feuilles": "node tests/feuilles.mjs",
     "presences": "node tests/presences.mjs",
     "corrections": "node tests/corrections.mjs",

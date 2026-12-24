@@ -7,7 +7,7 @@
 
 import { lancerRelais } from '../outils/relais.mjs';
 import { ORDI, avancer, capturer, capturerLEchec, coeur, conclure, horloge, lancerLeNavigateur, pages, regler, serveur, uneClasse, verifier } from './banc.mjs';
-import { boiteDe, jusqua, ouvrirUnAppareil, publierSur, reseau, seRecouvrent, stocke, tabuler, texteDe, tientEnLargeur } from './banc.mjs';
+import { boiteDe, jusqua, ouvrirUnAppareil, publierSur, reseau, seRecouvrent, stocke, tabuler, texteDe, tientEnLargeur, tropPetits } from './banc.mjs';
 
 const TABLETTE = { viewport: { width: 820, height: 1180 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 };
 const COUCHEE = { width: 1180, height: 820 };
@@ -50,20 +50,10 @@ const aLEcran = (page) =>
       enBas: [...document.querySelectorAll('.fen')].every((f) => Math.abs(f.getBoundingClientRect().bottom - (bas.top - parseFloat(getComputedStyle(f.parentElement).paddingBottom))) < 1) && innerHeight - Math.max(...[...document.querySelectorAll('.faits')].map((f) => f.getBoundingClientRect().bottom)) < 24,
     };
   });
-/// Les gestes plus petits que ça, en pixels : 44 au doigt, 32 à la souris.
-const plusPetits = (page, taille) =>
-  page.evaluate(
-    (taille) =>
-      [...document.querySelectorAll('button, a, .choix label')]
-        .map((e) => [e.textContent.trim(), e.getBoundingClientRect()])
-        .filter(([, r]) => r.width > 0 && (r.width < taille || r.height < taille))
-        .map(([t, r]) => `${t} ${Math.round(r.width)} × ${Math.round(r.height)}`),
-    taille - 0.5,
-  );
 const defauts = async (page, taille) => {
   const { seuls, enBas } = await aLEcran(page);
   return [
-    ...(await plusPetits(page, taille)),
+    ...(await tropPetits(page, taille)),
     ...(await seRecouvrent(page)),
     ...((await tientEnLargeur(page)) ? [] : ['ça sort en largeur']),
     ...(enBas ? [] : ['les fenêtres ne vont pas jusqu’en bas']),

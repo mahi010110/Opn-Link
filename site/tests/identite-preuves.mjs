@@ -8,7 +8,7 @@
 
 import { lancerRelais } from '../outils/relais.mjs';
 import { TEL, coeur, enPdf, enregistre, horloge, lancerLeNavigateur, pages, regler, serveur, uneClasse } from './banc.mjs';
-import { agrandir, auSuivi, avancer, boiteDe, capturer, capturerLEchec, classeDe, conclure, envoyerASigner, eteindre, filmer, jusqua, lireEtSigner, ouvrirUnAppareil } from './banc.mjs';
+import { aLaClasse, agrandir, auSuivi, avancer, boiteDe, capturer, capturerLEchec, classeDe, conclure, envoyerASigner, eteindre, filmer, jusqua, lireEtSigner, ouvrirUnAppareil } from './banc.mjs';
 import { pagesDuPdf, photoDuQr, rallumer, seRecouvrent, simulerUneCamera, texteDe, tropPetits, verifier } from './banc.mjs';
 
 const a = (quand) => new Date(`${quand}:00+01:00`).getTime();
@@ -42,7 +42,7 @@ const aLEntree = async (page) => {
 };
 const auxMembres = async (page) => {
   await aLEntree(page);
-  await page.click('[data-geste="classe"]');
+  await aLaClasse(page);
   await page.click('[data-onglet="membres"]');
 };
 const laLigne = (page, titre) => page.locator('.rangee', { hasText: titre }).first();

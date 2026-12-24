@@ -68,7 +68,7 @@ const faireEntrer = async (chef, nom, cles, prenom, nomDeFamille) => {
   await page.click('[data-geste="demander"]');
   await aLEntree(chef);
   await chef.click('[data-geste="accepterAdjoint"]');
-  await page.locator('[data-geste="classe"]').waitFor();
+  await page.locator('.onglets').waitFor();
   return { page, propose };
 };
 

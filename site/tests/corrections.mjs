@@ -10,7 +10,7 @@
 
 import { lancerRelais } from '../outils/relais.mjs';
 import { TEL, adresses, coeur, horloge, lancerLeNavigateur, pages, regler, registre, serveur, uneClasse } from './banc.mjs';
-import { agrandir, avancer, boiteDe, capturer, capturerLEchec, classeDe, conclure, eteindre, gardesDe, jusqua, ouvrirUnAppareil, publierSur, rallumer, seRecouvrent, texteDe, tropPetits, verifier } from './banc.mjs';
+import { aLaClasse, agrandir, avancer, boiteDe, capturer, capturerLEchec, classeDe, conclure, eteindre, gardesDe, jusqua, ouvrirUnAppareil, publierSur, rallumer, seRecouvrent, texteDe, tropPetits, verifier } from './banc.mjs';
 
 const MINUTE = 60_000;
 /// L'heure de Paris, l'été comme l'hiver.
@@ -103,7 +103,7 @@ const valider = async (page) => {
   return page.locator('input[aria-describedby]').evaluateAll((c) => c.map((x) => `${x.id} : ${document.getElementById(x.getAttribute('aria-describedby')).textContent.replace(/\s+/g, ' ').trim()}`));
 };
 const onglet = async (page) => {
-  await page.click('[data-geste="classe"]');
+  await aLaClasse(page);
   await page.click('[data-onglet="presences"]');
 };
 const seTouche = async (page, nom, quoi) => {

@@ -8,7 +8,7 @@
 
 import { lancerRelais } from '../outils/relais.mjs';
 import { ORDI, avancer, boiteDe, capturer, capturerLEchec, coeur, conclure, defilerJusqua, horloge, jusqua, laColonne, lancerLeNavigateur, ouvrirUnAppareil, publierSur, regler } from './banc.mjs';
-import { seRecouvrent, serveur, tabuler, texteDe, tientEnLargeur, uneClasse, verifier } from './banc.mjs';
+import { seRecouvrent, serveur, tabuler, texteDe, tientEnLargeur, tropPetits, uneClasse, verifier } from './banc.mjs';
 
 const TABLETTE = { viewport: { width: 1180, height: 820 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 };
 const JOUR = 86_400_000;
@@ -126,18 +126,9 @@ const touches = async (page, ...quoi) => {
 };
 const fois = (n, touche) => Array.from({ length: n }, () => touche);
 const defileDe = (page) => page.locator('.defile').evaluate((g) => [g.scrollLeft, g.scrollTop, g.scrollLeft + g.clientWidth >= g.scrollWidth - 1]);
-/// Les gestes trop petits à la souris. Une case a au moins 24 pixels, et le titre de sa colonne fait la même
-/// chose en 32.
-const tropPetits = (page) =>
-  page.evaluate(() =>
-    [...document.querySelectorAll('button, a')]
-      .map((e) => [e.getAttribute('aria-label') ?? e.textContent.trim(), e.getBoundingClientRect(), e.matches('.grille .case') ? 24 : 32])
-      .filter(([, r, taille]) => r.width > 0 && (r.width < taille - 0.5 || r.height < taille - 0.5))
-      .map(([t, r]) => `${t} ${Math.round(r.width)} × ${Math.round(r.height)}`),
-  );
 const seTient = async (page, nom, quoi) => {
   await capturer(page, nom);
-  const vus = [...(await tropPetits(page)), ...(await seRecouvrent(page)), ...((await tientEnLargeur(page)) ? [] : ['ça sort en largeur'])];
+  const vus = [...(await tropPetits(page, 32)), ...(await seRecouvrent(page)), ...((await tientEnLargeur(page)) ? [] : ['ça sort en largeur'])];
   verifier(!vus.length, `${quoi} : rien de trop petit, rien ne se recouvre, et rien ne sort de sa fenêtre (${vus.slice(0, 6).join(', ') || 'tout y est'})`);
 };
 const fenetres = (page) => page.evaluate(() => [...document.querySelectorAll('.plan > .fen')].filter((f) => f.getClientRects().length).map((f) => f.querySelector('.barre-titre').textContent).join());

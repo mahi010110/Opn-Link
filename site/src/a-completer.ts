@@ -67,6 +67,7 @@ export interface PourLesManques {
 }
 
 const ORDRE: Manque['sorte'][] = ['feuille', 'absence', 'document', 'demande'];
+export const duPlusAncien = (a: Manque, b: Manque): number => a.date.localeCompare(b.date) || ORDRE.indexOf(a.sorte) - ORDRE.indexOf(b.sorte) || a.titre.localeCompare(b.titre, 'fr');
 const leDemi = (c: Creneau): string => (c.demi === 'matin' ? 'matin' : 'après-midi');
 /// Le jour de semaine d'avant.
 const laVeille = (date: string): string => {
@@ -103,7 +104,7 @@ export function lesManques(o: PourLesManques) {
   const par = (s: Suite): string => (s.par === moi.cle() ? '' : `, par ${o.responsable(s.par)}`);
 
   const bouton = (geste: string, cle: string, c: Creneau, mot: string): string =>
-    `<button class="btn" id="manque-${cle}-${c.date}-${c.demi}" data-geste="${geste}" data-cle="${cle}" data-date="${c.date}" data-demi="${c.demi}">${mot}</button>`;
+    `<button class="btn" id="manque-${o.classe().code}-${cle}-${c.date}-${c.demi}" data-geste="${geste}" data-cle="${cle}" data-date="${c.date}" data-demi="${c.demi}">${mot}</button>`;
 
   // Un appel ouvert manque une fois la demi-journée finie, une heure après son lancement au plus tôt : un
   // cours se tient parfois hors des horaires. Close, une feuille a une minute pour arriver.
@@ -182,7 +183,7 @@ export function lesManques(o: PourLesManques) {
       ...o.apprenants().flatMap((a) => toutesLesAbsences(o.sait(a.cle)).map((c) => lAbsence(a, c))),
       ...o.documents.aSuivre().map(lEnvoi(o.documents, 'document', 'signé')),
       ...o.demandes.aSuivre().map(lEnvoi(o.demandes, 'demande', 'répondu')),
-    ].sort((a, b) => a.date.localeCompare(b.date) || ORDRE.indexOf(a.sorte) - ORDRE.indexOf(b.sorte) || a.titre.localeCompare(b.titre, 'fr'));
+    ].sort(duPlusAncien);
     const retient = manques.find((m) => !m.fait && (m.sorte === 'feuille' || m.sorte === 'absence'))?.date;
     // Aujourd'hui ne compte qu'une fois commencé.
     const aujourdhui = dateIso(Date.now());

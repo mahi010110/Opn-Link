@@ -142,8 +142,8 @@ export function ecransDuTableau(o: PourLesTableaux) {
 
   return {
     tableau,
-    /// La page d'un apprenant, ouverte depuis sa conversation : « Retour » y ramène.
-    apprenant: (cle: string, retourA: () => void): Page => pageDUnApprenant(o, cle, retourA, true),
+    /// La page d'un apprenant, ouverte depuis sa conversation (`parleDeja`), ou depuis le bureau.
+    apprenant: (cle: string, retourA: () => void, parleDeja: boolean): Page => pageDUnApprenant(o, cle, retourA, parleDeja),
     /// En haut de « Suivi ».
     ligne: (): string =>
       o.apprenants().length

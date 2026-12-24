@@ -317,7 +317,7 @@ body.ordi {
   grid-template: minmax(0, 1fr) / var(--fenetres);
 }
 /* Un tableau prend la place du cours et de la classe. */
-.ordi:has(main.large) > .plan {
+.ordi:not(.bureau):has(main.large) > .plan {
   grid-template-columns: 250px minmax(0, 1fr);
 }
 .ordi:has(main.large) :is(.plan, .gestes, .les-faits) > [data-place="entree"] {
@@ -460,4 +460,55 @@ body:not(:has(main.large)) .les-faits > [data-place="entree"] ~ [data-place="ouv
   stroke-linecap: round;
   stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
+}
+
+/* Le bureau du centre (bureau.ts). À l'ordinateur, le chemin remplace la barre de la fenêtre de droite. */
+.bureau .chemin {
+  padding-block: 4px;
+}
+.chemin > nav {
+  display: contents;
+}
+.chemin a,
+.chemin > h2 {
+  font-size: var(--text-13);
+  font-weight: var(--weight-semibold);
+}
+.chemin a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-h);
+  color: var(--text-body);
+}
+.chemin > nav .ic,
+.chemin > .mono {
+  color: var(--text-muted);
+}
+.chemin > :is(.btn, .touche) {
+  margin-left: 0;
+}
+.chemin > :is(h2, .mono) + :is(.btn, .touche) {
+  margin-left: auto;
+}
+.cote .etiquette > span {
+  margin-left: auto;
+  font-weight: var(--weight-medium);
+  letter-spacing: 0;
+  text-transform: none;
+}
+.rangee.a-completer {
+  flex-wrap: wrap;
+}
+.rangee.a-completer > .quoi {
+  flex: 1 1 14rem;
+}
+.rangee.a-completer > .ouvre {
+  min-height: 44px;
+}
+.quoi.ouvre > * {
+  display: block;
+}
+.liste .derriere {
+  color: var(--text-body);
+  font-weight: var(--weight-semibold);
 }

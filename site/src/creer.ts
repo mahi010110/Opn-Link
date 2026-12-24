@@ -10,9 +10,12 @@ import { publierPorte } from './publier';
 import { propre } from './textes';
 import { afficher, champDeTexte, ic } from './vue';
 
+type Role = 'formateur' | 'centre';
+
 interface Saisie {
   prenom: string;
   nom: string;
+  role: Role;
   classe: string;
   centre: string;
   matin: [string, string];
@@ -21,11 +24,13 @@ interface Saisie {
 
 type Erreurs = Partial<Record<'prenom' | 'nom' | 'classe' | 'centre' | 'horaires', string>> & { heuresFausses?: string[] };
 
-export function creer(ctx: ContexteEntier, retour: () => void, saisie?: Saisie, erreurs: Erreurs = {}): void {
+/// `role` : ce qui est coché d'avance, « du centre » quand cet appareil en a déjà le bureau.
+export function creer(ctx: ContexteEntier, retour: () => void, role: Role = 'formateur', saisie?: Saisie, erreurs: Erreurs = {}): void {
   const moi = lire<Moi>('moi');
-  const s: Saisie = saisie ?? { prenom: moi?.prenom ?? '', nom: moi?.nom ?? '', classe: '', centre: '', matin: aTaper('9:00-12:30'), apresMidi: aTaper('13:30-17:00') };
+  const s: Saisie = saisie ?? { prenom: moi?.prenom ?? '', nom: moi?.nom ?? '', role, classe: '', centre: '', matin: aTaper('9:00-12:30'), apresMidi: aTaper('13:30-17:00') };
   const champ = (id: 'prenom' | 'nom' | 'classe' | 'centre', libelle: string, valeur: string, extra = '') =>
     `<div class="bloc">${champDeTexte(id, libelle, valeur, extra, erreurs[id])}</div>`;
+  const suis = (r: Role, libelle: string) => `<label><input type="radio" name="role" value="${r}"${s.role === r ? ' checked' : ''}><span class="rond"></span>${libelle}</label>`;
   afficher(
     'tel',
     'Créer une classe',
@@ -36,6 +41,7 @@ export function creer(ctx: ContexteEntier, retour: () => void, saisie?: Saisie, 
        ${champ('classe', 'Nom de la classe', s.classe)}
        ${champ('centre', 'Nom du centre', s.centre)}
        ${champsDesHoraires({ matin: s.matin, apresMidi: s.apresMidi }, erreurs.horaires, erreurs.heuresFausses)}
+       <section class="bloc"><p class="etiquette">Tu es</p><div class="choix" role="radiogroup" aria-label="Tu es">${suis('formateur', 'Formateur')}${suis('centre', 'Du centre')}</div></section>
        <p class="mono">Tu seras le chef de la classe.</p>
      </main>
      <footer class="bas"><div class="gestes"><button class="btn retour" data-geste="retour">${ic('arrow-left', 'ic-20')}Retour</button><button class="touche" data-geste="creer">${ic('plus', 'ic-24')}<span>Créer la classe</span></button></div></footer>`,
@@ -47,6 +53,7 @@ export function creer(ctx: ContexteEntier, retour: () => void, saisie?: Saisie, 
         const lue: Saisie = {
           prenom: moi?.prenom ?? valeur('prenom'),
           nom: moi?.nom ?? valeur('nom'),
+          role: document.querySelector<HTMLInputElement>('input[name="role"]:checked')!.value as Role,
           classe: valeur('classe'),
           centre: valeur('centre'),
           matin: horaires.saisis.matin,
@@ -59,11 +66,11 @@ export function creer(ctx: ContexteEntier, retour: () => void, saisie?: Saisie, 
         if (!lue.centre) manque.centre = 'Écris le nom du centre.';
         if (horaires.erreur) Object.assign(manque, { horaires: horaires.erreur, heuresFausses: horaires.heuresFausses });
         else [lue.matin, lue.apresMidi] = [horaires.lus!.matin, horaires.lus!.apresMidi];
-        if (Object.keys(manque).length) return creer(ctx, retour, lue, manque);
+        if (Object.keys(manque).length) return creer(ctx, retour, role, lue, manque);
 
         const { coeur, relais } = ctx;
         const code = codeNormal(coeur.nouveau_code_de_classe());
-        const chef = [lue.prenom, lue.nom, 'formateur', ctx.moi.cle(), ctx.moi.boite()].join('\t');
+        const chef = [lue.prenom, lue.nom, lue.role, ctx.moi.cle(), ctx.moi.boite()].join('\t');
         const porte = coeur.signer_porte(code, lue.classe, lue.centre, lue.matin.join('-'), lue.apresMidi.join('-'), [], chef, ctx.moi, Date.now());
         const classe: ClasseGardee = { code, role: 'chef', porte, fil: coeur.nouveau_secret_du_fil(), membres: [], demandes: [], dehors: [], portePubliee: Date.now() };
         ecrire('moi', { prenom: lue.prenom, nom: lue.nom });
