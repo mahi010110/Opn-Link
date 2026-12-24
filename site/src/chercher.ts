@@ -16,6 +16,7 @@ export interface QuelquUn {
 }
 
 export interface PourChercher {
+  /// Dans l'ordre des classes : deux personnes du même nom y restent.
   tous: () => QuelquUn[];
   faits: () => string;
   ouvrir: (code: string, cle: string) => void;
@@ -50,7 +51,7 @@ const fautesAuPlus = (tape: string): number => (tape.length < 4 ? 0 : tape.lengt
 function trouver(tape: string, tous: QuelquUn[]): { trouves: QuelquUn[]; presque: boolean } {
   if (!assez(tape)) return { trouves: [], presque: false };
   const cherches = mots(tape);
-  const ranges = [...tous].sort((x, y) => parNom(x.a, y.a) || x.a.prenom.localeCompare(y.a.prenom, 'fr') || x.classe.localeCompare(y.classe, 'fr'));
+  const ranges = [...tous].sort((x, y) => parNom(x.a, y.a) || x.a.prenom.localeCompare(y.a.prenom, 'fr'));
   const ceuxDont = (va: (tape: string, mot: string) => boolean) =>
     ranges.filter(({ a }) => {
       const siens = mots(nomDe(a));

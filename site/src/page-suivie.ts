@@ -6,7 +6,7 @@ import { enJour, estArrive } from './creneaux';
 import { avantLe, enCours, estEnRetard } from './documents';
 import type { Partage, Suivis } from './envoyes';
 import type { Apprenant } from './tuteurs';
-import { aQuelMoment, esc, heure, ic, jour } from './vue';
+import { aQuelMoment, dateIso, esc, heure, ic, jour } from './vue';
 
 /// Ce que montre la salle pendant que la classe signe ou répond ensemble. Jamais un nom (règle 4).
 export interface Ensemble {
@@ -33,6 +33,8 @@ export const retour = `<button class="btn retour" data-geste="retour">${ic('arro
 export const dans = (part: number): string => `dans ${Math.max(1, Math.ceil((part - Date.now()) / 1000))}\u00a0s`;
 export const parNom = (a: Apprenant, b: Apprenant): number => a.nom.localeCompare(b.nom, 'fr');
 export const uneLigne = (parties: string[]): string => esc(parties.filter(Boolean).join(' · '));
+/// Quand quelqu'un s'en est occupé : « à 10 h 04 », ou « le mar. 17 nov. » un autre jour.
+export const quandDit = (ms: number): string => (dateIso(ms) === dateIso(Date.now()) ? `à ${heure(ms)}` : `le ${jour(ms)}`);
 
 /// Où en est un envoi : à qui il est parti, combien ont répondu, et le dernier jour.
 export function ouEnSont<T extends Partage>(suivis: Suivis<T>) {

@@ -109,9 +109,14 @@ export function leBureau(o: PourLeBureau) {
     return faits(o.ctx.relais, `${n} classe${n > 1 ? 's' : ''}${feuilles ? ` · au registre public : ${datees} feuille${datees > 1 ? 's' : ''} sur ${feuilles}` : ''}`);
   };
 
+  /// Une classe qui n'a plus rien à exporter ne retient pas les autres.
+  const exporteJusquAu = (etats: EtatDeLaClasse[]): string | undefined => {
+    const jours = (lesquels: EtatDeLaClasse[]) => lesquels.flatMap((e) => e.exporte ?? []).sort();
+    return jours(etats.filter((e) => e.aExporter))[0] ?? jours(etats).pop();
+  };
   const laReponse = (etats: EtatDeLaClasse[], manque: boolean): string => {
     const complet = laPlusAncienne(etats.map((e) => e.complet));
-    const exporte = laPlusAncienne(etats.map((e) => e.exporte));
+    const exporte = exporteJusquAu(etats);
     const sous = [
       manque ? '' : 'Rien ne manque.',
       !exporte ? '' : etats.some((e) => e.dejaExporte) ? `Exporté jusqu’au ${enEntier(exporte)}` : 'Pas encore exporté',
@@ -156,7 +161,7 @@ export function leBureau(o: PourLeBureau) {
        ${yALaPlace('cote') ? '' : '<nav class="menu" aria-label="Entrées"><a href="#" data-geste="mesCours">Classes</a><a href="#" data-geste="messages">Messages</a><a href="#" data-geste="moi">Moi</a></nav>'}
        <main class="page">
          ${laReponse(etats, manque)}
-         ${lignes.length ? `<section class="bloc"><p class="etiquette">Ce qui manque, le plus ancien d’abord</p>${large ? `<div class="manques">${lignes.map(enColonnes).join('')}</div>` : `<div class="liste">${lignes.map(enRangee).join('')}</div>`}</section>` : ''}
+         ${lignes.length ? `<section class="bloc"><p class="etiquette">${manque ? 'Ce qui manque, le plus ancien d’abord' : 'Réglé'}</p>${large ? `<div class="manques">${lignes.map(enColonnes).join('')}</div>` : `<div class="liste">${lignes.map(enRangee).join('')}</div>`}</section>` : ''}
          ${blocs.join('')}
        </main>
        <footer class="bas">${faitsDuBureau(etats)}</footer>`,

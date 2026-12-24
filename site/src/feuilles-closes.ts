@@ -90,13 +90,16 @@ export function lesFeuillesCloses(o: PourLesFeuilles) {
     auRegistre: [...(o.classe().auRegistre ?? []).filter((a) => a.feuille !== feuille), ...(quand === undefined ? [] : [{ feuille, quand }])],
   });
 
+  const auxAutres = ({ journal, porte }: FeuilleEntiere) => {
+    const { code } = o.classe();
+    for (const r of o.porte().responsables) {
+      if (r.cle !== moi.cle()) envoyerPourUnMois(coeur, relais, r.boite, { v: 1, t: 'feuille', code, journal, porte });
+    }
+  };
   /// Une version neuve d'une feuille d'ici part aux autres responsables et au registre public, et les
   /// tuteurs de ces apprenants l'apprennent.
   const diffuser = (f: FeuilleEntiere, cles: string[], avec: Partial<ClasseGardee> = {}) => {
-    const { code } = o.classe();
-    for (const r of o.porte().responsables) {
-      if (r.cle !== moi.cle()) envoyerPourUnMois(coeur, relais, r.boite, { v: 1, t: 'feuille', code, journal: f.journal, porte: f.porte });
-    }
+    auxAutres(f);
     noter(f, { ...avec, ...aExporter([f]), ...o.auxTuteurs(cles), ...prevoir(cleDe(f), Date.now()) });
     o.aChange();
   };
@@ -311,11 +314,13 @@ export function lesFeuillesCloses(o: PourLesFeuilles) {
     },
     /// À garder avec une absence qu'on vient de justifier : sa feuille ne s'exporte plus pareil.
     justifiee: (cle: string, c: Creneau): Partial<ClasseGardee> => aExporter(toutes().filter((f) => pareil(f, c) && f.absents.includes(cle))),
-    /// Renvoie une feuille que j'ai close à un responsable qui l'attend toujours.
-    renvoyer: async (c: Creneau, boite: string) => {
-      const f = await entieres.lire(cleDe({ ...c, par: moi.cle() }));
-      if (f) envoyerPourUnMois(coeur, relais, boite, { v: 1, t: 'feuille', code: o.classe().code, journal: f.journal, porte: f.porte });
-    },
+    /// Renvoie une feuille que j'ai close, quand un responsable l'attend toujours. Les autres la reçoivent
+    /// aussi : ils voient la relance, et ne relancent pas.
+    renvoyer: (c: Creneau) =>
+      aSonTour(async () => {
+        const f = await entieres.lire(cleDe({ ...c, par: moi.cle() }));
+        if (f && !o.arrete()) auxAutres(f);
+      }),
     /// À l'ouverture : une feuille de plus de dix ans s'efface (règle 9).
     oublierLesAnciennes: async () => {
       const limite = plusJours(dateIso(Date.now()), -DIX_ANS);

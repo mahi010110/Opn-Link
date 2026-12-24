@@ -7,10 +7,11 @@ import { type Creneau, bornes, enTexte, ouvre, pareil, plusJours } from './crene
 import { enRetard } from './documents';
 import type { Partage, Suivis } from './envoyes';
 import type { AnnonceGardee, ClasseGardee, DemandeGardee, DocumentGarde, Suite } from './etat';
+import { quandDit } from './page-suivie';
 import { direLaSuite } from './partage';
 import { type CeQueSaitLeTelephone, toutesLesAbsences } from './semaine';
 import type { Apprenant } from './tuteurs';
-import { dateIso, esc, heure, ic, jour } from './vue';
+import { dateIso, esc, heure, ic } from './vue';
 
 const UNE_MINUTE_MS = 60_000;
 const UNE_HEURE_MS = 60 * UNE_MINUTE_MS;
@@ -40,8 +41,10 @@ export interface EtatDeLaClasse {
   manques: Manque[];
   /// Jusqu'à quel jour rien ne manque. Rien avant la première feuille.
   complet?: string;
-  /// Jusqu'à quel jour cet appareil a tout exporté, et s'il l'a déjà fait.
+  /// Jusqu'à quel jour cet appareil a tout exporté, s'il reste des feuilles à exporter ou à recevoir, et
+  /// s'il l'a déjà fait.
   exporte?: string;
+  aExporter: boolean;
   dejaExporte: boolean;
   /// Les feuilles des huit dernières semaines, et celles que le registre public a.
   feuilles: number;
@@ -75,8 +78,6 @@ const laVeille = (date: string): string => {
   while (!ouvre(date));
   return date;
 };
-/// « à 10 h 04 », ou le jour quand ce n'est pas aujourd'hui.
-const quandDit = (ms: number): string => (dateIso(ms) === dateIso(Date.now()) ? `à ${heure(ms)}` : jour(ms));
 
 export function lesManques(o: PourLesManques) {
   const { moi } = o.ctx;
@@ -184,16 +185,21 @@ export function lesManques(o: PourLesManques) {
       ...o.documents.aSuivre().map(lEnvoi(o.documents, 'document', 'signé')),
       ...o.demandes.aSuivre().map(lEnvoi(o.demandes, 'demande', 'répondu')),
     ].sort(duPlusAncien);
-    const retient = manques.find((m) => !m.fait && (m.sorte === 'feuille' || m.sorte === 'absence'))?.date;
+    const leJourDe = (...sortes: Manque['sorte'][]) => manques.find((m) => !m.fait && sortes.includes(m.sorte))?.date;
+    const retient = leJourDe('feuille', 'absence');
     // Aujourd'hui ne compte qu'une fois commencé.
     const aujourdhui = dateIso(Date.now());
     const commence = ouvre(aujourdhui) && Date.now() >= bornes({ date: aujourdhui, demi: 'matin' }, o.porte())[0];
     const derniere = feuilles.map((f) => f.date).sort().pop();
-    const reste = exports?.reste.map((x) => x.slice(0, 10)).sort()[0];
+    // Après les vacances, les feuilles d'avant n'en disent plus rien ici, mais la classe en a eu.
+    const aDesFeuilles = !!derniere || !!exports?.quand || !!exports?.reste.length;
+    // Une feuille qui n'est pas arrivée n'est pas non plus dans les fichiers du centre.
+    const reste = [...(exports?.reste ?? []).map((x) => x.slice(0, 10)), leJourDe('feuille') ?? []].flat().sort()[0];
     return {
       manques,
-      complet: retient ? laVeille(retient) : !derniere ? undefined : commence ? aujourdhui : laVeille(aujourdhui),
-      exporte: reste ? laVeille(reste) : derniere,
+      complet: retient ? laVeille(retient) : !aDesFeuilles ? undefined : commence ? aujourdhui : laVeille(aujourdhui),
+      exporte: !aDesFeuilles ? undefined : reste ? laVeille(reste) : derniere,
+      aExporter: !!reste,
       dejaExporte: !!exports?.quand,
       feuilles: feuilles.length,
       datees: feuilles.filter((f) => f.deposee).length,

@@ -33,7 +33,7 @@ import { garderPourLongtemps } from './magasin';
 import { de } from './mail';
 import { type Correspondant, afficherConversation, avec, bullesHtml, dejaGarde, lignesDesNonLus, lireMessage, marquerLus, phraseDuMessage } from './messages';
 import { type PourQui, afficherMoi, afficherNom } from './moi';
-import type { Ensemble } from './page-suivie';
+import { type Ensemble, quandDit } from './page-suivie';
 import type { Page } from './pages';
 import { type EtatPartage, aDeQuoiRepondre, chefActuel, ecrireAuxResponsables, etatChange, fusionner, ouvrirLaLettre } from './partage';
 import { annoncerLAppel, annoncerLeProchain, copieVue, lienDAdjoint, lienDeLaClasse, nouveauJeton, publierPorte } from './publier';
@@ -1206,7 +1206,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
       `${barre(maintenant, true)}
        <main class="page">
          <section class="bloc">
-           <div><h2 class="tres-gros" tabindex="-1">${presents} sur ${inscrits}</h2><p class="mono">${etLaClasse('l’appel est ouvert')}</p>${relance ? `<p class="mono">${esc(nomDeLaCle(relance.par))} attend cette feuille · relance ${dateIso(relance.quand) === dateIso(maintenant) ? `à ${heure(relance.quand)}` : `le ${jour(relance.quand)}`}</p>` : ''}</div>
+           <div><h2 class="tres-gros" tabindex="-1">${presents} sur ${inscrits}</h2><p class="mono">${etLaClasse('l’appel est ouvert')}</p>${relance ? `<p class="mono">${esc(nomDeLaCle(relance.par))} attend cette feuille · relance ${quandDit(relance.quand)}</p>` : ''}</div>
            ${paves(presents, inscrits)}
          </section>
          ${manquent.length ? `<section class="bloc"><p class="etiquette">Pas encore signé</p><div class="liste">${manquent
@@ -1581,8 +1581,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
         const { quoi, cle, date, demi, annulee } = lettre.contenu;
         const neuve = manques.garder({ quoi, cle, date, demi, annulee, par: lettre.de, quand: lettre.quand });
         // Celui qui relance n'a pas ma feuille. Si je l'ai close, elle s'est perdue en route.
-        const boite = porte.responsables.find((r) => r.cle === lettre.de)?.boite;
-        if (neuve && quoi === 'relance' && cle === moi.cle() && boite) void feuilles.renvoyer({ date, demi }, boite);
+        if (neuve && quoi === 'relance' && cle === moi.cle()) void feuilles.renvoyer({ date, demi });
         redessiner();
         return true;
       }

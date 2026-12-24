@@ -1372,8 +1372,9 @@ jours sur les relais :
   qui tient l'appel. `sans-feuille` : il ne l'attend plus. `message` : il a écrit
   à l'apprenant de cette clé pour son absence. Avec `annulee`, c'est défait. La
   plus récente compte, pour une même feuille ou une même absence. L'appareil
-  relancé renvoie sa feuille à celui qui la demande, s'il l'a close. Une feuille
-  qu'on n'attendait plus compte quand même en arrivant ;
+  relancé, s'il a clos sa feuille, la renvoie à tous les autres responsables :
+  ils voient la relance, et ne relancent pas. Une feuille qu'on n'attendait plus
+  compte quand même en arrivant ;
 - `{"v":1,"t":"preuve","date":...,"demi":...,"longueur":...,"preuve":...}`, aux
   autres responsables : la preuve du registre public (`.ots`, en base64url) qui
   date les `longueur` premières lignes de la feuille que l'auteur a tenue ce

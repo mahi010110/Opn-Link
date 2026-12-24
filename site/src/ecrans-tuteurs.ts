@@ -5,9 +5,10 @@
 import { nomDe } from './contexte';
 import type { Creneau, Demi } from './creneaux';
 import { adresseComplete, de, enTexte as mailEnTexte, ouvrirLeMail } from './mail';
+import { quandDit } from './page-suivie';
 import type { Page } from './pages';
 import type { Tuteurs } from './tuteurs';
-import { afficher, champDeTexte, dateIso, esc, heure, ic, jour } from './vue';
+import { afficher, champDeTexte, esc, ic, jour } from './vue';
 
 export interface PourLesEcrans {
   tuteurs: Tuteurs;
@@ -184,10 +185,9 @@ export function ecransDesTuteurs(o: PourLesEcrans) {
     const id = `${prefixe}-${cle}-${c.date}-${c.demi}`;
     const bouton = (geste: string, texte: string) => `<button class="btn" id="${id}" data-geste="${geste}" data-cle="${cle}" data-date="${c.date}" data-demi="${c.demi}">${texte}</button>`;
     if (!m) return { bouton: bouton('prevenir', `${ic('mail')}Prévenir l’entreprise`) };
-    const quand = dateIso(m.quand) === dateIso(Date.now()) ? `à ${heure(m.quand)}` : jour(m.quand);
     const par = o.responsable(m.par);
     return {
-      prepare: `mail préparé ${quand}${par ? ` par ${par}` : ''}`,
+      prepare: `mail préparé ${quandDit(m.quand)}${par ? ` par ${par}` : ''}`,
       bouton: bouton('copierLeMail', `${ic('copy')}${copie === id ? 'Mail copié' : 'Copier le mail'}`),
     };
   };

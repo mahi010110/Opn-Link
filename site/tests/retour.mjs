@@ -77,13 +77,16 @@ async function calme(page) {
 /// Touche un geste, et rend l'écran d'après. Une caméra ou une page rechargée répond parfois tard : on
 /// attend d'abord que quelque chose bouge, deux secondes au plus.
 async function toucher(page, n) {
-  await page.evaluate(() => {
+  const ouverteA = await page.evaluate(() => {
     window.bouge = new Promise((fini) => {
       new MutationObserver((_, veille) => (veille.disconnect(), fini())).observe(document, { subtree: true, childList: true, characterData: true, attributes: true });
       setTimeout(fini, 2000);
     });
+    return performance.timeOrigin;
   });
   await page.locator('[data-geste]:not([disabled])').nth(n).click();
+  // « Créer une classe » recharge la page. Sur une machine occupée, ça tarde.
+  if (await page.evaluate(() => location.hash === '#creer').catch(() => true)) await page.waitForFunction((avant) => performance.timeOrigin !== avant, ouverteA);
   await page.evaluate(() => window.bouge).catch(() => undefined);
   return calme(page);
 }
