@@ -37,6 +37,8 @@ let ici: Place | 'repos' = 'ouverte';
 let ouverte = false;
 /// D'où elle s'est ouverte : sa ligne est marquée, et le focus y revient quand elle se ferme.
 let ouvreur: string | undefined;
+let laClasse: () => string | undefined = () => undefined;
+let titreADroite = '';
 /// Ce qu'on vient de toucher hors de la fenêtre de droite, et qui va peut-être y ouvrir quelque chose.
 let touche: { place: string; repere: string; ligne: boolean } | undefined;
 
@@ -181,6 +183,7 @@ function ecrire(titre: string, html: string, gestes: Gestes): void {
   ecrits.set(place, { titre, html: sansHeure(html), gestes });
   if (aDroite) {
     avancer(titre, html);
+    titreADroite = avecSaClasse(titre);
     ouverte = ici === 'ouverte';
     if (ouverte && autre && touche) ouvreur = touche.repere;
     if (autre) touche = undefined;
@@ -208,8 +211,15 @@ function ecrire(titre: string, html: string, gestes: Gestes): void {
   if (!ouverte) ouvreur = undefined;
   marquer();
   const titreAvant = document.title;
-  document.title = titreDeLaPage((ouverte ? undefined : ecrits.get('entree')?.titre) ?? ecrits.get('ouverte')?.titre ?? titre);
+  document.title = titreDeLaPage((ouverte ? undefined : ecrits.get('entree')?.titre) ?? (ecrits.has('ouverte') ? titreADroite : titre));
   compterLesFenetres(document.title !== titreAvant);
+}
+
+// Au bureau, une ligne ouvre la fenêtre d'une classe à la place de celle d'une autre : la même personne, le
+// même document. Le titre de la page dit laquelle.
+function avecSaClasse(titre: string): string {
+  const classe = bureau && laClasse();
+  return classe && classe !== titre ? `${titre} · ${classe}` : titre;
 }
 
 function marquer(): void {
@@ -273,8 +283,9 @@ function quiTiennent(quoi: Disposition | undefined, largeur: number, souris: boo
 
 /// Met côte à côte les fenêtres qui tiennent sur l'écran, ou une seule sans `quoi`. Quand elles changent,
 /// tout se redessine, et ce qu'on tapait reste. Une autre classe prend le focus, comme l'appel ou le bureau
-/// qui s'ouvre.
-export function disposer(quoi: Disposition | undefined, redessiner: () => void): void {
+/// qui s'ouvre. `nomDeLaClasse` : celle qui est à l'écran, s'il y en a une.
+export function disposer(quoi: Disposition | undefined, redessiner: () => void, nomDeLaClasse: () => string | undefined): void {
+  laClasse = nomDeLaClasse;
   const html = document.documentElement;
   const largeur = html.clientWidth / parseFloat(getComputedStyle(html).fontSize);
   const fine = matchMedia('(pointer: fine)').matches;

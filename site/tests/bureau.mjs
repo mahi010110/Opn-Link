@@ -229,7 +229,9 @@ try {
   await dansLaColonne(ordi, 'À compléter').click();
   verifier((await lignes(ordi)).map((l) => l.split(' ')[3]).join() === 'demande,document' && (await leFocus(ordi)) === 'titre À compléter', `« À compléter », de nouveau : ce qui est réglé n’y est plus (${(await lignes(ordi)).join(' / ')})`);
 
-  // Une classe, depuis la colonne.
+  // Une classe, depuis la colonne, quand une de ses lignes est ouverte : on n'est plus au bureau.
+  await ligne(ordi, 'Règlement intérieur').locator('.ouvre').click();
+  await ordi.getByText('1 sur 4 a signé').waitFor();
   await dansLaColonne(ordi, 'BTS SIO 2').click();
   await ordi.locator('.grille').waitFor();
   await seTient(ordi, '268-bureau-ordinateur-classe', 'Une classe, à l’ordinateur', 32);
@@ -352,6 +354,22 @@ try {
   await tab.click('.bas [data-geste="retour"]');
   await tab.locator('.onglets').waitFor();
   verifier((await leFocus(tab)).startsWith('Noah Petit · BTS SIO 2') && (await fenetres(tab)) === 'Le bureau, À compléter, BTS SIO 2', `« Retour » rend la classe, et le focus à la ligne (${await leFocus(tab)})`);
+  // Zoé est dans deux classes : sa conversation de l'une laisse la place à celle de l'autre.
+  await dansLaColonne(tab, 'BTS MCO 1').click();
+  await tab.click('[data-onglet="membres"]');
+  await tab.locator('[data-place="ouverte"] .rangee', { hasText: 'Zoé Perrin' }).click();
+  await tab.locator('[data-place="ouverte"] [data-geste="ecrire"]').first().click();
+  await tab.locator('#message').waitFor();
+  const dansLUne = [await leFocus(tab), await tab.title()];
+  await ligne(tab, 'Zoé Perrin').getByText('Lui écrire').click();
+  await tab.locator('.cote .ici', { hasText: 'CAP Cuisine 2' }).waitFor();
+  const dansLAutre = [await leFocus(tab), await tab.title()];
+  await tab.click('.bas [data-geste="retour"]');
+  await tab.locator('.onglets').waitFor();
+  verifier(
+    [dansLUne, dansLAutre].map((ce) => ce.join(', ')).join(' ; ') === ['BTS MCO 1', 'CAP Cuisine 2'].map((nom) => `titre Zoé Perrin, Zoé Perrin · Messages · ${nom} · Opn-Link`).join(' ; ') && (await leFocus(tab)).startsWith('Lui écrire'),
+    `la même personne dans deux classes : le titre de la page dit laquelle, et « Retour » rend la ligne (${dansLUne.join(', ')} ; ${dansLAutre.join(', ')} ; ${await leFocus(tab)})`,
+  );
   // Elle fait l'appel : « Le cours » prend la place du milieu, jusqu'à ce qu'elle revienne au bureau.
   await dansLaColonne(tab, 'CAP Cuisine 2').click();
   await tab.click('[data-geste="faireLAppel"]');

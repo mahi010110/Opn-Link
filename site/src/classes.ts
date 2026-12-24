@@ -303,7 +303,9 @@ const yALaPlace = (place: 'cote' | 'entree'): boolean => !!responsables?.yALaPla
 function disposer(): void {
   const suivi = suivis.get(affichee ?? '');
   const seule = bureau() ? 'bureau' : 'seule';
-  responsables?.disposer(!suivi ? undefined : aLEcran !== 'bureau' && suivi.entreeACote?.() ? 'cours' : seule, dessiner);
+  responsables?.disposer(!suivi ? undefined : aLEcran !== 'bureau' && suivi.entreeACote?.() ? 'cours' : seule, dessiner, () =>
+    aLEcran === 'classe' ? suivis.get(affichee ?? '')?.porte()?.nom : undefined,
+  );
 }
 
 function dessiner(): void {
