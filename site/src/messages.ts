@@ -111,7 +111,7 @@ export function afficherConversation(c: Conversation): void {
   afficher(
     'tel',
     `${c.qui} · Messages`,
-    `<header class="barre"><h1 class="barre-titre" tabindex="-1">${esc(c.qui)}</h1><span class="mono">${esc(c.sous)}</span></header>
+    `<header class="barre"><h1 class="barre-titre" tabindex="-1" data-mot="Conversation">${esc(c.qui)}</h1><span class="mono">${esc(c.sous)}</span></header>
      <main class="page">
        ${c.haut ?? ''}${c.bulles}
        <div style="flex: 1"></div>

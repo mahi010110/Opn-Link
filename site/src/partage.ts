@@ -8,7 +8,7 @@ import type { CoeurEntier } from './coeur';
 import type { ContexteEntier } from './contexte';
 import type { Creneau } from './creneaux';
 import { leSuit } from './documents';
-import type { ClasseGardee, IdentiteGardee, MailPrepare, Redemande, Relance, Suite, TuteurGarde } from './etat';
+import type { ClasseGardee, IdentiteGardee, MailPrepare, Redemande, RelanceDUnEnvoi, Suite, TuteurGarde } from './etat';
 import type { PreuveDuRegistre } from './feuilles';
 import { envoyer, envoyerPourUnMois } from './lettres';
 import { nomsAJour, passationsDe, porteAJour, union } from './responsables';
@@ -34,7 +34,7 @@ export interface EnvoiPartage {
   texte: string;
   retrait?: string;
   pour?: string[];
-  relances?: Relance[];
+  relances?: RelanceDUnEnvoi[];
   redemandes?: Redemande[];
 }
 

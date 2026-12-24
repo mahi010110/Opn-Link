@@ -40,8 +40,8 @@ import { annoncerLAppel, annoncerLeProchain, copieVue, lienDAdjoint, lienDeLaCla
 import { lesRecherches } from './recherches';
 import { type DansLaPorte, lesReglages } from './reglages';
 import { nomCorrige, nomsAJour, nomsDesResponsables, suivreLaClasse } from './responsables';
-import { absences, dixHtml } from './semaine';
-import { sesPresences } from './ses-presences';
+import { dixHtml } from './semaine';
+import { type SesPresences, combienDAbsences, sesPresences } from './ses-presences';
 import { lesSupports } from './supports';
 import { codeDe, enumerer, phrase } from './textes';
 import { ecransDesTuteurs } from './ecrans-tuteurs';
@@ -376,7 +376,8 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     sait: (cle) => ceQueSaitLaClasse(cle),
     ecritDepuis: (cle, quand) => messages.some((m) => m.de === moi.cle() && m.pour === cle && m.quand > quand),
     saSemaine: (cle) => saSemaine(cle),
-    sesPresences: (cle) => ouvrirSesPresences(cle),
+    sesPresences: (cle, retour) => presencesDe(cle, retour),
+    ouvrirLEnvoi: (geste, id, retour) => suivi.ouvrir(geste, id, retour),
     ecrire: (cle) => vers({ ecran: 'conversation', cle, retour: vue }),
     faits: (texte) => faits(relais, texte),
     vers: (page) => vers({ ecran: 'page', page }),
@@ -684,11 +685,11 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     });
   };
 
-  const ouvrirSesPresences = (cle: string) => {
-    const depart = vue;
+  /// « Ses présences », qui ramènent à `retour`. Rien si cet apprenant n'est plus de la classe.
+  const presencesDe = (cle: string, retour: () => void): SesPresences | undefined => {
     const qui = membres().find((m) => m.cle === cle);
-    if (!qui) return;
-    const page = sesPresences({
+    if (!qui) return undefined;
+    return sesPresences({
       qui: nomDe(nomActuel(qui)),
       entree: dateIso(qui.quand),
       sait: () => ceQueSaitLaClasse(cle),
@@ -700,15 +701,25 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
         return octets;
       },
       tuteur: () => tuteurs.de(cle)?.mail,
-      ouvrirLeTuteur: () => vers({ ecran: 'page', page: ecrans.un(cle, () => vers({ ecran: 'page', page })) }),
+      // Elles s'ouvrent seules, ou sur sa page : « Retour » ramène à l'écran d'où l'on part.
+      ouvrirLeTuteur: () => {
+        const depart = vue;
+        vers({ ecran: 'page', page: ecrans.un(cle, () => vers(depart)) });
+      },
       entreprise: (a, copie) => ecrans.entreprise(cle, a, copie, 'mail'),
       prevenir: ecrans.prevenir,
       copierLeMail: ecrans.copierLeMail,
       faits: () => faits(relais),
       redessiner: () => rendre(),
-      retour: () => vers(depart),
+      retour,
     });
-    vers({ ecran: 'page', page });
+  };
+
+  /// Ouvre une page à la place d'une conversation, où elle ramène.
+  const depuisSaConversation = (pageDe: (cle: string, retour: () => void) => Page | undefined) => {
+    const depart = vue;
+    const page = depart.ecran === 'conversation' && pageDe(depart.cle, () => vers(depart));
+    if (page) vers({ ecran: 'page', page });
   };
 
   const gestes = {
@@ -917,13 +928,11 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
       const depart: Vue = { ecran: vue.ecran === 'suivi' ? 'suivi' : 'cours' };
       vers({ ecran: 'page', page: tableaux.tableau(() => vers(depart)) });
     },
-    sonSuivi: () => {
-      const depart = vue;
-      if (depart.ecran === 'conversation') vers({ ecran: 'page', page: tableaux.apprenant(depart.cle, () => vers(depart), true) });
-    },
-    sesPresences: () => {
-      if (vue.ecran === 'conversation') ouvrirSesPresences(vue.cle);
-    },
+    /// Sa page, depuis « Membres », au bureau du centre.
+    apprenant: (c: HTMLElement) => vers({ ecran: 'page', page: tableaux.apprenant(c.dataset.cle!, () => vers({ ecran: 'membres' })) }),
+    sonSuivi: () => depuisSaConversation((cle, retour) => tableaux.apprenant(cle, retour, true)),
+    // Au bureau, à l'ordinateur, sa page montre aussi ses présences.
+    sesPresences: () => depuisSaConversation((cle, retour) => (auChemin() ? tableaux.apprenant(cle, retour, true) : presencesDe(cle, retour))),
     envoyerMessage: () => envoyerLeMessage(),
     moi: () => vers({ ecran: 'moi' }),
     corrigerNom: () => vers({ ecran: 'monNom', ...nomActuel(maLigne()) }),
@@ -1045,7 +1054,8 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
       const identite = m.identite ? `identité vérifiée le ${jour(m.identite.quand)}` : aVerifier ? 'identité à vérifier' : '';
       const dits = [m.corrige ? `avant : ${m.avant}` : '', `depuis le ${jour(m.quand)}`, identite].filter(Boolean);
       const qui = `<div><b>${esc(nomDe(m))}</b><span class="mono">${dits.map((d) => `<span class="d-un-tenant">${esc(d)}</span>`).join(' · ')}</span></div>`;
-      return aVerifier ? `<button class="rangee" data-geste="verifierIdentite" data-cle="${m.cle}">${qui}${ic('chevron-right')}</button>` : `<div class="rangee">${qui}</div>`;
+      const geste = aVerifier ? 'verifierIdentite' : nav.auBureau() ? 'apprenant' : '';
+      return geste ? `<button class="rangee" data-geste="${geste}" data-cle="${m.cle}">${qui}${ic('chevron-right')}</button>` : `<div class="rangee">${qui}</div>`;
     };
     const chef = chefActuel(ctx, classe);
     const attente = classe.passationEnAttente;
@@ -1369,15 +1379,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
   };
   const saSemaine = (cle: string) => {
     const sait = ceQueSaitLaClasse(cle);
-    const toutes = absences(sait, true).length;
-    const aJustifier = absences(sait).length;
-    const combien = !toutes
-      ? 'aucune absence'
-      : !aJustifier
-        ? `${pluriel(toutes, 'absence')} ${toutes > 1 ? 'justifiées' : 'justifiée'}`
-        : aJustifier < toutes
-          ? `${pluriel(toutes, 'absence')}, ${pluriel(toutes - aJustifier, 'justifiée')}`
-          : pluriel(toutes, 'absence');
+    const combien = combienDAbsences(sait);
     return `<button class="rangee" data-geste="sesPresences" aria-label="Ses présences. Cette semaine : ${combien}"><div><b>Sa semaine</b><span class="mono">${combien}</span></div>${dixHtml(sait)}${ic('chevron-right')}</button>`;
   };
   const ecranConversation = (v: Extract<Vue, { ecran: 'conversation' }>) => {
@@ -1657,6 +1659,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     entreeACote: tientLeCours,
     bureau: {
       duCentre: () => maLigne().role === 'centre',
+      apprenants,
       etat: retenir(() => [classe, Math.floor(Date.now() / 60_000), appel?.close(), copie], manques.etat),
       aSuivre: () => [ligneDesDemandes(), ...lignesDesCandidats(), ...tableaux.aSuivre(), ...lignesDesNonLus(messages, nomDeLaCle)],
       toucher: (geste, cible, revient) => {
@@ -1675,6 +1678,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     actualiser: redessiner,
     correspondances: () => correspondants().map(({ boite: _, ...correspondant }) => ({ correspondant, fil: avec(messages, correspondant.cle) })),
     conversation: (cle: string) => vers({ ecran: 'conversation', cle, retour: 'messages' }),
+    apprenant: (cle: string) => vers({ ecran: 'page', page: tableaux.apprenant(cle, nav.chercher) }),
     arreter: () => {
       arrete = true;
       if (vue.ecran === 'lire' && nav.affichee()) couper();

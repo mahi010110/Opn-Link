@@ -178,12 +178,19 @@ export function ecransDuSuivi(o: PourLeSuivi) {
     return [...demandes.aSuivre().map(ligne(demandes, desDemandes)), ...documents.aSuivre().map(ligne(documents, desDocuments))].sort(([a], [b]) => parUrgence(a, b)).map(([, html]) => html);
   };
 
+  /// La page d'un document ou d'une demande. « Retour » ramène à l'onglet, ou d'où elle s'ouvre.
+  const ouvrir = (geste: 'document' | 'demande', id: string, retour = o.suivi) => {
+    const pour = { ...o, coeur, suivi: retour };
+    o.vers(geste === 'document' ? pageDUnDocument(pour, id) : pageDUneDemande(pour, id));
+  };
+
   return {
     onglet,
     aSuivre,
+    ouvrir,
     gestes: {
-      document: (c: HTMLElement) => o.vers(pageDUnDocument(o, c.dataset.envoi!)),
-      demande: (c: HTMLElement) => o.vers(pageDUneDemande({ ...o, coeur }, c.dataset.envoi!)),
+      document: (c: HTMLElement) => ouvrir('document', c.dataset.envoi!),
+      demande: (c: HTMLElement) => ouvrir('demande', c.dataset.envoi!),
       // Chacun ne connaît que les siens.
       relancer: (c: HTMLElement) => {
         demandes.relancer(c.dataset.envoi!);

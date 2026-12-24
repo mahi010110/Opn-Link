@@ -3,18 +3,21 @@
 // centre dans une de ses classes. Chaque ligne porte le geste qui la règle : c'est celui de sa classe.
 
 import { type EtatDeLaClasse, type Manque, duPlusAncien } from './a-completer';
+import { chercherUnNom } from './chercher';
 import type { Suivi } from './classes';
 import { type ContexteEntier, faits } from './contexte';
 import { enJour } from './creneaux';
 import { CLASSES_AU_PLUS, type Moi, lire } from './etat';
 import { auChemin, nommerLeBureau, yALaPlace } from './fenetres';
 import { uneLigne } from './page-suivie';
+import type { Apprenant } from './tuteurs';
 import { type Gestes, afficher, dateIso, esc, horloge, ic, jour } from './vue';
 
 /// Ce qu'une classe donne au bureau.
 export interface SaPart {
   /// Dans cette classe, ce responsable est du centre.
   duCentre: () => boolean;
+  apprenants: () => Apprenant[];
   etat: () => EtatDeLaClasse;
   /// Le reste de ce qui l'attend : une demande d'entrée, un message.
   aSuivre: () => string[];
@@ -29,11 +32,17 @@ export interface PourLeBureau {
   classe: () => string | undefined;
   /// « À compléter » est à l'écran, ou ce qu'on y a ouvert.
   estOuvert: () => boolean;
+  /// Ce que marque la colonne : `bureau` pour « À compléter », le code d'une classe, ou rien.
+  ici: () => string | undefined;
   ouvrir: () => void;
   choisir: (code: string) => void;
   /// La liste des classes, au téléphone.
   classes: () => void;
   messages: () => void;
+  /// « Chercher un nom » : l'ouvrir, en revenir, et ouvrir la page d'un apprenant dans sa classe.
+  chercher: () => void;
+  quitterLaRecherche: () => void;
+  apprenant: (code: string, cle: string) => void;
   creer: () => void;
   redessiner: () => void;
 }
@@ -42,6 +51,17 @@ export interface PourLeBureau {
 const enEntier = (date: string): string => new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }).format(enJour(date));
 const enCourt = (date: string): string => jour(enJour(date).getTime());
 const laPlusAncienne = (dates: (string | undefined)[]): string | undefined => dates.filter((d) => d !== undefined).sort()[0];
+
+// À l'ordinateur, une touche du clavier fait ce que fait l'élément où elle est écrite. Dans un champ, elle
+// s'écrit, ou efface.
+const TOUCHES = ['/', 'Backspace'];
+document.addEventListener('keydown', (e) => {
+  if (!TOUCHES.includes(e.key) || e.ctrlKey || e.altKey || e.metaKey || (e.target as Element).matches('input:not([type="radio"]), textarea')) return;
+  const cible = document.querySelector<HTMLElement>(`[aria-keyshortcuts="${e.key}"]`);
+  if (!cible) return;
+  e.preventDefault();
+  cible.click();
+});
 
 export function leBureau(o: PourLeBureau) {
   // Une ligne réglée pendant qu'on est là reste à sa place, avec ce qu'on en a fait. Elle s'en va à la visite
@@ -63,7 +83,9 @@ export function leBureau(o: PourLeBureau) {
     monAppel: (c) => o.choisir(c.closest<HTMLElement>('[data-code]')!.dataset.code!),
     mesCours: o.classes,
     messages: o.messages,
-    moi: (c) => partDe(o.classe())?.toucher('moi', c, o.estOuvert()),
+    chercher: o.chercher,
+    // À l'ordinateur, « Moi » s'ouvre d'en haut, de partout : comme « Messages », il ramène au bureau.
+    moi: (c) => partDe(o.classe())?.toucher('moi', c, o.estOuvert() || auChemin()),
     creer: o.creer,
     retour: o.ouvrir,
   };
@@ -73,6 +95,13 @@ export function leBureau(o: PourLeBureau) {
     return { ...Object.fromEntries(noms.map((nom) => [nom, (c: HTMLElement) => partDe(c.closest<HTMLElement>('[data-code]')!.dataset.code)!.toucher(nom, c, o.estOuvert())])), ...gestesDuBureau };
   };
   const ecrire = (titre: string, html: string) => afficher('tel', titre, html, gestesDe(html));
+
+  const lesApprenants = () => ouvertes().flatMap(({ code, nom, part }) => part.apprenants().map((a) => ({ a, code, classe: nom })));
+  const recherche = chercherUnNom({ tous: lesApprenants, faits: () => faits(o.ctx.relais), ouvrir: o.apprenant, retour: o.quitterLaRecherche });
+  const pourChercher = (): string => {
+    const touche = auChemin();
+    return lesApprenants().length ? `<button class="btn" data-geste="chercher"${touche ? ' aria-keyshortcuts="/"' : ''}>${ic('search')}Chercher un nom${touche ? '<kbd aria-hidden="true">/</kbd>' : ''}</button>` : '';
+  };
 
   const faitsDuBureau = (etats: EtatDeLaClasse[]): string => {
     const n = o.suivis().length;
@@ -122,7 +151,8 @@ export function leBureau(o: PourLeBureau) {
     const large = auChemin();
     ecrire(
       'À compléter',
-      `<header class="barre"><h1 class="barre-titre" tabindex="-1">À compléter</h1>${large ? '' : horloge(Date.now())}</header>
+      `<header class="barre" data-racine><h1 class="barre-titre" tabindex="-1">À compléter</h1>${large ? '' : horloge(Date.now())}</header>
+       ${yALaPlace('cote') && !large && lesApprenants().length ? `<div class="outils">${pourChercher()}</div>` : ''}
        ${yALaPlace('cote') ? '' : '<nav class="menu" aria-label="Entrées"><a href="#" data-geste="mesCours">Classes</a><a href="#" data-geste="messages">Messages</a><a href="#" data-geste="moi">Moi</a></nav>'}
        <main class="page">
          ${laReponse(etats, manque)}
@@ -138,7 +168,7 @@ export function leBureau(o: PourLeBureau) {
     return plein ? '<p class="mono">Dix classes au plus sur cet appareil.</p>' : `<button class="btn" data-geste="creer">${ic('plus')}Créer une classe</button>`;
   };
   const rangeeDe = (s: Suivi, enColonne: boolean): string => {
-    const ici = enColonne && !o.estOuvert() && s.code === o.classe();
+    const ici = enColonne && o.ici() === s.code;
     const nom = s.porte()?.nom ?? 'Une classe';
     const etat = s.bureau?.etat();
     const complet = etat?.complet;
@@ -162,8 +192,8 @@ export function leBureau(o: PourLeBureau) {
     colonne: (): void => {
       nommerLeBureau(esc(centre()));
       const moi = lire<Moi>('moi');
-      const ici = o.estOuvert();
-      const haut = `<header class="haut"><h1 class="barre-titre">${esc(centre())}</h1><span class="mono">${horloge(Date.now())} · ${esc(moi ? `${moi.prenom} ${moi.nom}` : '')}</span><button class="btn" data-geste="messages">Messages</button><button class="btn" data-geste="moi">Moi</button></header>`;
+      const ici = o.ici() === 'bureau';
+      const haut = `<header class="haut"><h1 class="barre-titre">${esc(centre())}</h1><span class="mono">${horloge(Date.now())} · ${esc(moi ? `${moi.prenom} ${moi.nom}` : '')}</span>${pourChercher()}<button class="btn" data-geste="messages">Messages</button><button class="btn" data-geste="moi">Moi</button></header>`;
       ecrire(
         'Le bureau',
         `${auChemin() ? haut : ''}<header class="barre"><h2 class="barre-titre">Le bureau</h2></header>
@@ -182,10 +212,13 @@ export function leBureau(o: PourLeBureau) {
         'Classes',
         `<header class="barre"><h1 class="barre-titre" tabindex="-1">Classes</h1></header>
          <main class="page"><div class="liste">${classes().map((s) => rangeeDe(s, false)).join('')}</div>
-           <div class="note-gestes">${creer()}</div>
+           <div class="note-gestes">${pourChercher()}${creer()}</div>
          </main>
          <footer class="bas"><div class="gestes"><button class="btn retour" data-geste="retour">${ic('arrow-left', 'ic-20')}Retour</button></div>${faitsDuBureau(ouvertes().map(({ part }) => part.etat()))}</footer>`,
       ),
+    /// « Chercher un nom » : on l'ouvre, ou on y revient.
+    chercher: recherche.ouvrir,
+    recherche: recherche.rendre,
     /// On arrive au bureau : ce qui était réglé n'y est plus.
     arriver: () => vues.clear(),
     /// Une classe a changé. Plusieurs lettres arrivent ensemble : le bureau ne se redessine qu'une fois.

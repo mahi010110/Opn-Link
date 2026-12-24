@@ -1395,10 +1395,13 @@ jours sur les relais :
   que l'appareil sait des documents. Pour chacun, son texte signé (`texte`),
   celui de son retrait (`retrait`), les clés de ceux à qui il est envoyé si
   ce n'est pas toute la classe (`pour`), et les relances, qui et quand
-  (`relances`). Au-delà de 40 000 octets, il y a plusieurs lettres. Ceux qui
-  sont réservés au centre partent à part, à lui seul. Quand quelqu'un du
-  centre arrive dans la classe, un autre du centre les lui dit : le chef qui
-  l'accepte ne les a pas toujours ;
+  (`relances`). Quand une relance n'est allée qu'à un apprenant, sa clé y est
+  (`a`). Une version qui ne lit pas `a` la prend pour une relance de tous ceux
+  qui manquent, et ne propose plus de les relancer ce jour-là. Au-delà de
+  40 000 octets, il y a plusieurs lettres. Ceux qui sont réservés au centre
+  partent à part, à lui seul. Quand quelqu'un du centre arrive dans la classe,
+  un autre du centre les lui dit : le chef qui l'accepte ne les a pas
+  toujours ;
 - `{"v":1,"t":"demandes","demandes":[...]}`, aux autres responsables : ce que
   l'appareil sait des demandes suivies, comme pour les documents, et les
   réponses qu'on a redemandées (`redemandes`) : à qui (`cle`), par qui, quand,
@@ -1570,8 +1573,9 @@ n'a pas le secret du fil. En plus :
   s'arrêtent dans trente secondes (`arretsEnAttente`), et quand redire à
   chaque tuteur ce que disent les feuilles, ou aux responsables qu'un partage
   est arrêté (`tuteursADire`). Pour chaque document, à qui il est envoyé, qui
-  l'a signé et quand, qui a contresigné, les relances, et quand les relais ont
-  eu le fichier en entier (`publie`). Pour chaque demande suivie, à qui elle est
+  l'a signé et quand, qui a contresigné, les relances, chacune avec la clé de
+  l'apprenant quand elle n'est allée qu'à lui (`a`), et quand les relais ont eu
+  le fichier en entier (`publie`). Pour chaque demande suivie, à qui elle est
   faite, la dernière réponse de chacun (`reponses`), si son fichier est là
   (`arrive`), quand est partie la lettre qui la portait et celle dont le reçu est
   rendu (`partie`, `rendu`), les relances, et les réponses redemandées. Pour les

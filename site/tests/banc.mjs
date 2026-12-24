@@ -455,6 +455,26 @@ export async function tabuler(page, selecteur) {
   }
   throw new Error(`Le clavier n’atteint pas ${selecteur}`);
 }
+export const net = (t) => t.replace(/\s+/g, ' ').trim();
+export const textes = async (endroit) => (await endroit.allInnerTexts()).map(net);
+/// Ce qui a le focus : ce qui y est écrit, et si c'est le titre de la fenêtre.
+export const leFocus = (page) => page.evaluate(() => (({ activeElement: e }) => `${e.matches('h1, h2') ? 'titre ' : ''}${e.textContent.trim().replace(/\s+/g, ' ')}`)(document));
+/// Le chemin en haut d'une fenêtre, au bureau, sans la touche du clavier qui y est écrite.
+export const leChemin = (page) =>
+  page
+    .locator('.chemin > nav > :is(a, span:not(.ic)), .chemin > h2')
+    .evaluateAll((morceaux) => morceaux.map((m) => [...m.childNodes].filter((n) => n.nodeName !== 'KBD').map((n) => n.textContent).join('').trim()).join(' › '));
+/// Prend une page du bureau en photo : ses gestes se touchent, rien ne sort, et elle n'a qu'un titre.
+export async function seTient(page, nom, quoi, taille = 44) {
+  await capturer(page, nom);
+  const vus = [
+    ...(await tropPetits(page, taille)),
+    ...(await seRecouvrent(page)),
+    ...((await tientEnLargeur(page)) ? [] : ['ça sort en largeur']),
+    ...(await page.evaluate(() => (document.querySelectorAll('main').length === 1 && document.querySelectorAll('h1').length === 1 ? [] : ['deux écrans principaux, ou deux titres']))),
+  ];
+  verifier(!vus.length, `${quoi} : des gestes de ${taille} pixels au moins, et rien ne sort des fenêtres (${vus.join(', ') || 'tout y est'})`);
+}
 /// À l'ordinateur, une demande ou un document à signer est une colonne de « Suivi ». Son titre l'ouvre.
 export const laColonne = (page, titre) => page.locator('.grille .tete button', { hasText: titre });
 /// Il envoie un document à signer depuis « Suivi », à toute la classe ou à une personne, et les

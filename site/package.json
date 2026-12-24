@@ -23,6 +23,7 @@
     "retour": "node tests/retour.mjs",
     "grilles": "node tests/grilles.mjs",
     "bureau": "node tests/bureau.mjs",
+    "bureau-apprenant": "node tests/bureau-apprenant.mjs",
     "feuilles": "node tests/feuilles.mjs",
     "presences": "node tests/presences.mjs",
     "corrections": "node tests/corrections.mjs",

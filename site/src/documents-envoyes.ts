@@ -160,8 +160,8 @@ export function lesDocumentsEnvoyes(o: PourLesEnvois) {
     enVigueur: () => tous().filter((d) => !d.retrait).sort(parEnvoi),
     /// Ceux qu'on a retirés après une signature : leurs preuves restent.
     retires: () => tous().filter((d) => d.retrait && garde(d)).sort(parEnvoi),
-    relancer: (id: string) => {
-      if (!signatures.relancer(id)) return;
+    relancer: (id: string, a?: string) => {
+      if (!signatures.relancer(id, a)) return;
       // Un document personnel n'est pas sur le fil, où il se redonnerait tout seul.
       const { pour, fichier, publie = 0, arrivee } = un(id)!;
       if (pour) void confies.redonner(fichier, Math.max(publie, arrivee), arrivee);

@@ -161,17 +161,17 @@ export function lesManques(o: PourLesManques) {
   const lEnvoi =
     <T extends Partage>(suivis: Suivis<T>, sorte: 'document' | 'demande', verbe: string) =>
     (x: T): Manque => {
-      const [manquent, total] = [suivis.sansReponse(x), suivis.destinataires(x).length];
-      const relance = suivis.relanceDuJour(x);
+      const [manquent, total] = [suivis.sansReponse(x).length, suivis.destinataires(x).length];
+      const [relance, eux] = [suivis.relanceDuJour(x), suivis.aRelancer(x)];
       return {
         id: `${sorte} ${x.id}`,
         sorte,
         date: x.avant ?? dateIso(x.arrivee),
         titre: `${x.titre} · ${o.porte().nom}`,
         ouvre: `data-geste="${sorte}" data-envoi="${x.id}"`,
-        etat: total === 1 ? `pas ${verbe}` : `${manquent.length} sur ${total} ${manquent.length > 1 ? 'n’ont' : 'n’a'} pas ${verbe}`,
+        etat: total === 1 ? `pas ${verbe}` : `${manquent} sur ${total} ${manquent > 1 ? 'n’ont' : 'n’a'} pas ${verbe}`,
         suite: [x.avant ? '' : 'sans dernier jour', enRetard(x) ? 'en retard' : '', relance ? `relance à ${heure(relance.quand)}` : ''],
-        bouton: relance ? '' : `<button class="btn" id="relancer-${x.id}" data-geste="relancer" data-envoi="${x.id}">Relancer ${manquent.length > 1 ? `les ${manquent.length}` : esc(nomDe(manquent[0]))}</button>`,
+        bouton: relance ? '' : `<button class="btn" id="relancer-${x.id}" data-geste="relancer" data-envoi="${x.id}">Relancer ${eux.length > 1 ? `les ${eux.length}` : esc(nomDe(eux[0]))}</button>`,
       };
     };
 

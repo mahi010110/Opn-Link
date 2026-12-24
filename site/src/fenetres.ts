@@ -63,21 +63,29 @@ export function dessiner(place: Place | 'repos', faire: () => void): void {
   }
 }
 
-/// Les fenêtres par où on est passé, jusqu'à celle de droite : le titre de chacune, et ce que dit sa barre.
-let chemin: { titre: string; mot: string }[] = [];
-const BARRE = /class="barre-titre"[^>]*>([^<]*)/;
+/// Les fenêtres par où on est passé, jusqu'à celle de droite : le titre de chacune, et le mot qui y ramène.
+/// `perdue` : on ne sait pas d'où elle s'est ouverte, l'écran n'avait alors qu'une fenêtre.
+let chemin: { titre: string; mot: string; perdue: boolean }[] = [];
+// Ce que dit sa barre, sauf si elle en donne un autre : une conversation porte le même nom que la page de la
+// personne.
+const BARRE = /class="barre-titre"(?:[^>]*data-mot="([^"]*)")?[^>]*>([^<]*)/;
 const RETOUR = 'data-geste="retour"';
 function avancer(titre: string, html: string): void {
-  const avant = html.includes(RETOUR) ? chemin : [];
+  // Une classe, et ce qui s'ouvre de la colonne ou de la barre du haut, viennent juste après le centre.
+  const duBureau = !html.includes(RETOUR) || touche?.place === 'cote';
+  const avant = duBureau ? [] : chemin;
   const deja = avant.findIndex((c) => c.titre === titre);
-  chemin = [...(deja < 0 ? avant : avant.slice(0, deja)), { titre, mot: BARRE.exec(html)?.[1] ?? titre }];
+  const perdue = avant[deja]?.perdue ?? (!duBureau && !avant.length);
+  const [, autre, barre] = BARRE.exec(html) ?? [];
+  chemin = [...(deja < 0 ? avant : avant.slice(0, deja)), { titre, mot: autre ?? barre ?? titre, perdue }];
 }
 /// Le nom du centre, au début du chemin.
 let racine = '';
 export const nommerLeBureau = (centre: string): void => void (racine = centre);
 
-/// À la place de la barre d'une fenêtre : le bureau, les fenêtres d'avant, la sienne, puis ses gestes. Chaque
-/// morceau ramène où il dit. Un formulaire garde ses gestes en dessous de ses champs.
+/// À la place de la barre d'une fenêtre : le centre, les fenêtres d'avant, la sienne, puis ses gestes. Chaque
+/// morceau ramène où il dit, et la touche du clavier écrite sur le dernier y ramène aussi. Un formulaire garde
+/// ses gestes en dessous de ses champs, où cette touche-là efface ce qu'on tape.
 function mettreLeChemin(ecran: DocumentFragment): void {
   const barre = ecran.querySelector('.barre')!;
   const titre = barre.querySelector('.barre-titre')!;
@@ -85,16 +93,21 @@ function mettreLeChemin(ecran: DocumentFragment): void {
   const bas = ecran.querySelector('.bas');
   const seQuitte = bas?.querySelector(`[${RETOUR}]`);
   seQuitte?.remove();
-  const avant = chemin.slice(0, -1).map((c) => c.mot);
-  if (seQuitte && !avant.length) avant.push('Retour');
-  const morceaux = avant.map((mot, n) => {
+  const avant = [racine, ...chemin.slice(0, -1).map((c) => c.mot)];
+  if (chemin[0].perdue && avant.length === 1) avant.push('Retour');
+  const tape = !!ecran.querySelector(':is(main, .bas) :is(input, textarea)');
+  const morceau = (mot: string, n: number): string => {
     const combien = avant.length - n;
-    return `<a href="#" ${combien === 1 ? RETOUR : `data-geste="remonter" data-combien="${combien}"`}>${mot}</a>`;
-  });
-  const gestes = ecran.querySelector(':is(main, .bas) :is(input, textarea)') ? [] : [...(bas?.querySelectorAll('.gestes > *') ?? [])];
+    const geste = combien === 1 && seQuitte ? RETOUR : n ? `data-geste="remonter" data-combien="${combien}"` : 'data-geste="bureau"';
+    const touche = combien === 1 && !tape;
+    return `<a href="#" ${geste}${touche ? ' aria-keyshortcuts="Backspace"' : ''}>${mot}${touche ? '<kbd aria-hidden="true">Retour arr.</kbd>' : ''}</a>`;
+  };
+  const gestes = tape ? [] : [...(bas?.querySelectorAll('.gestes > *') ?? [])];
   const enTete = document.createElement('div');
   enTete.className = 'chemin';
-  enTete.innerHTML = `<nav aria-label="Chemin">${[`<a href="#" data-geste="bureau">${racine}</a>`, ...morceaux].map((m) => m + ic('chevron-right')).join('')}</nav>`;
+  // « À compléter » est tout en haut : il n'y a rien où remonter.
+  const morceaux = 'racine' in (barre as HTMLElement).dataset ? [`<span>${racine}</span>`] : avant.map(morceau);
+  enTete.innerHTML = `<nav aria-label="Chemin">${morceaux.map((m) => m + ic('chevron-right')).join('')}</nav>`;
   enTete.append(...barre.children, ...gestes);
   barre.replaceWith(enTete);
   const faits = [...(bas?.children ?? [])].filter((e) => e.matches('.faits, #faits'));
@@ -221,13 +234,14 @@ function toucher(cible: HTMLElement): void {
 }
 
 /// Une autre classe s'affiche : ses fenêtres s'ouvrent. Au bureau, l'entrée n'est à aucune classe : elle
-/// reste, et la ligne qu'on vient d'y toucher sera marquée.
-export function oublier(): void {
+/// reste, et la ligne qu'on vient d'y toucher sera marquée. `saufADroite` : ce qu'on ouvre de cette classe
+/// ramène ensuite à la fenêtre de droite, où l'on retrouve sa place.
+export function oublier(saufADroite = false): void {
   if (!bureau) {
     ecrits.delete('entree');
     touche = undefined;
   }
-  ecrits.delete('ouverte');
+  if (!saufADroite) ecrits.delete('ouverte');
   [ouverte, ouvreur] = [false, undefined];
 }
 

@@ -469,7 +469,7 @@ body:not(:has(main.large)) .les-faits > [data-place="entree"] ~ [data-place="ouv
 .chemin > nav {
   display: contents;
 }
-.chemin a,
+.chemin :is(a, nav > span),
 .chemin > h2 {
   font-size: var(--text-13);
   font-weight: var(--weight-semibold);
@@ -477,11 +477,14 @@ body:not(:has(main.large)) .les-faits > [data-place="entree"] ~ [data-place="ouv
 .chemin a {
   display: inline-flex;
   align-items: center;
+  gap: 6px;
   min-height: var(--control-h);
   color: var(--text-body);
 }
 .chemin > nav .ic,
-.chemin > .mono {
+.chemin kbd,
+.chemin > .mono,
+.rangee > kbd {
   color: var(--text-muted);
 }
 .chemin > :is(.btn, .touche) {

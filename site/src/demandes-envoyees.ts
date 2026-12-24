@@ -103,7 +103,7 @@ export function lesDemandesEnvoyees(o: PourLesEnvois) {
   return {
     ...envoyes,
     ...reponses,
-    relancer: (id: string) => void reponses.relancer(id),
+    relancer: (id: string, a?: string) => void reponses.relancer(id, a),
     redemandee,
     redemander,
     enVigueur: () => tous().filter((d) => !d.retrait).sort((a, b) => b.quand - a.quand),

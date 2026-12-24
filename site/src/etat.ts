@@ -105,7 +105,7 @@ export interface DocumentGarde {
   pour?: string[];
   /// Les responsables : ceux qui l'ont signé, par leur clé. Les textes signés sont à part (documents-envoyes.ts).
   signatures?: Record<string, SignatureRecue>;
-  relances?: Relance[];
+  relances?: RelanceDUnEnvoi[];
   /// Quand les relais ont eu son fichier en entier.
   publie?: number;
   /// Quand son retrait s'est redit à ceux à qui il est envoyé, si ce n'est pas toute la classe.
@@ -139,7 +139,7 @@ export interface DemandeGardee {
   pour?: string[];
   /// Les responsables : la réponse la plus récente de chacun, par sa clé.
   reponses?: Record<string, ReponseRecue>;
-  relances?: Relance[];
+  relances?: RelanceDUnEnvoi[];
   redemandes?: Redemande[];
   /// Quand son retrait s'est redit, comme pour un document.
   redit?: number;
@@ -171,6 +171,12 @@ export interface SupportGarde {
 export interface Relance {
   par: string;
   quand: number;
+}
+
+/// Un document ou une demande qu'on redemande : à tous ceux qui manquent, ou à un seul.
+export interface RelanceDUnEnvoi extends Relance {
+  /// La clé de l'apprenant, quand elle n'est allée qu'à lui.
+  a?: string;
 }
 
 /// Un responsable redemande une réponse : celle de cette heure-là ne va pas, et il dit pourquoi.

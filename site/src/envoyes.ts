@@ -7,7 +7,7 @@ import type { ContexteEntier } from './contexte';
 import { joursEntre } from './creneaux';
 import { type DansLaClasse, type Envoye, changerLe, enCours, idDe, parUrgence, ranger } from './documents';
 import type { SurLeFil } from './entretien';
-import type { ClasseGardee, Redemande, Relance } from './etat';
+import type { ClasseGardee, Redemande, Relance, RelanceDUnEnvoi } from './etat';
 import { type Lettre, TROIS_SEMAINES_MS, envoyerPourUnMois } from './lettres';
 import { type EnvoiPartage, direLesEnvois } from './partage';
 import { publierSurLeFil } from './publier';
@@ -35,7 +35,7 @@ export interface PourLesEnvois {
 export interface Partage extends Envoye {
   fichier?: string;
   pourLeCentre?: boolean;
-  relances?: Relance[];
+  relances?: RelanceDUnEnvoi[];
   redemandes?: Redemande[];
   redit?: number;
 }
@@ -167,7 +167,11 @@ export function lesEnvoyes<T extends Partage>(o: PourLesEnvois, sorte: Sorte<T>)
 }
 
 /// Des envois et leurs réponses, tels que les montrent « Suivi » et la page de chacun.
-export type Suivis<T extends Partage> = Envoyes<T> & Omit<ReturnType<typeof lesReponses<T>>, 'relancer'> & { relancer: (id: string) => void };
+export type Suivis<T extends Partage> = Envoyes<T> & Omit<ReturnType<typeof lesReponses<T>>, 'relancer'> & { relancer: (id: string, a?: string) => void };
+
+const duJour = (x: Partage): RelanceDUnEnvoi[] => (x.relances ?? []).filter((r) => dateIso(r.quand) === dateIso(Date.now()));
+/// La relance d'aujourd'hui qui est allée à cet apprenant : à lui seul, ou à tous ceux qui manquaient.
+export const saRelance = (x: Partage, cle: string): Relance | undefined => duJour(x).filter((r) => !r.a || r.a === cle).at(-1);
 
 /// Ce qu'on attend des apprenants pour une sorte d'envoi.
 interface Attendu<T> {
@@ -187,23 +191,27 @@ export function lesReponses<T extends Partage>(o: PourLesEnvois, envoyes: Envoye
     const depuis = joursEntre(dateIso(x.arrivee), aujourdhui);
     return depuis > 0 && (x.avant ? joursEntre(aujourdhui, x.avant) <= TROIS_JOURS : depuis >= TROIS_JOURS);
   };
-  const relanceDuJour = (x: T) => x.relances?.find((r) => dateIso(r.quand) === dateIso(Date.now()));
+  /// Ceux qu'on peut relancer : une fois par jour au plus, pour tous les responsables.
+  const aRelancer = (x: T) => sansReponse(x).filter((a) => !saRelance(x, a.cle));
 
   return {
     ontRepondu,
     sansReponse,
     /// Ce qu'il faut relancer, le plus pressé d'abord.
     aSuivre: () => tous().filter((x) => attendu.attendUneReponse(x) && enCours(x) && presse(x, dateIso(Date.now())) && sansReponse(x).length).sort(parUrgence),
-    relanceDuJour,
-    /// Redemande à ceux qui n'ont pas répondu. L'envoi repart avec, et la trace reste : qui a relancé,
-    /// et quand. Rend `false` quand il n'y a pas lieu.
-    relancer: (id: string): boolean => {
+    aRelancer,
+    /// Celle d'aujourd'hui, une fois que tous ceux qui manquent en ont eu une.
+    relanceDuJour: (x: T): Relance | undefined => (aRelancer(x).length ? undefined : duJour(x).at(-1)),
+    /// Redemande à ceux qui n'ont pas répondu, ou à un seul. L'envoi repart avec, et la trace reste : qui a
+    /// relancé, et quand. Rend `false` quand il n'y a pas lieu.
+    relancer: (id: string, seul?: string): boolean => {
       const x = un(id);
-      if (!x || x.retrait || relanceDuJour(x)) return false;
+      const eux = !x || x.retrait ? [] : aRelancer(x).filter((a) => !seul || a.cle === seul);
+      if (!x || !eux.length) return false;
       const quand = Date.now();
       const lettreA = attendu.relance(x, quand);
-      for (const a of sansReponse(x)) envoyerPourUnMois(coeur, relais, a.boite, lettreA(a));
-      changer(id, (y) => ({ ...y, relances: [...(y.relances ?? []), { par: moi.cle(), quand }] }));
+      for (const a of eux) envoyerPourUnMois(coeur, relais, a.boite, lettreA(a));
+      changer(id, (y) => ({ ...y, relances: [...(y.relances ?? []), { par: moi.cle(), quand, a: seul }] }));
       dire([un(id)!]);
       return true;
     },

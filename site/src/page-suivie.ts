@@ -89,15 +89,15 @@ export function pageSuivie<T extends Partage>(o: PourUnePage, suivis: Suivis<T>,
     },
     laRelance: (x: T): string => {
       if (!x.relances?.length) return '';
-      const { par, quand } = x.relances.reduce((a, b) => (a.quand > b.quand ? a : b));
-      const qui = o.responsable(par);
-      return `<p class="mono">Relance le ${jour(quand)}, ${heure(quand)}${qui ? `, par ${esc(qui)}` : ''}.</p>`;
+      const { par, quand, a } = x.relances.reduce((r, s) => (r.quand > s.quand ? r : s));
+      const [qui, lui] = [o.responsable(par), suivis.destinataires(x).find((d) => d.cle === a)];
+      return `<p class="mono">Relance le ${jour(quand)}, ${heure(quand)}${qui ? `, par ${esc(qui)}` : ''}${lui ? `, à ${esc(nomDe(lui))}` : ''}.</p>`;
     },
     /// Une fois par jour au plus, pour tous les responsables.
     relancer: (x: T): string => {
-      const manquent = suivis.sansReponse(x);
-      if (!enVigueur(x) || !enCours(x) || !manquent.length || suivis.relanceDuJour(x)) return '';
-      return `<button class="touche" data-geste="relancer">${ic('send', 'ic-24')}<span>${manquent.length === 1 ? `Relancer ${esc(nomDe(manquent[0]))}` : `Relancer les ${manquent.length}`}</span></button>`;
+      const eux = suivis.aRelancer(x);
+      if (!enVigueur(x) || !enCours(x) || !eux.length) return '';
+      return `<button class="touche" data-geste="relancer">${ic('send', 'ic-24')}<span>${eux.length === 1 ? `Relancer ${esc(nomDe(eux[0]))}` : `Relancer les ${eux.length}`}</span></button>`;
     },
     gestes: {
       retour: o.suivi,

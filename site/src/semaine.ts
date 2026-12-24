@@ -114,12 +114,15 @@ export function nomDeLaSemaine(lundi: string): string {
 export const auCentre = (sait: CeQueSaitLeTelephone, lundi: string): boolean =>
   [...sait.appels, ...sait.presences].some((c) => c.date >= lundi && c.date < plusJours(lundi, 7));
 
-/// Les semaines d'une personne depuis son entrée dans la classe, la plus récente d'abord. Sous
-/// chacune, ses absences et ce que l'écran y ajoute (`aussi`), dans l'ordre, avec la ligne qu'il en fait.
+/// Les lundis d'une personne depuis son entrée dans la classe, le plus récent d'abord.
+export const sesLundis = (sait: CeQueSaitLeTelephone, entree: string): string[] =>
+  Array.from({ length: SEMAINES_AU_PLUS }, (_, n) => plusJours(lundiDe(sait.maintenant.date), -7 * n)).filter((lundi, n) => !n || lundi >= lundiDe(entree));
+
+/// Ses semaines. Sous chacune, ses absences et ce que l'écran y ajoute (`aussi`), dans l'ordre, avec la
+/// ligne qu'il en fait.
 export function semainesHtml(sait: CeQueSaitLeTelephone, entree: string, ligne: (c: Creneau) => string, aussi: Creneau[] = []): string {
   const cetteSemaine = lundiDe(sait.maintenant.date);
-  return Array.from({ length: SEMAINES_AU_PLUS }, (_, n) => plusJours(cetteSemaine, -7 * n))
-    .filter((lundi, n) => !n || lundi >= lundiDe(entree))
+  return sesLundis(sait, entree)
     .map((lundi) => {
       // « pas de cours » ne vaut que pour une semaine finie : celle-ci peut encore en avoir.
       const titre = `${lundi === cetteSemaine ? 'Cette semaine · ' : ''}${nomDeLaSemaine(lundi)}${lundi < cetteSemaine && !auCentre(sait, lundi) ? ' · pas de cours' : ''}`;

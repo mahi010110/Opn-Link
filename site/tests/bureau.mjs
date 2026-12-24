@@ -6,8 +6,8 @@
 // npm run construire, puis npm run bureau.
 
 import { lancerRelais } from '../outils/relais.mjs';
-import { ORDI, avancer, boiteDe, capturer, capturerLEchec, coeur, conclure, horloge, jusqua, lancerLeNavigateur, ouvrirUnAppareil, publierSur, regler, serveur, uneClasse, verifier } from './banc.mjs';
-import { TEL, seRecouvrent, stocke, texteDe, tientEnLargeur, tropPetits } from './banc.mjs';
+import { ORDI, TEL, avancer, boiteDe, capturer, capturerLEchec, coeur, conclure, horloge, jusqua, lancerLeNavigateur, ouvrirUnAppareil, publierSur, regler } from './banc.mjs';
+import { leChemin, leFocus, net, seTient, serveur, stocke, textes, uneClasse, verifier } from './banc.mjs';
 
 const TABLETTE = { viewport: { width: 1180, height: 820 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 };
 /// Un jour de novembre 2026, à l'heure de Paris.
@@ -89,28 +89,13 @@ const ouvrir = async (nom, options, cles, stockage) => {
   return page;
 };
 
-const net = (t) => t.replace(/\s+/g, ' ').trim();
-const textes = async (endroit) => (await endroit.allInnerTexts()).map(net);
 /// Les lignes de « Ce qui manque », dans l'ordre.
 const lignes = (page) => textes(page.locator('.manques > div, .rangee.a-completer'));
 const ligne = (page, quoi) => page.locator('.manques > div, .rangee.a-completer', { hasText: quoi });
 const reponse = async (page) => net(await page.locator('.reponse > div').first().innerText());
 const colonne = (page) => textes(page.locator('.cote .rangee'));
 const dansLaColonne = (page, nom) => page.locator('.cote .rangee', { hasText: nom });
-const chemin = async (page) => (await textes(page.locator('.chemin > nav > a, .chemin > h2'))).join(' › ');
 const fenetres = async (page) => (await page.locator('.plan > .fen .barre-titre').allTextContents()).join(', ');
-const focus = (page) => page.evaluate(() => (({ activeElement: e }) => `${e.matches('h1, h2') ? 'titre ' : ''}${e.textContent.trim().replace(/\s+/g, ' ')}`)(document));
-const defauts = async (page, taille) => [
-  ...(await tropPetits(page, taille)),
-  ...(await seRecouvrent(page)),
-  ...((await tientEnLargeur(page)) ? [] : ['ça sort en largeur']),
-  ...(await page.evaluate(() => (document.querySelectorAll('main').length === 1 && document.querySelectorAll('h1').length === 1 ? [] : ['deux écrans principaux, ou deux titres']))),
-];
-const seTient = async (page, nom, quoi, taille = 44) => {
-  await capturer(page, nom);
-  const vus = await defauts(page, taille);
-  verifier(!vus.length, `${quoi} : des gestes de ${taille} pixels au moins, et rien ne sort des fenêtres (${vus.join(', ') || 'tout y est'})`);
-};
 
 try {
   const ordi = await ouvrir('sandrine', ORDI, sandrine, { classes: [...CLASSES.map(auCentre), enAttente], moi: { prenom: 'Sandrine', nom: 'Robert' } });
@@ -134,8 +119,10 @@ try {
   );
   const enGras = await ordi.locator('.cote .rangee .mono').evaluateAll((dates) => dates.filter((d) => getComputedStyle(d).fontWeight >= 600).map((d) => d.textContent));
   verifier(enGras.join() === 'ven. 13 nov.,lun. 16 nov.,lun. 16 nov.', `une date en retard est écrite plus fort (${enGras.join()})`);
-  verifier((await chemin(ordi)) === 'Centre Exemple › À compléter' && (await ordi.title()) === 'À compléter · Opn-Link' && (await focus(ordi)) === 'titre À compléter', 'à l’ordinateur, le chemin dit où on est');
-  verifier(net(await ordi.locator('.fen-etat').innerText()).startsWith('6 classes · au registre public : ') && (await ordi.locator('body > .bas').count()) === 0, 'les faits sont en bas de la fenêtre');
+  verifier((await leChemin(ordi)) === 'Centre Exemple › À compléter' && (await ordi.title()) === 'À compléter · Opn-Link' && (await leFocus(ordi)) === 'titre À compléter', 'à l’ordinateur, le chemin dit où on est');
+  // Tant qu'un envoi attend, c'est ce que disent les faits.
+  await ordi.locator('.fen-etat', { hasText: '6 classes · au registre public : ' }).waitFor();
+  verifier((await ordi.locator('body > .bas').count()) === 0, 'les faits sont en bas de la fenêtre');
 
   // La feuille de Julien. Son téléphone tient encore l'appel de lundi. Nadia, du centre, voit la relance.
   const tab = await ouvrir('nadia', TABLETTE, nadia, { classes: CLASSES.map(auCentre), moi: { prenom: 'Nadia', nom: 'Colin' } });
@@ -151,7 +138,7 @@ try {
   await capturer(telJulien, '264-formateur-feuille-attendue');
   await ligne(tab, 'BTS MCO 1').getByText('relance à 15 h 20, par Sandrine Robert').waitFor();
   verifier(
-    (await lignes(ordi))[0].endsWith('· relance à 15 h 20 Ne plus l’attendre') && (await focus(ordi)) === 'Ne plus l’attendre' && (await ligne(tab, 'BTS MCO 1').getByRole('button').innerText()) === 'Ne plus l’attendre',
+    (await lignes(ordi))[0].endsWith('· relance à 15 h 20 Ne plus l’attendre') && (await leFocus(ordi)) === 'Ne plus l’attendre' && (await ligne(tab, 'BTS MCO 1').getByRole('button').innerText()) === 'Ne plus l’attendre',
     '« Relancer Julien Morel » : son appel dit qui attend la feuille, Nadia le voit aussi, et la relance ne part qu’une fois par jour',
   );
 
@@ -167,20 +154,20 @@ try {
   await capturer(ordi, '265-bureau-ordinateur-ecrire');
   const pret = await ordi.inputValue('#message');
   verifier(pret === 'Tu n’étais pas en cours mardi 17 novembre, le matin. Justifie ton absence dans « Mes présences », ou dis-moi pourquoi.', `sans tuteur, le message à Noah est prêt (${pret})`);
-  verifier((await chemin(ordi)) === 'Centre Exemple › À compléter › Noah Petit' && (await focus(ordi)) === 'titre Noah Petit', `le chemin mène au bureau (${await chemin(ordi)})`);
+  verifier((await leChemin(ordi)) === 'Centre Exemple › À compléter › Noah Petit' && (await leFocus(ordi)) === 'titre Noah Petit', `le chemin mène au bureau (${await leChemin(ordi)})`);
   verifier((await ordi.locator('.fen .bas .touche[data-geste="envoyerMessage"]').count()) === 1 && (await ordi.locator('.chemin .touche').count()) === 0, 'là où on écrit, la touche reste sous le texte');
   await ordi.click('[data-geste="envoyerMessage"]');
   await jusqua(() => lettresDe(noah, 'message').length === 1, 'le message chez Noah');
   await ordi.click('.chemin [data-geste="retour"]');
   await ligne(ordi, 'Noah Petit').getByText('message à 15 h 20').waitFor();
-  verifier((await focus(ordi)) === 'Lui écrire' && (await colonne(ordi)).includes('BTS SIO 2 mar. 17 nov.'), 'de retour au bureau, la ligne dit que c’est fait, et le focus y est');
+  verifier((await leFocus(ordi)) === 'Lui écrire' && (await colonne(ordi)).includes('BTS SIO 2 mar. 17 nov.'), 'de retour au bureau, la ligne dit que c’est fait, et le focus y est');
   await ligne(tab, 'Noah Petit').getByText('message à 15 h 20, par Sandrine Robert').waitFor();
 
   // Le document. Son titre l'ouvre, et le chemin ramène.
   await ligne(ordi, 'Règlement intérieur').locator('.ouvre').click();
   await ordi.getByText('1 sur 4 a signé').waitFor();
   await seTient(ordi, '266-bureau-ordinateur-document', 'Un document, à l’ordinateur', 32);
-  verifier((await chemin(ordi)) === 'Centre Exemple › À compléter › Document' && (await ordi.locator('.chemin [data-geste="relancer"]').count()) === 1, `la touche d’une fenêtre est au bout de son chemin (${await chemin(ordi)})`);
+  verifier((await leChemin(ordi)) === 'Centre Exemple › À compléter › Document' && (await ordi.locator('.chemin [data-geste="relancer"]').count()) === 1, `la touche d’une fenêtre est au bout de son chemin (${await leChemin(ordi)})`);
   await ordi.locator('.chemin a', { hasText: 'À compléter' }).click();
   await ligne(ordi, 'Règlement intérieur').getByText('Relancer les 3').click();
   await ligne(ordi, 'Règlement intérieur').getByText('relance à 15 h 20').waitFor();
@@ -194,17 +181,17 @@ try {
   await capturer(ordi, '267-bureau-ordinateur-regle');
   verifier((await lignes(ordi)).length === 3 && (await colonne(ordi)).includes('BTS MCO 1 mar. 17 nov.'), 'la feuille de Julien arrive : sa ligne s’en va, et le centre est complet jusqu’à aujourd’hui');
   await dansLaColonne(ordi, 'À compléter').click();
-  verifier((await lignes(ordi)).map((l) => l.split(' ')[3]).join() === 'document' && (await focus(ordi)) === 'titre À compléter', `« À compléter », de nouveau : ce qui est réglé n’y est plus (${(await lignes(ordi)).join(' / ')})`);
+  verifier((await lignes(ordi)).map((l) => l.split(' ')[3]).join() === 'document' && (await leFocus(ordi)) === 'titre À compléter', `« À compléter », de nouveau : ce qui est réglé n’y est plus (${(await lignes(ordi)).join(' / ')})`);
 
   // Une classe, depuis la colonne.
   await dansLaColonne(ordi, 'BTS SIO 2').click();
   await ordi.locator('.grille').waitFor();
   await seTient(ordi, '268-bureau-ordinateur-classe', 'Une classe, à l’ordinateur', 32);
   const onglets = await textes(ordi.locator('.onglets a'));
-  verifier((await chemin(ordi)) === 'Centre Exemple › BTS SIO 2' && onglets.join() === 'Présences,Suivi,Fil,Documentation,Membres' && (await focus(ordi)) === 'titre BTS SIO 2' && (await ordi.locator('.cote .ici').innerText()).startsWith('BTS SIO 2'), `une classe s’ouvre à ses présences (${onglets.join()})`);
+  verifier((await leChemin(ordi)) === 'Centre Exemple › BTS SIO 2' && onglets.join() === 'Présences,Suivi,Fil,Documentation,Membres' && (await leFocus(ordi)) === 'titre BTS SIO 2' && (await ordi.locator('.cote .ici').innerText()).startsWith('BTS SIO 2'), `une classe s’ouvre à ses présences (${onglets.join()})`);
   await ordi.locator('.grille [data-geste="feuille"]').last().click();
   await ordi.locator('.fen h2', { hasText: '3 présences, 1 absence' }).waitFor();
-  verifier((await chemin(ordi)) === 'Centre Exemple › BTS SIO 2 › Feuille', `une feuille se referme par le chemin (${await chemin(ordi)})`);
+  verifier((await leChemin(ordi)) === 'Centre Exemple › BTS SIO 2 › Feuille', `une feuille se referme par le chemin (${await leChemin(ordi)})`);
   await ordi.locator('.chemin a', { hasText: 'BTS SIO 2' }).click();
   await ordi.locator('.onglets').waitFor();
   verifier((await ordi.evaluate(() => document.activeElement.dataset.geste)) === 'feuille', '… et le focus revient au jour qu’on avait ouvert');
@@ -223,33 +210,33 @@ try {
   await ordi.click('#tuteurs');
   await ordi.locator('.rangee[data-geste="ouvrir"]', { hasText: 'Karim Benali' }).click();
   await ordi.getByText('c.besson@atelier-exemple.fr').first().waitFor();
-  const long = await chemin(ordi);
+  const long = await leChemin(ordi);
   await capturer(ordi, '269-bureau-ordinateur-chemin');
   await ordi.locator('.chemin a', { hasText: 'CAP Mécanique 1' }).click();
   await ordi.locator('.onglets').waitFor();
-  verifier(long === 'Centre Exemple › CAP Mécanique 1 › Tuteurs › Tuteur' && (await chemin(ordi)) === 'Centre Exemple › CAP Mécanique 1' && (await ordi.locator('[data-onglet="membres"].ici').count()) === 1, `chaque morceau du chemin ramène où il dit (${long})`);
+  verifier(long === 'Centre Exemple › CAP Mécanique 1 › Tuteurs › Tuteur' && (await leChemin(ordi)) === 'Centre Exemple › CAP Mécanique 1' && (await ordi.locator('[data-onglet="membres"].ici').count()) === 1, `chaque morceau du chemin ramène où il dit (${long})`);
   await ordi.waitForTimeout(300);
   verifier((await ordi.evaluate(() => history.state?.ouvertes ?? 0)) === 0, 'et l’historique du navigateur suit');
 
-  // « Messages », « Moi », et « Créer une classe » s'ouvrent à droite, et ramènent où on était.
-  await ordi.click('.barre [data-geste="messages"]');
-  await ordi.locator('#chercher').waitFor();
-  const parMessages = await chemin(ordi);
-  await ordi.click('.chemin [data-geste="retour"]');
-  await ordi.click('.barre [data-geste="moi"]');
-  await ordi.locator('[data-geste="corrigerNom"]').waitFor();
-  const parMoi = await chemin(ordi);
-  await ordi.locator('.chemin a', { hasText: 'Centre Exemple' }).click();
-  await ordi.locator('.reponse').waitFor();
-  verifier(parMessages === 'Centre Exemple › CAP Mécanique 1 › Messages' && parMoi === 'Centre Exemple › CAP Mécanique 1 › Moi' && (await chemin(ordi)) === 'Centre Exemple › À compléter', `« Messages » et « Moi » s’ouvrent depuis la classe, et le nom du centre ramène au bureau (${parMessages}, ${parMoi})`);
-  await ordi.click('[data-geste="creer"]');
-  await ordi.locator('#classe').waitFor();
-  await seTient(ordi, '270-bureau-ordinateur-creer', '« Créer une classe », à l’ordinateur', 32);
-  verifier((await chemin(ordi)) === 'Centre Exemple › À compléter › Créer une classe', `« Créer une classe » aussi (${await chemin(ordi)})`);
-  await ordi.click('.chemin [data-geste="retour"]');
+  // « Messages », « Moi » et « Créer une classe » s'ouvrent de partout, et ramènent à « À compléter ».
+  const partout = [];
+  for (const [geste, dedans] of [['.barre [data-geste="messages"]', '#chercher'], ['.barre [data-geste="moi"]', '[data-geste="corrigerNom"]'], ['.cote [data-geste="creer"]', '#classe']]) {
+    await dansLaColonne(ordi, 'CAP Mécanique 1').click();
+    await ordi.click(geste);
+    await ordi.locator(dedans).waitFor();
+    const [ouvert, marquee] = [await leChemin(ordi), await ordi.locator('.cote .ici').count()];
+    if (dedans === '#classe') await seTient(ordi, '270-bureau-ordinateur-creer', '« Créer une classe », à l’ordinateur', 32);
+    await ordi.click('.chemin [data-geste="retour"]');
+    await ordi.locator('.reponse').waitFor();
+    partout.push(`${ouvert}, ${marquee} marquée, puis ${await leChemin(ordi)}`);
+  }
+  verifier(
+    partout.join(' / ') === ['Messages, 0', 'Moi, 1', 'Créer une classe, 0'].map((quoi) => `Centre Exemple › ${quoi} marquée, puis Centre Exemple › À compléter`).join(' / '),
+    `« Messages », « Moi » et « Créer une classe » s’ouvrent d’une classe, et leur chemin ramène au bureau (${partout.join(' / ')})`,
+  );
   await dansLaColonne(ordi, 'Titre pro Vente 1').click();
   await ordi.locator('h2', { hasText: 'Demande envoyée' }).waitFor();
-  verifier((await chemin(ordi)) === 'Centre Exemple › Titre pro Vente 1', 'une classe où Sandrine attend d’entrer s’ouvre aussi');
+  verifier((await leChemin(ordi)) === 'Centre Exemple › Titre pro Vente 1', 'une classe où Sandrine attend d’entrer s’ouvre aussi');
 
   // Sandrine crée une classe. Quelqu'un demande à y entrer pendant qu'elle regarde ce qui manque.
   await ordi.click('.cote [data-geste="creer"]');
@@ -260,8 +247,8 @@ try {
   await ordi.locator('.onglets').waitFor();
   const neuve = (await stocke(ordi, 'sandrine', 'classes')).map((c) => ({ code: c.code, porte: coeur.lire_porte(c.code, c.porte) })).find((c) => c.porte.nom === 'BTS NDRC 1');
   verifier(
-    dAvance === 'centre' && neuve.porte.responsables[0].role === 'centre' && (await ordi.locator('.onglets .ici').innerText()) === 'Membres' && (await chemin(ordi)) === 'Centre Exemple › BTS NDRC 1',
-    `au bureau, la classe qu’on crée est du centre, et s’ouvre à ses membres (${dAvance}, ${await chemin(ordi)})`,
+    dAvance === 'centre' && neuve.porte.responsables[0].role === 'centre' && (await ordi.locator('.onglets .ici').innerText()) === 'Membres' && (await leChemin(ordi)) === 'Centre Exemple › BTS NDRC 1',
+    `au bureau, la classe qu’on crée est du centre, et s’ouvre à ses membres (${dAvance}, ${await leChemin(ordi)})`,
   );
   await dansLaColonne(ordi, 'À compléter').click();
   await ecrireA(sandrine, neuve.code, { t: 'entree', demande: rayan.demander_entree(neuve.code, 'Rayan', 'Cherif', horloge()) });
@@ -269,7 +256,7 @@ try {
   const aSuivre = net(await ordi.locator('.bloc', { hasText: 'Rayan Cherif demande à entrer' }).innerText());
   await ordi.locator('.bloc [data-geste="accepter"]').click();
   await ordi.locator('.touche[data-geste="valider"]').waitFor();
-  const pourAccepter = await chemin(ordi);
+  const pourAccepter = await leChemin(ordi);
   await ordi.click('.touche[data-geste="valider"]');
   await ordi.locator('.reponse').waitFor();
   verifier(
@@ -295,21 +282,21 @@ try {
   await avancer(31_000);
   await dansLaColonne(ordi, 'CAP Cuisine 2').click();
   await ordi.locator('.chemin').waitFor();
-  verifier((await fenetres(ordi)) === 'Le bureau' && (await chemin(ordi)) === 'Centre Exemple › CAP Cuisine 2', 'l’appel clos, la classe revient à ses onglets');
+  verifier((await fenetres(ordi)) === 'Le bureau' && (await leChemin(ordi)) === 'Centre Exemple › CAP Cuisine 2', 'l’appel clos, la classe revient à ses onglets');
 
   // La tablette de Nadia, couchée : « À compléter » reste au milieu.
   await seTient(tab, '272-bureau-tablette-couchee', 'Le bureau, sur une tablette couchée');
   const troisDAbord = await fenetres(tab);
   await dansLaColonne(tab, 'CAP Mécanique 1').click();
   await tab.locator('[data-place="ouverte"] .barre-titre', { hasText: 'CAP Mécanique 1' }).waitFor();
-  const apresLaColonne = await focus(tab);
+  const apresLaColonne = await leFocus(tab);
   await ligne(tab, 'Noah Petit').locator('.ouvre').click();
   await tab.locator('[data-place="ouverte"] [data-geste="retour"], .bas [data-geste="retour"]').first().waitFor();
   await seTient(tab, '273-bureau-tablette-couchee-ligne', 'La ligne ouverte, à côté');
   verifier(troisDAbord.startsWith('Le bureau, À compléter, ') && apresLaColonne === 'titre CAP Mécanique 1' && (await ligne(tab, 'Noah Petit').getAttribute('aria-current')) === 'true' && (await tab.locator('.cote .ici').innerText()).startsWith('BTS SIO 2'), `couchée : les classes, ce qui manque, et la classe. Une ligne ouvre la sienne à côté, et reste marquée (${troisDAbord} ; ${apresLaColonne})`);
   await tab.click('.bas [data-geste="retour"]');
   await tab.locator('.onglets').waitFor();
-  verifier((await focus(tab)).startsWith('Noah Petit · BTS SIO 2') && (await fenetres(tab)) === 'Le bureau, À compléter, BTS SIO 2', `« Retour » rend la classe, et le focus à la ligne (${await focus(tab)})`);
+  verifier((await leFocus(tab)).startsWith('Noah Petit · BTS SIO 2') && (await fenetres(tab)) === 'Le bureau, À compléter, BTS SIO 2', `« Retour » rend la classe, et le focus à la ligne (${await leFocus(tab)})`);
   // Debout : deux fenêtres.
   await tab.setViewportSize({ width: 820, height: 1180 });
   await tab.waitForTimeout(200);
@@ -320,7 +307,7 @@ try {
   await ligne(tab, 'Règlement intérieur').locator('.ouvre').click();
   await tab.click('.bas [data-geste="retour"]');
   await tab.locator('.reponse').waitFor();
-  verifier((await fenetres(tab)) === 'Le bureau, À compléter' && (await focus(tab)).startsWith('Règlement intérieur'), '« Retour » d’une ligne revient au bureau');
+  verifier((await fenetres(tab)) === 'Le bureau, À compléter' && (await leFocus(tab)).startsWith('Règlement intérieur'), '« Retour » d’une ligne revient au bureau');
 
   // Un téléphone : une fenêtre.
   await tab.setViewportSize({ width: 390, height: 844 });
@@ -336,7 +323,7 @@ try {
   await seTient(tab, '277-bureau-telephone-classe', 'Une classe, au téléphone');
   await tab.goBack();
   await tab.locator('h1', { hasText: 'Classes' }).waitFor();
-  const auRetour = await focus(tab);
+  const auRetour = await leFocus(tab);
   await tab.goBack();
   await tab.locator('h1', { hasText: 'À compléter' }).waitFor();
   verifier(menu.join() === 'Classes,Messages,Moi' && auTelephone[1] === 'BTS MCO 1 complet jusqu’au mar. 17 nov. · pas encore exporté' && auRetour.startsWith('BTS SIO 2'), `au téléphone, les classes ont leur écran, et le retour du téléphone en revient (${menu.join()} ; ${auTelephone.join(' / ')} ; ${auRetour})`);
@@ -350,7 +337,7 @@ try {
   await tab.locator('h1', { hasText: 'Document' }).waitFor();
   await tab.click('[data-geste="retour"]');
   await tab.locator('h1', { hasText: 'À compléter' }).waitFor();
-  verifier((await focus(tab)).startsWith('Règlement intérieur') && (await tab.evaluate(() => history.state?.ouvertes ?? 0)) === 0, '« Messages », « Moi » et une ligne ramènent tous au bureau');
+  verifier((await leFocus(tab)).startsWith('Règlement intérieur') && (await tab.evaluate(() => history.state?.ouvertes ?? 0)) === 0, '« Messages », « Moi » et une ligne ramènent tous au bureau');
 
   // Camille arrive avec une seule classe, dont son téléphone n'a encore aucune feuille.
   const telCamille = await ouvrir('camille', TEL, camille, { classes: [gpme.chezUnResponsable('adjoint')], moi: { prenom: 'Camille', nom: 'Mercier' } });

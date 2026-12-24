@@ -47,6 +47,8 @@ export interface Suivi {
   correspondances?(): Correspondance[];
   /// Chez un responsable : ouvre la conversation avec quelqu'un de la classe.
   conversation?(cle: string): void;
+  /// Chez un responsable : ouvre la page d'un apprenant, trouvé par son nom.
+  apprenant?(cle: string): void;
 }
 
 /// Ce que l'app offre au suivi d'une classe.
@@ -76,6 +78,8 @@ export interface Navigation {
   messages(depuisLeMenu?: boolean): void;
   /// Un message est arrivé, ou a été lu : la liste de « Messages » suit, si elle est à l'écran.
   messagesChangent(): void;
+  /// « Chercher un nom », au retour de la page d'un apprenant.
+  chercher(): void;
 }
 
 let ctx: Contexte | undefined;
@@ -99,9 +103,12 @@ export async function chargerLesEcransDesResponsables(contexte: Contexte): Promi
 }
 // La classe à l'écran, ou la dernière, quand « Mes cours » ou « Créer une classe » la recouvre.
 let affichee: string | undefined;
-let aLEcran: 'classe' | 'bureau' | 'mes-cours' | 'messages' | 'creer' | 'ailleurs' = 'classe';
-// Là où ramène ce qui s'ouvre : « À compléter », ou la classe.
+type HorsClasse = 'bureau' | 'mes-cours' | 'messages' | 'chercher' | 'creer';
+let aLEcran: 'classe' | HorsClasse | 'ailleurs' = 'classe';
+// « À compléter » est à l'écran, ou ce qu'on y a ouvert.
 let duBureau = false;
+// « Retour » dans « Messages », « Chercher un nom » et « Créer une classe ».
+let revenirDuDepart = () => {};
 let ecranCreer = () => {};
 let minuteEcoulee: ReturnType<typeof setInterval> | undefined;
 
@@ -114,10 +121,14 @@ function bureau(): typeof leBureau {
     suivis: () => [...suivis.values()],
     classe: () => affichee,
     estOuvert: () => duBureau,
+    ici: () => (aLEcran === 'bureau' || (aLEcran === 'classe' && duBureau) ? 'bureau' : aLEcran === 'classe' ? affichee : undefined),
     ouvrir: () => montrerLeBureau(true),
     choisir: montrer,
     classes: ouvrirMesCours,
     messages: () => ouvrirMessages(true),
+    chercher: ouvrirLaRecherche,
+    quitterLaRecherche: () => revenirDuDepart(),
+    apprenant: (code, cle) => devenir(code).apprenant!(cle),
     creer: ouvrirCreer,
     redessiner: actualiser,
   }));
@@ -183,6 +194,10 @@ function suivre(classe: ClasseGardee): Suivi {
     relancer: () => relancer(code),
     messages: (depuisLeMenu = false) => ouvrirMessages(depuisLeMenu),
     messagesChangent: () => aLEcran === 'messages' && ecranMessages(),
+    chercher: () => {
+      ouvrir('chercher');
+      dessinerHorsClasse();
+    },
   };
   try {
     reprendreLesSecrets(ctx!.coeur, classe);
@@ -258,7 +273,6 @@ function montrerLeBureau(deNouveau: boolean): void {
 }
 
 function montrer(code: string): void {
-  duBureau = false;
   // D'abord : au bureau, une classe n'a plus d'écran d'entrée une fois son appel fini.
   suivis.get(code)!.revenir();
   devenir(code).rendre();
@@ -269,10 +283,11 @@ function montrer(code: string): void {
 function devenir(code: string): Suivi {
   if (affichee !== code || aLEcran === 'bureau') {
     suivis.get(affichee ?? '')?.revenir();
-    responsables?.oublier();
+    responsables?.oublier(aLEcran === 'messages' || aLEcran === 'chercher');
   }
   affichee = code;
   aLEcran = 'classe';
+  duBureau = false;
   ecrire('derniere-classe', code);
   disposer();
   return suivis.get(code)!;
@@ -300,6 +315,7 @@ function dessiner(): void {
 function dessinerHorsClasse(): void {
   if (aLEcran === 'mes-cours') ecranMesCours();
   else if (aLEcran === 'messages') ecranMessages();
+  else if (aLEcran === 'chercher') bureau()?.recherche();
   else if (aLEcran === 'bureau') responsables!.dessiner('repos', bureau()!.aCompleter);
 }
 
@@ -365,13 +381,19 @@ function relancer(code: string): void {
 }
 
 /// Ce qui n'est pas d'une classe s'ouvre à la place de ce qu'on y avait ouvert.
-function ouvrir(quoi: 'bureau' | 'mes-cours' | 'messages' | 'creer'): void {
+function ouvrir(quoi: HorsClasse): void {
   suivis.get(affichee ?? '')?.revenir();
   aLEcran = quoi;
+  dessinerACote();
 }
 
-/// Revient d'où s'est ouvert « Messages », ou « Créer une classe ».
-const revenir = (): void => (duBureau ? montrerLeBureau(false) : ouvrirLesClasses(ctx!, affichee));
+/// La même chose, d'où « Retour » ramène là où on était : la liste des classes, « À compléter », ou cette
+/// classe. Au bureau, à l'ordinateur, le chemin dit que c'est « À compléter ».
+function partirVers(quoi: HorsClasse): void {
+  const code = affichee;
+  revenirDuDepart = aLEcran === 'mes-cours' ? ouvrirMesCours : duBureau || responsables?.auChemin() ? () => montrerLeBureau(false) : () => ouvrirLesClasses(ctx!, code);
+  ouvrir(quoi);
+}
 
 function ouvrirMesCours(): void {
   if (yALaPlace('cote')) return montrer(affichee!);
@@ -380,10 +402,9 @@ function ouvrirMesCours(): void {
 }
 
 function ouvrirCreer(): void {
-  const depuis = aLEcran === 'mes-cours' ? ouvrirMesCours : revenir;
-  ouvrir('creer');
+  partirVers('creer');
   chargerLesEcransDesResponsables(ctx!).then((r) => {
-    ecranCreer = () => r.creer(r.ctx, depuis, bureau() ? 'centre' : 'formateur');
+    ecranCreer = () => r.creer(r.ctx, revenirDuDepart, bureau() ? 'centre' : 'formateur');
     if (aLEcran === 'creer') ecranCreer();
   });
 }
@@ -441,9 +462,16 @@ function ecranMesCours(): void {
   );
 }
 
+/// « Chercher un nom », dans toutes les classes de ce responsable.
+function ouvrirLaRecherche(): void {
+  partirVers('chercher');
+  bureau()!.chercher();
+}
+
 // « Messages » chez un responsable : toutes ses classes, rangées par ce qui attend une réponse.
 function ouvrirMessages(depuisLeMenu: boolean): void {
-  ouvrir('messages');
+  if (depuisLeMenu) partirVers('messages');
+  else ouvrir('messages');
   ecranMessages(depuisLeMenu);
 }
 
@@ -458,7 +486,7 @@ function ecranMessages(depuisLeMenu = false): void {
       ecrire: (c) => {
         if (suivis.get(c.dataset.code!)?.conversation) devenir(c.dataset.code!).conversation!(c.dataset.cle!);
       },
-      retour: revenir,
+      retour: revenirDuDepart,
     },
   });
 }

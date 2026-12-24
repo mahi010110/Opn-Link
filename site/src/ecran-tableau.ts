@@ -13,6 +13,7 @@ import type { Page } from './pages';
 import { enNombres } from './point';
 import { laRecherche, laSemaineDu } from './recherche';
 import type { Etat } from './recherches';
+import type { SesPresences } from './ses-presences';
 import { DU_PLUS_PRESSE, ETATS, type LigneDuTableau, type PourLeTableau, exporterEnTableur, laReponse, lesNombres, lignesDuTableau, semaines, sesAbsences } from './tableau';
 import { enTitre } from './textes';
 import { afficher, dateIso, esc, heure, ic, jour } from './vue';
@@ -26,7 +27,10 @@ export interface PourLesTableaux extends PourLeTableau {
   ecritDepuis: (cle: string, quand: number) => boolean;
   /// « Sa semaine », et le geste qui ouvre ses présences.
   saSemaine: (cle: string) => string;
-  sesPresences: (cle: string) => void;
+  /// Ses présences, qui ramènent à `retour`. Rien s'il n'est plus de la classe.
+  sesPresences: (cle: string, retour: () => void) => SesPresences | undefined;
+  /// Ouvre un document ou une demande, qui ramène ensuite à `retour`.
+  ouvrirLEnvoi: (geste: 'document' | 'demande', id: string, retour: () => void) => void;
   /// Ouvre la conversation, qui revient ensuite ici.
   ecrire: (cle: string) => void;
   faits: (texte?: string) => string;
@@ -142,8 +146,8 @@ export function ecransDuTableau(o: PourLesTableaux) {
 
   return {
     tableau,
-    /// La page d'un apprenant, ouverte depuis sa conversation (`parleDeja`), ou depuis le bureau.
-    apprenant: (cle: string, retourA: () => void, parleDeja: boolean): Page => pageDUnApprenant(o, cle, retourA, parleDeja),
+    /// La page d'un apprenant, ouverte d'ailleurs que du tableau.
+    apprenant: (cle: string, retourA: () => void, parleDeja = false): Page => pageDUnApprenant(o, cle, retourA, parleDeja),
     /// En haut de « Suivi ».
     ligne: (): string =>
       o.apprenants().length
