@@ -69,12 +69,12 @@ export function lireFeuille(coeur: CoeurEntier, code: string, journal: string): 
   }
 }
 
-/// Quel appel dit être ce journal, et combien il a de lignes. Le vérifier coûte une signature par
-/// présence, et les relais renvoient les lettres du mois à chaque ouverture.
-export function sansVerifier(journal: string): Creneau & { par: string; longueur: number } {
+/// Quel appel dit être ce journal, quand il a été lancé, et combien il a de lignes. Le vérifier coûte une
+/// signature par présence, et les relais renvoient les lettres du mois à chaque ouverture.
+export function sansVerifier(journal: string): Creneau & { par: string; quand: number; longueur: number } {
   const lignes = journal.split('\n');
-  const [, , , , , date = '', demi = '', par = ''] = lignes[1]?.split('\t') ?? [];
-  return { date, demi: demi as Demi, par, longueur: lignes.length - 1 };
+  const [, quand, , , , date = '', demi = '', par = ''] = lignes[1]?.split('\t') ?? [];
+  return { date, demi: demi as Demi, par, quand: Number(quand), longueur: lignes.length - 1 };
 }
 
 const laMeme = (a: Creneau & { par: string }, b: Creneau & { par: string }) => a.par === b.par && pareil(a, b);

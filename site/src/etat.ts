@@ -274,6 +274,17 @@ export interface MailPrepare extends Creneau {
   quand: number;
 }
 
+/// Ce qu'un responsable a fait d'une feuille ou d'une absence qui manque : il a redemandé la feuille à celui
+/// qui tient l'appel, il ne l'attend plus, ou il a écrit à l'apprenant. Annulée, elle ne vaut plus.
+export interface Suite extends Creneau {
+  quoi: 'relance' | 'sans-feuille' | 'message';
+  /// La clé de celui qui tient l'appel, ou celle de l'apprenant.
+  cle: string;
+  par: string;
+  quand: number;
+  annulee?: boolean;
+}
+
 /// Le formateur : l'appel qu'il tient, son journal et son secret, et la fin des présences qui ont
 /// déjà leur réponse.
 export interface AppelGarde {
@@ -331,7 +342,8 @@ export interface ClasseGardee {
   noms?: string[];
   /// L'apprenant : ses présences, les annonces de l'appel et ce qu'un formateur a corrigé, huit semaines.
   presences?: PresenceGardee[];
-  /// Chez un responsable, celles des appels que d'autres tiennent, le jour même.
+  /// Chez un responsable, celles des appels que d'autres tiennent : le jour même, et tant que la feuille
+  /// n'est pas là, huit semaines au plus.
   annoncesAppel?: AnnonceGardee[];
   corrections?: CorrectionRecue[];
   /// Chez chacun, les annonces à la classe, signées : la dernière version de chacune, jusqu'à son
@@ -348,6 +360,13 @@ export interface ClasseGardee {
   /// attendent le registre public : un dépôt à faire, ou la suite d'une preuve.
   feuilles?: FeuilleGardee[];
   auRegistre?: { feuille: string; quand: number }[];
+  /// Cet appareil seulement : les feuilles qu'il n'a pas exportées dans leur dernière version (la
+  /// demi-journée, puis la clé du formateur), et quand il en a exporté pour la dernière fois.
+  exports?: { reste: string[]; quand?: number };
+  /// Chez les responsables, ce qu'ils ont fait de ce qui manque, huit semaines.
+  suites?: Suite[];
+  /// Chez un adjoint, l'heure de la première porte où il est : les feuilles d'avant ne lui sont pas venues.
+  venuLe?: number;
   /// Le formateur : ce qu'il corrige sur ses feuilles closes, le temps d'annuler.
   correctionsEnAttente?: CorrectionEnAttente[];
   /// Les absences justifiées : huit semaines chez l'apprenant, jusqu'à la fermeture de la classe

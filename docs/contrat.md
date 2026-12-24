@@ -1239,7 +1239,10 @@ données possible ». Pour l'appel :
   appareil ;
 - le mail du centre vit jusqu'à la fermeture de la classe, ou jusqu'à ce qu'un
   responsable le retire. Qui a préparé un mail pour une entreprise, et quand,
-  se garde huit semaines, comme la feuille ;
+  se garde huit semaines, comme la feuille. Ce que les responsables ont fait
+  d'une feuille ou d'une absence qui manque aussi ;
+- l'annonce d'un appel qu'un autre responsable tient se garde le jour même, puis
+  tant que sa feuille n'est pas là, huit semaines au plus ;
 - une identité vérifiée reste trente jours sur les relais, et se redit à un
   nouvel adjoint. Sur les appareils, la plus récente de chacun vit jusqu'à la
   fermeture de la classe. Chez le centre, ou chez le chef, elle vit ensuite
@@ -1363,6 +1366,14 @@ jours sur les relais :
 - `{"v":1,"t":"mail","cle":...,"date":...,"demi":...}`, aux autres
   responsables : le mail qui prévient l'entreprise de cette absence est
   préparé ;
+- `{"v":1,"t":"suite","quoi":...,"cle":...,"date":...,"demi":...}`, aux autres
+  responsables : ce qu'il vient de faire d'une feuille ou d'une absence qui
+  manque. `relance` : il redemande cette feuille au responsable de cette clé,
+  qui tient l'appel. `sans-feuille` : il ne l'attend plus. `message` : il a écrit
+  à l'apprenant de cette clé pour son absence. Avec `annulee`, c'est défait. La
+  plus récente compte, pour une même feuille ou une même absence. L'appareil
+  relancé renvoie sa feuille à celui qui la demande, s'il l'a close. Une feuille
+  qu'on n'attendait plus compte quand même en arrivant ;
 - `{"v":1,"t":"preuve","date":...,"demi":...,"longueur":...,"preuve":...}`, aux
   autres responsables : la preuve du registre public (`.ots`, en base64url) qui
   date les `longueur` premières lignes de la feuille que l'auteur a tenue ce
@@ -1537,9 +1548,16 @@ n'a pas le secret du fil. En plus :
   combien de corrections parlent de chacun (`corrections`), le nombre de lignes
   du journal (`longueur`), quand la dernière est allée au registre public
   (`deposee`), et si la feuille entière est ici (`entiere`) (`feuilles`). Celles
-  qui attendent le registre, et quand y retourner (`auRegistre`). Les annonces des
-  appels que d'autres tiennent, le jour même (`annoncesAppel`) : une absence attend
-  la feuille de l'autre groupe, jusqu'à la fin du jour. Les corrections
+  qui attendent le registre, et quand y retourner (`auRegistre`). Celles que
+  l'appareil n'a pas exportées dans leur dernière version, une ligne chacune, la
+  demi-journée puis la clé du formateur, et l'heure du dernier export
+  (`exports`, avec `reste` et `quand`) : ça ne sort pas de l'appareil. Les
+  annonces des appels que d'autres tiennent, le jour même, puis tant que la
+  feuille n'est pas là (`annoncesAppel`) : une absence attend la feuille de
+  l'autre groupe, jusqu'à la fin du jour. Ce que les responsables ont fait
+  d'une feuille ou d'une absence qui manque, avec qui et quand (`suites`). Chez
+  un adjoint, l'heure de la première porte où il est (`venuLe`) : les feuilles
+  d'avant ne lui ont pas été envoyées. Les corrections
   qui s'écrivent dans trente secondes (`correctionsEnAttente`). Les absences que
   les apprenants ont justifiées, avec le texte du justificatif et si l'appareil
   l'a reçu (`arrive`), jusqu'à la fermeture de la classe (`justifications`).

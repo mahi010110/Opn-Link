@@ -89,8 +89,10 @@ export function attenteDAdjoint(ctx: ContexteEntier, code: string, nav: Navigati
   const laBoite = quiAttend<Lettre>((l) => {
     if (!('code' in l) || l.code !== classe.code) return true;
     const fusion = l.t === 'responsables' && fusionner(ctx, classe, ouvrirLaLettre(ctx, classe, l));
-    if (!fusion || !coeur.lire_porte(classe.code, fusion.classe.porte).responsables.some((r) => r.cle === moi.cle())) return false;
-    garderClasse({ ...fusion.classe, demande: undefined });
+    if (!fusion) return false;
+    const neuve = coeur.lire_porte(classe.code, fusion.classe.porte);
+    if (!neuve.responsables.some((r) => r.cle === moi.cle())) return false;
+    garderClasse({ ...fusion.classe, demande: undefined, venuLe: neuve.quand });
     nav.relancer();
     distribuer(laBoite.enAttente());
     return true;

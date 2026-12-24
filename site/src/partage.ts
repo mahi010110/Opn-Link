@@ -8,7 +8,7 @@ import type { CoeurEntier } from './coeur';
 import type { ContexteEntier } from './contexte';
 import type { Creneau } from './creneaux';
 import { leSuit } from './documents';
-import type { ClasseGardee, IdentiteGardee, MailPrepare, Redemande, Relance, TuteurGarde } from './etat';
+import type { ClasseGardee, IdentiteGardee, MailPrepare, Redemande, Relance, Suite, TuteurGarde } from './etat';
 import type { PreuveDuRegistre } from './feuilles';
 import { envoyer, envoyerPourUnMois } from './lettres';
 import { nomsAJour, passationsDe, porteAJour, union } from './responsables';
@@ -127,6 +127,10 @@ export const ecrireAuxResponsables = (ctx: ContexteEntier, classe: ClasseGardee)
 /// pas un second.
 export const direLeMailPrepare = (ctx: ContexteEntier, classe: ClasseGardee, { cle, date, demi, quand }: MailPrepare): void =>
   ecrireAChacun(ctx, classe, { v: 1, t: 'mail', cle, date, demi }, quand, envoyerPourUnMois);
+
+/// Ce qu'on vient de faire d'une feuille ou d'une absence qui manque : un autre responsable ne le refait pas.
+export const direLaSuite = (ctx: ContexteEntier, classe: ClasseGardee, { quoi, cle, date, demi, annulee, quand }: Suite): void =>
+  ecrireAChacun(ctx, classe, { v: 1, t: 'suite', quoi, cle, date, demi, annulee }, quand, envoyerPourUnMois);
 
 /// Le dernier mot sur le tuteur d'un apprenant : un appareil resté fermé trois semaines ne doit pas
 /// écrire à celui dont on a arrêté le partage.

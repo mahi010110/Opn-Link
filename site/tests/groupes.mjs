@@ -192,7 +192,8 @@ try {
   await telAwa.locator('[data-geste="lancer"]').waitFor();
   await jusqua(() => auTuteur(deYanis, '2026-11-17 apres-midi').includes('absent'), 'l’absence de l’après-midi chez le tuteur de Yanis');
   verifier(leSoir.length > 1 && leSoir.every((dit) => dit === 'rien'), 'un appel que personne ne clôt retient les absences jusqu’au lendemain, pas plus');
-  verifier(!(await classeDe('awa')).annoncesAppel.length, 'les annonces des autres appels ne se gardent que le jour même');
+  const gardees = (await classeDe('awa')).annoncesAppel.map((x) => `${x.demi} ${x.par === julien.cle() ? 'Julien' : x.par === sandrine.cle() ? 'Sandrine' : 'Awa'}`);
+  verifier(gardees.sort().join() === 'apres-midi Julien,matin Sandrine', `le lendemain, seules restent les annonces des appels dont la feuille n’est pas là (${gardees.join(', ') || 'aucune'})`);
 
   // Mercredi, les deux clôturent presque ensemble : quand Awa écrit aux tuteurs, la feuille de Julien
   // n'est pas encore là, et son téléphone à lui n'a rien pu dire non plus.

@@ -55,6 +55,12 @@ export function lesFeuillesCloses(o: PourLesFeuilles) {
     return (await entieres.cles()).filter((cle) => cle.startsWith(`${code} `)).map((cle) => ({ cle, date: cle.split(' ')[1] }));
   };
   const responsable = (cle: string) => o.porte().responsables.some((r) => r.cle === cle);
+  // Cet appareil a une version de ces feuilles qu'il n'a pas exportée.
+  const repere = (f: Creneau & { par: string }) => `${enTexte(f)} ${f.par}`;
+  const aExporter = (feuilles: (Creneau & { par: string })[]): Partial<ClasseGardee> => {
+    const { exports } = o.classe();
+    return { exports: { ...exports, reste: [...new Set([...(exports?.reste ?? []), ...feuilles.map(repere)])] } };
+  };
 
   // Une feuille et sa preuve peuvent arriver ensemble : chacune lit ce qui est gardé et y ajoute, l'une
   // après l'autre.
@@ -91,7 +97,7 @@ export function lesFeuillesCloses(o: PourLesFeuilles) {
     for (const r of o.porte().responsables) {
       if (r.cle !== moi.cle()) envoyerPourUnMois(coeur, relais, r.boite, { v: 1, t: 'feuille', code, journal: f.journal, porte: f.porte });
     }
-    noter(f, { ...avec, ...o.auxTuteurs(cles), ...prevoir(cleDe(f), Date.now()) });
+    noter(f, { ...avec, ...aExporter([f]), ...o.auxTuteurs(cles), ...prevoir(cleDe(f), Date.now()) });
     o.aChange();
   };
   // Appelé chaque seconde : une feuille ne se partage qu'une fois. Passé huit semaines, seule la base
@@ -131,7 +137,7 @@ export function lesFeuillesCloses(o: PourLesFeuilles) {
       const corriges = Object.keys(f.corrections ?? {}).filter((cle) => f.corrections![cle] !== avant?.corrections?.[cle]);
       // L'autre groupe : les absences de ma feuille attendaient la sienne.
       const autreGroupe = !avant && toutes().some((x) => x.par === moi.cle() && pareil(x, f));
-      noter(f, o.auxTuteurs(autreGroupe ? [...Object.keys(f.presents), ...f.absents] : corriges));
+      noter(f, { ...aExporter([f]), ...o.auxTuteurs(autreGroupe ? [...Object.keys(f.presents), ...f.absents] : corriges) });
       o.aChange();
       const preuves = enAvance.get(cleDe(f)) ?? [];
       enAvance.delete(cleDe(f));
@@ -139,6 +145,14 @@ export function lesFeuillesCloses(o: PourLesFeuilles) {
     });
     return true;
   };
+
+  // Les feuilles gardées avant que l'app note ses exports : aucune ne compte comme exportée.
+  void aSonTour(async () => {
+    if (o.classe().exports) return;
+    const { length } = `${o.classe().code} `;
+    const reste = (await datees()).map(({ cle }) => cle.slice(length));
+    if (!o.arrete()) o.noter({ ...o.classe(), exports: { reste } });
+  });
 
   // Une correction s'écrit trente secondes après, le temps d'annuler (règle 6). Elle attend sur l'appareil
   // jusqu'à ce que la feuille corrigée y soit gardée : une page fermée trop tôt la finit à l'ouverture.
@@ -289,6 +303,19 @@ export function lesFeuillesCloses(o: PourLesFeuilles) {
     },
     deviendra,
     leDitALApprenant,
+    /// Ces feuilles sont dans les fichiers du centre. Une version plus longue, arrivée entre-temps, n'y est pas.
+    exportees: (feuilles: FeuilleEntiere[]) => {
+      const depassee = (f: FeuilleEntiere) => toutes().some((x) => x.par === f.par && pareil(x, f) && x.longueur > f.longueur);
+      const faites = new Set(feuilles.filter((f) => !depassee(f)).map(repere));
+      o.noter({ ...o.classe(), exports: { reste: (o.classe().exports?.reste ?? []).filter((x) => !faites.has(x)), quand: Date.now() } });
+    },
+    /// À garder avec une absence qu'on vient de justifier : sa feuille ne s'exporte plus pareil.
+    justifiee: (cle: string, c: Creneau): Partial<ClasseGardee> => aExporter(toutes().filter((f) => pareil(f, c) && f.absents.includes(cle))),
+    /// Renvoie une feuille que j'ai close à un responsable qui l'attend toujours.
+    renvoyer: async (c: Creneau, boite: string) => {
+      const f = await entieres.lire(cleDe({ ...c, par: moi.cle() }));
+      if (f) envoyerPourUnMois(coeur, relais, boite, { v: 1, t: 'feuille', code: o.classe().code, journal: f.journal, porte: f.porte });
+    },
     /// À l'ouverture : une feuille de plus de dix ans s'efface (règle 9).
     oublierLesAnciennes: async () => {
       const limite = plusJours(dateIso(Date.now()), -DIX_ANS);

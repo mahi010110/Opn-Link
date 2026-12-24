@@ -2,6 +2,7 @@
 // La salle montre le QR, le téléphone montre les noms. Sa caméra lit le QR d'un apprenant sans réseau.
 // Le chef ou un adjoint : tous font l'appel. Seul le chef nomme les adjoints.
 
+import { lesManques } from './a-completer';
 import { garderLaJustification, leMotif, lireJustification } from './absences';
 import { garderLAppel, lireUnAppel } from './appels';
 import { couper, poser, viser } from './camera';
@@ -18,7 +19,7 @@ import { ecransDesFeuilles } from './ecrans-feuilles';
 import { ecransDuSuivi } from './ecrans-suivi';
 import { verifierDesIdentites } from './ecran-identite';
 import { aLOrdinateur, dAilleurs, dessiner, reprendre, yALaPlace } from './fenetres';
-import { ceQueDisentLesFeuilles, huitSemainesAvant } from './feuilles';
+import { ceQueDisentLesFeuilles, huitSemainesAvant, sansVerifier } from './feuilles';
 import { lesFeuillesCloses } from './feuilles-closes';
 import { lEntretien } from './entretien';
 import type { PourLesEnvois } from './envoyes';
@@ -155,10 +156,12 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     garderClasse(classe);
   };
   // Ce que dit une feuille s'efface à l'ouverture au bout de huit semaines, même sans nouvelle feuille
-  // (règle 9), et les mails préparés pour ses absences avec.
+  // (règle 9), et avec elle ce que les responsables ont fait de ses absences.
   const recentes = <T extends Creneau>(liste?: T[]) => liste?.filter((x) => x.date >= huitSemainesAvant());
-  const [feuillesRecentes, mailsPrepares] = [recentes(classe.feuilles), recentes(classe.mailsPrepares)];
-  if (feuillesRecentes?.length !== classe.feuilles?.length || mailsPrepares?.length !== classe.mailsPrepares?.length) noter({ ...classe, feuilles: feuillesRecentes, mailsPrepares });
+  const [feuillesRecentes, mailsPrepares, suites] = [recentes(classe.feuilles), recentes(classe.mailsPrepares), recentes(classe.suites)];
+  if ([feuillesRecentes, mailsPrepares, suites].some((x, n) => x?.length !== [classe.feuilles, classe.mailsPrepares, classe.suites][n]?.length)) {
+    noter({ ...classe, feuilles: feuillesRecentes, mailsPrepares, suites });
+  }
 
   // Relire une acceptation vérifie sa signature : pour une classe entière, 50 ms sur un ordinateur.
   const membres = retenir(
@@ -222,8 +225,11 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
   const autresAppels = () => (classe.annoncesAppel ?? []).filter((a) => a.date === dateIso(Date.now()));
   const feuillesAttendues = (c: Creneau) => autresAppels().filter((a) => pareil(a, c) && !feuilles.toutes().some((f) => f.par === a.par && pareil(f, a)));
   const finDeLAttente = (c: Creneau) => (feuillesAttendues(c).length ? enJour(plusJours(c.date, 1)).getTime() : undefined);
+  // Au-delà du jour, une annonce ne se garde que tant que sa feuille n'est pas là : le bureau la réclame.
+  const lesAnnonces = () => (classe.annoncesAppel ?? []).filter(aGarder);
+  const aGarder = (a: AnnonceGardee) => a.date === dateIso(Date.now()) || (a.date >= huitSemainesAvant() && !feuilles.toutes().some((f) => f.par === a.par && pareil(f, a)));
   const noterUnAppel = (a: AnnonceGardee) => {
-    const ajour = a.par !== moi.cle() && a.date === dateIso(Date.now()) && garderLAppel(autresAppels(), a);
+    const ajour = a.par !== moi.cle() && aGarder(a) && garderLAppel(lesAnnonces(), a);
     if (!ajour) return;
     noter({ ...classe, annoncesAppel: ajour });
     if (seVoit('cours', 'conversation', 'page')) rendre();
@@ -295,6 +301,19 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
   const lesEnvois = Object.values(envois);
   const identites = lesIdentites({ ctx, classe: () => classe, porte: () => porte, apprenants, noter });
   const recherches = lesRecherches(pourLesEnvois);
+  const manques = lesManques({
+    ctx,
+    classe: () => classe,
+    porte: () => porte,
+    apprenants,
+    responsable: nomDeLaCle,
+    monAppel: () => (appel && !appel.close() ? sansVerifier(appel.journal()) : undefined),
+    sait: (cle) => ceQueSaitLaClasse(cle),
+    entreprise: (cle, c) => ecrans.entreprise(cle, c, copie),
+    documents,
+    demandes: demandesSuivies,
+    noter,
+  });
   const annonces = leFilDeLaClasse({
     ctx,
     classe: () => classe,
@@ -1118,6 +1137,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     const manquent = lignes.filter((l) => l.etat !== 'present');
     const ont = lignes.filter((l) => l.etat === 'present').sort((x, y) => y.quand - x.quand);
     const [presents, inscrits] = a.compte();
+    const relance = manques.relanceDe({ date: a.date(), demi: a.demi() as Demi }, moi.cle());
     const aVerifier = new Set(identites.aVerifier().map((x) => x.cle));
     const comment = (l: (typeof lignes)[number]) => (l.voie === 'ici' ? `sur ${monAppareil().replace('m', 't')} · ` : l.voie === 'qr' ? 'QR lu · ' : '');
     const notees = (l: (typeof lignes)[number]) => {
@@ -1130,7 +1150,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
       `${barre(maintenant, true)}
        <main class="page">
          <section class="bloc">
-           <div><h2 class="tres-gros" tabindex="-1">${presents} sur ${inscrits}</h2><p class="mono">${etLaClasse('l’appel est ouvert')}</p></div>
+           <div><h2 class="tres-gros" tabindex="-1">${presents} sur ${inscrits}</h2><p class="mono">${etLaClasse('l’appel est ouvert')}</p>${relance ? `<p class="mono">${esc(nomDeLaCle(relance.par))} attend cette feuille · relance ${dateIso(relance.quand) === dateIso(maintenant) ? `à ${heure(relance.quand)}` : `le ${jour(relance.quand)}`}</p>` : ''}</div>
            ${paves(presents, inscrits)}
          </section>
          ${manquent.length ? `<section class="bloc"><p class="etiquette">Pas encore signé</p><div class="liste">${manquent
@@ -1462,7 +1482,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
       const gardees = garderLaJustification(justifications, j);
       if (!gardees) return true;
       justifications = gardees;
-      noter({ ...classe, justifications, tuteursADire: tuteurs.aDire([j.cle]) });
+      noter({ ...classe, justifications, ...feuilles.justifiee(j.cle, j), tuteursADire: tuteurs.aDire([j.cle]) });
       if (j.justificatif && coeur.lire_fichier(j.justificatif).sorte === 'application/pdf') garderDeQuoiLire();
       void suivreLesFichiers();
       if (seVoit('conversation')) rendre();
@@ -1506,6 +1526,15 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
       if (lettre.contenu.t === 'mail') {
         const { cle, date, demi } = lettre.contenu;
         tuteurs.garderLeMail({ cle, date, demi, par: lettre.de, quand: lettre.quand });
+        redessiner();
+        return true;
+      }
+      if (lettre.contenu.t === 'suite') {
+        const { quoi, cle, date, demi, annulee } = lettre.contenu;
+        const neuve = manques.garder({ quoi, cle, date, demi, annulee, par: lettre.de, quand: lettre.quand });
+        // Celui qui relance n'a pas ma feuille. Si je l'ai close, elle s'est perdue en route.
+        const boite = porte.responsables.find((r) => r.cle === lettre.de)?.boite;
+        if (neuve && quoi === 'relance' && cle === moi.cle() && boite) void feuilles.renvoyer({ date, demi }, boite);
         redessiner();
         return true;
       }
@@ -1571,7 +1600,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
   annonces.envoyerALHeure();
   for (const e of [annonces, documents, supports]) e.reprendre();
   void feuilles.oublierLesAnciennes();
-  if (autresAppels().length < (classe.annoncesAppel?.length ?? 0)) noter({ ...classe, annoncesAppel: autresAppels() });
+  if (lesAnnonces().length < (classe.annoncesAppel?.length ?? 0)) noter({ ...classe, annoncesAppel: lesAnnonces() });
   feuilles.chaqueSeconde(appel);
   tuteurs.chaqueSeconde();
   for (const e of lesEnvois) e.chaqueSeconde();

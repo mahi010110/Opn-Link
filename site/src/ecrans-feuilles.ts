@@ -107,6 +107,7 @@ export function ecransDesFeuilles(o: PourLesEcransDesFeuilles) {
       const aEcrire = feuilles.map((f) => ({ ...f, justifiees: f.absents.filter((cle) => o.justifiee(cle, f)) }));
       const pdf = await lesFeuillesEnPdf(classe, aEcrire, moi);
       enregistrer(pdf, 'application/pdf', `${nom}, ${o.nomDeLaClasse()}`);
+      o.feuilles.exportees(feuilles);
     } catch (e) {
       erreur = codeDe(e) === 'sans-reseau' ? 'Pas de réseau pour faire ce PDF. Réessaie quand il revient.' : 'Ce PDF n’a pas pu se faire. Les feuilles restent sur cet appareil.';
     } finally {
