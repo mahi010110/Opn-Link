@@ -37,6 +37,8 @@
 //   node outils/avant-apres.mjs depart    le formateur : la liste de l'appel, « Noter un départ »
 //   node outils/avant-apres.mjs identite  l'identité à vérifier : « Réglages », la liste de l'appel, « Identité », « Membres », « Moi »
 //   node outils/avant-apres.mjs pannes    l'app ne s'ouvre pas, une classe non plus, rien ne se garde, la salle à recharger
+//   node outils/avant-apres.mjs fenetres  le formateur à la tablette et à l'ordinateur : l'appel, « Suivi », « Présences »
+//   node outils/avant-apres.mjs bureau    le centre : ce qui manque, une classe, un apprenant
 //   node outils/avant-apres.mjs mes-cours « Mes cours » chez le formateur, trois classes, puis « Créer une classe »
 //   node outils/avant-apres.mjs deux-classes  Léa dans deux classes : la barre, « Mes classes », l'appel de l'autre classe
 //   node outils/avant-apres.mjs signer bc08a5f   comparer à un autre commit que celui de GitHub
@@ -45,7 +47,8 @@
 // Léa et Awa sont posées dans le stockage, Léa déjà acceptée. Les annonces partent d'un relais local.
 // Un geste qui n'existe pas dans une version laisse l'écran tel quel.
 // Un cas neuf s'ajoute à CAS : ses états, et le geste qui mène à l'écran. Un écran qui n'existait pas du
-// tout est marqué `neuf` : la planche n'en montre que l'après.
+// tout est marqué `neuf` : la planche n'en montre que l'après. Un cas qui ne concerne pas le téléphone, ou
+// aussi la tablette, donne ses `ecrans`.
 
 import { execSync } from 'node:child_process';
 import { createServer } from 'node:http';
@@ -509,6 +512,58 @@ const laFeuilleDu = (quand, qui, geste) => async (page) => {
   await ligne.evaluate((e) => e.scrollIntoView({ block: 'start' }));
 };
 
+// Sandrine, du centre, suit quatre classes que tient Awa. Mardi 17 novembre, 15 h 20 : l'appel de lundi
+// après-midi n'est pas clos en BTS MCO 1, Karim et Noah manquent, et deux n'ont pas signé le règlement.
+async function leCentre() {
+  const maintenant = aParis('2026-11-17', '15:20');
+  const debut = aParis('2026-11-02', '08:00');
+  const sandrine = new coeur.Appareil();
+  const relais = await relaisAvec();
+  const responsables = [['Awa', 'Diallo', 'formateur', awa], ['Sandrine', 'Robert', 'centre', sandrine]].map(([prenom, nom, role, a]) => [prenom, nom, role, a.cle(), a.boite()].join('\t')).join('\n');
+  const uneClasse = (nom, noms, garde = () => ({})) => {
+    const sien = coeur.nouveau_code_de_classe().replace(/\s/g, '').toLowerCase();
+    const eux = noms.map((qui) => qui.split(' ')).map(([prenom, nom]) => ({ prenom, nom, a: new coeur.Appareil() }));
+    const membres = eux.map(({ prenom, nom, a }) => awa.accepter(sien, a.demander_entree(sien, prenom, nom, debut), debut));
+    const saPorte = coeur.signer_porte(sien, nom, 'Centre Exemple', '9:00-12:30', '13:30-17:00', [], responsables, awa, debut);
+    return { code: sien, porte: saPorte, eux, garde: { code: sien, role: 'adjoint', porte: saPorte, fil: coeur.nouveau_secret_du_fil(), membres, portePubliee: maintenant, ...garde(sien, eux) } };
+  };
+  const pasClos = (sien) => ({ annoncesAppel: [{ seance: coeur.seance(sien, '2026-11-16', 'apres-midi'), date: '2026-11-16', demi: 'apres-midi', etat: 'ouvert', quand: aParis('2026-11-16', '13:32'), par: awa.cle() }] });
+  const reglement = coeur.nouveau_fichier('reglement.pdf', 'application/pdf', await enPdf(REGLEMENT));
+  const aSigner = (sien, eux) => {
+    const id = coeur.nouvel_identifiant();
+    const envoi = coeur.nouvel_identifiant();
+    const texte = awa.envoyer_document(sien, id, envoi, 'classe', 'a-signer', '2026-11-20', 'Règlement intérieur', reglement, debut, debut);
+    const signatures = Object.fromEntries(eux.slice(0, -2).map(({ a }) => [a.cle(), { quand: debut + 3600_000, rendu: debut + 3600_000 }]));
+    return { documents: [{ id, envoi, par: awa.cle(), quand: debut, arrivee: debut, aSigner: true, avant: '2026-11-20', titre: 'Règlement intérieur', fichier: reglement, texte, signatures }] };
+  };
+  const unTuteur = (_, eux) => ({ tuteurs: [{ cle: eux[0].a.cle(), quand: debut, secret: coeur.nouvelle_cle_de_tuteur(), mail: 'm.garnier@garage-exemple.fr' }], mailDuCentre: { mail: 'scolarite@centre-exemple.fr', quand: debut } });
+  const classes = [
+    uneClasse('BTS SIO 2', LES_24.slice(0, 19), aSigner),
+    uneClasse('BTS MCO 1', LES_24.slice(19), pasClos),
+    uneClasse('CAP Cuisine 2', LES_24.slice(4, 12)),
+    uneClasse('CAP Mécanique 1', ['Karim Benali', ...LES_24.slice(12, 18)], unTuteur),
+  ];
+  const absents = ['Karim Benali', 'Noah Petit'];
+  for (const c of classes) {
+    const inscrits = c.eux.map(({ prenom, nom, a }) => [prenom, nom, a.cle(), a.boite()].join('\t')).join('\n');
+    for (const [date, demi] of [['2026-11-16', 'matin'], ['2026-11-16', 'apres-midi'], ['2026-11-17', 'matin']]) {
+      if (c.garde.annoncesAppel && demi === 'apres-midi') continue;
+      const ouvert = aParis(date, demi === 'matin' ? '09:01' : '13:31');
+      const appel = coeur.Appel.ouvrir(c.code, date, demi, awa, inscrits, ouvert);
+      c.eux.forEach(({ prenom, nom, a }, i) => {
+        const quand = ouvert + 60_000 + i * 7000;
+        if (date !== '2026-11-17' || !absents.includes(`${prenom} ${nom}`)) appel.recevoir(a.signer_qr(appel.qr(quand).texte, quand), 'reseau', quand + 1000);
+      });
+      appel.clore(ouvert + 11 * 60_000);
+      const aSaBoite = (lettre) => deposer(relais, coeur.etiquette_de_boite(sandrine.boite()), coeur.sceller(sandrine.boite(), JSON.stringify({ v: 1, code: c.code, porte: c.porte, ...lettre })));
+      await aSaBoite({ t: 'feuille', journal: appel.journal() });
+      const preuve = { v: 1, t: 'preuve', date, demi, longueur: appel.journal().split('\n').length - 1, preuve: dateeAuRegistre(appel.empreinte(), UN_BLOC) };
+      await aSaBoite({ t: 'responsables', passations: [], lettre: awa.ecrire_aux_responsables(c.code, JSON.stringify(preuve), ouvert + 12 * 60_000) });
+    }
+  }
+  return { qui: 'sandrine', relais, heure: maintenant, stockage: { cles: sandrine.secrets(), moi: { prenom: 'Sandrine', nom: 'Robert' }, classes: classes.map((c) => c.garde) } };
+}
+
 // Un cas qui fabrique des PDF ou des feuilles est une fonction : les autres n'ont pas à les attendre.
 const CAS = {
   presences: async () => {
@@ -837,6 +892,73 @@ const CAS = {
         { nom: '« Suivi » chez Awa, formateur et chef', ...reserves.awa, geste: auSuivi },
         { nom: '« Suivi » chez Sandrine, du centre', ...reserves.sandrine, geste: auSuivi },
       ],
+    };
+  },
+  fenetres: async () => {
+    const classe = laClasseDes24();
+    const enAppel = (c) => awaTientLaClasse(OUVERTURE, gardeDe(appelDes24(c, classe, { date: '2026-11-17', demi: 'matin', ouvert: OUVERTURE, manquent: (i) => i > 19, retard: true })), { membres: classe.membres });
+    const { awa: aDesDocuments } = await laClasseSigne();
+    const aDesFeuilles = await laClasseADesFeuilles();
+    // À côté du cours, la classe est déjà ouverte.
+    const surLOnglet = (onglet) => async (page) => {
+      if (!(await page.locator('.onglets').count())) await page.locator('[data-geste="classe"]').click({ timeout: 5000 });
+      await page.locator(`[data-onglet="${onglet}"]`).click({ timeout: 5000 });
+    };
+    return {
+      titre: 'Le formateur, à la tablette et à l’ordinateur',
+      ecrans: ['tablette', 'ordi'],
+      etats: [
+        { nom: 'Pendant l’appel', qui: 'awa', relais: relaisVide, heure: OUVERTURE + 10 * 60_000, stockage: enAppel(coeur), avant: { stockage: enAppel(coeurDAvant) } },
+        { nom: '« Suivi »', ...aDesDocuments, geste: surLOnglet('suivi') },
+        {
+          nom: '« Présences »',
+          ...aDesFeuilles,
+          geste: async (page) => {
+            await surLOnglet('presences')(page);
+            await page.getByText('11 feuilles').waitFor({ timeout: 30_000 });
+          },
+        },
+      ],
+    };
+  },
+  bureau: async () => {
+    const chezSandrine = await leCentre();
+    // Avant, il n'y avait ni bureau, ni feuilles gardées : rien à attendre.
+    const toutEstLa = async (page) => {
+      if (await page.getByText('À compléter').count()) await page.getByText('11 feuilles sur 11').waitFor({ state: 'attached', timeout: 15_000 }).catch(() => {});
+    };
+    const choisir = async (page, nom) => {
+      const [colonne, classes] = [page.locator('.cote .rangee', { hasText: nom }), page.locator('[data-geste="mesCours"]')];
+      if (await colonne.count()) return colonne.click();
+      if (await classes.count()) await classes.first().click();
+      await page.locator('main .rangee', { hasText: nom }).click({ timeout: 5000 });
+    };
+    return {
+      titre: 'Le centre, qui suit quatre classes',
+      ecrans: ['tel', 'tablette', 'ordi'],
+      etats: [
+        { nom: 'L’app s’ouvre', geste: toutEstLa },
+        {
+          nom: 'Une classe',
+          geste: async (page) => {
+            await toutEstLa(page);
+            await choisir(page, 'BTS SIO 2');
+            if (!(await page.locator('.onglets').count())) await page.locator('[data-geste="classe"]').click({ timeout: 5000 });
+            await page.locator('[data-onglet="presences"]').click({ timeout: 5000 });
+          },
+        },
+        {
+          nom: 'Un nom cherché, puis la page de cet apprenant',
+          neuf: true,
+          geste: async (page) => {
+            await toutEstLa(page);
+            if (!(await page.locator('[data-geste="chercher"]').count())) await page.locator('[data-geste="mesCours"]').click();
+            await page.locator('[data-geste="chercher"]').first().click({ timeout: 5000 });
+            await page.fill('#nom-cherche', 'karim bénali');
+            await page.locator('[data-geste="quelquUn"]').first().click({ timeout: 5000 });
+          },
+        },
+      ].map((etat) => ({ ...chezSandrine, ...etat })),
     };
   },
   'sans-classe': {
@@ -1171,12 +1293,13 @@ const CAS = {
   },
 };
 if (!CAS[cas]) throw new Error(`Cas inconnu : ${cas}. Cas connus : ${Object.keys(CAS).join(', ')}`);
-const { titre: TITRE, etats: ETATS } = typeof CAS[cas] === 'function' ? await CAS[cas]() : CAS[cas];
+const { titre: TITRE, etats: ETATS, ecrans = ['tel', 'ordi'] } = typeof CAS[cas] === 'function' ? await CAS[cas]() : CAS[cas];
 
 const ECRANS = [
   ['tel', 'Téléphone', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }],
+  ['tablette', 'Tablette', { viewport: { width: 1180, height: 820 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 }],
   ['ordi', 'Ordinateur', { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 }],
-];
+].filter(([ecran]) => ecrans.includes(ecran));
 const THEMES = [
   ['light', 'clair'],
   ['dark', 'sombre'],
@@ -1241,17 +1364,18 @@ for (const [n, etat] of ETATS.entries()) {
 }
 
 const echappe = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const LARGEUR = ecrans.length > 2 ? 3200 : 1800;
 const html = `<!doctype html><html lang="fr"><meta charset="utf-8"><style>
-  body { width: 1800px; margin: 0; padding: 32px; background: #fff; color: #1d242c; font-family: system-ui, sans-serif; }
+  body { width: ${LARGEUR}px; margin: 0; padding: 32px; background: #fff; color: #1d242c; font-family: system-ui, sans-serif; }
   h1 { font-size: 26px; margin: 0 0 8px; } h2 { font-size: 18px; margin: 24px 0 10px; }
-  .rang { display: grid; grid-template-columns: 195px 195px 1fr 1fr; gap: 16px; align-items: start; }
+  .rang { display: grid; grid-template-columns: ${ECRANS.map(([ecran]) => (ecran === 'tel' ? '195px 195px' : '1fr 1fr')).join(' ')}; gap: 16px; align-items: start; }
   img { display: block; width: 100%; border: 1px solid #1d242c; } figure { margin: 0; } figcaption { font-size: 13px; margin-top: 6px; }
 </style><h1>${echappe(TITRE)}, avant et après</h1>${rangs
   .map(([titre, images]) => `<h2>${echappe(titre)}</h2><div class="rang">${images.map(([f, l]) => `<figure><img src="${pathToFileURL(f)}"><figcaption>${l}</figcaption></figure>`).join('')}</div>`)
   .join('')}`;
 const brouillon = join(SORTIE, 'planche.html');
 writeFileSync(brouillon, html);
-const page = await navigateur.newPage({ viewport: { width: 1864, height: 600 }, deviceScaleFactor: 1 });
+const page = await navigateur.newPage({ viewport: { width: LARGEUR + 64, height: 600 }, deviceScaleFactor: 1 });
 await page.goto(pathToFileURL(brouillon).href, { waitUntil: 'networkidle' });
 const planche = join(CAPTURES, `avant-apres-${cas}.png`);
 await page.screenshot({ path: planche, fullPage: true });
