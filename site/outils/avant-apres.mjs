@@ -39,6 +39,7 @@
 //   node outils/avant-apres.mjs pannes    l'app ne s'ouvre pas, une classe non plus, rien ne se garde, la salle à recharger
 //   node outils/avant-apres.mjs fenetres  le formateur à la tablette et à l'ordinateur : l'appel, « Suivi », « Présences »
 //   node outils/avant-apres.mjs bureau    le centre : ce qui manque, une classe, un apprenant
+//   node outils/avant-apres.mjs secours   la phrase de secours : la noter, reprendre sa place, et ce qu'en voit le formateur
 //   node outils/avant-apres.mjs mes-cours « Mes cours » chez le formateur, trois classes, puis « Créer une classe »
 //   node outils/avant-apres.mjs deux-classes  Léa dans deux classes : la barre, « Mes classes », l'appel de l'autre classe
 //   node outils/avant-apres.mjs signer bc08a5f   comparer à un autre commit que celui de GitHub
@@ -57,6 +58,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { WebSocket } from 'ws';
+import { wordlist } from '@scure/bip39/wordlists/french.js';
 import { filmer, photoDuDessin, simulerUneCamera } from './camera.mjs';
 import { promesse, suite } from './registre.mjs';
 import { lancerRelais } from './relais.mjs';
@@ -298,7 +300,8 @@ const changerLeProchain = (page) => page.locator('[data-geste="changerProchain"]
 // « Classe » s'ouvre sur le fil depuis le 24 novembre 2026 : « Membres » est un onglet. Avant, il
 // n'y avait pas d'onglet, et « Classe » menait droit aux membres.
 const ouvrirMembres = async (page) => {
-  await page.locator('[data-geste="classe"]').click({ timeout: 5000 });
+  // À l'ordinateur, la classe est déjà ouverte à côté du cours.
+  await page.locator('[data-geste="classe"], [data-onglet="membres"]').first().click({ timeout: 5000 });
   await page.locator('[data-onglet="membres"]').click({ timeout: 1000 }).catch(() => {});
 };
 const puis = (geste) => async (page) => {
@@ -565,7 +568,51 @@ async function leCentre() {
 }
 
 // Un cas qui fabrique des PDF ou des feuilles est une fonction : les autres n'ont pas à les attendre.
+/// Les mots de la phrase d'exemple du contrat, et ce qu'un relais garde sous elle.
+async function laPhraseDeSecours() {
+  const phrase = coeur.Phrase.relire('AAECAwQFBgcICQoLDA0ODw');
+  const mots = [...phrase.mots()].map((rang) => wordlist[rang].normalize('NFC'));
+  const coffre = phrase.coffre();
+  const place = { id: 'a'.repeat(16), depuis: LUNDI };
+  const relais = await relaisAvec();
+  const morceau = (nom, contenu) => relais.gardes.push(JSON.parse(coffre.evenement(nom, Buffer.from(JSON.stringify({ v: 1, ...contenu })), JEUDI / 1000 + 86_400, OUVERTURE / 1000)));
+  morceau(code, { t: 'classe', classe: { code, role: 'apprenant', porte, fil, acceptation } });
+  morceau('moi', { t: 'moi', place, cles: lea.secrets(), classes: [code] });
+  const taper = (texte) => async (page) => {
+    await page.locator('[data-geste="secours"]').click({ timeout: 2000 });
+    await page.fill('#mots', texte);
+    await page.locator('#mots').blur();
+  };
+  const sansClasse = { qui: 'nadia', relais, stockage: {} };
+  const chezLea = (secours) => ({ relais: relaisVide, stockage: { phrase: phrase.texte(), ...(secours ? { secours } : {}) } });
+  const chezAwa = (enPlus) => ({ qui: 'awa', relais: relaisVide, stockage: awaTientLaClasse(OUVERTURE, undefined, enPlus) });
+  const heure = OUVERTURE - 6 * 60_000;
+  return {
+    titre: 'La phrase de secours',
+    etats: [
+      { nom: 'L’apprenant, la phrase à noter', ...chezLea() },
+      { nom: '« Secours »', neuf: true, ...chezLea(), geste: (page) => page.locator('[data-geste="secours"]').click({ timeout: 2000 }) },
+      { nom: '« Moi »', ...chezLea(), geste: (page) => page.locator('[data-geste="moi"]').click({ timeout: 2000 }) },
+      { nom: 'Le premier écran', ...sansClasse },
+      { nom: 'Un mot mal recopié', neuf: true, ...sansClasse, geste: taper([...mots.slice(0, 7), 'boukle', ...mots.slice(8)].join(' ')) },
+      {
+        nom: 'Ce qui revient',
+        neuf: true,
+        ...sansClasse,
+        geste: async (page) => {
+          await taper(mots.join(' '))(page);
+          await page.click('#chercher', { timeout: 5000 });
+          await page.locator('[data-geste="reprendre"]').waitFor({ timeout: 20_000 });
+        },
+      },
+      { nom: 'L’ancien téléphone', neuf: true, ...chezLea({ vue: LUNDI, notee: LUNDI, place, remplacee: heure - 3600_000 }) },
+      { nom: 'Le formateur, la phrase à noter', ...chezAwa() },
+      { nom: '« Membres », Léa a changé de téléphone', ...chezAwa({ reprises: { [lea.cle()]: heure - 3600_000 } }), geste: ouvrirMembres },
+    ].map((etat) => ({ heure, ...etat })),
+  };
+}
 const CAS = {
+  secours: laPhraseDeSecours,
   presences: async () => {
     const chezAwa = await laClasseADesFeuilles();
     return {
