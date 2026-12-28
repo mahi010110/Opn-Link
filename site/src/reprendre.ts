@@ -87,8 +87,13 @@ export function reprendre(coeur: Coeur, neSOuvrePlus: boolean): void {
     champ.onblur = () => !cherche && suivreLesMots(true);
   };
 
+  const attendreLesRelais = (phrase: Phrase) => {
+    suivreLesMots(true, 'Pas de réseau. Je cherche ta copie dès qu’il revient.');
+    auRetourDuReseau(relais, () => cherche === phrase && void chercher(phrase));
+  };
   const chercher = async (phrase: Phrase) => {
     cherche = phrase;
+    if (!relais.ouvert) return attendreLesRelais(phrase);
     suivreLesMots(true, 'Je cherche la copie de tes classes…');
     try {
       const copie = await lireLaCopie(coeur, relais, phrase);
@@ -98,10 +103,7 @@ export function reprendre(coeur: Coeur, neSOuvrePlus: boolean): void {
     } catch (e) {
       if (cherche !== phrase) return;
       const code = codeDe(e);
-      if (code === 'sans-reseau') {
-        suivreLesMots(true, 'Pas de réseau. Je cherche ta copie dès qu’il revient.');
-        return auRetourDuReseau(relais, () => cherche === phrase && void chercher(phrase));
-      }
+      if (code === 'sans-reseau') return attendreLesRelais(phrase);
       console.error(e);
       cherche = undefined;
       suivreLesMots(true);

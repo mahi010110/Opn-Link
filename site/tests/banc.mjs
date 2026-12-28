@@ -129,7 +129,7 @@ const surveillerLeFocus = () => {
         const ou = document.activeElement;
         // Ce qu'on choisit dans la colonne des classes prend le focus, même s'il était déjà à l'écran.
         if (colonne && ou.matches(':is(h1, h2)[tabindex]')) return;
-        const perdu = ouvre && !fenetre ? !ou.matches(geste === 'retour' ? '[tabindex], a, button, input' : ':is(h1, h2)[tabindex], input, textarea, [aria-expanded="true"]') : avant !== document.body && (ou === document.body || (!ouvre && aCote && avant.isConnected && ou !== avant));
+        const perdu = ouvre && !fenetre ? !ou.matches(geste === 'retour' ? '[tabindex], a, button, input, textarea' : ':is(h1, h2)[tabindex], input, textarea, [aria-expanded="true"]') : avant !== document.body && (ou === document.body || (!ouvre && aCote && avant.isConnected && ou !== avant));
         if (perdu) console.error(`« ${document.title} » ${ouvre ? 's’ouvre' : 'se redessine'}, et le focus passe de « ${avant.textContent.trim().slice(0, 40)} » (${avant.localName}) à ${ou.localName}`);
       });
     },
@@ -137,7 +137,9 @@ const surveillerLeFocus = () => {
 };
 
 /// Ouvre un appareil à l'heure donnée. Son stockage de départ ne se pose qu'une fois : ce que l'app
-/// y écrit ensuite reste au rechargement. Une erreur de la page est un échec, sauf celles attendues.
+/// y écrit ou en efface ensuite reste au rechargement. `cles`, elles, reviennent à chaque fois : un
+/// téléphone où l'on reprend sa place les a dans `stockage`. Une erreur de la page est un échec, sauf
+/// celles attendues.
 /// `avant` tourne dans la page avant l'app.
 export async function ouvrirUnAppareil(navigateur, nom, options, { quand, url = '/index.html', cles, liste, userAgent, camera = false, stockage = {}, attendues = /WebSocket/, registres = [registre.adresse], avant }) {
   const contexte = await navigateur.newContext({
@@ -154,7 +156,9 @@ export async function ouvrirUnAppareil(navigateur, nom, options, { quand, url = 
       localStorage.setItem(`opl_proto_${nom}_relais`, JSON.stringify(liste));
       localStorage.setItem(`opl_proto_${nom}_registre`, JSON.stringify({ serveurs: registres, suite: 'http://127\\.0\\.0\\.1:\\d+' }));
       if (cles) localStorage.setItem(`opl_proto_${nom}_cles`, JSON.stringify(cles));
-      for (const [cle, valeur] of Object.entries(stockage)) localStorage.getItem(`opl_proto_${nom}_${cle}`) ?? localStorage.setItem(`opl_proto_${nom}_${cle}`, JSON.stringify(valeur));
+      if (localStorage.getItem('banc')) return;
+      localStorage.setItem('banc', 'posé');
+      for (const [cle, valeur] of Object.entries(stockage)) localStorage.setItem(`opl_proto_${nom}_${cle}`, JSON.stringify(valeur));
     },
     [nom, cles, liste, registres, stockage],
   );

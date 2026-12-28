@@ -116,7 +116,7 @@ function sansSaPlace(): void {
        <div class="faits-liste"><p>Rien n’arrive plus ici, et rien n’en part.</p>${sesFeuilles}<p>Si ce n’est pas toi qui l’as reprise, parles-en à un responsable de ta classe.</p></div>
        <div class="liste"><button class="rangee" data-geste="reprendre">${ic('key', 'ic-20')}<div><b>Reprendre ma place ici</b><span class="mono">avec tes 12 mots</span></div>${ic('chevron-right')}</button></div>
      </main>
-     <footer class="bas"><div class="gestes"><button class="touche" data-geste="effacer">${ic('trash', 'ic-24')}<span>Effacer ${cetAppareil()}</span></button></div></footer>`,
+     <footer class="bas"><div class="gestes"><button class="btn danger gros-danger" data-geste="effacer">Effacer ${cetAppareil()}</button></div></footer>`,
     {
       reprendre: () => ouvrirLeLien('#secours'),
       effacer: () => {

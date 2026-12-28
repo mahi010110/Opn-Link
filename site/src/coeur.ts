@@ -9,7 +9,8 @@ export type AppareilEntier = import('../dist/coeur/entier/opn_core.js').Appareil
 export type Appel = import('../dist/coeur/entier/opn_core.js').Appel;
 
 export async function chargerCoeur(version: 'leger' | 'entier'): Promise<Coeur> {
-  const chemin = `./coeur/${version}/opn_core.js`;
+  // Depuis la page : cette fonction peut finir dans un morceau rangé ailleurs que app.js.
+  const chemin = new URL(`coeur/${version}/opn_core.js`, document.baseURI).href;
   const coeur: Coeur = await import(chemin);
   await coeur.default();
   return coeur;
