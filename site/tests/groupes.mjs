@@ -130,7 +130,7 @@ try {
   await avancer(31_000);
   await telAwa.locator('[data-geste="voirLaFeuille"]').waitFor();
   await capturer(telAwa, '161-formateur-autre-groupe');
-  verifier((await aSuivre(telAwa)) === 'À SUIVRE 3 absences à confirmer la feuille de Julien Morel n’est pas encore là', `chez Awa, les absences attendent la feuille de Julien, et rien ne propose de prévenir une entreprise (${await aSuivre(telAwa)})`);
+  verifier((await aSuivre(telAwa)).startsWith('À SUIVRE 3 absences à confirmer la feuille de Julien Morel n’est pas encore là Ta phrase de secours'), `chez Awa, les absences attendent la feuille de Julien, et rien ne propose de prévenir une entreprise (${await aSuivre(telAwa)})`);
   verifier(await agrandir(telAwa, '161-formateur-autre-groupe-200'), 'et ça tient à 200 %');
   await telLea.getByText('Matin, 9 h à 12 h 30 · Julien Morel').waitFor();
   verifier((await telLea.getByRole('heading', { name: 'L’appel est ouvert' }).count()) === 1 && (await telLea.locator('.case.maintenant').count()) === 1, 'chez Léa, l’appel d’Awa est clos et celui de Julien ouvert : elle peut encore signer');
@@ -147,7 +147,7 @@ try {
   await clore(telJulien);
   await avancer(31_000);
   await telJulien.locator('[data-geste="voirLaFeuille"]').waitFor();
-  verifier((await aSuivre(telJulien)) === 'À SUIVRE 2 absences à confirmer la feuille d’Awa Diallo n’est pas encore là', `chez Julien sans réseau, les absences attendent la feuille d’Awa (${await aSuivre(telJulien)})`);
+  verifier((await aSuivre(telJulien)).startsWith('À SUIVRE 2 absences à confirmer la feuille d’Awa Diallo n’est pas encore là Ta phrase de secours'), `chez Julien sans réseau, les absences attendent la feuille d’Awa (${await aSuivre(telJulien)})`);
   reseauDeJulien.retablir();
   await telLea.getByRole('heading', { name: 'Une absence' }).waitFor();
   verifier((await telLea.getByText(/Matin · appel clos à 9\sh\s2\d par Julien Morel/).count()) === 1, 'les deux appels clos, Léa lit une absence, et qui a clos le dernier');

@@ -177,7 +177,7 @@ try {
   verifier(
     sansElle === 'Complet jusqu’au mercredi 18 novembre Rien ne manque. Pas encore exporté / mar. 17 nov. feuille BTS SIO 2, après-midi pas close · lancée par Julien Morel à 13 h 32 · plus attendue Annuler' &&
       (await reponse(tel)).startsWith('Complet jusqu’au mercredi 18 novembre') &&
-      /^Réglé$/i.test(await ordi.locator('main .etiquette').innerText()),
+      /^Réglé$/i.test(await ordi.locator('main .etiquette').first().innerText()),
     `« Ne plus l’attendre » : elle ne retient plus rien, chez Nadia non plus (${sansElle})`,
   );
   // Le dernier geste compte, même quand l'horloge de Nadia avance.

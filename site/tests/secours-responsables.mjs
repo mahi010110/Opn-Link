@@ -1,8 +1,8 @@
 // La phrase de secours d'un responsable. Le téléphone d'Awa date d'avant la phrase : ses clés sont tirées au
 // hasard, et la copie les porte. Elle le perd, reprend sa place sur un autre, y accepte Inès, puis retrouve le
-// premier. Sans réseau, il arrête sa copie. Il ne détruit pas celle du nouveau. Elle y reprend sa place : ses
-// feuilles n'en avaient pas bougé. Son ordinateur, lui, ne s'ouvre plus. Sandrine, au centre, n'a la phrase à noter
-// qu'une fois pour ses trois classes.
+// premier. Sans réseau, elle y accepte Noah, et arrête la copie : celle du nouveau n'en souffre pas. Elle reprend sa
+// place sur l'ancien : ses feuilles n'en avaient pas bougé, et la classe a tout le monde. Son ordinateur, lui, ne
+// s'ouvre plus. Sandrine, au centre, n'a la phrase à noter qu'une fois pour ses trois classes.
 //
 // Le scénario d'un apprenant est à part (secours.mjs).
 //
@@ -23,7 +23,7 @@ const relais = await lancerRelais(0, { horloge });
 const leReseau = await reseau(relais);
 const navigateur = await lancerLeNavigateur();
 
-const [awa, sandrine, lea, yanis, ines] = Array.from({ length: 5 }, () => new coeur.Appareil());
+const [awa, sandrine, lea, yanis, ines, noah] = Array.from({ length: 6 }, () => new coeur.Appareil());
 const [AWA, SANDRINE] = [['Awa', 'Diallo', awa], ['Sandrine', 'Robert', sandrine, 'centre']];
 const [LEA, YANIS] = [['Léa', 'Martin', lea], ['Yanis', 'Haddad', yanis]];
 const sio2 = uneClasse('BTS SIO 2', [AWA], [LEA, YANIS], ENTREE);
@@ -64,7 +64,7 @@ const lesMorceaux = (phrase) => {
 async function awaPerdSonTelephone() {
   const tel = await ouvrir('awa', TEL, {
     liste: { principaux: leReseau.urls, secours: [] },
-    stockage: { cles: awa.secrets(), moi: { prenom: 'Awa', nom: 'Diallo' }, classes: [{ ...sio2.chezUnResponsable('chef'), partageLe: horloge() }] },
+    stockage: { cles: awa.secrets(), moi: { prenom: 'Awa', nom: 'Diallo' }, classes: [{ ...sio2.chezUnResponsable('chef'), partageLe: horloge(), demandes: [noah.demander_entree(sio2.code, 'Noah', 'Petit', horloge())] }] },
   });
   // Un appel clos : sa feuille ne sera que sur ce téléphone.
   await tel.click('[data-geste="lancer"]');
@@ -98,6 +98,7 @@ async function awaPerdSonTelephone() {
   await seTient(neuf, '308-reprendre-responsable', 'ce qui revient à un responsable');
   await pourDeBon(neuf);
   await neuf.locator('[data-geste="classe"]').waitFor();
+  verifier(!!(await classeDe('neuf')).effacee, 'l’app retient que le reste de la classe manque');
   await jusqua(async () => (await classeDe('neuf')).messages?.length === 1, 'le message de Léa, par les relais');
   await ecrireA(awa, { t: 'entree', code: sio2.code, demande: ines.demander_entree(sio2.code, 'Inès', 'Roux', horloge()) });
   await neuf.click('[data-geste="accepter"]');
@@ -116,6 +117,9 @@ async function awaPerdSonTelephone() {
   leReseau.couper();
   await avancer(60_000);
   await rallumer('awa');
+  await tel.click('[data-geste="accepter"]');
+  await tel.click('.touche[data-geste="valider"]');
+  await jusqua(async () => (await classeDe('awa')).membres.length === 3, 'Noah dans la classe, sur l’ancien téléphone');
   await tel.locator('[data-geste="moi"]').click();
   await tel.click('[data-geste="secours"]');
   await tel.click('[data-geste="arreterLaCopie"]');
@@ -135,7 +139,7 @@ async function awaPerdSonTelephone() {
   await pourDeBon(tel);
   await tel.locator('[data-geste="classe"]').waitFor();
   const revenue = await classeDe('awa');
-  verifier(revenue.membres.length === 3 && revenue.role === 'chef' && revenue.messages.length === 1 && !revenue.effacee && (await gardesDe('awa', 'feuilles')).size === 1, 'l’ancien téléphone retrouve sa place : sa feuille y est encore, et Inès aussi, acceptée sur l’autre');
+  verifier(revenue.membres.length === 4 && revenue.role === 'chef' && revenue.messages.length === 1 && !revenue.effacee && (await gardesDe('awa', 'feuilles')).size === 1, 'l’ancien téléphone retrouve sa place : sa feuille y est encore, avec Noah, accepté là, et Inès, acceptée sur l’autre');
   await titre(neuf, 'Ta place est sur un autre appareil').waitFor();
   verifier(true, 'l’autre s’arrête à son tour');
   await eteindre('neuf');
@@ -148,7 +152,21 @@ async function awaPerdSonTelephone() {
   verifier((await texteDe(abime)).includes('Ce que garde déjà ce téléphone s’efface.'), 'l’app ne s’ouvre plus : la phrase la remet en route, et l’aperçu dit que ce que gardait l’appareil s’efface');
   await pourDeBon(abime);
   await abime.locator('[data-geste="classe"]').waitFor();
-  verifier((await classeDe('abime')).membres.length === 3, 'sa classe est là');
+  verifier((await classeDe('abime')).membres.length === 4, 'sa classe est là');
+}
+
+/// Une classe encore vide : la phrase n'est pas due.
+async function julienCommence() {
+  const [julien, moi] = [new coeur.Appareil(), { prenom: 'Julien', nom: 'Morel' }];
+  const vide = uneClasse('BTS SIO 1', [['Julien', 'Morel', julien]], [], ENTREE);
+  const tel = await ouvrir('julien', TEL, { stockage: { cles: julien.secrets(), moi, classes: [{ ...vide.chezUnResponsable('chef'), partageLe: horloge() }] } });
+  await tel.locator('[data-geste="inviter"]').first().waitFor();
+  const avant = await laPhraseDue(tel).count();
+  await ecrireA(julien, { t: 'entree', code: vide.code, demande: lea.demander_entree(vide.code, 'Léa', 'Martin', horloge()) });
+  await tel.click('[data-geste="accepter"]');
+  await tel.click('.touche[data-geste="valider"]');
+  await laPhraseDue(tel).waitFor();
+  verifier(!avant, 'une classe encore vide : rien à noter. La phrase est due dès qu’une personne y entre');
 }
 
 /// Sandrine.
@@ -188,6 +206,7 @@ try {
   await jouer(awaPerdSonTelephone, 'le scénario d’Awa');
   for (const nom of Object.keys(pages)) await eteindre(nom);
   await jouer(sandrineAuCentre, 'celui de Sandrine');
+  await jouer(julienCommence, 'celui de Julien');
 } finally {
   await navigateur.close();
   serveur.close();

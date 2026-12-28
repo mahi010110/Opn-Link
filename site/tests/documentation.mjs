@@ -31,7 +31,7 @@ const supportsDe = async (nom) => (await classeDe(nom)).supports ?? [];
 const leSupport = async (nom, titre) => (await supportsDe(nom)).find((s) => s.titre === titre);
 const laLigne = (page, titre) => page.locator('.rangee', { hasText: titre }).first();
 const depliee = (page, titre) => page.locator('.rangee', { hasText: titre }).locator('+ .depliee');
-const lesTitres = (page) => page.locator('.liste .rangee b').allInnerTexts();
+const lesTitres = (page) => page.locator('main .liste .rangee b').allInnerTexts();
 const sesFichiers = async (nom) => [...(await gardesDe(nom, 'fichiers')).values()];
 
 const COURS = 'Chapitre 5. Le routage';

@@ -1,7 +1,7 @@
 // La phrase de secours d'un apprenant. Léa note ses douze mots, et une copie chiffrée de ses classes part sur les
 // relais. Son téléphone reste chez elle : elle reprend sa place sur un autre, annule, puis recommence pour de bon.
 // Elle y signe sa présence, et l'ancien s'arrête. Il se rouvre plus tard sans rien écrire par-dessus. Yanis, lui,
-// n'a plus de copie.
+// n'a plus de copie, et celle d'Inès vient d'une version plus récente.
 //
 // Le scénario des responsables est à part (secours-responsables.mjs).
 //
@@ -23,9 +23,9 @@ const [leReseau, leSecond] = [await reseau(relais), await reseau(second)];
 const LISTE = { principaux: [relais.url], secours: [] };
 const navigateur = await lancerLeNavigateur();
 
-const [phraseDeLea, phraseDeYanis] = [new coeur.Phrase(), new coeur.Phrase()];
-const [lea, yanis] = [phraseDeLea.appareil(), phraseDeYanis.appareil()];
-const [awa, nadia, ines] = Array.from({ length: 3 }, () => new coeur.Appareil());
+const [phraseDeLea, phraseDeYanis, phraseDInes] = Array.from({ length: 3 }, () => new coeur.Phrase());
+const [lea, yanis, ines] = [phraseDeLea, phraseDeYanis, phraseDInes].map((phrase) => phrase.appareil());
+const [awa, nadia] = [new coeur.Appareil(), new coeur.Appareil()];
 const AWA = ['Awa', 'Diallo', awa];
 const [LEA, YANIS, INES] = [['Léa', 'Martin', lea], ['Yanis', 'Haddad', yanis], ['Inès', 'Roux', ines]];
 const sio2 = uneClasse('BTS SIO 2', [AWA], [LEA, YANIS, INES], ENTREE);
@@ -59,6 +59,8 @@ const taper = async (page, texte) => {
   await page.fill('#mots', texte);
 };
 const reprendre = (page) => page.click('[data-geste="reprendre"]');
+/// Le même écran, au texte agrandi à 200 % sur un petit téléphone.
+const seTientEnGrand = async (page, numero, quoi) => verifier(await agrandir(page, `${numero}-200`), `${quoi} : à 200 %, rien ne sort de l’écran`);
 
 try {
   // Le téléphone de Léa. La phrase est due, une fois.
@@ -73,6 +75,7 @@ try {
   const montres = await tel.locator('.mots li').allTextContents();
   verifier(montres.join(' ') === motsDe(phraseDeLea).join(' ') && montres.length === 12, `« Secours » montre les douze mots, les mêmes que ceux d’une autre bibliothèque (${montres.slice(0, 3).join(', ')}…)`);
   await seTient(tel, '296-secours', '« Secours »');
+  await seTientEnGrand(tel, '296b-secours', '« Secours »');
   await tel.click('[data-geste="retour"]');
   await phraseDue(tel).waitFor();
   await tel.waitForTimeout(500);
@@ -127,6 +130,7 @@ try {
   await erreur.waitFor();
   verifier(net(await erreur.textContent()) === 'Le 8e mot, « niege », n’est pas dans la liste. Corrige-le.' && (await neuf.locator('#chercher').getAttribute('aria-disabled')) === 'true', 'un mot mal recopié : l’écran dit lequel, et la touche attend');
   await seTient(neuf, '298-reprendre-un-mot-faux', '« Reprendre », avec un mot faux');
+  await seTientEnGrand(neuf, '298b-reprendre-un-mot-faux', '« Reprendre », avec un mot faux');
   await neuf.fill('#mots', `${mots.join(' ')} abaisser`);
   verifier(net(await erreur.textContent()) === 'Il y a 13 mots, et la phrase en a 12. Enlève ce qui est en trop.', 'un mot de trop se voit');
   // Deux mots échangés passent une fois sur seize : on en prend deux qui ne passent pas.
@@ -164,8 +168,14 @@ try {
   );
   verifier((await leFocus(neuf)) === 'titre Léa Martin', 'le focus est sur son nom');
   await seTient(neuf, '299-reprendre-apercu', 'ce qui revient');
+  await seTientEnGrand(neuf, '299b-reprendre-apercu', 'ce qui revient');
+  await neuf.goBack();
+  await neuf.locator('#mots').waitFor();
+  const duTelephone = await neuf.inputValue('#mots');
+  await neuf.click('#chercher');
+  await titre(neuf, 'Léa Martin').waitFor();
   await neuf.click('[data-geste="retour"]');
-  verifier((await neuf.inputValue('#mots')) === recopies, '« Retour » garde ce qui a été tapé');
+  verifier(duTelephone === recopies && (await neuf.inputValue('#mots')) === recopies, '« Retour » et le retour du téléphone gardent ce qui a été tapé');
   await neuf.click('#chercher');
   await titre(neuf, 'Léa Martin').waitFor();
   await reprendre(neuf);
@@ -229,6 +239,11 @@ try {
   await tel.waitForTimeout(1500);
   verifier(venus() === dejaVenus && ouvert('moi').place.id === deLaNouvelle, 'l’ancien téléphone se rouvre plus tard : il n’écrit rien par-dessus la copie');
   await seTient(tel, '302-place-ailleurs', '« Ta place est sur un autre appareil »');
+  await seTientEnGrand(tel, '302b-place-ailleurs', '« Ta place est sur un autre appareil »');
+  await tel.click('[data-geste="reprendre"]');
+  await tel.locator('#mots').waitFor();
+  await tel.goBack();
+  await titre(tel, 'Ta place est sur un autre appareil').waitFor();
   await tel.reload();
   await titre(tel, 'Ta place est sur un autre appareil').waitFor();
   const surAwa = relais.gardes.filter((e) => e.tags[0][1] === boiteDe(awa)).length;
@@ -271,6 +286,7 @@ try {
   await neuf.click('[data-geste="secours"]');
   await neuf.locator('#copie', { hasText: 'Arrêter' }).waitFor();
   await seTient(neuf, '304-secours-note', '« Secours », une fois la phrase notée');
+  await seTientEnGrand(neuf, '304b-secours-note', '« Secours », une fois la phrase notée');
   leSecond.couper();
   await neuf.click('#copie');
   await neuf.locator('#copie', { hasText: 'Refaire' }).waitFor();
@@ -322,6 +338,25 @@ try {
   await vide.locator('.semaine').waitFor();
   const chezAwa = await classeDe('awa');
   verifier(!chezAwa.demandes?.length && chezAwa.membres.length === 3 && !!chezAwa.reprises[yanis.cle()], 'sa classe le reconnaît à sa clé : il y entre sans que personne ait à l’accepter, et Awa voit qu’il a changé de téléphone');
+
+  // La copie d'Inès vient d'une version plus récente. Son téléphone, resté à l'ancienne, n'y touche pas.
+  const coffreDInes = phraseDInes.coffre();
+  const [depuis, s] = [horloge() - 3_600_000, Math.floor(horloge() / 1000)];
+  const place = { id: 'b'.repeat(16), depuis };
+  const duFutur = JSON.parse(coffreDInes.evenement('moi', Buffer.from(JSON.stringify({ v: 2, t: 'moi', place, trousseau: {} })), s + 86_400, s));
+  relais.gardes.push(duFutur);
+  const restee = await ouvrir('ines', { phrase: phraseDInes.texte(), cles: ines.secrets(), classes: [sio2.chezUnApprenant(sio2.membres[2])], secours: { vue: depuis, notee: depuis, place } });
+  await restee.locator('.semaine').waitFor();
+  await restee.waitForTimeout(1500);
+  await avancer(6 * 60_000);
+  await restee.waitForTimeout(1500);
+  verifier(relais.gardes.filter((e) => e.pubkey === coffreDInes.auteur()).map((e) => e.id).join() === duFutur.id, 'une copie d’une version plus récente : l’app n’écrit pas par-dessus');
+  const ancienne = await ouvrir('ancienne', {});
+  await ancienne.locator('[data-geste="secours"]').waitFor();
+  await taper(ancienne, motsDe(phraseDInes).join(' '));
+  await ancienne.click('#chercher');
+  await ancienne.locator('#lus .erreur').waitFor();
+  verifier(net(await ancienne.locator('#lus .erreur').textContent()) === 'Ta copie vient d’une version plus récente. Mets à jour Opn-Link pour la lire.', 'reprendre sa place avec une version trop ancienne : l’écran dit de mettre à jour');
 } catch (e) {
   await capturerLEchec();
   console.error(e);

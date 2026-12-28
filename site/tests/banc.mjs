@@ -156,9 +156,10 @@ export async function ouvrirUnAppareil(navigateur, nom, options, { quand, url = 
       localStorage.setItem(`opl_proto_${nom}_relais`, JSON.stringify(liste));
       localStorage.setItem(`opl_proto_${nom}_registre`, JSON.stringify({ serveurs: registres, suite: 'http://127\\.0\\.0\\.1:\\d+' }));
       if (cles) localStorage.setItem(`opl_proto_${nom}_cles`, JSON.stringify(cles));
-      if (localStorage.getItem('banc')) return;
+      const deja = Object.entries(stockage);
+      if (!deja.length || localStorage.getItem('banc')) return;
       localStorage.setItem('banc', 'posé');
-      for (const [cle, valeur] of Object.entries(stockage)) localStorage.setItem(`opl_proto_${nom}_${cle}`, JSON.stringify(valeur));
+      for (const [cle, valeur] of deja) localStorage.setItem(`opl_proto_${nom}_${cle}`, JSON.stringify(valeur));
     },
     [nom, cles, liste, registres, stockage],
   );

@@ -2,7 +2,7 @@
 // Un morceau dit qui tient sa place et quelles classes elle suit, et chaque classe a le sien. Les formats sont
 // dans docs/contrat.md, « Le coffre ».
 
-import type { Coeur, Phrase } from './coeur';
+import type { Phrase } from './coeur';
 import type { Contexte } from './contexte';
 import type { ClasseGardee, Moi, Place, Secours } from './etat';
 import type { EvenementNostr, Relais } from './relais';
@@ -81,7 +81,7 @@ async function relire<T extends { v: 1 }>(octets: Uint8Array): Promise<T | undef
 
 /// Ce que les relais gardent sous une phrase, ou rien. Vingt classes pèsent un million de caractères : la
 /// recherche leur laisse plus de temps qu'à une porte.
-export async function lireLaCopie(coeur: Coeur, relais: Relais, phrase: Phrase): Promise<Copie | undefined> {
+export async function lireLaCopie(relais: Relais, phrase: Phrase): Promise<Copie | undefined> {
   const coffre = phrase.coffre();
   const derniers = new Map<string, EvenementNostr>();
   for (const e of await relais.chercher({ kinds: [SORTE], authors: [coffre.auteur()] }, 15_000)) {

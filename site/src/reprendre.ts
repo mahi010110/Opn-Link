@@ -72,7 +72,7 @@ export function reprendre(coeur: Coeur, neSOuvrePlus: boolean): void {
            <div id="lus" role="status"></div>
          </div>
        </main>
-       <footer class="bas"><div class="gestes" id="suite"></div><p class="faits"><span>Ta phrase ne quitte pas ${cetAppareil()}</span></p></footer>`,
+       <footer class="bas"><div class="gestes" id="suite">${RETOUR}</div><p class="faits"><span>Ta phrase ne quitte pas ${cetAppareil()}</span></p></footer>`,
       { retour: quitter, chercher: () => void (lue.phrase && !cherche && chercher(lue.phrase)) },
     );
     suivreLesMots(true);
@@ -96,7 +96,7 @@ export function reprendre(coeur: Coeur, neSOuvrePlus: boolean): void {
     if (!relais.ouvert) return attendreLesRelais(phrase);
     suivreLesMots(true, 'Je cherche la copie de tes classes…');
     try {
-      const copie = await lireLaCopie(coeur, relais, phrase);
+      const copie = await lireLaCopie(relais, phrase);
       if (cherche !== phrase) return;
       if (copie) apercu(phrase, copie);
       else sansCopie(phrase);
@@ -104,7 +104,7 @@ export function reprendre(coeur: Coeur, neSOuvrePlus: boolean): void {
       if (cherche !== phrase) return;
       const code = codeDe(e);
       if (code === 'sans-reseau') return attendreLesRelais(phrase);
-      console.error(e);
+      if (!(code in PAS_LUE)) console.error(e);
       cherche = undefined;
       suivreLesMots(true);
       remplacer('lus', ligneDErreur(PAS_LUE[code] ?? 'Ta copie ne s’ouvre pas. Réessaie, ou rejoins ta classe avec son code.'));
@@ -144,7 +144,7 @@ export function reprendre(coeur: Coeur, neSOuvrePlus: boolean): void {
            ${manquent ? `<p>${manquent > 1 ? `${manquent} de tes classes ne sont pas dans la copie. Redemande leur code` : 'Une de tes classes n’est pas dans la copie. Redemande son code'} à un responsable.</p>` : ''}
            ${suit ? '<p>Tes messages et ce que tu as signé reviennent. Un fichier de plus d’un mois peut attendre qu’un responsable ouvre l’app.</p>' : ''}
            ${tient ? '<p>Ce qu’on t’a envoyé depuis un mois revient. Tes feuilles de présence ne sont pas dans la copie.</p>' : ''}
-           <p>Ton ancien téléphone n’aura plus ta place.</p>
+           <p>${lui ? 'L’autre appareil' : 'Ton ancien téléphone'} n’aura plus ta place.</p>
            ${suit ? '<p>Tes responsables verront que tu as changé d’appareil.</p>' : ''}
            ${remplace(phrase)}
          </div>

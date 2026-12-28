@@ -135,8 +135,9 @@ function lireUnMorceau({ content, created_at: quand, tags }: EvenementNostr): vo
   const { arretee, morceaux } = secours();
   const etiquette = tags.find(([nom]) => nom === 'd')?.[1];
   const nom = [MOI, ...classes().map((c) => c.code)].find((n) => coffre.etiquette(n) === etiquette);
-  const octets = coffre.ouvrir(content);
-  if (!octets.length) {
+  if (!nom) return;
+  const octets = ouvrir(content);
+  if (octets?.length === 0) {
     // L'ancien appareil, sans réseau depuis longtemps, a arrêté sa copie : la nôtre repart en entier.
     if (nom !== MOI || arretee || quand <= (morceaux?.[MOI]?.quand ?? Infinity)) return;
     noterLeSecours({ morceaux: {} });
@@ -144,17 +145,26 @@ function lireUnMorceau({ content, created_at: quand, tags }: EvenementNostr): vo
     return;
   }
   if (nom === MOI) lireLaPlace(octets, quand);
-  if (nom && arretee && quand * 1000 < arretee) for (const e of vider([nom], arretee / 1000)) ctx!.relais.publier(e);
+  if (arretee && quand * 1000 < arretee) for (const e of vider([nom], arretee / 1000)) ctx!.relais.publier(e);
+}
+/// Un morceau en clair, ou rien si une version plus récente l'a chiffré autrement.
+function ouvrir(contenu: string): Uint8Array | undefined {
+  try {
+    return coffre.ouvrir(contenu);
+  } catch {
+    return undefined;
+  }
 }
 /// Qui tient la place, d'après les relais : cet appareil, ou un autre depuis.
-function lireLaPlace(octets: Uint8Array, quand: number): void {
-  let vue: Place | undefined;
+function lireLaPlace(octets: Uint8Array | undefined, quand: number): void {
+  let lu: { v?: number; place?: Place } = {};
   try {
-    vue = (JSON.parse(new TextDecoder().decode(octets)) as MorceauDeMoi).place;
+    if (octets) lu = JSON.parse(new TextDecoder().decode(octets));
   } catch {
     // Une version plus récente l'a écrit autrement.
   }
-  dUneAutreVersion = !vue?.id;
+  const vue = lu.place;
+  dUneAutreVersion = lu.v !== 1 || !vue?.id;
   if (!vue?.id) return;
   const { place, morceaux } = secours();
   if (vue.id === place?.id) return;
