@@ -262,8 +262,9 @@ export class Relais {
     } else if (demande && sorte === 'EOSE') {
       this.pageLue(c, a, demande);
     } else if (sorte === 'OK') {
-      // Un relais qui a déjà l'événement répond « duplicate: », parfois avec false.
-      if (b === true || String(raison).startsWith('duplicate:')) this.accepte(a, c);
+      // Un relais qui a déjà l'événement répond « duplicate: », parfois avec false. S'il a une version plus
+      // récente du même morceau de coffre, il répond « replaced: » : il a mieux, on ne l'écarte pas.
+      if (b === true || /^(duplicate|replaced):/.test(String(raison))) this.accepte(a, c);
       else c.ecarter();
     } else if (demande && sorte === 'EVENT') {
       const e = b as EvenementNostr;

@@ -19,12 +19,20 @@ import { fileURLToPath } from 'node:url';
 
 const expiration = (e) => Number(e.tags.find((t) => t[0] === 'expiration')?.[1] ?? Infinity);
 
+const aUneEtiquette = (e, nom, voulues) => !voulues || e.tags.some((t) => t[0] === nom && voulues.includes(t[1]));
 const correspond = (filtre, e) =>
   (!filtre.ids || filtre.ids.includes(e.id)) &&
   (!filtre.kinds || filtre.kinds.includes(e.kind)) &&
+  (!filtre.authors || filtre.authors.includes(e.pubkey)) &&
   (!filtre.since || e.created_at >= filtre.since) &&
   (!filtre.until || e.created_at <= filtre.until) &&
-  (!filtre['#x'] || e.tags.some((t) => t[0] === 'x' && filtre['#x'].includes(t[1])));
+  aUneEtiquette(e, 'x', filtre['#x']) &&
+  aUneEtiquette(e, 'd', filtre['#d']);
+
+// Un événement de sorte 30000 à 39999 a une adresse : sa sorte, son auteur et son étiquette `d`. Le relais
+// n'en garde que le plus récent (NIP-01).
+const adresse = (e) => (e.kind >= 30_000 && e.kind < 40_000 ? `${e.kind} ${e.pubkey} ${e.tags.find((t) => t[0] === 'd')?.[1] ?? ''}` : undefined);
+const passeAvant = (a, b) => a.created_at > b.created_at || (a.created_at === b.created_at && a.id < b.id);
 
 export async function lancerRelais(port = 0, { refuser = false, horloge = Date.now, reponseMs = 0 } = {}) {
   const serveur = new WebSocketServer({ host: '127.0.0.1', port });
@@ -72,7 +80,13 @@ export async function lancerRelais(port = 0, { refuser = false, horloge = Date.n
           return repondre(false, 'invalid: signature');
         }
         if (expiration(e) * 1000 < horloge()) return repondre(false, 'invalid: expiré');
-        if (!gardes.some((g) => g.id === e.id)) gardes.push(e);
+        if (!gardes.some((g) => g.id === e.id)) {
+          const deja = adresse(e) ? gardes.findIndex((g) => adresse(g) === adresse(e)) : -1;
+          // La réponse de trois des quatre relais mesurés (docs/mesures.md).
+          if (deja >= 0 && passeAvant(gardes[deja], e)) return repondre(false, 'replaced: have newer event');
+          if (deja >= 0) gardes.splice(deja, 1);
+          gardes.push(e);
+        }
         repondre(true);
         for (const [client, subs] of abonnements) {
           for (const [id, filtres] of subs) {
