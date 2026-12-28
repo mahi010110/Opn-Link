@@ -94,6 +94,11 @@ addEventListener('popstate', () => {
   if (duTelephone) boutonRetour()?.click();
   accorder();
 });
+/// La fenêtre se ferme en relisant la page : l'historique est déjà comme il faut.
+export function relireLaPage(): void {
+  ouvertes = dansLHistorique();
+  location.reload();
+}
 /// Un écran s'est écrit. `ouvre` : son titre n'est plus le même. Les onglets d'une classe sont une seule
 /// fenêtre. Celle qu'un lien ouvre ne compte pas : le retour rend la page d'où l'on vient.
 export function compterLesFenetres(ouvre: boolean): void {

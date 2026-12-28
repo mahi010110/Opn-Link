@@ -49,7 +49,7 @@ const AGISSENT = new RegExp(
 // Sans caméra, « Taper un code » remplace le viseur.
 const PLUS_HAUT = /^(Léa Martin\|verifierIdentite|QR\|code)$/;
 /// L'écran, une fois la page calme : plus rien ne se charge, et rien n'a bougé depuis un moment. Un geste
-/// recharge parfois la page : elle ne répond plus, puis répond de nouveau.
+/// recharge parfois la page : elle ne répond plus, puis dit « Chargement… » avant de répondre de nouveau.
 async function calme(page) {
   for (const fin = Date.now() + 8000; Date.now() < fin; ) {
     const ici = await page
@@ -59,9 +59,12 @@ async function calme(page) {
             let minuterie;
             const attendre = () => {
               clearTimeout(minuterie);
+              // L'historique change sans que l'écran bouge.
+              const ouvertes = history.state?.ouvertes;
               minuterie = setTimeout(() => {
+                if (history.state?.ouvertes !== ouvertes) return attendre();
                 veille.disconnect();
-                fini({ titre: document.title.replace(' · Opn-Link', ''), ouvertes: history.state?.ouvertes ?? 0, retour: !!document.querySelector('[data-geste="retour"]') });
+                fini(!document.getElementById('chargement') && { titre: document.title.replace(' · Opn-Link', ''), ouvertes: history.state?.ouvertes ?? 0, retour: !!document.querySelector('[data-geste="retour"]') });
               }, 100);
             };
             const veille = new MutationObserver(attendre);
@@ -78,16 +81,15 @@ async function calme(page) {
 /// Touche un geste, et rend l'écran d'après. Une caméra ou une page rechargée répond parfois tard : on
 /// attend d'abord que quelque chose bouge, deux secondes au plus.
 async function toucher(page, n) {
-  const ouverteA = await page.evaluate(() => {
+  await page.evaluate(() => {
     window.bouge = new Promise((fini) => {
       new MutationObserver((_, veille) => (veille.disconnect(), fini())).observe(document, { subtree: true, childList: true, characterData: true, attributes: true });
       setTimeout(fini, 2000);
     });
-    return performance.timeOrigin;
   });
   await page.locator('[data-geste]:not([disabled])').nth(n).click();
-  // « Créer une classe » recharge la page. Sur une machine occupée, ça tarde.
-  if (await page.evaluate(() => location.hash === '#creer').catch(() => true)) await page.waitForFunction((avant) => performance.timeOrigin !== avant, ouverteA);
+  // « Créer une classe » recharge la page, qui oublie alors `bouge`. Sur une machine occupée, ça tarde.
+  if (await page.evaluate(() => location.hash === '#creer').catch(() => true)) await page.waitForFunction(() => !window.bouge);
   await page.evaluate(() => window.bouge).catch(() => undefined);
   return calme(page);
 }

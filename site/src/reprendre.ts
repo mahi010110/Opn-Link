@@ -13,7 +13,7 @@ import { COMBIEN, type Lue, lireLesMots } from './phrase';
 import { Relais } from './relais';
 import { nomCorrige } from './responsables';
 import { codeDe, enTitre, enumerer } from './textes';
-import { afficher, cetAppareil, esc, heure, ic, jour, ligneDErreur, remplacer } from './vue';
+import { afficher, cetAppareil, esc, heure, ic, jour, ligneDErreur, relireLaPage, remplacer } from './vue';
 
 const RETOUR = `<button class="btn retour" id="retour" data-geste="retour">${ic('arrow-left', 'ic-20')}Retour</button>`;
 const PAS_LUE: Record<string, string> = {
@@ -42,7 +42,7 @@ export function reprendre(coeur: Coeur, neSOuvrePlus: boolean): void {
 
   const quitter = () => {
     oublierLeLien();
-    location.reload();
+    relireLaPage();
   };
   // Ce que l'appareil suit déjà, et si c'est avec la même phrase.
   const dejaLa = (): ClasseGardee[] => (aNeuf ? [] : classes());
