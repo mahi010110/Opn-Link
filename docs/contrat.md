@@ -223,13 +223,33 @@ quand on le relie, en base64url), l'heure (`quand`), et `t` :
   son système (`navigateur`), et l'heure où il l'a prise (`depuis`) ;
 - `retire` : l'appareil `appareil` est retiré. Il laisse partir ce qui attend, dix secondes
   au plus, puis s'efface ;
-- `parti` : l'appareil qui parle s'efface de lui-même.
+- `parti` : l'appareil qui parle s'efface de lui-même ;
+- `appel` : l'appel d'une classe (`code`), tel que l'a l'appareil qui parle, son journal
+  (`journal`) et son secret (`secret`). Il part quand l'appel s'ouvre, se clôt ou se rouvre,
+  et avec une classe entière ;
+- `lignes` : ce qui vient d'être noté dans l'appel lancé à l'heure `lance`, des lignes de son
+  journal (`lignes`), une fois par seconde au plus.
 
 Ce qui attend trente secondes ne passe pas par ce fil, ni ce qui ne parle que de l'appareil :
 si un fichier ou une feuille entière y sont, ce qu'il lui reste à dire ou à dater. Une
 classe qui arrive se réunit à celle de l'appareil, champ par champ (`site/src/unir.ts`) :
 une liste s'unit, un retrait se garde, et ce qui ne peut être qu'un suit le plus récent. Les
 deux appareils finissent avec la même classe, dans quelque ordre que les mots arrivent.
+
+Un appel tenu sur deux appareils ne se dit que là. Une boîte reçoit les lettres de tout le
+monde, et une ligne `ici` du journal n'est pas signée : venue d'une lettre, elle ferait
+signer quelqu'un d'absent. Chaque appareil rejoue à leur heure les lignes qu'il n'a pas. Pour
+une même personne, la première signature reste, et la dernière heure notée. De deux journaux
+du même appel, celui qui continue l'autre par une clôture ou une réouverture sert de base.
+Clos des deux côtés sans se le dire, une feuille déjà partie ne change plus, et sinon la
+première clôture compte. Une signature que la feuille close n'a pas se garde à part : l'écran
+la montre, et rouvrir l'appel la compte. Un appel plus récent prend la place de celui
+d'avant, sauf s'il est encore ouvert et que quelqu'un y a signé.
+
+Celui qui a lancé l'appel, puis celui qui l'a clos, répond aux apprenants et envoie la feuille.
+Les autres jugent une présence restée cinq secondes sans réponse, à l'heure où elle leur est
+arrivée. Ils envoient la feuille, et annoncent le prochain cours, s'ils ne l'ont pas vue partir
+deux minutes après.
 
 ## Relier un autre appareil
 
@@ -1426,7 +1446,8 @@ données possible ». Pour l'appel :
   porte, trente jours sur les relais ;
 - ce que se disent les appareils d'une même personne reste trente jours sur les
   relais. Un appareil retiré et une classe quittée s'y disent un an : un ordinateur
-  peut rester éteint tout un été. Ce qui sert à relier y reste une heure. La liste
+  peut rester éteint tout un été. Un appel n'y reste que deux jours, et ce qui sert à
+  relier une heure. La liste
   de ses appareils, et ce que chacun a lu et dit sur leur fil, vivent sur l'appareil
   tant qu'il en reste deux ;
 - la copie que rouvre la phrase de secours reste 180 jours sur les relais, et
@@ -1482,8 +1503,9 @@ données possible ». Pour l'appel :
 
 Un événement expire au plus tard trente jours après son arrivée. Un morceau de
 coffre expire au bout de 180 jours, et ce qui efface quelque chose des autres
-appareils d'une personne, `retire` et `quittee`, au bout d'un an. Ce que la classe doit encore pouvoir lire repart
-avant, depuis l'appareil d'un responsable, celui qui l'a écrit ou un autre.
+appareils d'une personne, `retire` et `quittee`, au bout d'un an. Ce que la classe
+doit encore pouvoir lire repart avant, depuis l'appareil d'un responsable, celui qui
+l'a écrit ou un autre.
 L'appareil regarde une fois par jour, quand il a relu tout le fil et la porte : il
 sait alors ce qu'un autre a retiré, et ce qu'un autre a déjà redonné.
 
@@ -1522,9 +1544,9 @@ destinataire. Elles ne sont pas encore figées.
 | `ensemble` | le formateur, à ses propres appareils | le document que la classe signe ensemble, ou la demande à laquelle elle répond (`quoi` vaut alors `demande`) : son titre, combien l'ont fait, sur combien, et l'heure. La salle le montre, sans aucun nom (règle 4) |
 | `adjoint` | l'adjoint invité, au chef seul | sa demande, signée comme celle d'un apprenant, et le jeton de l'invitation |
 | `nom` | l'apprenant, à chaque responsable | son nom corrigé (partie « Le nom corrigé ») |
-| `responsables` | un responsable, à chacun des autres | la porte et les passations, puis une lettre entre responsables (partie du même nom) |
+| `responsables` | un responsable, à chacun des autres, et à lui-même s'il a plusieurs appareils | la porte et les passations, puis une lettre entre responsables (partie du même nom) |
 | `message` | l'apprenant ou un responsable, à celui à qui il écrit | le code de la classe, et le message privé signé (partie « Le message privé ») |
-| `feuille` | le responsable qui a tenu l'appel, à chacun des autres | le code de la classe, le journal de la feuille close, et la porte de la classe ce jour-là (`porte`), quand la clôture ne s'annule plus |
+| `feuille` | le responsable qui a tenu l'appel, à chacun des autres, et à lui-même s'il a plusieurs appareils | le code de la classe, le journal de la feuille close, et la porte de la classe ce jour-là (`porte`), quand la clôture ne s'annule plus |
 | `justification` | l'apprenant, à chaque responsable | le code de la classe, et la justification signée (partie « La justification d'une absence ») |
 | `suivi` | un responsable, à l'apprenant | le code de la classe, et une lettre signée comme entre responsables : un tuteur voit ses présences, ou ne les voit plus |
 | `correction` | le responsable qui a corrigé sa feuille, à l'apprenant dont elle parle | le code de la classe, et une lettre signée comme entre responsables : ce que la feuille dit de lui maintenant |
@@ -1533,7 +1555,7 @@ destinataire. Elles ne sont pas encore figées.
 | `relance` | un responsable, à chaque apprenant qui n'a pas signé | le code de la classe, le document, et une lettre signée comme entre responsables, `{"v":1,"t":"relance","document":<identifiant>}` |
 | `signature` | l'apprenant, à chaque responsable, ou au centre seul quand le document lui est réservé | le code de la classe, sa signature (partie « La signature d'un document »), et l'heure de l'envoi (`quand`). Une signature renvoyée demande un nouveau reçu |
 | `recu-signature` | l'appareil d'un responsable, à l'apprenant | le code de la classe et le reçu |
-| `contreseing` | un responsable, à l'apprenant et aux autres responsables qui reçoivent la signature | le code de la classe, la clé de l'apprenant et le contreseing de sa signature |
+| `contreseing` | un responsable, à l'apprenant, aux autres responsables qui reçoivent la signature, et à lui-même s'il a plusieurs appareils | le code de la classe, la clé de l'apprenant et le contreseing de sa signature |
 | `demande-suivie` | un responsable, à chaque apprenant choisi | le code de la classe, et une demande ou son retrait (partie « La demande suivie »). Celles de toute la classe passent par son fil |
 | `relance-demande` | un responsable, à chaque apprenant qui n'a pas répondu, ou à qui il redemande une réponse | le code de la classe, la demande, et une lettre signée comme entre responsables, `relance` |
 | `reponse` | l'apprenant, à chaque responsable | le code de la classe, sa réponse, et l'heure de l'envoi (`quand`). Une réponse renvoyée demande un nouveau reçu |
@@ -1684,7 +1706,9 @@ nom de l'appareil. Elles disparaîtront avec lui.
 - `appels` : chez un responsable, l'appel qu'il tient dans chaque classe,
   son journal et son secret, par code de classe, et la fin des présences qui
   ont eu leur réponse (`repondues`) : les relais les rendent à chaque
-  ouverture ;
+  ouverture. S'il a plusieurs appareils, un autre le tient (`suivi`), les
+  lignes que les autres ne savent pas encore (`aDire`), et celles que la feuille
+  close n'a pas (`tropTard`) ;
 - `derniere-classe` : le code de la dernière classe montrée ;
 - `classes-de-la-salle` : sur l'ordinateur de la salle, l'état de chaque
   classe, par code ;

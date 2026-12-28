@@ -6,7 +6,7 @@
 import type { Appel, CoeurEntier } from './coeur';
 import type { ContexteEntier } from './contexte';
 import { type Creneau, enTexte, pareil, plusJours } from './creneaux';
-import type { ClasseGardee, Correction, CorrectionEnAttente } from './etat';
+import { type ClasseGardee, type Correction, type CorrectionEnAttente, plusieursAppareils } from './etat';
 import { type FeuilleEntiere, type FeuilleGardee, type PreuveDuRegistre, avecLaFeuille, dejaGardee, huitSemainesAvant, lireFeuille, sansVerifier } from './feuilles';
 import { type Lettre, envoyerPourUnMois } from './lettres';
 import { magasin } from './magasin';
@@ -93,7 +93,7 @@ export function lesFeuillesCloses(o: PourLesFeuilles) {
   const auxAutres = ({ journal, porte }: FeuilleEntiere) => {
     const { code } = o.classe();
     for (const r of o.porte().responsables) {
-      if (r.cle !== moi.cle()) envoyerPourUnMois(coeur, relais, r.boite, { v: 1, t: 'feuille', code, journal, porte });
+      if (r.cle !== moi.cle() || plusieursAppareils()) envoyerPourUnMois(coeur, relais, r.boite, { v: 1, t: 'feuille', code, journal, porte });
     }
   };
   /// Une version neuve d'une feuille d'ici part aux autres responsables et au registre public, et les
@@ -106,8 +106,8 @@ export function lesFeuillesCloses(o: PourLesFeuilles) {
   // Appelé chaque seconde : une feuille ne se partage qu'une fois. Passé huit semaines, seule la base
   // sait encore qu'elle l'a été.
   let partagee = '';
-  const partager = (appel?: Appel) => {
-    if (!appel?.definitive(Date.now()) || appel.empreinte() === partagee) return;
+  const partager = (appel: Appel) => {
+    if (!appel.close() || appel.empreinte() === partagee) return;
     partagee = appel.empreinte();
     const journal = appel.journal();
     if (dejaGardee(toutes(), journal)) return;
@@ -326,8 +326,10 @@ export function lesFeuillesCloses(o: PourLesFeuilles) {
       const limite = plusJours(dateIso(Date.now()), -DIX_ANS);
       await entieres.effacer((await datees()).filter((f) => f.date < limite).map((f) => f.cle));
     },
+    /// Un autre appel prend la place de celui-ci : s'il est clos, sa clôture ne s'annule plus.
+    partager,
     chaqueSeconde: (appel?: Appel) => {
-      partager(appel);
+      if (appel?.definitive(Date.now())) partager(appel);
       corrigerALHeure();
       void allerAuRegistre();
     },

@@ -7,7 +7,7 @@ import { fichiersConfies } from './confier';
 import { arrivee } from './creneaux';
 import { garde, garderDeQuoiLire, idDe, leSuit, lireUnDocument, parEnvoi } from './documents';
 import { ANNULER_MS, type PourLesEnvois, lesEnvoyes, lesReponses } from './envoyes';
-import type { DocumentGarde, EnvoiEnAttente, Relance } from './etat';
+import { type DocumentGarde, type EnvoiEnAttente, type Relance, plusieursAppareils } from './etat';
 import { type Recue, envoyerPourUnMois } from './lettres';
 import { magasin } from './magasin';
 
@@ -120,7 +120,7 @@ export function lesDocumentsEnvoyes(o: PourLesEnvois) {
   /// responsables qui suivent le document les reçoivent tous.
   const contresigner = async (id: string, maniere: 'dessin' | 'nom', trace: string, { prenom, nom }: { prenom: string; nom: string }) => {
     const { code } = o.classe();
-    const autres = o.porte().responsables.filter((r) => r.cle !== moi.cle() && leSuit(r, un(id)!));
+    const autres = o.porte().responsables.filter((r) => (r.cle !== moi.cle() || plusieursAppareils()) && leSuit(r, un(id)!));
     for (const { cle, boite } of aContresigner(un(id)!)) {
       const signature = await preuves.lire(`signature ${id} ${cle}`);
       if (!signature || o.arrete()) continue;

@@ -9,8 +9,10 @@ import type { Coeur } from './coeur';
 import { type Contexte, type ContexteEntier, aLeCoeurEntier, faits } from './contexte';
 import { joursEntre } from './creneaux';
 import { sansClasse } from './entree';
-import { CLASSES_AU_PLUS, type ClasseGardee, classes, ecrire, estResponsable, garderClasse, lire, mesAppareils, oublierClasse, pourUnResponsable } from './etat';
+import { CLASSES_AU_PLUS, type ClasseGardee, classes, ecrire, estResponsable, garderClasse, lire, mesAppareils, oublierClasse, plusieursAppareils, pourUnResponsable } from './etat';
+import { type Lettre, distribuer, recevoir } from './lettres';
 import { type Correspondance, afficherLesMessages } from './messages';
+import type { DUnAppel } from './mon-fil';
 import { attendreLeReseau, charger, oublierLeLien, prendreLaDerniereVersion } from './pages';
 import { enTitre } from './textes';
 import { afficher, cetAppareil, dateIso, esc, horaire, ic, jour, lAppareil, sousLeDoigt } from './vue';
@@ -52,6 +54,8 @@ export interface Suivi {
   apprenant?(cle: string): void;
   /// Un autre appareil de la personne a complété la classe, déjà gardée. Ce qu'on tape à l'écran y reste.
   prendre?(classe: ClasseGardee): void;
+  /// Chez un responsable : ce qu'un autre de ses appareils dit d'un appel de la classe.
+  entendre?(mot: DUnAppel): void;
 }
 
 /// Ce que l'app offre au suivi d'une classe.
@@ -217,6 +221,37 @@ function suivre(classe: ClasseGardee): Suivi {
   }
 }
 
+// Une classe donnée par un autre appareil de la personne arrive parfois après ses lettres, et après son appel : les
+// relais ne les redonnent qu'à l'ouverture suivante. Ils l'attendent ici.
+const EN_AVANCE_AU_PLUS = 1000;
+let lettresEnAvance: Lettre[] = [];
+let motsEnAvance: DUnAppel[] = [];
+let boiteSuivie = false;
+function suivreLaBoite(): void {
+  if (boiteSuivie || !(suivis.size || plusieursAppareils())) return;
+  boiteSuivie = true;
+  recevoir(ctx!.coeur, ctx!.relais, ctx!.moi, (l) => {
+    if ('code' in l && l.code && !suivis.has(l.code) && plusieursAppareils() && lettresEnAvance.length < EN_AVANCE_AU_PLUS) lettresEnAvance.push(l);
+  });
+}
+/// Ce qu'un autre appareil de la personne dit d'un appel.
+export function entendre(mot: DUnAppel): void {
+  const suivi = suivis.get(mot.code);
+  if (suivi) suivi.entendre?.(mot);
+  else motsEnAvance.push(mot);
+}
+function lancerLeSuivi(classe: ClasseGardee): void {
+  const { code } = classe;
+  const suivi = suivre(classe);
+  suivis.set(code, suivi);
+  const mots = motsEnAvance.filter((m) => m.code === code);
+  const lettres = lettresEnAvance.filter((l) => 'code' in l && l.code === code);
+  motsEnAvance = motsEnAvance.filter((m) => m.code !== code);
+  lettresEnAvance = lettresEnAvance.filter((l) => !lettres.includes(l));
+  for (const mot of mots) suivi.entendre?.(mot);
+  distribuer(lettres);
+}
+
 /// Une classe abîmée, ou gardée par une version plus récente. Les autres s'ouvrent quand même. Celle-ci
 /// reste telle quelle, avec l'appel qui y est ouvert (docs/regles.md, règle 10).
 function classeIllisible(code: string, nav: Navigation): Suivi {
@@ -250,7 +285,8 @@ export function ouvrirLesClasses(contexte: Contexte, code?: string): void {
     suivi.arreter();
     suivis.delete(c);
   }
-  for (const classe of gardees) if (!suivis.has(classe.code)) suivis.set(classe.code, suivre(classe));
+  for (const classe of gardees) if (!suivis.has(classe.code)) lancerLeSuivi(classe);
+  suivreLaBoite();
   contexte.relais.changement = bientot;
   if (!minuteEcoulee) {
     document.addEventListener('visibilitychange', () => (document.visibilityState === 'visible' ? reconsiderer() : garderLesVerifiees()));
@@ -301,7 +337,7 @@ export function accueillir(classe: ClasseGardee): void {
   if (arrivent) return ouvrirLesClasses(ctx, code);
   const suite = () => {
     const gardee = classes().find((c) => c.code === code);
-    if (gardee && !suivis.has(code)) suivis.set(code, suivre(gardee));
+    if (gardee && !suivis.has(code)) lancerLeSuivi(gardee);
     actualiser();
   };
   if (classe.role === 'apprenant' || responsables) suite();
@@ -449,7 +485,7 @@ function relancer(code: string): void {
   suivis.get(code)?.arreter();
   suivis.delete(code);
   const classe = classes().find((c) => c.code === code);
-  if (classe) suivis.set(code, suivre(classe));
+  if (classe) lancerLeSuivi(classe);
   if (aLEcran === 'classe' && affichee === code) return ouvrirLesClasses(ctx!, classe ? code : undefined);
   // Celle qui n'est plus là ne reste pas derrière ce qui est à l'écran.
   if (!suivis.has(affichee ?? '')) affichee = duMoment()?.suivi.code;

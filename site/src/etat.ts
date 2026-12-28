@@ -297,6 +297,11 @@ export interface AppelGarde {
   journal: string;
   secret?: string;
   repondues?: string[];
+  /// S'il a plusieurs appareils (appel-en-cours.ts) : un autre tient l'appel, les lignes que les autres ne savent pas
+  /// encore, et celles qu'un appareil a notées sans que la feuille close les ait.
+  suivi?: true;
+  aDire?: string[];
+  tropTard?: string[];
 }
 
 /// Un appareil suit vingt classes au plus (docs/questions-ouvertes.md, « Le nombre de classes »).
@@ -482,6 +487,7 @@ export function noterMesAppareils(neuf: MesAppareils): void {
 }
 /// Cet appareil ne tient pas la place : il ne signe pas de présence, et n'a pas la phrase de secours.
 export const estRelie = (): boolean => !!mesAppareils()?.relie;
+export const plusieursAppareils = (): boolean => !!mesAppareils()?.autres.length;
 
 /// Un appareil qui se relie : ce que l'autre lui a donné, le temps d'annuler.
 export interface Liaison {

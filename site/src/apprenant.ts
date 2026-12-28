@@ -16,7 +16,7 @@ import { avantLe, enRetard, estUnEnvoi, garderDeQuoiLire, leSuit, lireLeTexte, p
 import { lesDocumentsRecus } from './documents-recus';
 import { type Erreurs, nomTape } from './entree';
 import { IDENTITE_A_VERIFIER, garderLIdentite, lireIdentite, memeNom } from './identite';
-import { type AnnonceGardee, type ClasseGardee, type CorrectionRecue, type JustificationGardee, type PresenceGardee, type Relance, classes, ecrire, estRelie, garderClasse, lire, mesAppareils, oublierClasse } from './etat';
+import { type AnnonceGardee, type ClasseGardee, type CorrectionRecue, type JustificationGardee, type PresenceGardee, type Relance, classes, ecrire, estRelie, garderClasse, lire, mesAppareils, oublierClasse, plusieursAppareils } from './etat';
 import type { FichierJoint } from './joindre';
 import { texteADire } from './liens';
 import { type Lettre, ecouterLaPorte, ecouterLeFil, envoyer, envoyerPourUnMois, envoyerUnMessage, quiAttend, recevoir } from './lettres';
@@ -684,8 +684,9 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
       const { lireLeFichier, confierLeFichier } = await fichiers();
       const octets = await lireLeFichier(coeur.lire_fichier(texte).empreinte);
       if (octets) await confierLeFichier(coeur, relais, texte, octets);
-      // Un fichier que le téléphone n'a plus ne partira pas : l'écran le dit, comme un fichier perdu.
-      noterLeJustificatif(texte, { parti: octets ? Date.now() : 0 });
+      // Un fichier que le téléphone n'a plus ne partira pas : l'écran le dit, comme un fichier perdu. S'il a été
+      // joint sur un autre appareil, c'est lui qui l'envoie.
+      if (octets || !plusieursAppareils()) noterLeJustificatif(texte, { parti: octets ? Date.now() : 0 });
       enRoute.delete(texte);
     }
   };
@@ -1080,6 +1081,9 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
       presences = presences.map((p) => (p.seance === l.seance ? { ...p, recu: { quand: l.quand, par: l.par } } : p));
       garder();
       if (vue.ecran === 'sans-reseau') vue = { ecran: 'jour' };
+    } else if ((l.t === 'recu' || l.t === 'refus') && !presences.some((p) => p.seance === l.seance)) {
+      // Signée sur un autre appareil, elle arrive parfois après la réponse.
+      return !plusieursAppareils();
     } else if (l.t === 'arrive' && l.code === classe.code) {
       // L'étiquette dit lequel : la même photo jointe deux fois est deux fichiers. L'empreinte n'est
       // que dans la justification, que seul un responsable a pu ouvrir.

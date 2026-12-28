@@ -3,10 +3,10 @@
 // ses classes. Tout s'arrête quand il ne reste qu'un appareil.
 
 import { sePresenter } from './cet-appareil';
-import { accueillir, congedier } from './classes';
+import { accueillir, congedier, entendre } from './classes';
 import { desserrer, serrer } from './coffre';
 import { type Contexte, aLeCoeurEntier } from './contexte';
-import { CLASSES_AU_PLUS, type ClasseGardee, classes, ecrire, lire, mesAppareils, noterMesAppareils, pourUnResponsable } from './etat';
+import { CLASSES_AU_PLUS, type ClasseGardee, appelGarde, classes, ecrire, lire, mesAppareils, noterMesAppareils, pourUnResponsable } from './etat';
 import { attendreLeFichier, confierLeFichier } from './fichiers';
 import { UN_JOUR } from './lettres';
 import { MON_FIL, type Mot, type Recu, ecouterMonFil, unMot } from './mon-fil';
@@ -132,6 +132,11 @@ export function suivreMesAppareils(ctx: Contexte): void {
     }
     if (!arrete) dire({ t: 'classe', code, entiere, fichiers });
   };
+  /// Celui qui vient de recevoir la classe suit aussi l'appel qui s'y fait.
+  const direSonAppel = (code: string) => {
+    const garde = appelGarde(code);
+    if (garde) dire({ t: 'appel', code, journal: garde.journal, secret: garde.secret });
+  };
   /// La première chose que les autres appareils ne savent pas.
   const aDire = (): (() => void | Promise<void>) | undefined => {
     const { gestes } = connu();
@@ -165,6 +170,7 @@ export function suivreMesAppareils(ctx: Contexte): void {
           return;
         }
         if (arrete) return;
+        if (!neufs) direSonAppel(code);
         noter((c) => {
           c.gestes[code] = [...new Set([...(c.gestes[code] ?? []), ...tous.map(([marque]) => marque)])];
           if (!neufs) c.entieres[`${code} ${miens().moi}`] = quand;
@@ -299,7 +305,10 @@ export function suivreMesAppareils(ctx: Contexte): void {
   const recevoir = (mot: Recu, id: string) => {
     const { moi, relie } = miens();
     if (mot.t === 'retire' && mot.appareil === moi && relie) return void seRetirer();
-    if (mot.de === moi || connu().vus[id]) return;
+    if (mot.de === moi) return;
+    // Un appel n'attend pas son tour, et se relit sans dommage : il n'a pas de place dans `vus`.
+    if (mot.t === 'appel' || mot.t === 'lignes') return entendre(mot);
+    if (connu().vus[id]) return;
     aLire.set(id, mot);
     lireBientot();
   };

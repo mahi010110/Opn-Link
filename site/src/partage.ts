@@ -8,7 +8,7 @@ import type { CoeurEntier } from './coeur';
 import type { ContexteEntier } from './contexte';
 import type { Creneau } from './creneaux';
 import { leSuit } from './documents';
-import type { ClasseGardee, IdentiteGardee, MailPrepare, Redemande, RelanceDUnEnvoi, Suite, TuteurGarde } from './etat';
+import { type ClasseGardee, type IdentiteGardee, type MailPrepare, type Redemande, type RelanceDUnEnvoi, type Suite, type TuteurGarde, plusieursAppareils } from './etat';
 import type { PreuveDuRegistre } from './feuilles';
 import { envoyer, envoyerPourUnMois } from './lettres';
 import { nomsAJour, passationsDe, porteAJour, union } from './responsables';
@@ -100,9 +100,9 @@ function tuteursAJour(coeur: CoeurEntier, connus: TuteurGarde[] = [], recus: Tut
 export const chefActuel = (ctx: ContexteEntier, classe: ClasseGardee): string =>
   ctx.coeur.chef_actuel(classe.code, classe.passations ?? [], ctx.coeur.lire_porte(classe.code, classe.porte).responsables[0].cle);
 
-/// Écrit aux autres responsables, chacun dans sa boîte. La porte et les passations voyagent aussi à
-/// côté de la lettre : celui qui la reçoit met d'abord sa porte à jour, pour reconnaître la
-/// signature d'un responsable qu'il ne connaissait pas encore.
+/// Écrit aux autres responsables, chacun dans sa boîte, et dans la sienne s'il a plusieurs appareils. La
+/// porte et les passations voyagent aussi à côté de la lettre : celui qui la reçoit met d'abord sa porte
+/// à jour, pour reconnaître la signature d'un responsable qu'il ne connaissait pas encore.
 function ecrireAChacun(
   ctx: ContexteEntier,
   classe: ClasseGardee,
@@ -114,7 +114,7 @@ function ecrireAChacun(
   const { coeur, relais, moi } = ctx;
   const lettre = moi.ecrire_aux_responsables(classe.code, JSON.stringify(contenu), quand);
   for (const r of coeur.lire_porte(classe.code, classe.porte).responsables) {
-    if (r.cle === moi.cle() || !pourLui(r)) continue;
+    if ((r.cle === moi.cle() && !plusieursAppareils()) || !pourLui(r)) continue;
     partir(coeur, relais, r.boite, { v: 1, t: 'responsables', code: classe.code, porte: classe.porte, passations: classe.passations ?? [], lettre });
   }
 }

@@ -36,6 +36,8 @@
     "pannes": "node tests/pannes.mjs",
     "place": "node tests/place.mjs",
     "appareils": "node tests/appareils.mjs",
+    "appareils-appel": "node tests/appareils-appel.mjs",
+    "appareils-coupures": "node tests/appareils-coupures.mjs",
     "secours": "node tests/secours.mjs",
     "secours-responsables": "node tests/secours-responsables.mjs",
     "beaucoup": "node tests/beaucoup.mjs",

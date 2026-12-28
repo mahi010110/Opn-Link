@@ -2,7 +2,7 @@
 // d'elle (docs/contrat.md, « Le fil de ses appareils »).
 
 import type { Contexte } from './contexte';
-import type { AutreAppareil, ClasseGardee } from './etat';
+import { type AutreAppareil, type ClasseGardee, mesAppareils } from './etat';
 import { TRENTE_JOURS, UN_JOUR, secondes } from './lettres';
 
 export type Mot =
@@ -16,20 +16,33 @@ export type Mot =
   | ({ t: 'principal' } & Omit<AutreAppareil, 'id' | 'retire'>)
   /// Un appareil qu'on retire, ou qui s'en va.
   | { t: 'retire'; appareil: string }
-  | { t: 'parti' };
+  | { t: 'parti' }
+  /// L'appel d'une classe, tel que l'a l'appareil qui parle : il vient de s'ouvrir, de se clore ou de se rouvrir.
+  | { t: 'appel'; code: string; journal: string; secret?: string }
+  /// Ce qui vient d'y être noté : des lignes du journal de l'appel lancé à cette heure.
+  | { t: 'lignes'; code: string; lance: number; lignes: string[] };
+export type DUnAppel = Extract<Mot, { t: 'appel' | 'lignes' }>;
 /// `de` : l'appareil qui le dit.
 export type Recu = Mot & { v: 1; de: string; quand: number };
 
 const etiquette = ({ coeur, moi }: Pick<Contexte, 'coeur' | 'moi'>): string => coeur.etiquette_du_fil(moi.fil());
 
-/// Un mot, prêt pour les relais. Ce qui s'efface d'un appareil l'y attend un an : un ordinateur reste parfois
-/// éteint tout un été.
+// Ce qui s'efface d'un appareil l'attend un an sur les relais : un ordinateur reste parfois éteint tout un été. Un
+// appel ne sert que le jour même, et sa feuille part à part (feuilles-closes.ts).
+const JOURS: Partial<Record<Mot['t'], number>> = { retire: 366, quittee: 366, appel: 2, lignes: 2 };
+/// Un mot, prêt pour les relais.
 export function unMot(ctx: Pick<Contexte, 'coeur' | 'moi'>, de: string, mot: Mot): string {
   const { coeur, moi } = ctx;
   const texte = JSON.stringify({ v: 1, de, quand: Date.now(), ...mot } satisfies Recu);
   const maintenant = secondes();
-  const jusqua = maintenant + (mot.t === 'retire' || mot.t === 'quittee' ? 366 * UN_JOUR : TRENTE_JOURS);
+  const { [mot.t]: jours } = JOURS;
+  const jusqua = maintenant + (jours ? jours * UN_JOUR : TRENTE_JOURS);
   return coeur.evenement_nostr(etiquette(ctx), jusqua, coeur.chiffrer_pour_le_fil(moi.fil(), texte), maintenant);
+}
+/// Le dit aux autres appareils de la personne, si elle en a.
+export function direAuxMiens(ctx: Pick<Contexte, 'coeur' | 'moi' | 'relais'>, mot: Mot): void {
+  const miens = mesAppareils();
+  if (miens?.autres.length) ctx.relais.publier(unMot(ctx, miens.moi, mot));
 }
 
 export const MON_FIL = 'mes-appareils';
