@@ -118,6 +118,12 @@ try {
   const chargees = polices.filter((f) => f.startsWith('loaded')).sort().join(' ; ');
   verifier(chargees === 'loaded U+0-FF ; loaded U+100-2BA ; loaded U+102-103', `les lettres plus rares d’un nom s’affichent dans la même police, sans réseau (${chargees})`);
   await telLea.reload();
+  await telLea.click('[data-geste="secours"]');
+  const mots = telLea.locator('.mots li');
+  await mots.last().waitFor();
+  const [combien, vides] = [await mots.count(), await mots.filter({ hasNotText: /\p{L}{4}/u }).count()];
+  verifier(combien === 12 && !vides, 'elle lit les douze mots de sa phrase de secours');
+  await telLea.click('[data-geste="retour"]');
   await telLea.click('[data-geste="ouvrirLeJoint"]');
   await telLea.locator('.feuille').waitFor();
   verifier((await texteDe(telLea)).includes('Lundi 23, le cours a lieu en salle B12.'), 'elle lit aussi le PDF joint à une annonce, qu’elle n’avait pas encore ouvert');
