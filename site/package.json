@@ -36,6 +36,7 @@
     "pannes": "node tests/pannes.mjs",
     "place": "node tests/place.mjs",
     "secours": "node tests/secours.mjs",
+    "secours-responsables": "node tests/secours-responsables.mjs",
     "beaucoup": "node tests/beaucoup.mjs",
     "avant-apres": "node outils/avant-apres.mjs"
   },

@@ -18,8 +18,8 @@ import { aLaClasse, avancer, boiteDe, capturer, capturerLEchec, classeDe, conclu
 const MERCREDI = new Date('2026-11-18T09:05:00+01:00');
 const ENTREE = MERCREDI.getTime() - 9 * 86_400_000;
 regler(MERCREDI);
-const relais = await lancerRelais(0, { horloge });
-const leReseau = await reseau(relais);
+const [relais, second] = await Promise.all([lancerRelais(0, { horloge }), lancerRelais(0, { horloge })]);
+const [leReseau, leSecond] = [await reseau(relais), await reseau(second)];
 const LISTE = { principaux: [relais.url], secours: [] };
 const navigateur = await lancerLeNavigateur();
 
@@ -34,10 +34,10 @@ const soir = uneClasse('Atelier du soir', [['Nadia', 'Colin', nadia]], [LEA], EN
 /// Les mots d'une phrase, d'après une autre bibliothèque que la nôtre.
 const motsDe = (phrase) => entropyToMnemonic(Buffer.from(phrase.texte(), 'base64url'), wordlist).normalize('NFC').split(/\s/);
 const coffreDeLea = phraseDeLea.coffre();
-const morceau = (nom, coffre = coffreDeLea) => relais.gardes.find((e) => e.kind === 30078 && e.pubkey === coffre.auteur() && e.tags[0][1] === coffre.etiquette(nom));
+const morceau = (nom, coffre = coffreDeLea, ou = relais) => ou.gardes.find((e) => e.kind === 30078 && e.pubkey === coffre.auteur() && e.tags[0][1] === coffre.etiquette(nom));
 /// Ce que dit un morceau, ou rien s'il est vidé.
-const ouvert = (nom, coffre = coffreDeLea) => {
-  const octets = Buffer.from(coffre.ouvrir(morceau(nom, coffre).content));
+const ouvert = (nom, coffre = coffreDeLea, ou = relais) => {
+  const octets = Buffer.from(coffre.ouvrir(morceau(nom, coffre, ou).content));
   return octets.length ? JSON.parse(octets[0] === 0x1f ? gunzipSync(octets) : octets) : undefined;
 };
 /// Combien de morceaux de coffre sont venus : ils n'ont pas d'étiquette `x`.
@@ -118,7 +118,7 @@ try {
 
   // Un autre téléphone, vide. Elle se trompe d'abord.
   const mots = motsDe(phraseDeLea);
-  const neuf = await ouvrir('neuf', {}, { liste: { principaux: leReseau.urls, secours: [] } });
+  const neuf = await ouvrir('neuf', {}, { liste: { principaux: [...leReseau.urls, ...leSecond.urls], secours: [] } });
   await neuf.locator('[data-geste="secours"]').waitFor();
   await seTient(neuf, '297-premier-ecran', 'le premier écran, avec « J’ai une phrase de secours »');
   const clesDuNeuf = await gardeDe(neuf, 'neuf', 'cles');
@@ -151,11 +151,11 @@ try {
   await neuf.locator('#lus', { hasText: '12 mots sur 12' }).waitFor();
 
   // Sans réseau, elle attend. Rien d'autre ne se fait.
-  leReseau.couper();
+  for (const r of [leReseau, leSecond]) r.couper();
   await neuf.click('#chercher');
   await neuf.locator('#lus', { hasText: 'Pas de réseau. Je cherche ta copie dès qu’il revient.' }).waitFor();
   verifier(true, 'sans réseau, l’écran le dit, et cherchera dès qu’il revient');
-  leReseau.retablir();
+  for (const r of [leReseau, leSecond]) r.retablir();
   await neuf.locator('h2', { hasText: 'Léa Martin' }).waitFor({ timeout: 25_000 });
   const apercu = await texteDe(neuf);
   verifier(
@@ -264,25 +264,32 @@ try {
   await neuf.evaluate(() => delete document.hidden);
   verifier(avantDePasser.join() === `${venus() - 1},0`, 'l’app passe derrière : la présence rejoint la copie sans attendre');
 
-  // Elle arrête la copie, puis la refait.
+  // Elle arrête la copie. L'un des deux relais est injoignable à ce moment-là : il en a encore les morceaux.
+  const PARTOUT = ['moi', sio2.code, soir.code];
+  await jusqua(() => PARTOUT.every((nom) => morceau(nom, coffreDeLea, second) && ouvert(nom, coffreDeLea, second)), 'la copie sur le second relais');
   await neuf.click('[data-geste="moi"]');
   await neuf.click('[data-geste="secours"]');
   await neuf.locator('#copie', { hasText: 'Arrêter' }).waitFor();
   await seTient(neuf, '304-secours-note', '« Secours », une fois la phrase notée');
+  leSecond.couper();
   await neuf.click('#copie');
   await neuf.locator('#copie', { hasText: 'Refaire' }).waitFor();
-  await jusqua(() => ['moi', sio2.code, soir.code].every((nom) => !ouvert(nom)), 'les morceaux vidés');
-  verifier(['moi', sio2.code, soir.code].every((nom) => Number(morceau(nom).tags[1][1]) - horloge() / 1000 < 87_000), '« Arrêter » : chaque morceau laisse la place à un vide, qui s’efface le lendemain');
+  await jusqua(() => PARTOUT.every((nom) => !ouvert(nom)), 'les morceaux vidés');
+  await neuf.locator('.mono', { hasText: /effacée d’Internet le mer\. 18 nov\./ }).waitFor();
+  verifier(PARTOUT.every((nom) => Number(morceau(nom).tags[1][1]) - horloge() / 1000 < 87_000), '« Arrêter » : chaque morceau laisse la place à un vide, qui s’efface le lendemain');
   await capturer(neuf, '305-copie-arretee');
   const arretee = venus();
   await unMessage(lea, 'Tu passes à l’oral jeudi.');
   await jusqua(async () => (await classeDe('neuf')).messages.some((m) => m.texte.includes('l’oral')), 'le message de l’oral');
   await avancer(6 * 60_000);
   await neuf.waitForTimeout(1500);
+  verifier(venus() === arretee && PARTOUT.every((nom) => ouvert(nom, coffreDeLea, second)), 'la copie arrêtée, plus rien ne part');
+  leSecond.retablir();
   await neuf.reload();
   await neuf.locator('.semaine').waitFor();
-  await neuf.waitForTimeout(1500);
-  verifier(venus() === arretee, 'la copie arrêtée, plus rien ne part, même en rouvrant l’app');
+  await jusqua(() => PARTOUT.every((nom) => !ouvert(nom, coffreDeLea, second)), 'les morceaux du second relais vidés');
+  await neuf.waitForTimeout(1000);
+  verifier(PARTOUT.every((nom) => !ouvert(nom)), 'l’autre relais revient : l’app vide aussi ce qu’il avait');
   const autre = await ouvrir('autre', {});
   await autre.locator('[data-geste="secours"]').waitFor();
   await taper(autre, mots.join(' '));
@@ -322,7 +329,6 @@ try {
 } finally {
   await navigateur.close();
   serveur.close();
-  await leReseau.fermer();
-  await relais.fermer();
+  await Promise.all([leReseau, leSecond, relais, second].map((x) => x.fermer()));
 }
 conclure();

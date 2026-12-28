@@ -174,17 +174,22 @@ passe derrière. Il le renvoie au bout de trente jours. Chaque envoi date d'apr�
 précédent, d'une seconde au moins. Un relais qui a plus récent répond « replaced: », et
 ce n'est pas un refus. Le morceau d'une classe quittée se vide. Quand la personne arrête
 sa copie, tous se vident. Un morceau vidé expire le lendemain. Un relais injoignable ce
-jour-là garde l'ancien, chiffré, jusqu'à ce qu'il expire.
+jour-là garde l'ancien, chiffré : à chaque ouverture, l'app écoute tous ses morceaux, et
+vide ceux d'avant l'arrêt. Ce vide date du jour de l'arrêt : il ne remplace pas ce qu'un
+autre appareil a écrit depuis.
 
 L'appareil qui a montré les mots, ou à qui on les a tapés, écoute `moi`. Une place qui a
 un `depuis` plus grand que la sienne, ou le même et un `id` plus grand, l'emporte : il
 n'écrit plus rien, n'ouvre plus les classes et le dit. Une place plus ancienne ne compte
-pas, et la sienne repart. Un `moi` qu'il ne sait pas lire vient d'une version plus
-récente : il n'écrit pas par-dessus.
+pas, et la sienne repart. Si `moi` est vidé après son dernier envoi, c'est que l'ancien
+appareil a arrêté sa copie sans réseau, sans rien savoir : tout repart. Un `moi` qu'il ne
+sait pas lire vient d'une version plus récente : il n'écrit pas par-dessus.
 
 Reprendre sa place : lire les morceaux, écrire les clés et les classes, tirer une place
-neuve, plus récente que celle de la copie, puis envoyer `moi`. Un apprenant le dit aux
-responsables par une demande d'entrée signée, marquée `reprise`.
+neuve, plus récente que celle de la copie, puis tout renvoyer, car un relais a pu perdre
+un morceau. Un apprenant le dit aux responsables par une demande d'entrée signée, marquée
+`reprise`. Sur l'appareil qui a déjà cette phrase, rien ne s'efface : la classe d'un
+responsable s'unit à la sienne, comme avec une lettre entre responsables.
 
 ## Le fil de ses appareils
 

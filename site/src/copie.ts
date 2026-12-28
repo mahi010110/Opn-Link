@@ -24,7 +24,7 @@ let aRegarder = 0;
 let partieA = -Infinity;
 let aChange = false;
 let enCours = false;
-// Ce qu'on a lu de sa place et qu'on ne comprend pas : une version plus récente l'a écrit, on n'y touche pas.
+// Ce qu'on a lu de sa place ne se comprend pas : on n'écrit pas par-dessus.
 let dUneAutreVersion = false;
 // L'heure du dernier événement de ce coffre, en secondes : le suivant doit être plus récent pour le remplacer.
 let dernier = 0;
@@ -78,10 +78,7 @@ function aGarder(place: Place): Map<string, Voulu> {
 }
 
 /// Un morceau vide prend la place d'un autre, et s'efface le lendemain.
-function vider(noms: string[]): string[] {
-  const quand = aLaSuite();
-  return noms.map((nom) => coffre.evenement(nom, new Uint8Array(), quand + UN_JOUR, quand));
-}
+const vider = (noms: string[], quand: number): string[] => noms.map((nom) => coffre.evenement(nom, new Uint8Array(), secondes() + UN_JOUR, quand));
 
 async function regarder(): Promise<void> {
   const { morceaux = {}, place } = secours();
@@ -98,10 +95,10 @@ async function regarder(): Promise<void> {
   if (!partent.length && !quittees.length) return;
   const quand = aLaSuite();
   partieA = Date.now();
-  await ctx!.relais.confier([...vider(quittees), ...partent.map(([nom, octets]) => coffre.evenement(nom, octets, quand + DUREE, quand))]);
+  await ctx!.relais.confier([...vider(quittees, quand), ...partent.map(([nom, octets]) => coffre.evenement(nom, octets, quand + DUREE, quand))]);
   const apres = secours();
   // On l'a arrêtée pendant qu'elle partait.
-  if (apres.arretee) return vider(partent.map(([nom]) => nom)).forEach((e) => ctx!.relais.publier(e));
+  if (apres.arretee) return toutVider(partent.map(([nom]) => nom));
   const gardes = { ...apres.morceaux };
   for (const nom of quittees) delete gardes[nom];
   for (const [nom, , empreinte] of partent) gardes[nom] = { empreinte, quand };
@@ -120,27 +117,53 @@ function passer(): void {
     });
 }
 
+/// Vide ces morceaux partout. `arretee` date ce vide : un relais injoignable ce jour-là se videra plus tard, sans
+/// toucher à ce qu'un autre appareil a pu écrire depuis.
+function toutVider(noms: string[]): void {
+  const quand = aLaSuite();
+  noterLeSecours({ arretee: quand * 1000, morceaux: undefined });
+  for (const e of vider(noms, quand)) ctx!.relais.publier(e);
+}
+
+/// Écoute sa place. Une fois la copie arrêtée, écoute tous ses morceaux : un relais peut en avoir encore.
+function ecouter(): void {
+  const seulementMoi = secours().arretee ? {} : { '#d': [coffre.etiquette(MOI)] };
+  ctx!.relais.ecouter('place', { kinds: [SORTE], authors: [coffre.auteur()], ...seulementMoi }, lireUnMorceau);
+}
+function lireUnMorceau({ content, created_at: quand, tags }: EvenementNostr): void {
+  dernier = Math.max(dernier, quand);
+  const { arretee, morceaux } = secours();
+  const etiquette = tags.find(([nom]) => nom === 'd')?.[1];
+  const nom = [MOI, ...classes().map((c) => c.code)].find((n) => coffre.etiquette(n) === etiquette);
+  const octets = coffre.ouvrir(content);
+  if (!octets.length) {
+    // L'ancien appareil, sans réseau depuis longtemps, a arrêté sa copie : la nôtre repart en entier.
+    if (nom !== MOI || arretee || quand <= (morceaux?.[MOI]?.quand ?? Infinity)) return;
+    noterLeSecours({ morceaux: {} });
+    aRegarder = 0;
+    return;
+  }
+  if (nom === MOI) lireLaPlace(octets, quand);
+  if (nom && arretee && quand * 1000 < arretee) for (const e of vider([nom], arretee / 1000)) ctx!.relais.publier(e);
+}
 /// Qui tient la place, d'après les relais : cet appareil, ou un autre depuis.
-function lireLaPlace(e: EvenementNostr): void {
-  dernier = Math.max(dernier, e.created_at);
-  const octets = coffre.ouvrir(e.content);
-  if (!octets.length) return;
-  let vue: Place;
+function lireLaPlace(octets: Uint8Array, quand: number): void {
+  let vue: Place | undefined;
   try {
     vue = (JSON.parse(new TextDecoder().decode(octets)) as MorceauDeMoi).place;
-    dUneAutreVersion = !vue.id;
   } catch {
-    dUneAutreVersion = true;
+    // Une version plus récente l'a écrit autrement.
   }
-  if (dUneAutreVersion) return;
+  dUneAutreVersion = !vue?.id;
+  if (!vue?.id) return;
   const { place, morceaux } = secours();
-  if (vue!.id === place?.id) return;
-  if (!place || passeDevant(vue!, place)) {
-    noterLeSecours({ remplacee: Math.min(vue!.depuis, Date.now()) });
+  if (vue.id === place?.id) return;
+  if (!place || passeDevant(vue, place)) {
+    noterLeSecours({ remplacee: Math.min(vue.depuis, Date.now()) });
     return location.reload();
   }
   // Un appareil d'avant a écrit après nous : la nôtre repart.
-  noterLeSecours({ morceaux: { ...morceaux, [MOI]: { empreinte: '', quand: e.created_at } } });
+  noterLeSecours({ morceaux: { ...morceaux, [MOI]: { empreinte: '', quand } } });
   aRegarder = 0;
 }
 
@@ -166,7 +189,7 @@ export function tenirSaPlace(contexte: Contexte): void {
   coffre = laPhrase(ctx.coeur).coffre();
   dernier = Math.max(0, ...Object.values(secours().morceaux ?? {}).map((m) => m.quand));
   if (secours().aDire) direLaReprise(ctx);
-  ctx.relais.ecouter('place', { kinds: [SORTE], authors: [coffre.auteur()], '#d': [coffre.etiquette(MOI)] }, lireLaPlace);
+  ecouter();
   addEventListener('garde', () => {
     aChange = true;
     aRegarder = Math.min(aRegarder, Math.max(Date.now() + REGROUPE_MS, partieA + ENTRE_DEUX_MS));
@@ -182,17 +205,17 @@ export function tenirSaPlace(contexte: Contexte): void {
 
 /// « C'est noté », ou la copie qu'on refait.
 export function garderUneCopie(): void {
-  const { notee, place } = secours();
+  const { notee, place, arretee } = secours();
   noterLeSecours({ notee: notee ?? Date.now(), place: place ?? nouvellePlace(Date.now()), arretee: undefined });
+  if (arretee) ecouter();
   aRegarder = 0;
   passer();
 }
 
 /// La copie s'arrête, et ce que les relais en ont s'efface.
 export function arreterLaCopie(): void {
-  const { morceaux = {} } = secours();
-  noterLeSecours({ arretee: Date.now(), morceaux: undefined });
-  for (const e of vider(Object.keys(morceaux))) ctx!.relais.publier(e);
+  toutVider(Object.keys(secours().morceaux ?? {}));
+  ecouter();
 }
 
 /// Quand la copie est partie pour la dernière fois, ou rien si elle attend encore.

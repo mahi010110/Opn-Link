@@ -143,7 +143,7 @@ export function reprendre(coeur: Coeur, neSOuvrePlus: boolean): void {
          <div class="faits-liste">
            ${manquent ? `<p>${manquent > 1 ? `${manquent} de tes classes ne sont pas dans la copie. Redemande leur code` : 'Une de tes classes n’est pas dans la copie. Redemande son code'} à un responsable.</p>` : ''}
            ${suit ? '<p>Tes messages et ce que tu as signé reviennent. Un fichier de plus d’un mois peut attendre qu’un responsable ouvre l’app.</p>' : ''}
-           ${tient ? '<p>Les feuilles de présence et les messages ne sont pas dans la copie. Seuls ceux du dernier mois reviennent.</p>' : ''}
+           ${tient ? '<p>Ce qu’on t’a envoyé depuis un mois revient. Tes feuilles de présence ne sont pas dans la copie.</p>' : ''}
            <p>Ton ancien téléphone n’aura plus ta place.</p>
            ${suit ? '<p>Tes responsables verront que tu as changé d’appareil.</p>' : ''}
            ${remplace(phrase)}

@@ -34,6 +34,8 @@ export interface Copie {
   manquent: number;
   /// Quand elle est partie, en millisecondes.
   quand: number;
+  /// La date de chaque morceau, sans son empreinte : tous repartiront de l'appareil qui la reprend. Un relais
+  /// a pu en perdre.
   morceaux: NonNullable<Secours['morceaux']>;
 }
 
@@ -70,12 +72,11 @@ async function desserrer(octets: Uint8Array): Promise<string> {
 }
 
 /// Un morceau relu, ou rien s'il a été vidé. Il vient peut-être d'une version plus récente.
-async function relire<T extends { v: 1 }>(octets: Uint8Array): Promise<{ morceau: T; texte: string } | undefined> {
+async function relire<T extends { v: 1 }>(octets: Uint8Array): Promise<T | undefined> {
   if (!octets.length) return undefined;
-  const texte = await desserrer(octets);
-  const morceau = JSON.parse(texte) as T;
+  const morceau = JSON.parse(await desserrer(octets)) as T;
   if (morceau.v !== 1) throw new Error('version-plus-recente');
-  return { morceau, texte };
+  return morceau;
 }
 
 /// Ce que les relais gardent sous une phrase, ou rien. Vingt classes pèsent un million de caractères : la
@@ -87,21 +88,19 @@ export async function lireLaCopie(coeur: Coeur, relais: Relais, phrase: Phrase):
     const d = e.tags.find(([nom]) => nom === 'd')?.[1] ?? '';
     if (e.created_at > (derniers.get(d)?.created_at ?? 0)) derniers.set(d, e);
   }
-  const ouvrir = async <T extends { v: 1 }>(nom: string) => {
+  const morceaux: Copie['morceaux'] = {};
+  const ouvrir = async <T extends { v: 1 }>(nom: string): Promise<T | undefined> => {
     const e = derniers.get(coffre.etiquette(nom));
     const lu = e && (await relire<T>(coffre.ouvrir(e.content)));
-    return lu && { morceau: lu.morceau, garde: { empreinte: await empreinteDe(lu.texte), quand: e.created_at } };
+    if (lu) morceaux[nom] = { empreinte: '', quand: e.created_at };
+    return lu;
   };
-  const lu = await ouvrir<MorceauDeMoi>(MOI);
-  if (!lu) return undefined;
-  const morceaux: Copie['morceaux'] = {};
+  const moi = await ouvrir<MorceauDeMoi>(MOI);
+  if (!moi) return undefined;
   const classes: ClasseGardee[] = [];
-  for (const code of lu.morceau.classes) {
-    const classe = await ouvrir<MorceauDeClasse>(code);
-    if (!classe) continue;
-    classes.push(classe.morceau.classe);
-    morceaux[code] = classe.garde;
+  for (const code of moi.classes) {
+    const lu = await ouvrir<MorceauDeClasse>(code);
+    if (lu) classes.push(lu.classe);
   }
-  const quand = Math.max(...[lu.garde, ...Object.values(morceaux)].map((g) => g.quand)) * 1000;
-  return { moi: lu.morceau, classes, manquent: lu.morceau.classes.length - classes.length, quand, morceaux };
+  return { moi, classes, manquent: moi.classes.length - classes.length, quand: Math.max(...Object.values(morceaux).map((m) => m.quand)) * 1000, morceaux };
 }

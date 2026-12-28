@@ -14,7 +14,7 @@ export function pageDuSecours(ctx: Contexte, retour: () => void, redessiner: () 
   const laCopie = (): string => {
     const { arretee } = secours();
     const partie = derniereCopie();
-    const etat = arretee ? 'rien n’en reste sur Internet' : partie ? `partie le ${jour(partie)}, ${heure(partie)}` : 'part dès qu’il y a du réseau';
+    const etat = arretee ? (ctx.relais.attend ? 's’efface d’Internet dès qu’il y a du réseau' : `effacée d’Internet le ${jour(arretee)}, ${heure(arretee)}`) : partie ? `partie le ${jour(partie)}, ${heure(partie)}` : 'part dès qu’il y a du réseau';
     const bouton = arretee ? `<button class="btn" id="copie" data-geste="refaireLaCopie">Refaire</button>` : `<button class="btn" id="copie" data-geste="arreterLaCopie">Arrêter</button>`;
     return `<section class="bloc"><p class="etiquette">La copie de tes classes</p>
       <div class="liste"><div class="rangee"><div><b>${arretee ? 'Copie arrêtée' : 'Copie chiffrée, sur Internet'}</b><span class="mono">${etat}</span></div>${bouton}</div></div>
