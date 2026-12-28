@@ -38,6 +38,7 @@
     "secours": "node tests/secours.mjs",
     "secours-responsables": "node tests/secours-responsables.mjs",
     "beaucoup": "node tests/beaucoup.mjs",
+    "unir": "node tests/unir.mjs",
     "avant-apres": "node outils/avant-apres.mjs"
   },
   "devDependencies": {
