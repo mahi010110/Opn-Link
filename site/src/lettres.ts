@@ -200,8 +200,12 @@ export function ecouterLaPorte(coeur: Coeur, relais: Relais, code: string, rappe
   });
 }
 
+/// Ce que publie un appareil sous le code qu'il montre pour en relier un autre (liaison.ts). Il a la forme
+/// du code d'une classe : c'est ce qui les distingue.
+export const UNE_OFFRE = JSON.stringify({ v: 1, t: 'offre' });
+
 /// Cherche la porte d'une classe sur les relais. Rend la porte, avec tout ce qui voyage sous son
-/// étiquette, déchiffré. Rend le code d'erreur du cœur si rien ne va.
+/// étiquette, déchiffré. Rend le code d'erreur du cœur si rien ne va, ou `code-d-appareil`.
 export async function chercherPorte(coeur: Coeur, relais: Relais, code: string, chef?: string): Promise<{ porte: ReturnType<Coeur['choisir_porte']>; textes: string[] }> {
   const evenements = await relais.chercher({ kinds: [8571], '#x': [coeur.etiquette_de_classe(code)] });
   const textes: string[] = [];
@@ -213,6 +217,7 @@ export async function chercherPorte(coeur: Coeur, relais: Relais, code: string, 
       // Ce qui ne se déchiffre pas n'est pas une porte de cette classe.
     }
   }
+  if (textes.some((t) => t === UNE_OFFRE)) throw new Error('code-d-appareil');
   return { porte: coeur.choisir_porte(code, textes, chef), textes };
 }
 
@@ -223,6 +228,9 @@ export function lireLien(hash: string): { code: string; chef: string } | undefin
   const m = /^#r=([a-z0-9]{15})\.([A-Za-z0-9_-]{44})$/.exec(hash);
   return m ? { code: m[1], chef: m[2] } : undefined;
 }
+
+/// Le lien que montre un appareil pour en relier un autre.
+export const lireLienDAppareil = (hash: string): string | undefined => /^#l=([a-z0-9]{15})$/.exec(hash)?.[1];
 
 export function lireLienDAdjoint(hash: string): { code: string; chef: string; jeton: string; role: 'formateur' | 'centre' } | undefined {
   const m = /^#a=([a-z0-9]{15})\.([A-Za-z0-9_-]{44})\.([A-Za-z0-9_-]{22})\.([fc])$/.exec(hash);

@@ -6,7 +6,7 @@ import type { Coeur, Phrase } from './coeur';
 import { type Copie, lireLaCopie, nouvellePlace, sonNom } from './coffre';
 import { type Contexte, avisDuNavigateur, nomDe } from './contexte';
 import { auRetourDuReseau } from './entree';
-import { type ClasseGardee, type Reprise, classes, ecrire, listeDesRelais, lire, neSeGardePas } from './etat';
+import { type AutreAppareil, type ClasseGardee, type MesAppareils, type Reprise, classes, ecrire, estRelie, listeDesRelais, lire, mesAppareils, neSeGardePas } from './etat';
 import { ANNULER_MS, reprendreLaPlace } from './ma-place';
 import { oublierLeLien } from './pages';
 import { COMBIEN, type Lue, lireLesMots } from './phrase';
@@ -44,10 +44,17 @@ export function reprendre(coeur: Coeur, neSOuvrePlus: boolean): void {
     oublierLeLien();
     relireLaPage();
   };
-  // Ce que l'appareil suit déjà, et si c'est avec la même phrase.
+  // Ce que l'appareil suit déjà, et si c'est avec la même phrase. Un appareil relié n'a que les clés.
   const dejaLa = (): ClasseGardee[] => (aNeuf ? [] : classes());
-  const chezLui = (phrase: Phrase): boolean => !aNeuf && lire<string>('phrase') === phrase.texte();
-  const remplace = (phrase: Phrase): string => (aNeuf || (dejaLa().length && !chezLui(phrase)) ? `<p>Ce que garde déjà ${cetAppareil()} s’efface.</p>` : '');
+  const chezLui = (phrase: Phrase, cles = phrase.appareil().secrets()): boolean =>
+    !aNeuf && (lire<string>('phrase') === phrase.texte() || (estRelie() && lire<string>('cles') === cles));
+  const remplace = (lui: boolean): string => (aNeuf || (dejaLa().length && !lui) ? `<p>Ce que garde déjà ${cetAppareil()} s’efface.</p>` : '');
+  /// Ceux que la personne avait reliés le restent.
+  const avecSesAppareils = (autres: AutreAppareil[] = []): { appareils?: MesAppareils } => {
+    const ici = aNeuf ? undefined : mesAppareils()?.moi;
+    const restent = autres.filter((a) => a.id !== ici);
+    return restent.length ? { appareils: { moi: ici ?? coeur.nouvel_identifiant(), aDire: true, autres: restent } } : {};
+  };
 
   // Le champ s'écrit une fois : le réécrire à chaque lettre gênerait le clavier.
   const suivreLesMots = (fini: boolean, etat = '') => {
@@ -121,7 +128,7 @@ export function reprendre(coeur: Coeur, neSOuvrePlus: boolean): void {
   const apercu = (phrase: Phrase, { moi, classes: rendues, manquent, quand, morceaux }: Copie) => {
     const ctx: Contexte = { coeur, relais, moi: coeur.Appareil.relire(moi.cles) };
     for (const c of rendues) if (c.secrets) coeur.reprendre_les_secrets(c.code, c.secrets);
-    const lui = chezLui(phrase);
+    const lui = chezLui(phrase, moi.cles);
     const nom = rendues.length ? nomDe(sonNom(ctx, rendues[0])) : moi.nom ? nomDe(moi.nom) : 'Ta place';
     const ligne = (c: ClasseGardee) => {
       const { nom: classe, centre, responsables } = coeur.lire_porte(c.code, c.porte);
@@ -146,7 +153,7 @@ export function reprendre(coeur: Coeur, neSOuvrePlus: boolean): void {
            ${tient ? '<p>Ce qu’on t’a envoyé depuis un mois revient. Tes feuilles de présence ne sont pas dans la copie.</p>' : ''}
            <p>${lui ? 'L’autre appareil' : 'Ton ancien téléphone'} n’aura plus ta place.</p>
            ${suit ? '<p>Tes responsables verront que tu as changé d’appareil.</p>' : ''}
-           ${remplace(phrase)}
+           ${remplace(lui)}
          </div>
          <div id="refus"></div>
        </main>
@@ -158,7 +165,7 @@ export function reprendre(coeur: Coeur, neSOuvrePlus: boolean): void {
           const siennes = rendues.map((c) => (lui || c.role === 'apprenant' ? c : { ...c, effacee: Date.now() }));
           // Plus récente que celle d'avant, même si l'autre appareil avait une horloge en avance.
           const place = nouvellePlace(Math.max(Date.now(), moi.place.depuis + 1));
-          partir({ phrase: phrase.texte(), cles: moi.cles, nom: moi.nom, classes: siennes, place, morceaux, ...(lui ? { chezLui: true } : {}) });
+          partir({ phrase: phrase.texte(), cles: moi.cles, nom: moi.nom, classes: siennes, place, morceaux, ...avecSesAppareils(moi.appareils), ...(lui ? { chezLui: true } : {}) });
         },
       },
     );
@@ -168,7 +175,8 @@ export function reprendre(coeur: Coeur, neSOuvrePlus: boolean): void {
   const sansCopie = (phrase: Phrase) => {
     const lui = chezLui(phrase);
     const siennes = lui ? dejaLa().map((c) => coeur.lire_porte(c.code, c.porte).nom) : [];
-    const efface = remplace(phrase);
+    const efface = remplace(lui);
+    const relies = lui && !estRelie() ? mesAppareils()?.autres : undefined;
     afficher(
       'tel',
       'Reprendre · sans copie',
@@ -187,7 +195,7 @@ export function reprendre(coeur: Coeur, neSOuvrePlus: boolean): void {
         retour: taper,
         reprendre: () =>
           partir(
-            { phrase: phrase.texte(), cles: lui ? lire<string>('cles')! : phrase.appareil().secrets(), classes: [], place: nouvellePlace(Date.now()), morceaux: {}, ...(lui ? { chezLui: true } : {}) },
+            { phrase: phrase.texte(), cles: lui ? lire<string>('cles')! : phrase.appareil().secrets(), classes: [], place: nouvellePlace(Date.now()), morceaux: {}, ...avecSesAppareils(relies), ...(lui ? { chezLui: true } : {}) },
             // Sur un appareil vide, il n'y a rien à annuler.
             lui || efface ? ANNULER_MS : 0,
           ),

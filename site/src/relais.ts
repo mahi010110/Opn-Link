@@ -430,6 +430,12 @@ export class Relais {
     }
   }
 
+  /// Arrête une écoute.
+  taire(id: string): void {
+    this.ecoutes.delete(id);
+    for (const c of this.toutes) for (const [demande, { ecoute }] of [...c.demandes]) if (ecoute === id) this.abandonner(c, demande);
+  }
+
   /// Tout ce que les relais gardaient pour une écoute est arrivé.
   aLu(ecoute: string): boolean {
     return this.ouvert && this.toutes.every((c) => !c.ouverte || c.aLu(ecoute));

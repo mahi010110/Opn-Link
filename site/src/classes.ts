@@ -9,10 +9,11 @@ import type { Coeur } from './coeur';
 import { type Contexte, type ContexteEntier, aLeCoeurEntier, faits } from './contexte';
 import { joursEntre } from './creneaux';
 import { sansClasse } from './entree';
-import { CLASSES_AU_PLUS, type ClasseGardee, classes, ecrire, estResponsable, garderClasse, lire, pourUnResponsable } from './etat';
+import { CLASSES_AU_PLUS, type ClasseGardee, classes, ecrire, estResponsable, garderClasse, lire, mesAppareils, oublierClasse, pourUnResponsable } from './etat';
 import { type Correspondance, afficherLesMessages } from './messages';
 import { attendreLeReseau, charger, oublierLeLien, prendreLaDerniereVersion } from './pages';
-import { afficher, dateIso, esc, horaire, ic, jour, sousLeDoigt } from './vue';
+import { enTitre } from './textes';
+import { afficher, cetAppareil, dateIso, esc, horaire, ic, jour, lAppareil, sousLeDoigt } from './vue';
 
 /// Ce qu'une classe dit de maintenant : de quoi choisir la classe du moment et ranger « Mes cours ».
 export interface Moment {
@@ -49,6 +50,8 @@ export interface Suivi {
   conversation?(cle: string): void;
   /// Chez un responsable : ouvre la page d'un apprenant, trouvé par son nom.
   apprenant?(cle: string): void;
+  /// Un autre appareil de la personne a complété la classe, déjà gardée. Ce qu'on tape à l'écran y reste.
+  prendre?(classe: ClasseGardee): void;
 }
 
 /// Ce que l'app offre au suivi d'une classe.
@@ -235,6 +238,7 @@ function classeIllisible(code: string, nav: Navigation): Suivi {
 /// Ouvre les classes du téléphone, et montre celle demandée, ou la classe du moment.
 export function ouvrirLesClasses(contexte: Contexte, code?: string): void {
   ctx = contexte;
+  arrivent = false;
   const gardees = classes();
   // Un autre onglet a pu créer une classe : cette page n'en a que la copie.
   if (pourUnResponsable() && (!responsables || gardees.some((c) => c.enBase))) {
@@ -258,7 +262,9 @@ export function ouvrirLesClasses(contexte: Contexte, code?: string): void {
     affichee = undefined;
     aLEcran = 'ailleurs';
     disposer();
-    return sansClasse(contexte);
+    const miens = mesAppareils();
+    arrivent = !!miens?.relie && !miens.servi;
+    return arrivent ? classesEnRoute() : sansClasse(contexte);
   }
   if (code && suivis.has(code)) return montrer(code);
   const { suivi, moment } = duMoment()!;
@@ -266,6 +272,45 @@ export function ouvrirLesClasses(contexte: Contexte, code?: string): void {
   if (!bureau() || moment.urgence === 2) return montrer(suivi.code);
   if (!suivis.has(affichee ?? '')) affichee = suivi.code;
   montrerLeBureau(true);
+}
+
+// L'appareil vient de se relier, et n'a encore reçu aucune classe.
+let arrivent = false;
+function classesEnRoute(): void {
+  const [autre] = mesAppareils()!.autres;
+  afficher(
+    'tel',
+    'Tes classes arrivent',
+    `<header class="barre"><h1 class="barre-titre">Opn-Link</h1></header>
+     <main class="page"><section class="reponse">${ic('link', 'ic-32')}<div><h2 class="tres-gros" tabindex="-1">Tes classes arrivent</h2><p class="mono">garde Opn-Link ouvert sur ${lAppareil('ton', autre.sorte)}</p></div></section></main>
+     <footer class="bas">${faits(ctx!.relais, `${enTitre(cetAppareil())} est relié`)}</footer>`,
+    {},
+  );
+}
+
+/// Une classe que donne un autre appareil de la personne : neuve ici, ou complétée.
+export function accueillir(classe: ClasseGardee): void {
+  const { code } = classe;
+  const avant = classes().find((c) => c.code === code);
+  garderClasse(classe);
+  if (!ctx) return;
+  const suivi = suivis.get(code);
+  // Une demande acceptée change la nature de l'écran.
+  if (suivi?.prendre && !avant?.fil === !classe.fil) return suivi.prendre(classe);
+  if (suivi) return relancer(code);
+  if (arrivent) return ouvrirLesClasses(ctx, code);
+  const suite = () => {
+    const gardee = classes().find((c) => c.code === code);
+    if (gardee && !suivis.has(code)) suivis.set(code, suivre(gardee));
+    actualiser();
+  };
+  if (classe.role === 'apprenant' || responsables) suite();
+  else void chargerLesEcransDesResponsables(ctx).then(suite);
+}
+/// Une classe que la personne a quittée sur un autre appareil.
+export function congedier(code: string): void {
+  oublierClasse(code);
+  if (ctx) relancer(code);
 }
 
 /// « À compléter » passe à l'écran. `deNouveau` : on y arrive, on ne revient pas d'une de ses lignes.

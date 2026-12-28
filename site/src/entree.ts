@@ -5,7 +5,7 @@ import { couper, poser, viser } from './camera';
 import { ouvrirLesClasses } from './classes';
 import { type Contexte, avisDuNavigateur, nomDe } from './contexte';
 import { classes, garderClasse, secours } from './etat';
-import { chercherPorte, codeNormal, envoyer, lireLien, lireLienDAdjoint } from './lettres';
+import { chercherPorte, codeNormal, envoyer, lireLien, lireLienDAdjoint, lireLienDAppareil } from './lettres';
 import { ligneDuSecours, oublierLeLien, ouvrirLeLien } from './pages';
 import type { Relais } from './relais';
 import { nomCorrige, nomsAJour, nomsDesResponsables } from './responsables';
@@ -42,9 +42,9 @@ export function sansClasse(ctx: Contexte): void {
   );
 }
 
-const ligneDuCode = `<button class="rangee" data-geste="code">${ic('pencil', 'ic-20')}<div><b>Taper un code</b><span class="mono">celui de ta classe</span></div>${ic('chevron-right')}</button>`;
+const ligneDuCode = `<button class="rangee" data-geste="code">${ic('pencil', 'ic-20')}<div><b>Taper un code</b><span class="mono">celui de ta classe, ou d’un autre appareil</span></div>${ic('chevron-right')}</button>`;
 
-// Le QR de la classe est un lien, et celui qui invite un adjoint aussi.
+// Le QR de la classe est un lien, comme celui qui invite un adjoint, et celui d'un autre appareil à soi.
 function viserLeQr(ctx: Contexte): void {
   let [ici, sansCamera, autreQr] = [true, false, false];
   const quitter = (suite: () => void) => () => {
@@ -62,7 +62,7 @@ function viserLeQr(ctx: Contexte): void {
            <i class="viseur-coin hg"></i><i class="viseur-coin hd"></i><i class="viseur-coin bg"></i><i class="viseur-coin bd"></i>
            <p class="viseur-mot">${sansCamera ? 'La caméra ne s’ouvre pas' : 'Vise le QR de la classe'}</p>
          </div>
-         ${autreQr ? ligneDErreur('Ce QR n’est pas celui d’une classe.') : ''}
+         ${autreQr ? ligneDErreur('Ce QR n’est ni celui d’une classe, ni celui d’un appareil.') : ''}
          ${sansCamera ? `<div class="liste">${ligneDuCode}</div>` : ''}
        </main>
        <footer class="bas"><div class="gestes"><button class="btn retour" data-geste="retour">${ic('arrow-left', 'ic-20')}Retour</button></div></footer>`,
@@ -73,7 +73,7 @@ function viserLeQr(ctx: Contexte): void {
   ecran();
   viser(ctx.coeur, (lu) => {
     const ancre = lu.match(/#.*/)?.[0] ?? '';
-    if (lireLien(ancre) || lireLienDAdjoint(ancre)) return quitter(() => ouvrirLeLien(ancre))();
+    if (lireLien(ancre) || lireLienDAdjoint(ancre) || lireLienDAppareil(ancre)) return quitter(() => ouvrirLeLien(ancre))();
     autreQr = true;
     ecran();
   }).then((ouverte) => {
@@ -101,7 +101,7 @@ function taperLeCode(ctx: Contexte, texte = '', erreur?: string): void {
     'Code',
     `<header class="barre"><h1 class="barre-titre">Code</h1></header>
      <main class="page"><div class="bloc">
-       <label class="champ-nom" for="code">Le code de ta classe</label>
+       <label class="champ-nom" for="code">Le code de ta classe, ou d’un autre appareil</label>
        <input id="code" class="champ code${erreur ? ' faux' : ''}" value="${esc(texte)}" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false"${erreur ? ' aria-describedby="erreur"' : ''}>
        ${erreur ? `<p class="erreur" id="erreur" role="alert">${ic('info-box')}<span>${esc(phrase(erreur))}</span></p>` : `<p class="mono" id="etat" role="status">${attente ? esc(phrase('sans-reseau')) : ''}</p>`}
      </div></main>
@@ -120,6 +120,7 @@ function taperLeCode(ctx: Contexte, texte = '', erreur?: string): void {
     try {
       rejoindre(ctx, codeNormal(valeur), await trouver(ctx, valeur));
     } catch (e) {
+      if (codeDe(e) === 'code-d-appareil') return ouvrirLeLien(`#l=${codeNormal(valeur)}`);
       taperLeCode(ctx, valeur, codeDe(e));
     }
   };

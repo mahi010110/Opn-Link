@@ -2,13 +2,13 @@ import { chargerLesEcransDesResponsables, ouvrirLesClasses, plein } from './clas
 import { chargerCoeur } from './coeur';
 import { aLeCoeurEntier } from './contexte';
 import { rejoindreParLien } from './entree';
-import { appliquerLeTheme, classes, clesDeLAppareil, ecran, ecrire, lire, listeDesRelais, pourUnResponsable, rangerParClasse, secours } from './etat';
-import { lireLien, lireLienDAdjoint } from './lettres';
+import { appliquerLeTheme, classes, clesDeLAppareil, ecran, ecrire, lire, listeDesRelais, mesAppareils, pourUnResponsable, rangerParClasse, secours } from './etat';
+import { lireLien, lireLienDAdjoint, lireLienDAppareil } from './lettres';
 import { A_NEUF, attendreLeReseau, charger, neSOuvrePas, oublierLeLien } from './pages';
 import { Relais } from './relais';
 
 // Un lien collé dans un onglet où le site est déjà ouvert ne change que l'ancre : la page se relit.
-addEventListener('hashchange', () => /^#(creer$|secours|[art]=)/.test(location.hash) && location.reload());
+addEventListener('hashchange', () => /^#(creer$|secours|[alrt]=)/.test(location.hash) && location.reload());
 
 async function ouvrir(): Promise<void> {
   appliquerLeTheme();
@@ -25,15 +25,17 @@ async function ouvrir(): Promise<void> {
   const invitation = lireLienDAdjoint(location.hash);
   // Elle s'ouvre même quand ce que garde l'appareil ne se lit plus : rien ne s'en lit avant elle.
   const auSecours = location.hash.startsWith('#secours');
-  const version = !auSecours && (ecran === 'salle' || location.hash === '#creer' || invitation || pourUnResponsable()) ? 'entier' : 'leger';
+  const aRelier = lireLienDAppareil(location.hash);
+  const deResponsable = () => ecran === 'salle' || location.hash === '#creer' || !!invitation || !!mesAppareils()?.responsable || pourUnResponsable();
+  const version = !auSecours && !aRelier && deResponsable() ? 'entier' : 'leger';
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('sw.js').catch(() => {});
     // La réserve garde de quoi ouvrir sans réseau les écrans qu'on emploie, pas ceux des autres.
     if (version === 'entier') navigator.serviceWorker.ready.then((r) => r.active?.postMessage('responsable'));
   }
 
-  // Un appareil qui n'a plus la place ne lit rien et n'envoie rien.
-  if (!auSecours && (lire('reprise') || secours().remplacee)) {
+  // Un appareil qui n'a plus la place, ou qui va s'effacer, ne lit rien et n'envoie rien.
+  if (!auSecours && (lire('reprise') || lire('delie') || mesAppareils()?.efface || secours().remplacee)) {
     const { maPlace } = await charger(() => import('./ma-place')).catch(attendreLeReseau);
     return maPlace();
   }
@@ -42,6 +44,10 @@ async function ouvrir(): Promise<void> {
   if (auSecours) {
     const { reprendre } = await charger(() => import('./reprendre')).catch(attendreLeReseau);
     return reprendre(coeur, location.hash === A_NEUF);
+  }
+  if (aRelier) {
+    const { seRelier } = await charger(() => import('./se-relier')).catch(attendreLeReseau);
+    return seRelier(coeur, aRelier);
   }
   const envois = { lire: () => lire<string[]>('envois') ?? [], ecrire: (e: string[]) => ecrire('envois', e) };
   const ctx = { coeur, relais: new Relais(listeDesRelais(), envois), moi: clesDeLAppareil(coeur) };
@@ -54,6 +60,7 @@ async function ouvrir(): Promise<void> {
   rangerParClasse();
   if (secours().vue) charger(() => import('./copie')).then((c) => c.tenirSaPlace(ctx));
   if (lire('fichiers')) charger(() => import('./fichiers')).then((f) => f.balayer(coeur));
+  if (mesAppareils()?.autres.length) charger(() => import('./mes-appareils')).then((m) => m.suivreMesAppareils(ctx));
   if (location.hash === '#creer') {
     const retour = () => {
       oublierLeLien();

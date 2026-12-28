@@ -16,21 +16,21 @@ import { avantLe, enRetard, estUnEnvoi, garderDeQuoiLire, leSuit, lireLeTexte, p
 import { lesDocumentsRecus } from './documents-recus';
 import { type Erreurs, nomTape } from './entree';
 import { IDENTITE_A_VERIFIER, garderLIdentite, lireIdentite, memeNom } from './identite';
-import { type AnnonceGardee, type ClasseGardee, type CorrectionRecue, type PresenceGardee, type Relance, classes, ecrire, garderClasse, lire, oublierClasse } from './etat';
+import { type AnnonceGardee, type ClasseGardee, type CorrectionRecue, type JustificationGardee, type PresenceGardee, type Relance, classes, ecrire, estRelie, garderClasse, lire, mesAppareils, oublierClasse } from './etat';
 import type { FichierJoint } from './joindre';
 import { texteADire } from './liens';
 import { type Lettre, ecouterLaPorte, ecouterLeFil, envoyer, envoyerPourUnMois, envoyerUnMessage, quiAttend, recevoir } from './lettres';
 import { maRecherche } from './ma-recherche';
-import { afficherConversation, avec, bullesHtml, dejaGarde, lignesDesNonLus, lireMessage, marquerLus, nonLus, phraseDuMessage } from './messages';
-import { type PourQui, afficherMoi, afficherNom, ligneDeLaPhrase } from './moi';
-import { type Page, charger } from './pages';
+import { type MessageGarde, afficherConversation, avec, bullesHtml, dejaGarde, lignesDesNonLus, lireMessage, marquerLus, nonLus, phraseDuMessage } from './messages';
+import { type PourQui, afficherMoi, afficherNom, gestesDesAppareils, ligneDeLaPhrase, unSeRetire } from './moi';
+import { type Page, charger, ouvrirLeLien } from './pages';
 import { laSemaineDu, taRecherche } from './recherche';
 import { nomCorrige, porteAJour, suivreLaClasse } from './responsables';
 import { type CeQueSaitLeTelephone, absences, ajusterLaSemaine, lAbsenceDuJour, semaineHtml, toutesLesAbsences } from './semaine';
 import { lesSupportsRecus } from './supports-recus';
 import { enumerer, phrase } from './textes';
 import { ecouter } from './voix';
-import { aQuelMoment, afficher, dateIso, demiJournee, esc, heure, horaire, horloge, ic, installable, installer, jour, sousLeDoigt, surIPhone, surLEcranDAccueil } from './vue';
+import { aQuelMoment, afficher, dateIso, demiJournee, esc, heure, horaire, horloge, ic, installable, installer, jour, lAppareil, sousLeDoigt, surIPhone, surLEcranDAccueil } from './vue';
 
 type Vue =
   | { ecran: 'jour' }
@@ -72,6 +72,7 @@ const POUR_LES_RESPONSABLES: PourQui = {
   voit: 'le nom que voient les responsables',
   part: 'part aux responsables',
   verront: 'Les responsables de la classe verront ton nouveau nom, et l’ancien à côté.',
+  place: 'signe ta présence',
 };
 const ANNULER_MS = 30_000;
 const SEPT_JOURS_MS = 7 * 86_400_000;
@@ -93,17 +94,31 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
     rendre();
   };
   let arrete = false;
+  // Un appareil relié lit, écrit et signe les documents. La présence se signe sur celui qu'un responsable a
+  // accepté : sinon, on relierait le téléphone d'un camarade pour qu'il signe à sa place.
+  const signeIci = !estRelie();
+  const lAutre = () => lAppareil('ton', mesAppareils()?.autres[0]?.sorte);
   const demarrage = Date.now();
   const depuis = (jours: number) => plusJours(dateIso(Date.now()), -jours);
-  let presences = (classe.presences ?? []).filter((p) => p.date >= depuis(HUIT_SEMAINES));
-  let annonces = (classe.annoncesAppel ?? []).filter((a) => a.date >= depuis(HUIT_SEMAINES)).sort((a, b) => b.quand - a.quand);
+  let presences!: PresenceGardee[];
+  let annonces!: AnnonceGardee[];
   // Ce qu'un formateur a corrigé, une fois par demi-journée : le dernier mot compte.
-  let corrections = (classe.corrections ?? []).filter((c) => c.date >= depuis(HUIT_SEMAINES));
-  let prochain = classe.prochain as Prochain | undefined;
-  if (prochain && prochain.date < depuis(UNE_SEMAINE)) prochain = undefined;
-  let annoncesDeLaClasse = relireLesAnnonces(coeur, classe.fil, classe.annoncesDeLaClasse, porte.responsables.map((r) => r.cle));
-  let messages = classe.messages ?? [];
-  let justifications = (classe.justifications ?? []).filter((j) => j.date >= depuis(HUIT_SEMAINES));
+  let corrections!: CorrectionRecue[];
+  let prochain: Prochain | undefined;
+  let annoncesDeLaClasse!: AnnonceDeLaClasse[];
+  let messages!: MessageGarde[];
+  let justifications!: JustificationGardee[];
+  const lireLaClasse = () => {
+    presences = (classe.presences ?? []).filter((p) => p.date >= depuis(HUIT_SEMAINES));
+    annonces = (classe.annoncesAppel ?? []).filter((a) => a.date >= depuis(HUIT_SEMAINES)).sort((a, b) => b.quand - a.quand);
+    corrections = (classe.corrections ?? []).filter((c) => c.date >= depuis(HUIT_SEMAINES));
+    prochain = classe.prochain as Prochain | undefined;
+    if (prochain && prochain.date < depuis(UNE_SEMAINE)) prochain = undefined;
+    annoncesDeLaClasse = relireLesAnnonces(coeur, classe.fil, classe.annoncesDeLaClasse, porte.responsables.map((r) => r.cle));
+    messages = classe.messages ?? [];
+    justifications = (classe.justifications ?? []).filter((j) => j.date >= depuis(HUIT_SEMAINES));
+  };
+  lireLaClasse();
   const garder = () => {
     classe = { ...classe, presences, annoncesAppel: annonces, corrections, prochain, annoncesDeLaClasse: annoncesDeLaClasse.map((a) => a.signee), messages, justifications };
     garderClasse(classe);
@@ -619,6 +634,13 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
       return pageDuSecours(ctx, () => vers(depart), () => rendre());
     });
   };
+  const ouvrirRelier = () => {
+    const depart = vue;
+    return ouvrirLaPage(async () => {
+      const { pageRelier } = await charger(() => import('./relier'));
+      return pageRelier(ctx, () => vers(depart), () => rendre());
+    });
+  };
   const ouvrirLaDocumentation = () =>
     ouvrirLaPage(async () => {
       const { laDocumentation } = await charger(() => import('./documentation'));
@@ -716,7 +738,9 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
     moi: () => {
       vers({ ecran: 'moi' });
     },
-    secours: () => ouvrirLaPhrase(),
+    secours: () => (signeIci ? ouvrirLaPhrase() : ouvrirLeLien('#secours')),
+    relier: () => ouvrirRelier(),
+    ...gestesDesAppareils(() => rendre()),
     corrigerNom: () => {
       const n = monNom();
       vers({ ecran: 'nom', prenom: n.prenom, nom: n.nom });
@@ -794,13 +818,13 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
         ? `${ic('checkbox-on', 'ic-32')}<div><h2 class="tres-gros">Présence signée</h2><p class="mono">${heure(fois.recu.quand)} · reçue par ${esc(fois.recu.par)}</p></div>`
         : `${ic('clock', 'ic-32')}<div><h2 class="tres-gros">Présence envoyée</h2><p class="mono">${heure(fois.signee)} · pas encore reçue par ${esc(lUnDEux())}</p></div>`;
     } else if (ouvert) {
-      reponse = `${ic('qr-code', 'ic-32')}<div><h2 class="tres-gros">L’appel est ouvert</h2><p class="mono">${moment}</p></div>`;
-      touche = toucheSigner;
+      reponse = `${ic('qr-code', 'ic-32')}<div><h2 class="tres-gros">L’appel est ouvert</h2><p class="mono">${signeIci ? moment : `signe depuis ${lAutre()} · ${qui}`}</p></div>`;
+      if (signeIci) touche = toucheSigner;
     } else if (clos && !estLa && !justification(annonce)) {
       const dite = corrigee ? `corrigée à ${heure(corrigee.quand)} par ${esc(nomDuResponsable(corrigee.par))}` : `appel clos à ${heure(annonce.quand)} par ${qui}`;
       reponse = `${ic('square-alert', 'ic-32')}<div><h2 class="tres-gros">Une absence</h2><p class="mono">${nomDeLaDemiCourante} · ${dite}</p></div>`;
       touche = toucheJustifier(annonce);
-    } else if (!estLa && !corrigee && horsLigne() && appelAttendu()) {
+    } else if (signeIci && !estLa && !corrigee && horsLigne() && appelAttendu()) {
       reponse = `${ic('qr-code', 'ic-32')}<div><h2 class="tres-gros">Ta présence</h2><p class="mono">${moment}</p></div>`;
       touche = toucheSigner;
     } else if (absence) {
@@ -906,8 +930,8 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
     if (i) return `<div class="liste"><div class="rangee"><div><b>Identité vérifiée</b><span class="mono">${jour(i.quand)}, ${heure(i.quand)} · par ${esc(nomDeLaCle(i.par))}</span></div></div></div>`;
     if (!demandeLIdentite()) return '';
     return `<section class="bloc"><p class="etiquette">Ton identité</p>
-      <p class="lu">Le centre demande de la vérifier une fois. Montre ta pièce d’identité et ce QR à ${esc(enumerer(porte.responsables.map(nomDuResponsableDe), 'ou'))}.</p>
-      <div class="qr" id="telephone" role="img" aria-label="Le QR de ton téléphone"></div></section>`;
+      <p class="lu">Le centre demande de la vérifier une fois. ${signeIci ? 'Montre' : `Ouvre « Moi » sur ${lAutre()}, et montre`} ta pièce d’identité et ce QR à ${esc(enumerer(porte.responsables.map(nomDuResponsableDe), 'ou'))}.</p>
+      ${signeIci ? '<div class="qr" id="telephone" role="img" aria-label="Le QR de ton téléphone"></div>' : ''}</section>`;
   };
   const ecranMoi = () => {
     afficherMoi(porte.nom, monNom(), classe.nomEnAttente, POUR_LES_RESPONSABLES, faits(relais), gestes, monIdentite());
@@ -1119,7 +1143,7 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
       const encorePossible = !!l.de && annonces.some((a) => a.seance === l.seance && a.etat === 'ouvert' && !refus.some((r) => r.de === a.par));
       presences = encorePossible ? presences.map((p) => (p === refusee ? { ...p, refus } : p)) : presences.filter((p) => p !== refusee);
       garder();
-      if (!encorePossible) versSigner(refusee.presence.split('.')[2] ?? '', refus.some((r) => r.raison === 'code-perime') ? 'code-perime' : l.raison);
+      if (!encorePossible && signeIci) versSigner(refusee.presence.split('.')[2] ?? '', refus.some((r) => r.raison === 'code-perime') ? 'code-perime' : l.raison);
       return true;
     } else {
       return true;
@@ -1132,7 +1156,7 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
     const avant = classe.nomEnAttente;
     envoyerLeNomALHeure();
     if (vue.ecran === 'moi' && nav.affichee()) {
-      if (avant) rendre();
+      if (avant || unSeRetire()) rendre();
       else montrerMonTelephone();
     }
     for (const x of [documents, demandes, recherche]) x.chaqueSeconde();
@@ -1155,6 +1179,14 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
     aLEntree: () => vue.ecran === 'jour',
     moment,
     actualiser: redessiner,
+    prendre: (completee) => {
+      classe = completee;
+      porte = coeur.lire_porte(classe.code, classe.porte);
+      lireLaClasse();
+      void suivreLesFichiers();
+      relireCeQuiAttend();
+      redessiner();
+    },
     arreter: () => {
       arrete = true;
       if (vue.ecran === 'signer' && nav.affichee()) couper();

@@ -4,7 +4,7 @@
 
 import type { Phrase } from './coeur';
 import type { Contexte } from './contexte';
-import type { ClasseGardee, Moi, Place, Secours } from './etat';
+import type { AutreAppareil, ClasseGardee, Moi, Place, Secours } from './etat';
 import type { EvenementNostr, Relais } from './relais';
 import { nomCorrige } from './responsables';
 
@@ -20,6 +20,8 @@ export interface MorceauDeMoi {
   nom?: Moi;
   /// Les codes de ses classes, dans l'ordre où l'appareil les suit.
   classes: string[];
+  /// Les appareils qu'elle a reliés à celui-ci.
+  appareils?: AutreAppareil[];
 }
 export interface MorceauDeClasse {
   v: 1;
@@ -65,7 +67,7 @@ export async function serrer(texte: string): Promise<Uint8Array> {
   const octets = new TextEncoder().encode(texte);
   return typeof CompressionStream === 'undefined' ? octets : parLeFlux(octets, new CompressionStream('gzip'));
 }
-async function desserrer(octets: Uint8Array): Promise<string> {
+export async function desserrer(octets: Uint8Array): Promise<string> {
   if (octets[0] !== 0x1f) return new TextDecoder().decode(octets);
   if (typeof DecompressionStream === 'undefined') throw new Error('navigateur-ancien');
   return new TextDecoder().decode(await parLeFlux(new Uint8Array(octets), new DecompressionStream('gzip')));

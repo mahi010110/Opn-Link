@@ -1,11 +1,12 @@
-// Ce qui passe avant les classes, à l'ouverture : une place qu'on reprend avec la phrase de secours, le temps
-// d'annuler, puis l'appareil qui n'a plus la sienne.
+// Ce qui passe avant les classes, à l'ouverture : une place qu'on reprend avec la phrase de secours ou un
+// appareil qui se relie, le temps d'annuler, puis l'appareil qui n'a plus sa place, ou qui n'est plus relié.
 
 import { chargerCoeur } from './coeur';
 import type { ContexteEntier } from './contexte';
 import { toutEffacer } from './effacer';
-import { type Reprise, type Secours, classes, ecrire, estResponsable, garderClasse, lire, noterLeSecours, secours } from './etat';
+import { type Liaison, type Reprise, type Secours, classes, ecrire, estResponsable, garderClasse, lire, mesAppareils, noterLeSecours, secours } from './etat';
 import { attendreLeReseau, charger, neSOuvrePas, oublierLeLien, ouvrirLeLien } from './pages';
+import { enTitre } from './textes';
 import { afficher, cetAppareil, heure, ic, jour } from './vue';
 
 export const ANNULER_MS = 30_000;
@@ -61,10 +62,11 @@ async function completer({ cles, classes: rendues }: Reprise): Promise<void> {
 }
 
 async function prendreLaPlace(reprise: Reprise): Promise<void> {
-  const { phrase, cles, nom, classes: rendues, place, morceaux, chezLui } = reprise;
+  const { phrase, cles, nom, classes: rendues, place, morceaux, appareils, chezLui } = reprise;
   if (!chezLui) await toutEffacer('reprise');
   ecrire('phrase', phrase);
   ecrire('cles', cles);
+  ecrire('appareils', appareils);
   if (nom) ecrire('moi', nom);
   if (chezLui) await completer(reprise);
   else ecrire('classes', rendues);
@@ -75,10 +77,31 @@ async function prendreLaPlace(reprise: Reprise): Promise<void> {
   location.reload();
 }
 
-/// Reprend la place tout de suite, ou dans trente secondes s'il y a quelque chose à annuler.
+/// Un appareil relié a les clés de la personne, et le dit. Il n'a pas la phrase de secours : elle reste avec sa place.
+async function prendreLesCles({ cles, nom, appareils }: Liaison): Promise<void> {
+  await toutEffacer('reprise');
+  ecrire('cles', cles);
+  ecrire('appareils', appareils);
+  if (nom) ecrire('moi', nom);
+  ecrire('reprise', null);
+  location.reload();
+}
+
+/// Reprend la place, ou relie l'appareil, tout de suite, ou dans trente secondes s'il y a quelque chose à annuler.
 export function reprendreLaPlace(): void {
   oublierLeLien();
-  const reprise = lire<Reprise>('reprise')!;
+  const reprise = lire<Reprise | Liaison>('reprise')!;
+  if (!('phrase' in reprise)) {
+    return aLHeure(reprise.part, () => prendreLesCles(reprise), {
+      titre: 'Relier',
+      barre: 'Relier',
+      pictogramme: 'link',
+      dit: `${enTitre(cetAppareil())} se relie`,
+      mot: 'jusque-là, rien ne change',
+      faits: 'Rien n’est encore effacé',
+      annuler: () => ecrire('reprise', null),
+    });
+  }
   aLHeure(reprise.part, () => prendreLaPlace(reprise), {
     titre: 'Reprendre ma place',
     barre: 'Reprendre',
@@ -90,19 +113,46 @@ export function reprendreLaPlace(): void {
   });
 }
 
+const toutSEfface = (fin: number, effacer: () => Promise<void>, annuler: () => void): void =>
+  aLHeure(fin, () => effacer().then(() => location.reload()), {
+    titre: 'Effacer',
+    barre: 'Effacer',
+    pictogramme: 'trash',
+    dit: 'Tout s’efface',
+    mot: `ce que garde ${cetAppareil()}`,
+    faits: 'Rien n’est encore effacé',
+    annuler,
+  });
+
+/// L'appareil relié s'efface de lui-même : celui qui tient la place l'apprend, s'il y a du réseau.
+async function partir(): Promise<void> {
+  const { direQuIlPart } = await charger(() => import('./partir'));
+  await direQuIlPart();
+  await toutEffacer();
+}
+
+function plusRelie(): void {
+  afficher(
+    'tel',
+    'Plus relié',
+    `<header class="barre"><h1 class="barre-titre">Opn-Link</h1></header>
+     <main class="page">
+       <section class="reponse">${ic('link', 'ic-32')}<div><h2 class="tres-gros" tabindex="-1">${enTitre(cetAppareil())} n’est plus relié</h2><p class="mono">depuis le ${jour(lire<number>('delie')!)}, ${heure(lire<number>('delie')!)}</p></div></section>
+       <div class="faits-liste"><p>Tes classes ne sont plus ici. Elles restent sur ton autre appareil, qui l’a retiré.</p></div>
+     </main>
+     <footer class="bas"><div class="gestes"><button class="touche" data-geste="recommencer">${ic('check', 'ic-24')}<span>Continuer</span></button></div></footer>`,
+    {
+      recommencer: () => {
+        ecrire('delie', null);
+        location.reload();
+      },
+    },
+  );
+}
+
 function sansSaPlace(): void {
   const { remplacee, efface } = secours();
-  if (efface) {
-    return aLHeure(efface, () => toutEffacer().then(() => location.reload()), {
-      titre: 'Effacer',
-      barre: 'Effacer',
-      pictogramme: 'trash',
-      dit: 'Tout s’efface',
-      mot: `ce que garde ${cetAppareil()}`,
-      faits: 'Rien n’est encore effacé',
-      annuler: () => noterLeSecours({ efface: undefined }),
-    });
-  }
+  if (efface) return toutSEfface(efface, toutEffacer, () => noterLeSecours({ efface: undefined }));
   const depuis = `${jour(remplacee!)}, ${heure(remplacee!)}`;
   const sesFeuilles = classes().some(estResponsable)
     ? '<p>Les feuilles de présence que tu as gardées ici n’ont pas suivi. Reprends ta place pour les exporter, puis efface.</p>'
@@ -127,4 +177,12 @@ function sansSaPlace(): void {
   );
 }
 
-export const maPlace = (): void => (lire('reprise') ? reprendreLaPlace() : sansSaPlace());
+/// L'appareil attend de changer, ou n'a plus rien à lire ni à envoyer : l'app ne montre que cet écran.
+export function maPlace(): void {
+  if (lire('reprise')) return reprendreLaPlace();
+  if (lire('delie')) return plusRelie();
+  const miens = mesAppareils();
+  if (miens?.efface) return toutSEfface(miens.efface, partir, () => ecrire('appareils', { ...miens, efface: undefined }));
+  sansSaPlace();
+}
+

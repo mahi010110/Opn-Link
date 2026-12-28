@@ -66,7 +66,7 @@ export async function surLesRelais(coeur: Coeur, relais: Relais, texte: string, 
 }
 
 /// Attend un fichier, et le rend une fois entier et vérifié. Rend de quoi arrêter d'attendre.
-function attendreLeFichier(coeur: Coeur, relais: Relais, texte: string, rappel: (octets: Uint8Array) => void): () => void {
+export function attendreLeFichier(coeur: Coeur, relais: Relais, texte: string, rappel: (octets: Uint8Array) => void): () => void {
   const arrivage = new coeur.Arrivage(texte);
   const arreter = ecouterLesMorceaux(relais, coeur.lire_fichier(texte).etiquette, (morceau) => {
     try {

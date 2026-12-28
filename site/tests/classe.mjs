@@ -227,7 +227,7 @@ try {
   await filmerLeQr('https://exemple.fr/le-menu-de-la-cantine');
   const telKevin = await appareil('kevin', TEL, { camera: true, avant: suivreLaCamera });
   await telKevin.click('[data-geste="viser"]');
-  await telKevin.getByText('Ce QR n’est pas celui d’une classe.').waitFor({ timeout: 15_000 });
+  await telKevin.getByText('Ce QR n’est ni celui d’une classe, ni celui d’un appareil.').waitFor({ timeout: 15_000 });
   await capturer(telKevin, '07c-apprenant-autre-qr');
   const filmeEncore = await telKevin.evaluate(() => document.querySelector('.viseur video')?.paused === false);
   await telKevin.click('[data-geste="retour"]');

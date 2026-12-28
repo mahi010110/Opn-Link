@@ -94,7 +94,7 @@ export interface DocumentGarde {
   /// Le fichier est sur cet appareil.
   arrive?: boolean;
 
-  /// L'apprenant : il l'a lu jusqu'au bout. Cela ne sort pas de son téléphone (règle 3).
+  /// L'apprenant : il l'a lu jusqu'au bout. Cela ne sort pas de ses appareils (règle 3).
   lu?: boolean;
   signature?: SignatureGardee;
   /// Un responsable lui a redemandé de le signer.
@@ -449,6 +449,48 @@ export interface Secours {
   efface?: number;
 }
 
+export type Sorte = 'telephone' | 'tablette' | 'ordinateur';
+/// Un autre appareil de la même personne : ce qu'il a dit de lui en se reliant, et quand.
+export interface AutreAppareil {
+  id: string;
+  sorte: Sorte;
+  navigateur: string;
+  depuis: number;
+  /// Quand il sera retiré, le temps d'annuler.
+  retire?: number;
+}
+
+/// Les appareils d'une personne : tous ont ses clés, un seul tient sa place. Celui qui la tient connaît les
+/// autres, et un appareil relié ne connaît que lui.
+export interface MesAppareils {
+  moi: string;
+  /// Quand cet appareil a été relié à celui qui tient la place, et quand il s'efface, le temps d'annuler.
+  relie?: number;
+  efface?: number;
+  /// L'appareil relié : une classe, au moins, est celle d'un responsable, il lui faut le cœur entier. Et ses
+  /// classes sont arrivées.
+  responsable?: boolean;
+  servi?: boolean;
+  /// La place vient d'être reprise ici, et les appareils reliés ne le savent pas encore.
+  aDire?: boolean;
+  autres: AutreAppareil[];
+}
+export const mesAppareils = (): MesAppareils | undefined => lire('appareils');
+export function noterMesAppareils(neuf: MesAppareils): void {
+  ecrire('appareils', neuf);
+  dispatchEvent(new Event('garde'));
+}
+/// Cet appareil ne tient pas la place : il ne signe pas de présence, et n'a pas la phrase de secours.
+export const estRelie = (): boolean => !!mesAppareils()?.relie;
+
+/// Un appareil qui se relie : ce que l'autre lui a donné, le temps d'annuler.
+export interface Liaison {
+  part: number;
+  cles: string;
+  nom?: Moi;
+  appareils: MesAppareils;
+}
+
 /// Une place qu'on reprend avec la phrase de secours : ce qui revient, le temps d'annuler. Jusque-là,
 /// l'appareil garde tout ce qu'il avait.
 export interface Reprise {
@@ -459,7 +501,9 @@ export interface Reprise {
   classes: ClasseGardee[];
   place: Place;
   morceaux: NonNullable<Secours['morceaux']>;
-  /// C'est la phrase de cet appareil : ce qu'il a déjà reste, et la copie le complète.
+  /// Ceux que la personne a reliés à l'appareil d'avant.
+  appareils?: MesAppareils;
+  /// Cet appareil a déjà les clés de la personne : ce qu'il garde reste, et la copie le complète.
   chezLui?: true;
 }
 

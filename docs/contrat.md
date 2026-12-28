@@ -147,8 +147,7 @@ téléphone. Elle n'existe qu'une fois la phrase notée.
   hexadécimal. Un relais ne sait donc pas de quelle classe il s'agit.
 - Le contenu : `OPC1.`, chiffré par la clé `coffre`, comme tout ce qui se chiffre par
   une clé partagée.
-- Il expire 180 jours après son envoi. C'est la seule chose que les relais gardent plus
-  de trente jours.
+- Il expire 180 jours après son envoi.
 
 Vecteur : `coeur/tests/vecteurs/coffre-chiffre-v1.txt`, avec la phrase ci-dessus.
 
@@ -156,10 +155,13 @@ Un morceau est un JSON, compressé en gzip ou non : son premier octet le dit, `1
 une accolade. Il fait 45 000 octets au plus avant le chiffrement. Zéro octet, c'est un
 morceau vidé.
 
-- `moi`, jamais compressé : `{"v":1,"t":"moi","place":...,"cles":...,"nom":...,"classes":[...]}`.
+- `moi`, jamais compressé :
+  `{"v":1,"t":"moi","place":...,"cles":...,"nom":...,"classes":[...],"appareils":[...]}`.
   Les clés de l'appareil, le nom de la personne quand elle est responsable, et le code
   de chaque classe, dans l'ordre. La place dit quel appareil est le sien : `id`, huit
-  octets au hasard en hexadécimal, et `depuis`, quand il l'a prise.
+  octets au hasard en hexadécimal, et `depuis`, quand il l'a prise. `appareils`, s'il y en
+  a, ce sont ceux qu'elle a reliés, tels que `appareils` les garde (« Les lettres du
+  prototype ») : celui qui reprend la place peut encore les retirer.
 - Un par classe, sous le nom de son code : `{"v":1,"t":"classe","classe":{...}}`, telle
   que l'appareil la garde (« Les lettres du prototype »). Celle d'un apprenant y est
   entière, sans ce qui attend trente secondes. Si elle est trop lourde, elle laisse
@@ -199,6 +201,36 @@ se remet à personne : HKDF-SHA-256 sur la clé secrète qui signe puis celle de
 sel `opn-link·mes-appareils·v1`, info `fil`, 32 octets. Seuls les appareils de la
 personne le lisent, et ce qui s'y trouve vient forcément de l'un d'eux.
 
+Rien n'y part tant qu'elle n'a qu'un appareil. Ce que les autres lui envoient n'y passe
+pas : tous ses appareils ont la même boîte.
+
+Un mot du fil est un JSON : `v` (1), l'appareil qui parle (`de`, 16 octets tirés au hasard
+quand on le relie, en base64url), l'heure (`quand`), et `t` :
+
+- `classe` : ce que l'appareil sait de la classe `code`. Avec `entiere`, tout ce qu'il en
+  a. Sinon, ce que la personne vient d'y faire et que ses autres appareils n'apprennent que
+  par elle : un message écrit ou lu, une présence signée, une justification, un document lu
+  ou signé, une réponse, un point sur sa recherche, son nom corrigé, une invitation
+  d'adjoint, le questionnaire éteint. C'est une classe où ne sont que ces champs (`la`).
+  Au-delà de 40 000 octets, elle est dans des fichiers `application/gzip` (`fichiers`, leurs
+  textes, partie « Le fichier joint »), 900 000 octets au plus avant d'être compressés.
+  Chacun dit de quoi ouvrir la classe : ils arrivent dans n'importe quel ordre ;
+- `quittee` : la personne n'est plus dans la classe `code` ;
+- `redemande` : un appareil n'a pas pu lire les classes `codes`, ou il est resté fermé plus
+  de vingt-cinq jours et les redemande toutes. Celui qui tient la place les redit en
+  entier. Un appareil relié ne répond qu'à lui ;
+- `principal` : un autre appareil tient la place, avec sa sorte (`sorte`), son navigateur et
+  son système (`navigateur`), et l'heure où il l'a prise (`depuis`) ;
+- `retire` : l'appareil `appareil` est retiré. Il laisse partir ce qui attend, dix secondes
+  au plus, puis s'efface ;
+- `parti` : l'appareil qui parle s'efface de lui-même.
+
+Ce qui attend trente secondes ne passe pas par ce fil, ni ce qui ne parle que de l'appareil :
+si un fichier ou une feuille entière y sont, ce qu'il lui reste à dire ou à dater. Une
+classe qui arrive se réunit à celle de l'appareil, champ par champ (`site/src/unir.ts`) :
+une liste s'unit, un retrait se garde, et ce qui ne peut être qu'un suit le plus récent. Les
+deux appareils finissent avec la même classe, dans quelque ordre que les mots arrivent.
+
 ## Relier un autre appareil
 
 Le téléphone montre un QR et un code. L'autre appareil le lit, les deux écrans montrent
@@ -223,6 +255,26 @@ Quelqu'un qui a lu le code par-dessus une épaule peut lire et écrire sous cett
 Quelqu'un qui se glisse entre les deux a dû choisir sa clé avant de connaître le défi :
 les deux nombres ne se ressemblent qu'une fois sur dix mille. Après le oui, le
 téléphone scelle ses clés pour la boîte jetable.
+
+Ce que les deux s'écrivent est un JSON, avec `v` (1) et `t` :
+
+- `offre` : le téléphone montre ce code. Celui qui y cherche une classe sait ainsi que ce
+  n'en est pas une ;
+- `engagement` : l'engagement, et comment l'appareil se présente, sa sorte et son
+  navigateur ;
+- `defi`, `ouverture` (`boite`, `alea`), `non` : ils répètent l'engagement dont ils parlent ;
+- `oui` : l'engagement, et une lettre (`cles`) scellée pour la boîte jetable. Elle porte les
+  clés de la personne (`cles`), son nom de responsable (`nom`), le nom à montrer (`qui`) et
+  ce que l'appareil relié gardera sous `appareils`. Elle ne porte pas la phrase de secours.
+
+Le code vaut cinq minutes, et l'appareil qui s'est présenté a vingt secondes pour ouvrir son
+engagement. Celui qui se relie efface ce qu'il gardait, trente secondes après le oui, le
+temps d'annuler. Le lien du QR : l'adresse du site, puis `#l=<code en minuscules>`.
+
+Un appareil relié a les mêmes clés que le téléphone. Il lit, écrit et signe les documents.
+Il ne signe pas de présence, et ne montre pas le QR qui sert à vérifier l'identité : c'est
+l'app qui l'empêche, les clés n'y suffiraient pas. Tant qu'il ne s'est pas rouvert, un
+appareil retiré a toujours ces clés.
 
 ## La séance
 
@@ -1372,6 +1424,11 @@ données possible ». Pour l'appel :
 - les présences signées restent huit semaines sur le téléphone de
   l'apprenant. Ce qu'un formateur a corrigé de lui aussi, et la lettre qui le
   porte, trente jours sur les relais ;
+- ce que se disent les appareils d'une même personne reste trente jours sur les
+  relais. Un appareil retiré et une classe quittée s'y disent un an : un ordinateur
+  peut rester éteint tout un été. Ce qui sert à relier y reste une heure. La liste
+  de ses appareils, et ce que chacun a lu et dit sur leur fil, vivent sur l'appareil
+  tant qu'il en reste deux ;
 - la copie que rouvre la phrase de secours reste 180 jours sur les relais, et
   repart tant que l'app s'ouvre. Elle s'efface quand la personne l'arrête. La
   phrase et l'état de la copie vivent sur l'appareil jusqu'à ce qu'on l'efface.
@@ -1423,8 +1480,9 @@ données possible ». Pour l'appel :
 
 ## Ce que les relais gardent
 
-Un événement expire au plus tard trente jours après son arrivée, sauf un morceau
-de coffre, au bout de 180 jours. Ce que la classe doit encore pouvoir lire repart
+Un événement expire au plus tard trente jours après son arrivée. Un morceau de
+coffre expire au bout de 180 jours, et ce qui efface quelque chose des autres
+appareils d'une personne, `retire` et `quittee`, au bout d'un an. Ce que la classe doit encore pouvoir lire repart
 avant, depuis l'appareil d'un responsable, celui qui l'a écrit ou un autre.
 L'appareil regarde une fois par jour, quand il a relu tout le fil et la porte : il
 sait alors ce qu'un autre a retiré, et ce qu'un autre a déjà redonné.
@@ -1658,11 +1716,24 @@ nom de l'appareil. Elles disparaîtront avec lui.
   encore (`aDire`), ou qu'il n'y avait pas de copie (`sansCopie`). Quand un autre
   appareil a pris la place (`remplacee`), et quand celui-ci s'efface (`efface`), le
   temps d'annuler ;
-- `reprise` : ce qui revient d'une copie, pendant les trente secondes où ça s'annule.
+- `reprise` : ce qui revient d'une copie, ou ce qu'a donné l'appareil qui relie celui-ci,
+  pendant les trente secondes où ça s'annule ;
+- `appareils` : ceux de la personne, quand elle en a plusieurs. Le numéro de celui-ci
+  (`moi`), et les autres (`autres`) : leur numéro (`id`), leur sorte, leur navigateur, depuis
+  quand, et l'heure où celui-là se retire (`retire`), le temps d'annuler. Un appareil relié
+  dit depuis quand il l'est (`relie`), n'a dans `autres` que celui qui tient la place, et
+  sait s'il lui faut le cœur entier (`responsable`), s'il a reçu une classe (`servi`), et
+  quand il s'efface (`efface`). Celui qui vient de reprendre la place ne l'a pas encore dit
+  aux autres (`aDire`) ;
+- `entre-appareils` : quand l'appareil a fini de lire leur fil (`lu`), les mots déjà lus et
+  leur heure (`vus`), et, par classe, ce que les autres savent de ce que la personne y a fait
+  (`gestes`), quand chacun l'a dite en entier (`entieres`), quand elle l'a quittée
+  (`quittees`) ;
+- `delie` : quand un autre appareil a retiré celui-ci, jusqu'à ce que la personne l'ait lu.
 
 Un appareil remplacé garde ce qu'il avait, sans rien lire ni envoyer, jusqu'à ce que la
 personne l'efface ou y reprenne sa place. S'effacer enlève toutes ces clés et toutes les
-bases, sauf `theme`, `relais` et `registre`.
+bases, sauf `theme`, `relais` et `registre`, et `delie` pour un appareil retiré.
 
 Le reste est dans des bases IndexedDB, nommées de même. Chacune a un seul
 magasin, `fichiers`.
@@ -1730,7 +1801,7 @@ n'a pas le secret du fil. En plus :
   (`justifications`), le dernier prochain cours vérifié (`prochain`), si un
   tuteur voit ses présences (`tuteur`), son dernier nom corrigé (`nom`), et son
   identité vérifiée, la plus récente (`identites`, une liste d'une seule). Pour
-  chaque document, s'il l'a lu, ce qui ne sort pas de son téléphone, sa
+  chaque document, s'il l'a lu, ce qui ne sort pas de ses appareils, sa
   signature, quand elle est partie à chaque responsable et quand chacun l'a
   reçue, et la dernière relance. Pour chaque demande, sa réponse, de même
   (`reponse`), quand les relais ont eu le fichier en entier (`publie`), la

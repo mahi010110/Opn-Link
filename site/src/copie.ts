@@ -4,7 +4,7 @@
 import type { Coffre } from './coeur';
 import { MOI, type MorceauDeClasse, type MorceauDeMoi, SORTE, empreinteDe, nouvellePlace, passeDevant, serrer, sonNom } from './coffre';
 import type { Contexte } from './contexte';
-import { type ClasseGardee, type Moi, type Place, classes, laPhrase, lire, noterLeSecours, secours } from './etat';
+import { type ClasseGardee, type Moi, type Place, classes, laPhrase, lire, mesAppareils, noterLeSecours, secours } from './etat';
 import { TRENTE_JOURS, UN_JOUR, envoyerPourUnMois, secondes } from './lettres';
 import type { EvenementNostr } from './relais';
 
@@ -73,7 +73,7 @@ function aGarder(place: Place): Map<string, Voulu> {
     voulus.set(classe.code, { texte: morceauDeClasse(choix[0]), octets });
   }
   // En dernier : qui le lit trouve déjà les classes qu'il annonce.
-  const moi = JSON.stringify({ v: 1, t: 'moi', place, cles: lire<string>('cles')!, nom: lire<Moi>('moi'), classes: siennes.map((c) => c.code) } satisfies MorceauDeMoi);
+  const moi = JSON.stringify({ v: 1, t: 'moi', place, cles: lire<string>('cles')!, nom: lire<Moi>('moi'), classes: siennes.map((c) => c.code), appareils: mesAppareils()?.autres } satisfies MorceauDeMoi);
   return voulus.set(MOI, { texte: moi, octets: async () => new TextEncoder().encode(moi) });
 }
 

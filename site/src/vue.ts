@@ -1,6 +1,7 @@
 // Ce que partagent les écrans : écrire une page, les icônes, les heures, les gestes.
 
 import { joursEntre } from './creneaux';
+import type { Sorte } from './etat';
 
 const echappes: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 export const esc = (t: string): string => t.replace(/[&<>"']/g, (c) => echappes[c]);
@@ -233,9 +234,19 @@ export function dejaEcrit(avant: Ecrit, html: string): boolean {
 export const titreDeLaPage = (titre: string): string => `${titre} · Opn-Link`;
 
 /// L'appareil qu'on a en main.
-export const monAppareil = (): 'mon téléphone' | 'ma tablette' | 'mon ordinateur' =>
-  matchMedia('(pointer: fine)').matches ? 'mon ordinateur' : Math.min(screen.width, screen.height) < 600 ? 'mon téléphone' : 'ma tablette';
-export const cetAppareil = (): string => ({ 'mon téléphone': 'ce téléphone', 'ma tablette': 'cette tablette', 'mon ordinateur': 'cet ordinateur' })[monAppareil()];
+export const sorteDIci = (): Sorte => (matchMedia('(pointer: fine)').matches ? 'ordinateur' : Math.min(screen.width, screen.height) < 600 ? 'telephone' : 'tablette');
+const APPAREILS: Record<Sorte, { nom: string; icone: string; mon: string; ce: string; un: string }> = {
+  telephone: { nom: 'téléphone', icone: 'smartphone', mon: 'mon', ce: 'ce', un: 'un' },
+  tablette: { nom: 'tablette', icone: 'smartphone', mon: 'ma', ce: 'cette', un: 'une' },
+  ordinateur: { nom: 'ordinateur', icone: 'laptop', mon: 'mon', ce: 'cet', un: 'un' },
+};
+/// Un appareil dans une phrase : « mon téléphone », « cette tablette », « un ordinateur ».
+export const lAppareil = (mot: 'mon' | 'ton' | 'ce' | 'un', sorte = sorteDIci()): string => {
+  const a = APPAREILS[sorte];
+  return `${mot === 'ton' ? a.mon.replace('m', 't') : a[mot]} ${a.nom}`;
+};
+export const iconeDeLAppareil = (sorte = sorteDIci()): string => APPAREILS[sorte].icone;
+export const cetAppareil = (): string => lAppareil('ce');
 
 /// Écrit un écran. Une fenêtre qui s'ouvre change le titre de la page ; la même, redessinée, garde sa
 /// place.

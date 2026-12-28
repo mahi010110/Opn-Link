@@ -193,6 +193,10 @@ export function leFilDeLaClasse(o: PourLeFil) {
 
   return {
     une,
+    /// La classe a été complétée d'ailleurs.
+    relire: () => {
+      annonces = relireLesAnnonces(coeur, o.classe().fil, o.classe().annoncesDeLaClasse, responsables());
+    },
     recevoir: (texte: string): boolean => {
       const a = lireAnnonce(coeur, o.classe().fil!, texte, responsables());
       if (!a) return false;
