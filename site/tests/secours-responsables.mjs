@@ -177,6 +177,11 @@ async function sandrineAuCentre() {
   await laPhraseDue(ordi).waitFor();
   verifier((await laPhraseDue(ordi).count()) === 1 && (await ordi.locator('main [data-geste="secours"]').count()) === 1, 'au centre, la phrase est due une fois, pour ses trois classes');
   await capturer(ordi, '311-bureau-phrase-due');
+  await ordi.locator('[data-geste="choisir"]', { hasText: 'BTS NDRC 1' }).click();
+  await ordi.click('[data-geste="faireLAppel"]');
+  await ordi.locator('[data-geste="lancer"]').waitFor();
+  verifier(!(await laPhraseDue(ordi).count()), 'le cours d’une classe, ouvert depuis le bureau, ne la redemande pas');
+  await ordi.locator('.cote [data-geste="bureau"]').click();
   await laPhraseDue(ordi).click();
   await ordi.locator('.mots').waitFor();
   await seTient(ordi, '312-bureau-secours', '« Secours » au bureau', 32);
@@ -199,7 +204,7 @@ const jouer = async (scenario, quoi) => {
   } catch (e) {
     await capturerLEchec();
     console.error(e);
-    verifier(false, `${quoi} va au bout (${e.message.split('\n')[0]})`);
+    verifier(false, `${quoi} va au bout (${net(e.message).slice(0, 300)})`);
   }
 };
 try {

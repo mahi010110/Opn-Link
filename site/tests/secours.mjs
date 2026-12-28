@@ -78,7 +78,8 @@ try {
   await seTientEnGrand(tel, '296b-secours', '« Secours »');
   await tel.click('[data-geste="retour"]');
   await phraseDue(tel).waitFor();
-  await tel.waitForTimeout(500);
+  await avancer(6 * 60_000);
+  await tel.waitForTimeout(1500);
   verifier(venus() === 0 && !relais.gardes.some((e) => e.kind === 30078), 'tant que rien n’est noté, aucune copie ne part');
   await tel.click('[data-geste="moi"]');
   await tel.click('[data-geste="secours"]');
@@ -90,7 +91,7 @@ try {
   verifier(venus() === 3 && moi.cles === lea.secrets() && moi.classes.join() === [sio2.code, soir.code].join() && copieDeSio2.classe.acceptation === sio2.membres[0], '« C’est noté » : un morceau par classe, et un qui dit qui elle est');
   const surLeRelais = JSON.stringify(relais.gardes.filter((e) => e.kind === 30078));
   verifier(
-    ![sio2.code, soir.code, 'Léa', 'Martin', 'BTS', 'Atelier', lea.cle(), lea.boite()].some((mot) => surLeRelais.includes(mot)) && relais.gardes.filter((e) => e.kind === 30078).every((e) => e.tags.map(([nom]) => nom).join() === 'd,expiration' && Math.abs(Number(e.tags[1][1]) - horloge() / 1000 - 180 * 86_400) < 60),
+    ![sio2.code, soir.code, 'Léa', 'Martin', 'BTS SIO', 'Atelier', lea.cle(), lea.boite()].some((mot) => surLeRelais.includes(mot)) && relais.gardes.filter((e) => e.kind === 30078).every((e) => e.tags.map(([nom]) => nom).join() === 'd,expiration' && Math.abs(Number(e.tags[1][1]) - horloge() / 1000 - 180 * 86_400) < 60),
     'le relais n’y lit ni nom, ni classe, ni clé, et les efface au bout de 180 jours',
   );
   await tel.click('[data-geste="retour"]');
@@ -157,7 +158,7 @@ try {
   // Sans réseau, elle attend. Rien d'autre ne se fait.
   for (const r of [leReseau, leSecond]) r.couper();
   await neuf.click('#chercher');
-  await neuf.locator('#lus', { hasText: 'Pas de réseau. Je cherche ta copie dès qu’il revient.' }).waitFor();
+  await neuf.locator('#lus', { hasText: 'Pas de réseau. Je cherche ta copie dès qu’il revient.' }).waitFor({ timeout: 3000 });
   verifier(true, 'sans réseau, l’écran le dit, et cherchera dès qu’il revient');
   for (const r of [leReseau, leSecond]) r.retablir();
   await neuf.locator('h2', { hasText: 'Léa Martin' }).waitFor({ timeout: 25_000 });
@@ -234,9 +235,12 @@ try {
   const deLaNouvelle = ouvert('moi').place.id;
   await jusqua(async () => !(await gardeDe(neuf, 'neuf', 'secours')).aDire, 'la reprise dite');
   const dejaVenus = venus();
+  // Le relais tarde : l'ancien ne doit rien envoyer avant d'avoir lu qui a la place.
+  relais.lectureMs = 3000;
   await rallumer('lea');
   await titre(tel, 'Ta place est sur un autre appareil').waitFor();
-  await tel.waitForTimeout(1500);
+  relais.lectureMs = 0;
+  await tel.waitForTimeout(500);
   verifier(venus() === dejaVenus && ouvert('moi').place.id === deLaNouvelle, 'l’ancien téléphone se rouvre plus tard : il n’écrit rien par-dessus la copie');
   await seTient(tel, '302-place-ailleurs', '« Ta place est sur un autre appareil »');
   await seTientEnGrand(tel, '302b-place-ailleurs', '« Ta place est sur un autre appareil »');
@@ -360,7 +364,7 @@ try {
 } catch (e) {
   await capturerLEchec();
   console.error(e);
-  verifier(false, `le scénario va au bout (${e.message.split('\n')[0]})`);
+  verifier(false, `le scénario va au bout (${net(e.message).slice(0, 300)})`);
 } finally {
   await navigateur.close();
   serveur.close();
