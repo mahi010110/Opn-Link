@@ -1,7 +1,7 @@
 // Ce que l'appareil garde. Les clés de stockage commencent par opl_proto_ : elles disparaîtront
 // avec le prototype, et le contrat écrira les vraies.
 
-import type { Appareil, Coeur } from './coeur';
+import type { Appareil, Coeur, Phrase } from './coeur';
 import type { Creneau } from './creneaux';
 import type { FeuilleGardee } from './feuilles';
 import type { MessageGarde } from './messages';
@@ -419,6 +419,48 @@ export interface ClasseGardee {
   enBase?: true;
   /// Quand on a vu que le navigateur avait effacé la base : il ne reste que ce que dit la liste.
   effacee?: number;
+  /// Les responsables : quand un apprenant a repris sa place sur un autre appareil, par sa clé.
+  reprises?: Record<string, number>;
+}
+
+/// La place d'une personne : un seul appareil la tient, et la plus récente l'emporte.
+export interface Place {
+  id: string;
+  depuis: number;
+}
+
+/// Ce que l'appareil sait de la phrase de secours, de la copie qu'elle rouvre (copie.ts), et de sa place.
+export interface Secours {
+  /// Quand les douze mots se sont montrés ici, ou y ont été tapés : depuis, un autre appareil peut prendre
+  /// la place.
+  vue?: number;
+  /// « C'est noté » : la phrase n'est plus due, et la copie part. Puis, quand la copie a été arrêtée.
+  notee?: number;
+  arretee?: number;
+  place?: Place;
+  /// Ce que les relais ont de chaque morceau de la copie : son empreinte, et quand il est parti, en secondes.
+  morceaux?: Record<string, { empreinte: string; quand: number }>;
+  /// Une place reprise, que les responsables ne savent pas encore. Sans copie, la personne redemande à entrer
+  /// dans ses classes, avec sa clé d'avant.
+  aDire?: true;
+  sansCopie?: true;
+  /// Quand un autre appareil a pris la place, et quand celui-ci s'efface, le temps d'annuler.
+  remplacee?: number;
+  efface?: number;
+}
+
+/// Une place qu'on reprend avec la phrase de secours : ce qui revient, le temps d'annuler. Jusque-là,
+/// l'appareil garde tout ce qu'il avait.
+export interface Reprise {
+  part: number;
+  phrase: string;
+  cles: string;
+  nom?: Moi;
+  classes: ClasseGardee[];
+  place: Place;
+  morceaux: NonNullable<Secours['morceaux']>;
+  /// C'est la phrase de cet appareil : ce qu'il a déjà reste, et la copie le complète.
+  chezLui?: true;
 }
 
 /// Un envoi préparé : ses documents, à qui, et le dernier jour pour les signer.
@@ -454,7 +496,8 @@ export const estResponsable = (c: ClasseGardee): boolean => c.role === 'chef' ||
 const parametres = new URLSearchParams(location.search);
 export const appareil = parametres.get('appareil') ?? 'moi';
 export const ecran = parametres.get('ecran');
-const cle = (nom: string) => `opl_proto_${appareil}_${nom}`;
+export const prefixe = `opl_proto_${appareil}_`;
+const cle = (nom: string) => prefixe + nom;
 
 // Ce que le navigateur n'a pas voulu garder : l'appareil marche avec, le temps de la page, et
 // réessaie à chaque écriture.
@@ -501,14 +544,28 @@ export function ecrire(nom: string, valeur: unknown): void {
   noterUnRefus('localStorage', perte);
 }
 
-/// Les clés de cet appareil, tirées la première fois.
+/// Les clés de cet appareil. La première fois, elles sortent de la phrase de secours : elle suffit à les
+/// retrouver.
 export function clesDeLAppareil(coeur: Coeur): Appareil {
   const gardees = lire<string>('cles');
   if (gardees) return coeur.Appareil.relire(gardees);
-  const neuves = new coeur.Appareil();
+  const neuves = laPhrase(coeur).appareil();
   ecrire('cles', neuves.secrets());
   return neuves;
 }
+
+/// La phrase de secours de cet appareil. Un appareil d'avant elle a déjà ses clés, et la tire quand on
+/// l'ouvre : la copie porte ses clés.
+export function laPhrase(coeur: Coeur): Phrase {
+  const gardee = lire<string>('phrase');
+  if (gardee) return coeur.Phrase.relire(gardee);
+  const neuve = new coeur.Phrase();
+  ecrire('phrase', neuve.texte());
+  return neuve;
+}
+
+export const secours = (): Secours => lire<Secours>('secours') ?? {};
+export const noterLeSecours = (neuf: Partial<Secours>): void => ecrire('secours', { ...secours(), ...neuf });
 
 /// Où vont les classes d'un responsable, trop grosses pour localStorage (base-des-classes.ts). La liste de
 /// localStorage n'en a plus qu'une copie, avec de quoi en rester responsable.
@@ -536,7 +593,11 @@ export function inscrire(classe: ClasseGardee): void {
   else toutes[ici] = classe;
   ecrire('classes', toutes);
 }
-export const garderClasse = (classe: ClasseGardee): void => (base && estResponsable(classe) ? base.garder(classe) : inscrire(classe));
+export function garderClasse(classe: ClasseGardee): void {
+  if (base && estResponsable(classe)) base.garder(classe);
+  else inscrire(classe);
+  dispatchEvent(new Event('garde'));
+}
 
 /// Oublie une classe, et ce qui partait avec elle : son appel, et la dernière classe montrée.
 export function oublierClasse(code: string): void {
@@ -544,6 +605,7 @@ export function oublierClasse(code: string): void {
   base?.oublier(code);
   if (appelGarde(code)) garderAppel(code, undefined);
   if (lire<string>('derniere-classe') === code) ecrire('derniere-classe', null);
+  dispatchEvent(new Event('garde'));
 }
 
 // Les relais par défaut, mesurés le 15 novembre 2026 (docs/architecture.md). Les tests donnent les leurs.

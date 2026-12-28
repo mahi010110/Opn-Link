@@ -2,13 +2,13 @@ import { chargerLesEcransDesResponsables, ouvrirLesClasses, plein } from './clas
 import { chargerCoeur } from './coeur';
 import { aLeCoeurEntier } from './contexte';
 import { rejoindreParLien } from './entree';
-import { appliquerLeTheme, classes, clesDeLAppareil, ecran, ecrire, lire, listeDesRelais, pourUnResponsable, rangerParClasse } from './etat';
+import { appliquerLeTheme, classes, clesDeLAppareil, ecran, ecrire, lire, listeDesRelais, pourUnResponsable, rangerParClasse, secours } from './etat';
 import { lireLien, lireLienDAdjoint } from './lettres';
-import { attendreLeReseau, charger, neSOuvrePas, oublierLeLien } from './pages';
+import { A_NEUF, attendreLeReseau, charger, neSOuvrePas, oublierLeLien } from './pages';
 import { Relais } from './relais';
 
 // Un lien collé dans un onglet où le site est déjà ouvert ne change que l'ancre : la page se relit.
-addEventListener('hashchange', () => /^#(creer$|[art]=)/.test(location.hash) && location.reload());
+addEventListener('hashchange', () => /^#(creer$|secours|[art]=)/.test(location.hash) && location.reload());
 
 async function ouvrir(): Promise<void> {
   appliquerLeTheme();
@@ -23,14 +23,26 @@ async function ouvrir(): Promise<void> {
 
   const lien = lireLien(location.hash);
   const invitation = lireLienDAdjoint(location.hash);
-  const version = ecran === 'salle' || location.hash === '#creer' || invitation || pourUnResponsable() ? 'entier' : 'leger';
+  // Elle s'ouvre même quand ce que garde l'appareil ne se lit plus : rien ne s'en lit avant elle.
+  const auSecours = location.hash.startsWith('#secours');
+  const version = !auSecours && (ecran === 'salle' || location.hash === '#creer' || invitation || pourUnResponsable()) ? 'entier' : 'leger';
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('sw.js').catch(() => {});
     // La réserve garde de quoi ouvrir sans réseau les écrans qu'on emploie, pas ceux des autres.
     if (version === 'entier') navigator.serviceWorker.ready.then((r) => r.active?.postMessage('responsable'));
   }
 
+  // Un appareil qui n'a plus la place ne lit rien et n'envoie rien.
+  if (!auSecours && (lire('reprise') || secours().remplacee)) {
+    const { maPlace } = await charger(() => import('./ma-place')).catch(attendreLeReseau);
+    return maPlace();
+  }
+
   const coeur = await chargerCoeur(version).catch(attendreLeReseau);
+  if (auSecours) {
+    const { reprendre } = await charger(() => import('./reprendre')).catch(attendreLeReseau);
+    return reprendre(coeur, location.hash === A_NEUF);
+  }
   const envois = { lire: () => lire<string[]>('envois') ?? [], ecrire: (e: string[]) => ecrire('envois', e) };
   const ctx = { coeur, relais: new Relais(listeDesRelais(), envois), moi: clesDeLAppareil(coeur) };
   coeur.reprendre_les_verifiees(lire<string>('verifiees') ?? '');
@@ -40,6 +52,7 @@ async function ouvrir(): Promise<void> {
     return;
   }
   rangerParClasse();
+  if (secours().vue) charger(() => import('./copie')).then((c) => c.tenirSaPlace(ctx));
   if (lire('fichiers')) charger(() => import('./fichiers')).then((f) => f.balayer(coeur));
   if (location.hash === '#creer') {
     const retour = () => {

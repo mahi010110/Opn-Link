@@ -34,8 +34,8 @@ se régénèrent pas : une version future doit toujours les relire.
   une clé dans un QR.
 - Une signature fait 64 octets, r puis s, comme WebCrypto : 86 caractères.
 - Les clés d'un appareil neuf sortent de la phrase de secours de la personne
-  (« La phrase de secours », plus bas). Un appareil d'avant le 24 décembre 2026
-  garde les siennes, tirées au hasard : le coffre les porte.
+  (« La phrase de secours », plus bas). Un appareil ouvert avant l'arrivée de la
+  phrase garde les siennes, tirées au hasard : le coffre les porte.
 - Les appareils d'une même personne ont les mêmes clés. Pour les autres, c'est
   une seule personne, avec une seule boîte.
 
@@ -111,8 +111,10 @@ téléphone.
 - Les mots : ceux de BIP-39 et de sa liste française, 2 048 mots. À la suite des
   128 bits de la graine viennent les 4 premiers bits de son SHA-256. Chaque mot
   porte 11 de ces 132 bits : son rang dans la liste, à partir de zéro.
-- À la lecture, les majuscules et les accents ne comptent pas. Une faute de mot ou
-  d'ordre se voit quinze fois sur seize.
+- À la lecture, les majuscules, les accents, les chiffres et la ponctuation ne
+  comptent pas, et les quatre premières lettres d'un mot suffisent : deux mots de la
+  liste n'ont jamais les mêmes. Une faute de mot ou d'ordre se voit quinze fois sur
+  seize.
 
 Tout le reste sort de la graine par HKDF-SHA-256, sel `opn-link·phrase·v1`, 32 octets
 chaque fois :
@@ -149,6 +151,40 @@ téléphone. Elle n'existe qu'une fois la phrase notée.
   de trente jours.
 
 Vecteur : `coeur/tests/vecteurs/coffre-chiffre-v1.txt`, avec la phrase ci-dessus.
+
+Un morceau est un JSON, compressé en gzip ou non : son premier octet le dit, `1f` ou
+une accolade. Il fait 45 000 octets au plus avant le chiffrement. Zéro octet, c'est un
+morceau vidé.
+
+- `moi`, jamais compressé : `{"v":1,"t":"moi","place":...,"cles":...,"nom":...,"classes":[...]}`.
+  Les clés de l'appareil, le nom de la personne quand elle est responsable, et le code
+  de chaque classe, dans l'ordre. La place dit quel appareil est le sien : `id`, huit
+  octets au hasard en hexadécimal, et `depuis`, quand il l'a prise.
+- Un par classe, sous le nom de son code : `{"v":1,"t":"classe","classe":{...}}`, telle
+  que l'appareil la garde (« Les lettres du prototype »). Celle d'un apprenant y est
+  entière, sans ce qui attend trente secondes. Si elle est trop lourde, elle laisse
+  d'abord ce que le fil redonne, `annoncesDeLaClasse`, `supports` et `annoncesAppel`,
+  puis les messages au-delà des 200 derniers. Celle d'un responsable n'a que de quoi le
+  rester : ce que dit la copie de la liste, plus bas. Ses feuilles et ses messages n'y
+  sont pas.
+
+L'appareil envoie un morceau quand il change, les classes d'abord, `moi` ensuite : dix
+secondes après un changement, cinq minutes au moins après l'envoi d'avant, ou quand l'app
+passe derrière. Il le renvoie au bout de trente jours. Chaque envoi date d'après le
+précédent, d'une seconde au moins. Un relais qui a plus récent répond « replaced: », et
+ce n'est pas un refus. Le morceau d'une classe quittée se vide. Quand la personne arrête
+sa copie, tous se vident. Un morceau vidé expire le lendemain. Un relais injoignable ce
+jour-là garde l'ancien, chiffré, jusqu'à ce qu'il expire.
+
+L'appareil qui a montré les mots, ou à qui on les a tapés, écoute `moi`. Une place qui a
+un `depuis` plus grand que la sienne, ou le même et un `id` plus grand, l'emporte : il
+n'écrit plus rien, n'ouvre plus les classes et le dit. Une place plus ancienne ne compte
+pas, et la sienne repart. Un `moi` qu'il ne sait pas lire vient d'une version plus
+récente : il n'écrit pas par-dessus.
+
+Reprendre sa place : lire les morceaux, écrire les clés et les classes, tirer une place
+neuve, plus récente que celle de la copie, puis envoyer `moi`. Un apprenant le dit aux
+responsables par une demande d'entrée signée, marquée `reprise`.
 
 ## Le fil de ses appareils
 
@@ -1331,6 +1367,11 @@ données possible ». Pour l'appel :
 - les présences signées restent huit semaines sur le téléphone de
   l'apprenant. Ce qu'un formateur a corrigé de lui aussi, et la lettre qui le
   porte, trente jours sur les relais ;
+- la copie que rouvre la phrase de secours reste 180 jours sur les relais, et
+  repart tant que l'app s'ouvre. Elle s'efface quand la personne l'arrête. La
+  phrase et l'état de la copie vivent sur l'appareil jusqu'à ce qu'on l'efface.
+  Quand un apprenant a changé d'appareil, les responsables le gardent jusqu'à la
+  fermeture de la classe ;
 - les demi-journées où l'appel a été clos restent huit semaines chez le
   formateur : l'app y apprend le rythme de la classe pour proposer le
   prochain cours ;
@@ -1412,7 +1453,7 @@ destinataire. Elles ne sont pas encore figées.
 | `recu` | le formateur, à l'apprenant | la séance, l'heure de réception et le nom de qui l'a reçue |
 | `refus` | le formateur, à l'apprenant | la séance, le code de l'erreur, la clé de ce formateur (`de`) et la présence refusée (`presence`). Une présence n'est refusée qu'une fois que tous les appels encore ouverts de sa séance l'ont refusée. Avant le 23 décembre 2026, `de` et `presence` n'y sont pas : le refus compte tout de suite |
 | `compte`, `clos`, `reouvert` | le formateur, à ses propres appareils | ce que la salle affiche : le compte, la clôture, son annulation |
-| `entree` | l'apprenant, à chaque responsable | sa demande d'entrée |
+| `entree` | l'apprenant, à chaque responsable | sa demande d'entrée. Avec `reprise`, il a repris sa place sur un autre appareil. Le responsable qui le connaît le note et lui renvoie `admis`. Celui qui ne le connaît pas y lit une demande comme une autre |
 | `admis` | le responsable, à l'apprenant | la porte, l'acceptation et le secret du fil |
 | `classe`, `montrer` | le formateur, à ses propres appareils | la porte, les membres et les demandes d'une classe, et ce que la salle montre de quelle classe, avec l'heure |
 | `ensemble` | le formateur, à ses propres appareils | le document que la classe signe ensemble, ou la demande à laquelle elle répond (`quoi` vaut alors `demande`) : son titre, combien l'ont fait, sur combien, et l'heure. La salle le montre, sans aucun nom (règle 4) |
@@ -1603,7 +1644,20 @@ nom de l'appareil. Elles disparaîtront avec lui.
   documents ;
 - `verifiees` : les signatures que l'appareil a déjà vérifiées (partie « Les
   signatures déjà vérifiées »). Elle s'écrit une fois par minute au plus, et quand
-  l'app passe derrière ou se ferme.
+  l'app passe derrière ou se ferme ;
+- `phrase` : la graine de la phrase de secours. Elle ne quitte pas l'appareil ;
+- `secours` : quand les mots se sont montrés (`vue`), quand la personne les a notés
+  (`notee`), quand elle a arrêté la copie (`arretee`), la place de l'appareil
+  (`place`), ce que les relais ont de chaque morceau, son empreinte et sa date en
+  secondes (`morceaux`). Après une reprise, ce que les responsables ne savent pas
+  encore (`aDire`), ou qu'il n'y avait pas de copie (`sansCopie`). Quand un autre
+  appareil a pris la place (`remplacee`), et quand celui-ci s'efface (`efface`), le
+  temps d'annuler ;
+- `reprise` : ce qui revient d'une copie, pendant les trente secondes où ça s'annule.
+
+Un appareil remplacé garde ce qu'il avait, sans rien lire ni envoyer, jusqu'à ce que la
+personne l'efface ou y reprenne sa place. S'effacer enlève toutes ces clés et toutes les
+bases, sauf `theme`, `relais` et `registre`.
 
 Le reste est dans des bases IndexedDB, nommées de même. Chacune a un seul
 magasin, `fichiers`.
@@ -1729,7 +1783,9 @@ n'a pas le secret du fil. En plus :
   `demandeEnAttente`, `supportEnAttente`, `retraitsEnAttente`). Quand l'appareil
   a ouvert la classe pour la dernière fois, au jour près (`portePubliee`) : après
   plus de sept jours, il redit aux autres responsables tout ce qu'il sait. Quand
-  il a vu que le navigateur avait effacé la classe de la base (`effacee`) ;
+  il a vu que le navigateur avait effacé la classe de la base, ou qu'elle est
+  revenue de la copie d'un responsable (`effacee`). Quand un apprenant a repris sa
+  place sur un autre appareil, par sa clé (`reprises`) ;
 - chez le chef : les invitations d'adjoint de moins de sept jours
   (`invitations`), les demandes d'adjoint qui attendent son accord
   (`candidats`), la main qu'il passe (`passationEnAttente`), les horaires

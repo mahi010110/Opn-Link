@@ -32,9 +32,9 @@ import { type Lettre, boiteLue, ecouterLaPorte, ecouterLeFil, envoyer, envoyerPo
 import { garderPourLongtemps } from './magasin';
 import { de } from './mail';
 import { type Correspondant, afficherConversation, avec, bullesHtml, dejaGarde, lignesDesNonLus, lireMessage, marquerLus, phraseDuMessage } from './messages';
-import { type PourQui, afficherMoi, afficherNom } from './moi';
+import { type PourQui, afficherMoi, afficherNom, ligneDeLaPhrase } from './moi';
 import { type Ensemble, quandDit } from './page-suivie';
-import type { Page } from './pages';
+import { type Page, charger } from './pages';
 import { type EtatPartage, aDeQuoiRepondre, chefActuel, ecrireAuxResponsables, etatChange, fusionner, ouvrirLaLettre } from './partage';
 import { annoncerLAppel, annoncerLeProchain, copieVue, lienDAdjoint, lienDeLaClasse, nouveauJeton, publierPorte } from './publier';
 import { lesRecherches } from './recherches';
@@ -185,6 +185,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     () => [classe.membres, classe.porte],
     () => (classe.membres ?? []).map((a) => coeur.lire_acceptation(classe.code, a, responsables())),
   );
+  const acceptationDe = (cle: string): string => classe.membres![membres().findIndex((m) => m.cle === cle)];
   const demandes = () => (classe.demandes ?? []).map((d) => coeur.lire_demande(classe.code, d));
   // Ceux à qui écrire dans la classe : les autres responsables, puis les apprenants acceptés.
   const correspondants = (): (Correspondant & { boite: string })[] => [
@@ -355,7 +356,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     nomDeLaClasse: () => porte.nom,
     apprenants,
     responsable: (cle) => (cle === moi.cle() ? undefined : nomDeLaCle(cle)),
-    acceptation: (cle) => classe.membres![membres().findIndex((m) => m.cle === cle)],
+    acceptation: (cle) => acceptationDe(cle),
     moi: () => nomActuel(maLigne()),
     arrivee: () => arrivee(porte, Date.now()),
     montrer: (ensemble) => montrer(ensemble ?? 'rien'),
@@ -376,6 +377,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     sait: (cle) => ceQueSaitLaClasse(cle),
     ecritDepuis: (cle, quand) => messages.some((m) => m.de === moi.cle() && m.pour === cle && m.quand > quand),
     saSemaine: (cle) => saSemaine(cle),
+    changement: (cle) => changementDeTelephone(cle),
     sesPresences: (cle, retour) => presencesDe(cle, retour),
     ouvrirLEnvoi: (geste, id, retour) => suivi.ouvrir(geste, id, retour),
     ecrire: (cle) => vers({ ecran: 'conversation', cle, retour: vue }),
@@ -639,6 +641,19 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
       acceptees.push(acceptation);
     }
     changer({ ...classe, membres: [...(classe.membres ?? []), ...acceptees], demandes: [], dehors: [...(classe.dehors ?? []), ...dehors] });
+  };
+
+  // Un apprenant a repris sa place avec sa phrase de secours. On le note, et on lui rend ce que sa copie n'avait
+  // peut-être pas. Les relais redonnent la même lettre pendant un mois.
+  const rendreSaPlace = ({ cle, quand }: { cle: string; quand: number }) => {
+    const m = membres().find((x) => x.cle === cle)!;
+    if (quand <= Math.max(m.quand, classe.reprises?.[cle] ?? 0)) return;
+    noter({ ...classe, reprises: { ...classe.reprises, [cle]: quand } });
+    envoyer(coeur, relais, m.boite, { v: 1, t: 'admis', code: classe.code, porte: classe.porte, fil: classe.fil!, acceptation: acceptationDe(cle) });
+  };
+  const changementDeTelephone = (cle: string): string => {
+    const quand = classe.reprises?.[cle];
+    return quand ? `a changé de téléphone le ${jour(Math.min(quand, Date.now()))}` : '';
   };
 
   // Une invitation d'adjoint se garde dès qu'elle est montrée ou envoyée, sept jours au plus. Son
@@ -937,6 +952,13 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     sesPresences: () => depuisSaConversation((cle, retour) => (auChemin() ? tableaux.apprenant(cle, retour, true) : presencesDe(cle, retour))),
     envoyerMessage: () => envoyerLeMessage(),
     moi: () => vers({ ecran: 'moi' }),
+    secours: async () => {
+      const [depart, venuDuBureau] = [vue, duBureau];
+      const { pageDuSecours } = await charger(() => import('./secours'));
+      if (vue !== depart) return;
+      duBureau = venuDuBureau;
+      vers({ ecran: 'page', page: pageDuSecours(ctx, () => vers(depart), () => rendre()) });
+    },
     corrigerNom: () => vers({ ecran: 'monNom', ...nomActuel(maLigne()) }),
     corriger: () => {
       const { prenom, nom, erreurs } = nomTape();
@@ -978,6 +1000,8 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     const qui = attendent.length > 1 ? `${attendent.length} demandent à entrer` : `${esc(nomDe(attendent[0]))} demande à entrer`;
     return `<div class="rangee"><div><b>${qui}</b><span class="mono">depuis ${heure(Math.min(...attendent.map((d) => d.quand)))}</span></div><button class="btn" data-geste="accepter">${ic('check')}Accepter</button></div>`;
   };
+  // Le bureau du centre la montre une fois pour toutes ses classes. Une classe vide ne se perd pas.
+  const laPhraseDue = () => (membres().length && !nav.auBureau() ? ligneDeLaPhrase() : '');
   // Seul le chef voit ceux qui demandent à être adjoint : leur arrivée passe par son accord.
   const lignesDesCandidats = () =>
     estChef()
@@ -1003,7 +1027,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
            <h2 class="tres-gros">${esc(porte.nom)}</h2>
            <p class="mono">${demi === 'matin' ? 'Matin' : 'Après-midi'}, ${horaire(debut)} à ${horaire(fin)} · ${pluriel(n, 'apprenant')}</p>
          </div></section>
-         ${aSuivre([ligneDesDemandes(), ...lignesDesCandidats(), ...suivi.aSuivre(), ...tableaux.aSuivre(), ...lignesDesNonLus(messages, nomDeLaCle)])}
+         ${aSuivre([ligneDesDemandes(), ...lignesDesCandidats(), ...suivi.aSuivre(), ...tableaux.aSuivre(), ...lignesDesNonLus(messages, nomDeLaCle), laPhraseDue()])}
        </main>
        <footer class="bas"><div class="gestes">${nav.auBureau() && !yALaPlace('entree') ? retour : ''}${touche}</div>${faits(relais)}</footer>`,
       gestes,
@@ -1056,7 +1080,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     const ligneDuMembre = (m: (typeof liste)[number]) => {
       const aVerifier = !m.identite && identites.demandees();
       const identite = m.identite ? `identité vérifiée le ${jour(m.identite.quand)}` : aVerifier ? 'identité à vérifier' : '';
-      const dits = [m.corrige ? `avant : ${m.avant}` : '', `depuis le ${jour(m.quand)}`, identite].filter(Boolean);
+      const dits = [m.corrige ? `avant : ${m.avant}` : '', `depuis le ${jour(m.quand)}`, identite, changementDeTelephone(m.cle)].filter(Boolean);
       const qui = `<div><b>${esc(nomDe(m))}</b><span class="mono">${dits.map((d) => `<span class="d-un-tenant">${esc(d)}</span>`).join(' · ')}</span></div>`;
       const geste = aVerifier ? 'verifierIdentite' : nav.auBureau() ? 'apprenant' : '';
       return geste ? `<button class="rangee" data-geste="${geste}" data-cle="${m.cle}">${qui}${ic('chevron-right')}</button>` : `<div class="rangee">${qui}</div>`;
@@ -1326,6 +1350,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
              const etats = [`une absence ce ${c.demi === 'matin' ? 'matin' : 'après-midi'}`, ...(j ? [`justifiée : ${leMotif(j.motif)}`] : []), ...(mail?.prepare ? [mail.prepare] : [])];
              return `<div class="rangee"><div><b>${esc(l.prenom)} ${esc(l.nom)}</b><span class="mono">${esc(etats.join(' · '))}</span></div>${mail?.bouton ?? ''}</div>`;
            }),
+           laPhraseDue(),
          ])}
        </main>
        <footer class="bas">${reste > 0 || gardee ? `<div class="gestes">${reste > 0 ? `<button class="btn retour" data-geste="annuler">${ic('undo', 'ic-20')}Annuler la clôture · ${reste}\u00a0s</button>` : `<button class="btn retour" data-geste="voirLaFeuille">${ic('clipboard', 'ic-20')}Voir la feuille</button>`}</div>` : ''}${faits(relais, reste > 0 ? 'La feuille part au registre public dans 30 secondes' : auRegistre)}</footer>`,
@@ -1498,6 +1523,10 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
         demande = coeur.lire_demande(classe.code, l.demande);
       } catch {
         return true; // Une demande mal signée ne s'affiche pas.
+      }
+      if (l.reprise && membres().some((m) => m.cle === demande.cle)) {
+        rendreSaPlace(demande);
+        return true;
       }
       const connue = [...membres(), ...demandes()].some((m) => m.cle === demande.cle) || (classe.dehors ?? []).includes(demande.cle);
       if (connue) return true;

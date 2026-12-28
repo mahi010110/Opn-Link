@@ -22,7 +22,7 @@ import { texteADire } from './liens';
 import { type Lettre, ecouterLaPorte, ecouterLeFil, envoyer, envoyerPourUnMois, envoyerUnMessage, quiAttend, recevoir } from './lettres';
 import { maRecherche } from './ma-recherche';
 import { afficherConversation, avec, bullesHtml, dejaGarde, lignesDesNonLus, lireMessage, marquerLus, nonLus, phraseDuMessage } from './messages';
-import { type PourQui, afficherMoi, afficherNom } from './moi';
+import { type PourQui, afficherMoi, afficherNom, ligneDeLaPhrase } from './moi';
 import { type Page, charger } from './pages';
 import { laSemaineDu, taRecherche } from './recherche';
 import { nomCorrige, porteAJour, suivreLaClasse } from './responsables';
@@ -612,6 +612,13 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
       return lireLeJoint(joint!, nomDeLaCle(auteur), () => faits(relais), () => vers(depart));
     });
   };
+  const ouvrirLaPhrase = () => {
+    const depart = vue;
+    return ouvrirLaPage(async () => {
+      const { pageDuSecours } = await charger(() => import('./secours'));
+      return pageDuSecours(ctx, () => vers(depart), () => rendre());
+    });
+  };
   const ouvrirLaDocumentation = () =>
     ouvrirLaPage(async () => {
       const { laDocumentation } = await charger(() => import('./documentation'));
@@ -709,6 +716,7 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
     moi: () => {
       vers({ ecran: 'moi' });
     },
+    secours: () => ouvrirLaPhrase(),
     corrigerNom: () => {
       const n = monNom();
       vers({ ecran: 'nom', prenom: n.prenom, nom: n.nom });
@@ -818,7 +826,7 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
       if (!surIPhone()) touche = `<div class="gestes"><button class="touche" data-geste="installer">${ic('download', 'ic-24')}<span>Installer</span></button></div>`;
     }
     const semaine = `<a class="bloc lien-bloc" href="#" data-geste="presences" aria-label="Mes présences"><p class="etiquette">Ma semaine ${ic('chevron-right')}</p>${semaineHtml(sait())}</a>`;
-    const lignesDues = ensuite.map((d) => `<button class="rangee" ${d.geste}><div><b>${esc(d.titre)}</b><span class="mono">${esc([d.reponse.toLowerCase(), ...d.etat].join(' · '))}</span></div>${ic('chevron-right')}</button>`);
+    const lignesDues = ensuite.map((d) => `<button class="rangee" ${d.geste}><div><b>${esc(d.titre)}</b><span class="mono">${esc([d.reponse.toLowerCase(), ...d.etat].join(' · '))}</span></div>${ic('chevron-right')}</button>`).join('') + ligneDeLaPhrase();
     const aLire = derniereAnnonce();
     const perdus = justifications
       .filter((j) => etatDuJustificatif(j) === 'perdu' && !correctionDe(j)?.present)
@@ -834,7 +842,7 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
     afficher(
       'tel',
       'Aujourd’hui',
-      `${barre(ouvert)}${MENU}<main class="page"><section class="reponse">${reponse}</section>${fenetre}${semaine}${lignesDues.length ? `<section class="bloc"><p class="etiquette">Ensuite</p><div class="liste">${lignesDues.join('')}</div></section>` : ''}${lire}</main><footer class="bas">${touche}${faits(relais)}</footer>`,
+      `${barre(ouvert)}${MENU}<main class="page"><section class="reponse">${reponse}</section>${fenetre}${semaine}${lignesDues ? `<section class="bloc"><p class="etiquette">Ensuite</p><div class="liste">${lignesDues}</div></section>` : ''}${lire}</main><footer class="bas">${touche}${faits(relais)}</footer>`,
       gestes,
     );
     ajusterLaSemaine(sait());

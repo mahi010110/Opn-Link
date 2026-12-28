@@ -230,6 +230,7 @@ export const titreDeLaPage = (titre: string): string => `${titre} · Opn-Link`;
 /// L'appareil qu'on a en main.
 export const monAppareil = (): 'mon téléphone' | 'ma tablette' | 'mon ordinateur' =>
   matchMedia('(pointer: fine)').matches ? 'mon ordinateur' : Math.min(screen.width, screen.height) < 600 ? 'mon téléphone' : 'ma tablette';
+export const cetAppareil = (): string => ({ 'mon téléphone': 'ce téléphone', 'ma tablette': 'cette tablette', 'mon ordinateur': 'cet ordinateur' })[monAppareil()];
 
 /// Écrit un écran. Une fenêtre qui s'ouvre change le titre de la page ; la même, redessinée, garde sa
 /// place.

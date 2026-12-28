@@ -40,6 +40,7 @@
   },
   "devDependencies": {
     "@fontsource-variable/public-sans": "5.3.1",
+    "@scure/bip39": "2.5.0",
     "esbuild": "0.25.12",
     "nostr-tools": "2.10.4",
     "pdfjs-dist": "6.5.438",

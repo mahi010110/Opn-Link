@@ -4,9 +4,9 @@
 import { couper, poser, viser } from './camera';
 import { ouvrirLesClasses } from './classes';
 import { type Contexte, avisDuNavigateur, nomDe } from './contexte';
-import { garderClasse } from './etat';
+import { classes, garderClasse, secours } from './etat';
 import { chercherPorte, codeNormal, envoyer, lireLien, lireLienDAdjoint } from './lettres';
-import { oublierLeLien, ouvrirLeLien } from './pages';
+import { ligneDuSecours, oublierLeLien, ouvrirLeLien } from './pages';
 import type { Relais } from './relais';
 import { nomCorrige, nomsAJour, nomsDesResponsables } from './responsables';
 import { codeDe, phrase, propre } from './textes';
@@ -33,11 +33,12 @@ export function sansClasse(ctx: Contexte): void {
        ${avisDuNavigateur()}
        <div class="liste">
          ${ligneDuCode}
+         ${secours().sansCopie ? '' : ligneDuSecours}
          <button class="rangee" data-geste="creer">${ic('plus', 'ic-20')}<div><b>Créer une classe</b><span class="mono">pour un formateur ou le centre</span></div>${ic('chevron-right')}</button>
        </div>
      </main>
      <footer class="bas"><div class="gestes"><button class="touche" data-geste="viser">${ic('qr-code', 'ic-24')}<span>Viser le QR de ma classe</span></button></div></footer>`,
-    { code: () => taperLeCode(ctx), creer: () => ouvrirLeLien('#creer'), viser: () => viserLeQr(ctx) },
+    { code: () => taperLeCode(ctx), secours: () => ouvrirLeLien('#secours'), creer: () => ouvrirLeLien('#creer'), viser: () => viserLeQr(ctx) },
   );
 }
 
@@ -178,14 +179,18 @@ function rejoindre(ctx: Contexte, code: string, trouvee: Trouvee, prenom = '', n
        <div class="bloc">${champ('prenom', 'Prénom', prenom, 'given-name')}</div>
        <div class="bloc">${champ('nom', 'Nom', nom, 'family-name')}</div>
        <p class="mono">Les responsables de la classe verront ton prénom et ton nom.</p>
+       ${classes().length || secours().sansCopie ? '' : `<section class="bloc"><p class="etiquette">Tu y étais déjà ?</p><div class="liste">${ligneDuSecours}</div></section>`}
      </main>
      <footer class="bas"><div class="gestes"><button class="touche" data-geste="rejoindre">${ic('users', 'ic-24')}<span>Rejoindre</span></button></div></footer>`,
     {
+      secours: () => ouvrirLeLien('#secours'),
       rejoindre: () => {
         const { prenom: p, nom: n, erreurs } = nomTape();
         if (erreurs) return rejoindre(ctx, code, trouvee, p, n, erreurs);
         const demande = ctx.moi.demander_entree(code, p, n, Date.now());
-        for (const r of porte.responsables) envoyer(ctx.coeur, ctx.relais, r.boite, { v: 1, t: 'entree', code, demande });
+        // Sa clé est celle d'avant : si la classe la connaît, elle rend sa place sans rien demander.
+        const reprise = secours().sansCopie;
+        for (const r of porte.responsables) envoyer(ctx.coeur, ctx.relais, r.boite, { v: 1, t: 'entree', code, demande, reprise });
         garderClasse({ code, role: 'apprenant', porte: porte.texte, demande, noms });
         ouvrirLesClasses(ctx, code);
       },

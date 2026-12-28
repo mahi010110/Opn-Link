@@ -154,15 +154,17 @@ export function pageDUnApprenant(o: PourLesTableaux, cle: string, retourA: () =>
       const nom = esc(nomDe(a));
       const enTete = `<header class="barre"><h1 class="barre-titre" tabindex="-1">${nom}</h1><span class="mono">${esc(o.nomDeLaClasse())}</span></header>`;
       const large = auChemin();
+      const changement = o.changement(cle);
       const ecrire = parleDeja ? '' : bouton(relancer ? 'btn' : 'touche', ...LUI_ECRIRE);
       const touches = `${relancer ? bouton('touche', 'relancer', 'send', 'Relancer') : ''}${large || !relancer ? ecrire : ''}`;
       const etroite = () => `${saRecherche(a)}
            ${parleDeja ? '' : `<div class="liste">${o.saSemaine(cle)}</div>`}
            ${ceQuIlDoit(a, dus)}
-           ${relancer && ecrire ? `<div class="note-gestes">${ecrire}</div>` : ''}`;
+           ${relancer && ecrire ? `<div class="note-gestes">${ecrire}</div>` : ''}
+           ${changement ? `<p class="mono">${enTitre(changement)}.</p>` : ''}`;
       const enGrand = () => {
         const tuteur = presences.tuteur();
-        return `<section class="reponse">${ic('user', 'ic-32')}<div><h2 class="tres-gros">${nom}</h2><p class="mono">${uneLigne([o.nomDeLaClasse(), tuteur ? `tuteur : ${tuteur}` : ''])}</p></div></section>
+        return `<section class="reponse">${ic('user', 'ic-32')}<div><h2 class="tres-gros">${nom}</h2><p class="mono">${uneLigne([o.nomDeLaClasse(), tuteur ? `tuteur : ${tuteur}` : '', changement])}</p></div></section>
            <div class="deux">
              <section class="bloc"><p class="etiquette">Ses présences${tuteur ? ' · son tuteur les voit, sans les motifs' : ''}</p>${presences.enGrand()}</section>
              <div class="bloc">${saRecherche(a, true)}${sesEnvois(a, dus)}${presences.sonTuteur()}</div>

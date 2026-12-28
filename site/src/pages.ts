@@ -59,14 +59,19 @@ export async function charger<T>(importer: () => Promise<T>): Promise<T> {
   }
 }
 
-export const ecranDArret = (titre: string, pictogramme: string, mot: string): void =>
+/// Reprendre sa place, sur un appareil dont ce qu'il garde ne s'ouvre plus : la copie le remplace.
+export const A_NEUF = '#secours-a-neuf';
+export const ligneDuSecours = `<button class="rangee" data-geste="secours">${ic('key', 'ic-20')}<div><b>J’ai une phrase de secours</b><span class="mono">12 mots, pour reprendre ta place</span></div>${ic('chevron-right')}</button>`;
+
+/// `secours` : ce que garde l'appareil ne se relit pas, et la phrase de secours peut le remplacer.
+export const ecranDArret = (titre: string, pictogramme: string, mot: string, secours = false): void =>
   afficher(
     'tel',
     titre,
     `<header class="barre"><h1 class="barre-titre">Opn-Link</h1></header>
-     <main class="page"><section class="reponse">${ic(pictogramme, 'ic-32')}<div><h2 class="tres-gros" tabindex="-1">${titre}</h2><p class="mono">${mot}</p></div></section></main>
+     <main class="page"><section class="reponse">${ic(pictogramme, 'ic-32')}<div><h2 class="tres-gros" tabindex="-1">${titre}</h2><p class="mono">${mot}</p></div></section>${secours ? `<div class="liste">${ligneDuSecours}</div>` : ''}</main>
      <footer class="bas"><div class="gestes"><button class="touche" data-geste="reessayer">${ic('reload', 'ic-24')}<span>Réessayer</span></button></div></footer>`,
-    { reessayer: () => location.reload() },
+    { reessayer: () => location.reload(), secours: () => ouvrirLeLien(A_NEUF) },
   );
 
 /// Il manque de quoi ouvrir le premier écran, sur l'appareil et sur le réseau : la page l'attend, et
@@ -89,6 +94,7 @@ export function neSOuvrePas(erreur: unknown): void {
     navigateur
       ? 'Ce navigateur est trop ancien, ou un réglage le bloque, comme le mode Isolement d’un iPhone. Un navigateur à jour ou un autre appareil l’ouvre.'
       : 'Cette version ne sait pas lire ce que garde cet appareil. Rien n’est effacé.',
+    !navigateur && !location.hash.startsWith('#t='),
   );
   if (!navigateur) prendreLaDerniereVersion();
 }

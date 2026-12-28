@@ -202,8 +202,14 @@ export function fusionner(ctx: ContexteEntier, classe: ClasseGardee, l: ReturnTy
   if (l?.contenu.t === 'tuteur') return { classe: { ...classe, tuteurs: tuteursAJour(coeur, classe.tuteurs, [l.contenu.tuteur]) } };
   if (l?.contenu.t !== 'classe') return undefined;
   const recu: EtatPartage = l.contenu.etat;
-  const passations = union(l.passations, passationsDe(ctx, classe.code, recu.passations ?? []));
-  const porte = porteAJour(ctx, classe.code, l.porte, [recu.porte, ...passations]);
+  return { classe: unir(ctx, { ...classe, porte: l.porte, passations: l.passations }, recu), recu };
+}
+
+/// Une classe complétée par ce qu'un autre appareil en sait.
+export function unir(ctx: ContexteEntier, classe: ClasseGardee, recu: EtatPartage): ClasseGardee {
+  const { coeur } = ctx;
+  const passations = union(classe.passations, passationsDe(ctx, classe.code, recu.passations ?? []));
+  const porte = porteAJour(ctx, classe.code, classe.porte, [recu.porte, ...passations]);
   const cles = coeur.lire_porte(classe.code, porte).responsables.map((r) => r.cle);
 
   // Deux responsables peuvent accepter le même apprenant : la première acceptation compte.
@@ -230,21 +236,18 @@ export function fusionner(ctx: ContexteEntier, classe: ClasseGardee, l: ReturnTy
     }
   });
   return {
-    classe: {
-      ...classe,
-      porte,
-      passations,
-      fil: classe.fil ?? recu.fil,
-      membres: [...parApprenant.values()].map((m) => m.texte).sort(),
-      demandes,
-      dehors,
-      cours: union(classe.cours, recu.cours),
-      prochain: dernier(classe.prochain, recu.prochain),
-      noms: nomsAJour(ctx, classe.code, union(classe.noms, recu.noms)),
-      tuteurs: tuteursAJour(coeur, classe.tuteurs, recu.tuteurs),
-      mailDuCentre: dernier(classe.mailDuCentre, recu.mailDuCentre),
-    },
-    recu,
+    ...classe,
+    porte,
+    passations,
+    fil: classe.fil ?? recu.fil,
+    membres: [...parApprenant.values()].map((m) => m.texte).sort(),
+    demandes,
+    dehors,
+    cours: union(classe.cours, recu.cours),
+    prochain: dernier(classe.prochain, recu.prochain),
+    noms: nomsAJour(ctx, classe.code, union(classe.noms, recu.noms)),
+    tuteurs: tuteursAJour(coeur, classe.tuteurs, recu.tuteurs),
+    mailDuCentre: dernier(classe.mailDuCentre, recu.mailDuCentre),
   };
 }
 

@@ -9,6 +9,7 @@ import { type ContexteEntier, faits } from './contexte';
 import { enJour } from './creneaux';
 import { CLASSES_AU_PLUS, type Moi, lire } from './etat';
 import { auChemin, nommerLeBureau, yALaPlace } from './fenetres';
+import { ligneDeLaPhrase } from './moi';
 import { uneLigne } from './page-suivie';
 import type { Apprenant } from './tuteurs';
 import { type Gestes, afficher, dateIso, esc, horloge, ic, jour } from './vue';
@@ -155,6 +156,9 @@ export function leBureau(o: PourLeBureau) {
       const suivre = part.aSuivre().filter(Boolean);
       return suivre.length ? `<section class="bloc" data-code="${code}"><p class="etiquette">À suivre · ${esc(nom)}</p><div class="liste">${suivre.join('')}</div></section>` : '';
     });
+    // Elle vaut pour toutes les classes : un seul rappel, dès qu'il y a quelqu'un dans l'une d'elles.
+    const phrase = parts.some(({ part }) => part.apprenants().length) && ligneDeLaPhrase();
+    if (phrase) blocs.push(`<section class="bloc" data-code="${parts[0].code}"><p class="etiquette">À suivre</p><div class="liste">${phrase}</div></section>`);
     const large = auChemin();
     ecrire(
       'À compléter',

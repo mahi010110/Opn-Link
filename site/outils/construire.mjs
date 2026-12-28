@@ -71,6 +71,8 @@ const PUBLIC_SANS = join(SITE, 'node_modules', '@fontsource-variable', 'public-s
 const DECOUPEES = ['latin', 'latin-ext', 'vietnamese'].map((lettres) => `public-sans-${lettres}-wght-normal.woff2`);
 for (const f of DECOUPEES) cpSync(join(PUBLIC_SANS, 'files', f), join(DIST, 'polices', f));
 cpSync(join(PUBLIC_SANS, 'LICENSE'), join(DIST, 'polices', 'OFL-PublicSans.txt'));
+// Les mots de la phrase de secours viennent de ce paquet, sous licence MIT.
+cpSync(join(SITE, 'node_modules', '@scure', 'bip39', 'LICENSE'), join(DIST, 'MIT-bip39.txt'));
 // Les styles des maquettes et ceux du site, en un seul fichier : neuf demandes de moins. Les
 // polices restent à part.
 await build({

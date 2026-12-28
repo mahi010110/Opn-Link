@@ -129,7 +129,7 @@ const surveillerLeFocus = () => {
         const ou = document.activeElement;
         // Ce qu'on choisit dans la colonne des classes prend le focus, même s'il était déjà à l'écran.
         if (colonne && ou.matches(':is(h1, h2)[tabindex]')) return;
-        const perdu = ouvre && !fenetre ? !ou.matches(geste === 'retour' ? '[tabindex], a, button, input' : ':is(h1, h2)[tabindex], input, [aria-expanded="true"]') : avant !== document.body && (ou === document.body || (!ouvre && aCote && avant.isConnected && ou !== avant));
+        const perdu = ouvre && !fenetre ? !ou.matches(geste === 'retour' ? '[tabindex], a, button, input' : ':is(h1, h2)[tabindex], input, textarea, [aria-expanded="true"]') : avant !== document.body && (ou === document.body || (!ouvre && aCote && avant.isConnected && ou !== avant));
         if (perdu) console.error(`« ${document.title} » ${ouvre ? 's’ouvre' : 'se redessine'}, et le focus passe de « ${avant.textContent.trim().slice(0, 40)} » (${avant.localName}) à ${ou.localName}`);
       });
     },

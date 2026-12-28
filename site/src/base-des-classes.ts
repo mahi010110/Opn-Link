@@ -40,6 +40,9 @@ function garder(classe: ClasseGardee): void {
   });
 }
 
+/// Vrai une fois que tout ce qui attendait est dans la base.
+export const toutEcrit = (): Promise<boolean> => rangees.garder([]);
+
 function oublier(code: string): void {
   entieres.delete(code);
   enBase.delete(code);
@@ -56,7 +59,7 @@ export async function ouvrirLaBase(): Promise<void> {
   if (!lues) {
     // Rien n'y est encore : tout reste dans localStorage, comme chez un apprenant.
     if (!aReprendre.some((c) => c.enBase)) return;
-    ecranDArret('Opn-Link ne s’ouvre pas', 'info-box', 'Ce navigateur ne relit pas ce qu’il garde de tes classes. Rien n’est effacé. Libère de la place sur l’appareil ou redémarre-le, puis réessaie.');
+    ecranDArret('Opn-Link ne s’ouvre pas', 'info-box', 'Ce navigateur ne relit pas ce qu’il garde de tes classes. Rien n’est effacé. Libère de la place sur l’appareil ou redémarre-le, puis réessaie.', true);
     return new Promise(() => {});
   }
   const parCode = new Map<string, ClasseGardee>();

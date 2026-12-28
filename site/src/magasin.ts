@@ -2,7 +2,7 @@
 // base par sorte de chose. Ce que le navigateur refuse reste en mémoire, la ligne de faits le dit, et
 // l'écriture suivante le réessaie.
 
-import { type Perte, appareil, ecrire, lire, neSeGardePas, noterUnRefus } from './etat';
+import { type Perte, ecrire, lire, neSeGardePas, noterUnRefus, prefixe } from './etat';
 
 const MAGASIN = 'fichiers';
 const UN_MOIS_MS = 30 * 24 * 3600 * 1000;
@@ -41,7 +41,7 @@ export function magasin<T>(nom: string): Magasin<T> {
 
   const ouvrir = () =>
     (base ??= new Promise((ok, refus) => {
-      const demande = indexedDB.open(`opl_proto_${appareil}_${nom}`, 1);
+      const demande = indexedDB.open(prefixe + nom, 1);
       demande.onupgradeneeded = () => demande.result.createObjectStore(MAGASIN);
       demande.onsuccess = () => {
         // Une version plus récente, dans un autre onglet, ne change la base que si personne ne la tient.

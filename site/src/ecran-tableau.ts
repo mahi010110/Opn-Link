@@ -27,6 +27,8 @@ export interface PourLesTableaux extends PourLeTableau {
   ecritDepuis: (cle: string, quand: number) => boolean;
   /// « Sa semaine », et le geste qui ouvre ses présences.
   saSemaine: (cle: string) => string;
+  /// « a changé de téléphone le lun. 28 déc. », ou rien.
+  changement: (cle: string) => string;
   /// Ses présences, qui ramènent à `retour`. Rien s'il n'est plus de la classe.
   sesPresences: (cle: string, retour: () => void) => SesPresences | undefined;
   /// Ouvre un document ou une demande, qui ramène ensuite à `retour`.

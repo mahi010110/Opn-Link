@@ -1,11 +1,10 @@
 // « Moi » et la fenêtre « Nom », chez l'apprenant comme chez un responsable : le nom que voient les
-// autres, qu'on corrige soi-même, et le thème. Mes appareils et la phrase de secours viendront
-// avec l'étape « Plusieurs appareils ».
+// autres, qu'on corrige soi-même, la phrase de secours et le thème.
 
 import { nomDe } from './contexte';
 import { champDuNom, type Erreurs } from './entree';
-import { type Theme, appliquerLeTheme, ecrire, lire } from './etat';
-import { afficher, esc, ic, monAppareil } from './vue';
+import { type Theme, appliquerLeTheme, ecrire, lire, secours } from './etat';
+import { afficher, cetAppareil, esc, ic, monAppareil } from './vue';
 
 type Gestes = Parameters<typeof afficher>[3];
 type Nom = { prenom: string; nom: string };
@@ -24,7 +23,7 @@ const COMME = { 'mon téléphone': 'le téléphone', 'ma tablette': 'la tablette
 const retour = `<button class="btn retour" data-geste="retour">${ic('arrow-left', 'ic-20')}Retour</button>`;
 
 /// « Moi » : le nom, avec « Corriger », ou le nom qui attend de partir, avec « Annuler ». Puis
-/// l'identité, chez l'apprenant, et le thème.
+/// l'identité, chez l'apprenant, la phrase de secours et le thème.
 export function afficherMoi(classe: string, nom: Nom, attente: (Nom & { part: number }) | undefined, pourQui: PourQui, faits: string, gestes: Gestes, identite = ''): void {
   const choisi = lire<Theme>('theme');
   const choix = (valeur: string, libelle: string, coche: boolean) =>
@@ -39,6 +38,7 @@ export function afficherMoi(classe: string, nom: Nom, attente: (Nom & { part: nu
      <main class="page">
        <div class="liste">${ligneDuNom}</div>
        ${identite}
+       <section class="bloc"><p class="etiquette">Ma phrase de secours</p><div class="liste"><div class="rangee">${ic('key', 'ic-20')}<div><b>12 mots, à garder sur papier</b><span class="mono">elle te rend ta place si tu perds ${cetAppareil()}</span></div><button class="btn" data-geste="secours">Voir</button></div></div></section>
        <section class="bloc"><p class="etiquette">Thème</p><div class="choix" role="radiogroup" aria-label="Thème">${choix('telephone', `Comme ${COMME[monAppareil()]}`, !choisi)}${choix('clair', 'Clair', choisi === 'clair')}${choix('sombre', 'Sombre', choisi === 'sombre')}</div></section>
      </main>
      <footer class="bas"><div class="gestes">${retour}</div>${faits}</footer>`,
@@ -51,6 +51,10 @@ export function afficherMoi(classe: string, nom: Nom, attente: (Nom & { part: nu
     };
   }
 }
+
+/// La phrase de secours est due une fois : elle attend à l'écran d'entrée jusqu'à « C'est noté ».
+export const ligneDeLaPhrase = (): string =>
+  secours().notee ? '' : `<button class="rangee" data-geste="secours">${ic('key', 'ic-20')}<div><b>Ta phrase de secours</b><span class="mono">12 mots, à garder sur papier</span></div>${ic('chevron-right')}</button>`;
 
 /// La fenêtre « Nom » : les deux champs de « Rejoindre », et qui verra la correction.
 export function afficherNom(classe: string, saisi: Nom, erreurs: Erreurs, pourQui: PourQui, faits: string, gestes: Gestes): void {

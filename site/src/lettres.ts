@@ -6,7 +6,7 @@ import type { ClasseGardee } from './etat';
 import type { Relais } from './relais';
 
 export type Lettre =
-  | { v: 1; t: 'entree'; code: string; demande: string }
+  | { v: 1; t: 'entree'; code: string; demande: string; reprise?: true }
   | { v: 1; t: 'admis'; code: string; porte: string; fil: string; acceptation: string }
   | { v: 1; t: 'classe'; classe: ClasseGardee }
   | { v: 1; t: 'montrer'; code: string; quoi: 'rejoindre' | 'rien'; quand?: number }
