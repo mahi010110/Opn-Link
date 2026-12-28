@@ -7,7 +7,7 @@ use super::{Appareil, demi, heure, secrets};
 use crate::annonce::{AnnonceDeLAppel, EtatDeLAppel, ProchainCours};
 use crate::annonce_de_la_classe::AnnonceDeLaClasse;
 use crate::appel::{self, Presence};
-use crate::classe::{Acceptation, CodeDeClasse, Membre};
+use crate::classe::{Acceptation, Membre};
 use crate::cles::{CleAppareil, ClePublique};
 use crate::demande_suivie::{DemandeSuivie, Reponse};
 use crate::document::{Destinataires, Document, Usage};
@@ -192,12 +192,6 @@ impl Appareil {
     }
 }
 
-/// Un identifiant neuf, pour une annonce, un document, une demande ou un support.
-#[wasm_bindgen]
-pub fn nouvel_identifiant() -> Result<String, Erreur> {
-    crate::encodage::nouvel_identifiant()
-}
-
 /// La réponse d'un apprenant à une demande. Sans texte ni fichier, il dit que c'est fait.
 #[wasm_bindgen(getter_with_clone)]
 pub struct ReponseJs {
@@ -255,12 +249,6 @@ pub fn lire_point(code: &str, texte: &str) -> Result<PointJs, Erreur> {
     })
 }
 
-/// Un code de classe neuf, tel qu'on l'affiche.
-#[wasm_bindgen]
-pub fn nouveau_code_de_classe() -> Result<String, Erreur> {
-    Ok(CodeDeClasse::nouveau()?.affiche())
-}
-
 /// Le chef signe la porte, avec les réglages allumés. Les responsables arrivent en texte : une ligne
 /// chacun, prénom, nom, rôle, clé et boîte séparés par des tabulations, le chef en premier.
 #[wasm_bindgen]
@@ -294,20 +282,9 @@ pub fn signer_porte(
     Porte::signer(&secrets(code)?, nom, centre, matin, apres_midi, &reglages, &responsables, &chef.0, heure(maintenant))
 }
 
-/// Chiffre pour qui a le code de la classe : c'est ainsi que voyage la porte.
-#[wasm_bindgen]
-pub fn chiffrer_pour_la_classe(code: &str, texte: &str) -> Result<String, Erreur> {
-    secrets(code)?.chiffrer(texte.as_bytes())
-}
-
 #[wasm_bindgen]
 pub fn nouveau_secret_du_fil() -> Result<String, Erreur> {
     Ok(SecretDuFil::nouveau()?.texte())
-}
-
-#[wasm_bindgen]
-pub fn chiffrer_pour_le_fil(secret: &str, texte: &str) -> Result<String, Erreur> {
-    SecretDuFil::lire(secret)?.chiffrer(texte.as_bytes())
 }
 
 /// La clé secrète d'un lien neuf, pour le tuteur d'un apprenti. Seuls les responsables la gardent.

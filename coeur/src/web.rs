@@ -464,6 +464,19 @@ pub fn lire_acceptation(code: &str, acceptation: &str, responsables: Vec<String>
     Ok(membre_js(a.membre, a.quand))
 }
 
+/// Un code neuf, tel qu'on l'affiche : celui d'une classe, ou celui d'un appareil qui en relie un autre.
+#[wasm_bindgen]
+pub fn nouveau_code_de_classe() -> Result<String, Erreur> {
+    Ok(CodeDeClasse::nouveau()?.affiche())
+}
+
+/// Chiffre pour qui a ce code : c'est ainsi que voyagent la porte d'une classe et ce que se disent deux
+/// appareils qui se relient.
+#[wasm_bindgen]
+pub fn chiffrer_pour_la_classe(code: &str, texte: &str) -> Result<String, Erreur> {
+    secrets(code)?.chiffrer(texte.as_bytes())
+}
+
 #[wasm_bindgen]
 pub fn dechiffrer_pour_la_classe(code: &str, chiffre: &str) -> Result<String, Erreur> {
     String::from_utf8(secrets(code)?.dechiffrer(chiffre)?).map_err(|_| Erreur::LettreIllisible)
@@ -472,6 +485,11 @@ pub fn dechiffrer_pour_la_classe(code: &str, chiffre: &str) -> Result<String, Er
 #[wasm_bindgen]
 pub fn etiquette_du_fil(secret: &str) -> Result<String, Erreur> {
     Ok(SecretDuFil::lire(secret)?.etiquette())
+}
+
+#[wasm_bindgen]
+pub fn chiffrer_pour_le_fil(secret: &str, texte: &str) -> Result<String, Erreur> {
+    SecretDuFil::lire(secret)?.chiffrer(texte.as_bytes())
 }
 
 #[wasm_bindgen]
@@ -955,6 +973,12 @@ impl Coffre {
     pub fn ouvrir(&self, contenu: &str) -> Result<Vec<u8>, Erreur> {
         self.0.ouvrir(contenu)
     }
+}
+
+/// Un identifiant neuf : celui d'une annonce, d'un document ou d'un appareil, ou le hasard d'une liaison.
+#[wasm_bindgen]
+pub fn nouvel_identifiant() -> Result<String, Erreur> {
+    crate::encodage::nouvel_identifiant()
 }
 
 /// Ce qu'un appareil qui demande à se relier envoie d'abord, avant de montrer sa boîte.
