@@ -49,9 +49,13 @@ relais (base GeoLite, par le service du RIPE).
   (NIP-01, 30078 et 38571) remplace le précédent sur les quatre : il n'en reste
   qu'un, et l'ancien envoyé de nouveau ne revient pas. Une demande d'effacement
   (NIP-09) ne laisse rien.
+- Quand on redonne l'ancien à un relais qui a plus récent, nostr.sathoarder.com,
+  nos.lol et nostr-01.yakihonne.com répondent `false`, « replaced: have newer event ».
+  nostr-relay.corb.net répond `true`, « duplicate: ». Mesuré le 28 décembre 2026.
 
 Ce qu'on en tire :
 
+- « replaced: » n'est pas un refus : le relais a mieux. L'app ne l'écarte pas ;
 - les relais par défaut d'Opn-Link sont nostr.sathoarder.com et nos.lol, en
   Europe, puis nostr-relay.corb.net et nostr-01.yakihonne.com en secours
   (décidé le 15 novembre 2026) ;

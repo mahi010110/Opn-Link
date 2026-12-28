@@ -893,3 +893,20 @@ refusés.
 - Corrigé : appuyer sur un bouton au moment où un message arrivait pouvait ne rien faire,
   à la souris et sur un iPhone.
 - La suite de l'étape 8 est la phrase de secours et les appareils reliés.
+
+## 28 décembre 2026 : la phrase de secours
+
+- Douze mots écrits sur papier rendent sa place à qui a perdu son téléphone. À « C'est
+  noté », une copie chiffrée de ses classes part sur les relais, et y reste six mois. Le
+  nouveau téléphone la retrouve et l'ouvre avec les mots.
+- Un seul appareil tient la place. L'ancien s'arrête dès qu'il l'apprend. On peut
+  l'effacer, ou y revenir.
+- Les responsables voient qu'un apprenant a changé de téléphone. Sinon, il pourrait
+  prêter ses douze mots le temps d'une signature.
+- La copie d'un responsable n'a que sa place. Ses feuilles et ses messages sont trop gros
+  pour un relais.
+- Les clés d'un appareil neuf sortent de ses mots. Un téléphone d'avant garde les siennes.
+- Choisis en codant, à valider : la liste est dans [prototype.md](prototype.md),
+  partie « Les choix du prototype, à valider ». Une question attend le mainteneur dans
+  [questions-ouvertes.md](questions-ouvertes.md) : l'identité, après une place reprise.
+- La suite est de relier un autre appareil.

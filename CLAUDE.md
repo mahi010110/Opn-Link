@@ -45,7 +45,8 @@ dit où en est la classe. À la tablette et à l'ordinateur, les responsables vo
 cours et la classe côte à côte. Depuis le 24 décembre 2026, le retour du téléphone ferme
 la fenêtre ouverte, et la classe se lit en grille à l'ordinateur. Le même jour, le centre a
 son bureau : l'app s'y ouvre sur ce qui manque dans toutes ses classes, et trouve un
-apprenant par son nom.
+apprenant par son nom. Le 28 décembre 2026, chacun a une phrase de secours : douze mots
+sur papier rendent sa place à qui a perdu son téléphone.
 Les formats sont dans `docs/contrat.md`. Ce qui reste ouvert est dans
 `docs/questions-ouvertes.md`, et ce qui s'est décidé jour après jour dans
 `docs/carnet.md`.

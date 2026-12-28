@@ -79,6 +79,9 @@ quelques secondes parfois.
   ligne porte son geste, et une date dit jusqu'à quand tout est complet, avant un
   contrôle. Un nom se trouve même mal écrit.
 - Plusieurs classes par téléphone. L'app s'ouvre sur la classe du moment.
+- Un téléphone perdu ne fait pas perdre sa place. Douze mots écrits sur papier la rendent
+  sur un autre, avec ses classes, ses messages et ce qu'on a signé. L'ancien s'arrête, et
+  les responsables voient que la personne a changé de téléphone.
 - Les responsables : un chef, des adjoints, la main qui se passe, et l'état
   de la classe partagé entre eux par des lettres signées.
 
@@ -86,16 +89,16 @@ quelques secondes parfois.
 
 ## Où en est le projet
 
-Au 24 décembre 2026, le cadrage, la recherche, la conception, les 71
+Au 28 décembre 2026, le cadrage, la recherche, la conception, les 71
 maquettes et les règles sont faits et validés. La première version complète
-est construite à environ 70 % : l'appel, la feuille de présence et son PDF, les
+est construite à environ 75 % : l'appel, la feuille de présence et son PDF, les
 classes et les responsables, les annonces, les messages, la justification des
 absences, la page du tuteur, les documents à signer, la vérification de
-l'identité, les demandes, la documentation, le suivi de la recherche de stage et le
-bureau du centre marchent de bout en bout. À la tablette et à l'ordinateur, les
-responsables ont plusieurs fenêtres côte à côte. Restent plusieurs appareils par
-personne, la fermeture d'une classe, et l'app pour ordinateur. L'ordre est dans
-[docs/prototype.md](docs/prototype.md).
+l'identité, les demandes, la documentation, le suivi de la recherche de stage, le
+bureau du centre et la phrase de secours marchent de bout en bout. À la tablette et à
+l'ordinateur, les responsables ont plusieurs fenêtres côte à côte. Restent relier
+plusieurs appareils, la fermeture d'une classe, et l'app pour ordinateur. L'ordre est
+dans [docs/prototype.md](docs/prototype.md).
 
 ## Les choix techniques
 
@@ -114,7 +117,7 @@ personne, la fermeture d'une classe, et l'app pour ordinateur. L'ordre est dans
 - Les formats sont décrits à l'octet près dans
   [docs/contrat.md](docs/contrat.md), chacun avec son vecteur de test et un
   numéro de version. Une version future devra toujours lire les anciennes.
-- Un site léger. Le premier chargement d'un apprenant pèse 286 Ko
+- Un site léger. Le premier chargement d'un apprenant pèse 290 Ko
   compressés, pour un plafond de 300 Ko. Le cœur se compile en deux versions :
   celle d'un apprenant laisse de côté ce que seuls les responsables appellent.
   Leurs écrans, la page du tuteur et ce qui lit un PDF se chargent à part.
@@ -129,12 +132,12 @@ personne, la fermeture d'une classe, et l'app pour ordinateur. L'ordre est dans
 
 ## Comment c'est testé
 
-- 178 tests du cœur, lancés en natif puis dans Chromium, en WebAssembly. Les
+- 189 tests du cœur, lancés en natif puis dans Chromium, en WebAssembly. Les
   formats sont vérifiés contre leurs vecteurs. 65 autres tests portent sur ce qui
   fabrique les PDF. Un programme à part fait relire 25 sortes de documents signés
   par poppler, OpenSSL et pyHanko, et les feuilles de présence par veraPDF.
-- Vingt-neuf scénarios Playwright jouent la classe de bout en bout, sur plusieurs
-  appareils et des relais locaux : 1 033 vérifications. Le plus long crée une
+- Trente et un scénarios Playwright jouent la classe de bout en bout, sur plusieurs
+  appareils et des relais locaux : 1 108 vérifications. Le plus long crée une
   classe, la rejoint, fait l'appel sur dix appareils, coupe le réseau, décale les
   horloges et essaie de tricher. Les autres jouent le justificatif d'une absence,
   le tuteur, les annonces avec un fichier, les documents à signer et les jours
@@ -143,7 +146,8 @@ personne, la fermeture d'une classe, et l'app pour ordinateur. L'ordre est dans
   documentation, le suivi de la recherche, le bureau du centre, ce qui se passe de
   novembre à janvier, les fenêtres côte à côte et le clavier, le retour du
   téléphone, les téléphones qu'on rouvre, le site sans réseau, puis avec une nouvelle
-  version, et l'app qui ne peut pas s'ouvrir ou rien garder.
+  version, l'app qui ne peut pas s'ouvrir ou rien garder, et le téléphone perdu dont on
+  reprend la place.
 - Le banc d'essai surveille à chaque écran que le focus ne se perd pas, pour
   qui navigue au clavier ou avec un lecteur d'écran.
 - Chaque vérification nouvelle se prouve en cassant exprès ce qu'elle garde,

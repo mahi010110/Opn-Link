@@ -266,6 +266,41 @@ Ce que les mesures ont montré :
   OpenSSL acceptent. La bibliothèque underskrift, essayée d'abord en version
   0.1.4, hachait deux fois l'empreinte et rendait une signature fausse.
 
+## La phrase de secours et la copie
+
+Un téléphone perdu ne doit pas faire perdre sa place. Il n'y a pas de serveur ni de
+compte pour la rendre : tout part de douze mots gardés sur papier.
+
+- Les mots donnent les clés de l'appareil, et de quoi retrouver et ouvrir une copie de
+  ses classes. Un relais ne sait ni à qui est la copie, ni ce qu'elle contient.
+- La copie reste six mois sur les relais. C'est plus que les trente jours du reste : on
+  perd un téléphone sans prévenir. Un morceau remplace le précédent, il n'y en a jamais
+  deux.
+- Celle d'un apprenant contient toute sa classe. Celle d'un responsable n'a que sa
+  place : ses feuilles et ses messages sont trop gros, et les autres responsables les
+  gardent aussi.
+- Un seul appareil tient la place, et la copie dit lequel. Un ancien téléphone qui se
+  rouvre lit d'abord la copie : il voit qu'il n'a plus la place, et n'écrit rien.
+- Un apprenant qui reprend sa place le dit à ses responsables, dans une demande signée
+  de sa clé. Ils n'ont rien à accepter, mais ils le voient. Sans ça, quelqu'un pourrait
+  prêter ses douze mots le temps d'une signature.
+
+Ce que ça ne fait pas :
+
+- qui a les douze mots prend la place. Il n'y a pas de nouvelle clé à tirer : ce serait
+  redemander à chaque classe de l'accepter ;
+- les clés restent sur l'ancien téléphone tant qu'il n'est pas effacé. L'app s'y arrête,
+  mais quelqu'un qui sait lire sa mémoire les a ;
+- un ancien téléphone sans réseau ne sait pas qu'il a perdu la place. Il l'apprend quand
+  le réseau revient ;
+- les morceaux d'une même personne ont le même auteur, pour qu'un relais les remplace. Un
+  relais voit donc que quelqu'un met à jour quelque chose, et quand ;
+- ce qu'un responsable tient seul sur son téléphone est perdu avec lui : un appel ouvert,
+  et une feuille qui n'est pas encore partie aux autres.
+
+Les formats sont dans [contrat.md](contrat.md), parties « La phrase de secours » et « Le
+coffre ».
+
 ## Ce qui ne passe pas par le fil de la classe
 
 - Le tuteur ne reçoit pas le code de la classe, qui ouvrirait les annonces.

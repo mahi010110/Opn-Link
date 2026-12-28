@@ -25,14 +25,14 @@ Pour une nouvelle discussion, dans un conteneur neuf.
    2026. Pour changer la version d'OpenContact (`VERSION_OC` dans
    `maquettes/outils/prendre-style.mjs`), cloner `Open-Contact` à côté de
    `opn-link`, puis lancer `npm run style` dans `maquettes/`.
-3. Vérifier que tout passe, comme le 24 décembre 2026 :
-   - `cd coeur && cargo test` : 178 tests ;
+3. Vérifier que tout passe, comme le 28 décembre 2026 :
+   - `cd coeur && cargo test` : 189 tests ;
    - `cargo test --target wasm32-unknown-unknown` : les mêmes, dans
      Chromium ;
    - `cd ../papier && cargo test` : 65 tests, sur ce qui fabrique les PDF ;
    - `cd ../site && npm run construire && npm run verifier` : le cœur
      d'abord, dont les types de l'interface ont besoin ;
-   - les vingt-neuf scénarios de « Lancer les tests », plus bas, sans aucun échec ;
+   - les trente et un scénarios de « Lancer les tests », plus bas, sans aucun échec ;
    - `node outils/planches.mjs` : les captures en planches, à regarder.
 4. Reprendre la suite, dans l'ordre de « La suite » plus bas. Les
    questions qui attendent le mainteneur sont dans
@@ -40,7 +40,7 @@ Pour une nouvelle discussion, dans un conteneur neuf.
 
 - Le travail avance sur une branche avant d'arriver sur `main`. Si une
   branche de travail a des commits que `main` n'a pas, demander au
-  mainteneur de les fusionner avant de reprendre. Le 24 décembre 2026, c'est
+  mainteneur de les fusionner avant de reprendre. Le 28 décembre 2026, c'est
   `claude/quirky-fermat-tgb4d4`.
 - Pousser sur `main` demande l'accord explicite du mainteneur, à chaque
   fois. La session le bloque sinon.
@@ -1092,6 +1092,43 @@ Corrigé en passant : un formateur qui relançait un appel à la seconde où l'a
 devenait définitif perdait la feuille de l'ancien. Le scénario `place` a échoué une fois
 là-dessus, et c'était l'app qui avait tort.
 
+### La phrase de secours
+
+Fait le 28 décembre 2026.
+
+- Chacun a douze mots à écrire sur papier. L'écran d'entrée les demande une fois, et
+  « Moi » les remontre. À « C'est noté », une copie chiffrée des classes part sur les
+  relais, et les suit. « Secours » dit quand elle est partie, l'arrête et la refait.
+- « J'ai une phrase de secours » est sur le premier écran, dans « Rejoindre » et sur
+  « Opn-Link ne s'ouvre pas ». On tape ses mots, l'écran dit lequel est faux, puis montre
+  ce qui revient. Trente secondes pour annuler, et la place change d'appareil.
+- L'ancien téléphone s'arrête et le dit. On peut l'effacer, ou y reprendre sa place : ce
+  qu'il gardait y est encore, complété par la copie.
+- Les responsables voient qu'un apprenant a changé de téléphone, dans « Membres » et sur
+  sa page. Il n'y a rien à accepter.
+- Sans copie, les mots rendent quand même la clé. La classe la reconnaît, et la personne
+  y entre avec le code.
+- Celui dont le téléphone date d'avant la phrase garde ses clés : la copie les porte.
+
+`secours.mjs` joue un apprenant, et `secours-responsables.mjs` les responsables. Les douze
+mots y sont relus par une autre bibliothèque que la nôtre. 75 vérifications, et 59 défauts
+posés exprès, tous vus. Quatre passaient inaperçus au premier essai : leur vérification a
+été renforcée.
+
+Ce qui n'est pas couvert, et qui reste écrit ici pour ne pas l'oublier :
+
+- un responsable qui reprend sa place n'a ni ses feuilles, ni les messages qu'il a
+  écrits, ni ceux de plus d'un mois. Les autres responsables lui rendront les feuilles et
+  les documents avec la suite de l'étape. Ils ne savent pas qu'il a changé d'appareil ;
+- un responsable sans copie, qui tape le code de sa classe, y entre comme un apprenant.
+  C'est au chef de l'inviter de nouveau ;
+- un fichier joint, pas encore envoyé quand le téléphone meurt, est perdu ;
+- ce qu'un apprenant fait sans réseau sur l'ancien téléphone, après avoir pris sa place
+  ailleurs, peut être remplacé par la copie quand il y revient. Ce qui était déjà parti
+  aux responsables n'est pas touché ;
+- un apprenant qui change de téléphone sans sa phrase a une clé neuve : il est accepté
+  de nouveau, et il a deux lignes dans le mois.
+
 ## La suite : la première version complète
 
 Le mainteneur ne veut ni bêta ni essai avec une classe (17 novembre 2026) :
@@ -1137,9 +1174,10 @@ on construit directement la première version complète
    (« Étape 6 », plus haut).
 7. Le suivi de la recherche, le tableau de la classe et le bureau du centre. Fait les
    23 et 24 décembre 2026 (« Étape 7 », plus haut).
-8. Plusieurs appareils et la phrase de secours. « J'ai une phrase de secours » va
-   sur le premier écran, et sur « Opn-Link ne s'ouvre pas ». La place et la vitesse
-   sont faites le 24 décembre 2026 (« Étape 8 », plus haut).
+8. Plusieurs appareils et la phrase de secours. La place et la vitesse sont faites le
+   24 décembre 2026, et la phrase de secours le 28 (« Étape 8 », plus haut). Restent
+   relier un autre appareil, avec l'écran de la salle depuis l'ordinateur relié, puis
+   redemander aux autres responsables ce qui manque à un appareil.
 9. Fermer la classe. C'est aussi ce qui rendra de la place sur un appareil plein,
    et la façon de se défaire d'une classe qui ne s'ouvre plus.
 
@@ -1200,10 +1238,12 @@ npm run hors-ligne                              # sans réseau, puis avec une no
 npm run pannes                                  # l'app, une classe ou la salle ne s'ouvre pas, rien ne se garde
 npm run place                                   # la base des classes : reprise, fermée, vidée, pleine
 npm run beaucoup                                # beaucoup de textes d'un coup, et les signatures retenues
+npm run secours                                 # la phrase de secours et la copie, chez un apprenant
+npm run secours-responsables                    # chez les responsables, et sur un appareil qui ne s'ouvre plus
 node outils/planches.mjs                        # les captures en planches
 ```
 
-Les vingt-neuf scénarios ont chacun leurs relais. Quatre se jouent en même temps sur
+Les trente et un scénarios ont chacun leurs relais. Quatre se jouent en même temps sur
 une machine à quatre cœurs. `classe` prend moins de quatre minutes, les autres
 moins d'une.
 
@@ -1855,6 +1895,24 @@ Pour la place et la vitesse (24 décembre 2026) :
   Redemander aux autres responsables ce qu'ils gardent vient avec les appareils reliés ;
 - Public Sans vient de Fontsource, en trois fichiers. Le kit et les maquettes gardent le
   leur : la même version, avec les mêmes formes.
+
+Pour la phrase de secours (28 décembre 2026) :
+
+- la copie part à « C'est noté », jamais avant. Il n'y a pas d'« Annuler » : « Arrêter »
+  vide ce que les relais en ont, et « Refaire » la renvoie ;
+- elle part dix secondes après un changement, cinq minutes au moins après l'envoi
+  d'avant, et tout de suite quand l'app passe derrière. Elle reste six mois ;
+- l'aperçu dit « tes messages et ce que tu as signé reviennent ». La maquette les faisait
+  attendre un responsable : la copie les a déjà. Seul un fichier de plus d'un mois attend ;
+- il ajoute « Tes responsables verront que tu as changé d'appareil » ;
+- chez un responsable, la phrase est due quand la classe a au moins une personne, et une
+  seule fois pour toutes ses classes ;
+- les quatre premières lettres d'un mot suffisent. Les accents, les majuscules et les
+  numéros ne comptent pas ;
+- l'ancien téléphone garde tout tant qu'on ne l'efface pas, pour quelqu'un qui le
+  retrouve. « Effacer ce téléphone » laisse trente secondes ;
+- sans copie, sur un appareil vide, la clé revient tout de suite : il n'y a rien à
+  annuler.
 
 ## Ce qu'il tranche
 

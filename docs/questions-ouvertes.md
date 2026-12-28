@@ -50,7 +50,8 @@ fichiers acceptés, et ce que les responsables redonnent aux relais. Puis le sui
 de la recherche : quand on est « sans nouvelles », et l'ordre du tableau. Puis les
 fenêtres côte à côte, et, le 24 décembre 2026, le retour du téléphone, les grilles de
 l'ordinateur et le bureau du centre : quand une feuille manque, ce qui règle une
-absence, et jusqu'où c'est complet.
+absence, et jusqu'où c'est complet. Puis, le 28 décembre 2026, la phrase de secours : ce
+que la copie contient, quand elle part, et ce que les responsables en savent.
 
 ### Rejoindre une autre classe
 
@@ -141,6 +142,20 @@ vingt classes d'une année s'ouvrent en 1,3 seconde sur un processeur ralenti qu
 La limite est à vingt, à valider par le mainteneur. Elle sert surtout à ce qu'un appareil
 ne grossisse pas sans fin : une classe fermée libère sa place.
 
+### L'identité, après une place reprise
+
+Quand le centre vérifie l'identité, un responsable regarde la pièce de chacun et vise le
+QR de son téléphone. La vérification porte sur la clé. Quelqu'un qui reprend sa place
+avec ses douze mots garde la même clé : il reste vérifié, sur un téléphone que personne
+n'a vu.
+
+Les responsables voient « a changé de téléphone le… » sous son nom. Ils ne peuvent pas
+encore vérifier de nouveau quelqu'un qui l'est déjà.
+
+Recommandation : ne rien redemander d'office, car la clé et la pièce n'ont pas changé.
+Ajouter « Vérifier de nouveau » sous le nom de qui a changé de téléphone, pour le centre
+qui a un doute. Le format le permet déjà : la vérification la plus récente compte.
+
 ### Deux niveaux au plus, au téléphone
 
 La règle dit deux niveaux au plus sous l'écran d'entrée ([regles.md](regles.md),
@@ -216,7 +231,7 @@ quand la caméra ne marche pas, le QR quand il n'y a pas de réseau.
   plus haut). Les relais ne limitent pas : ils acceptent de 20 à 200 abonnements par
   connexion, et un seul peut suivre plusieurs classes.
 - Le plafond de poids du site de l'apprenant : 300 Ko compressés au premier
-  chargement sont retenus. Mesuré le 24 décembre 2026 : 286 Ko, dont 167 pour
+  chargement sont retenus. Mesuré le 28 décembre 2026 : 290 Ko, dont 170 pour
   le cœur et 73 pour les polices. S'il manque de la place, IBM Plex Mono réduite aux
   lettres du français en rendrait 24. Sa licence veut alors qu'elle change de nom dans
   les styles, ou l'accord d'IBM. Recommandation : ne pas y toucher tant que ça tient.
