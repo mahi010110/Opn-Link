@@ -11,7 +11,7 @@
 
 import { lancerRelais } from '../outils/relais.mjs';
 import { ORDI, TEL, agrandir, coeur, horloge, lancerLeNavigateur, leFocus, pages, regler, serveur, seTient, uneClasse } from './banc.mjs';
-import { avancer, boiteDe, capturer, capturerLEchec, conclure, eteindre, gardesDe, jusqua, net, ouvrirUnAppareil, publierSur, rallumer, reseau, stocke, textes, texteDe, verifier } from './banc.mjs';
+import { attendreEveille, avancer, boiteDe, capturer, capturerLEchec, conclure, eteindre, gardesDe, jusqua, net, ouvrirUnAppareil, publierSur, rallumer, reseau, stocke, textes, texteDe, verifier } from './banc.mjs';
 
 const MERCREDI = new Date('2026-11-18T09:05:00+01:00');
 const ENTREE = MERCREDI.getTime() - 9 * 86_400_000;
@@ -237,8 +237,9 @@ try {
   // Elle le retire, annule, puis recommence.
   await tel.click('[data-geste="moi"]');
   await tel.click('[data-geste="retirerAppareil"]');
-  await tel.locator('.rangee', { hasText: /s’efface dans \d+\s?s/ }).waitFor();
   await seTient(tel, '324-retirer-annuler', '« Retirer », le temps d’annuler');
+  await attendreEveille(6000);
+  await tel.locator('.rangee', { hasText: /s’efface dans (1\d|2[0-4])\s?s/ }).waitFor();
   await tel.click('[data-geste="garderAppareil"]');
   await avancer(40_000);
   await tel.waitForTimeout(1500);

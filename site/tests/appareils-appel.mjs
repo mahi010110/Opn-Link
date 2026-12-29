@@ -29,10 +29,17 @@ const lettres = (a, t) =>
     .filter((e) => e.tags[0][1] === boiteDe(a))
     .map((e) => ({ ...JSON.parse(a.ouvrir(e.content)), jours: Math.round((e.tags[1][1] - e.created_at) / 86_400) }))
     .filter((l) => l.t === t);
+/// Les prochains cours annoncés à la classe.
+const prochains = () =>
+  relais.gardes
+    .filter((e) => e.tags[0][1] === coeur.etiquette_du_fil(sio2.fil))
+    .map((e) => coeur.dechiffrer_du_fil(sio2.fil, e.content))
+    .filter((texte) => texte.startsWith('opn-link·prochain'));
 /// Ce que se disent les appareils d'Awa.
+const LE_FIL = coeur.etiquette_du_fil(awa.fil());
 const surSonFil = (t) =>
   relais.gardes
-    .filter((e) => e.tags[0][1] === coeur.etiquette_du_fil(awa.fil()))
+    .filter((e) => e.tags[0][1] === LE_FIL)
     .map((e) => ({ ...JSON.parse(coeur.dechiffrer_du_fil(awa.fil(), e.content)), jours: Math.round((e.tags[1][1] - e.created_at) / 86_400) }))
     .filter((m) => m.t === t);
 const ecrireA = (a, lettre) => publierSur(relais, boiteDe(a), coeur.sceller(a.boite(), JSON.stringify({ v: 1, ...lettre })));
@@ -96,6 +103,7 @@ try {
   await lesDeuxComptent(3);
   await ordi.waitForTimeout(6500);
   verifier(lettres(ines, 'recu').length === 1 && lettres(lea, 'recu').length === 1, 'Inès signe du sien : les deux la comptent, un seul lui répond');
+  verifier((await Promise.all(['tel', 'ordi'].map((nom) => rangeeDe(nom, 'Inès Roux')))).every((ligne) => /^Inès Roux 9:0\d$/.test(ligne)), 'sur les deux, c’est sa signature qui est notée');
   await seTient(tel, '326-appel-sur-les-deux-telephone', 'l’appel sur le téléphone');
   await capturer(ordi, '327-appel-sur-les-deux-ordinateur');
 
@@ -109,9 +117,13 @@ try {
   await compte('ordi', 4);
   await jusqua(() => lettres(noah, 'recu').length === 1, 'le reçu de Noah');
   verifier(true, 'le téléphone dort : l’ordinateur compte Noah, et lui répond');
+  // Le relais rend ce que se disent ses appareils après sa boîte : le téléphone lit la présence de Noah sans savoir
+  // encore qu'elle est comptée.
+  relais.lectureMs = (filtres) => (filtres.some((f) => f['#x']?.includes(LE_FIL)) ? 3000 : 0);
   await rallumer('tel');
   await pages.tel.page.click('[data-geste="voirLesNoms"]');
   await compte('tel', 4);
+  relais.lectureMs = 0;
   verifier(/départ noté à 9:0\d/.test(await rangeeDe('tel', 'Yanis Haddad')), 'il se réveille : il sait qui a signé, et le départ noté sans lui');
   await pages.tel.page.waitForTimeout(6500);
   verifier(lettres(noah, 'recu').length === 1 && !lettres(noah, 'refus').length, 'il ne répond pas une seconde fois à Noah, et ne le refuse pas');
@@ -119,8 +131,8 @@ try {
   // Une lettre forgée : tout le monde peut écrire dans sa boîte, et Julien connaît la forme d'une feuille.
   const [enTete, ouverture] = (await garde('tel')).journal.split('\n');
   const lance = Number(ouverture.split('\t')[1]);
-  ecrireA(awa, { t: 'feuille', code: sio2.code, journal: [enTete, ouverture, `2\t${lance + 1000}\tici\t${karim.cle()}`].join('\n') });
-  ecrireA(awa, { t: 'lignes', code: sio2.code, lance, lignes: [`2\t${lance + 1000}\tici\t${karim.cle()}`] });
+  ecrireA(awa, { t: 'feuille', code: sio2.code, journal: [enTete, ouverture, `1\t${lance + 1000}\tici\t${karim.cle()}`].join('\n') });
+  ecrireA(awa, { t: 'lignes', code: sio2.code, lance, lignes: [`1\t${lance + 1000}\tici\t${karim.cle()}`] });
   await pages.tel.page.waitForTimeout(1500);
   verifier((await lAppelDe('tel')).compte()[0] === 4 && (await lAppelDe('ordi')).compte()[0] === 4, 'une lettre forgée ne fait signer personne');
 
@@ -133,17 +145,26 @@ try {
   await lesDeuxComptent(4);
   await avancer(40_000);
   await ordi.waitForTimeout(1500);
-  verifier(!lettres(julien, 'feuille').length && !/Prochain cours/.test(await texteDe(ordi)), 'annulée sur le téléphone, elle se rouvre sur l’ordinateur : rien n’est parti, ni feuille ni prochain cours');
+  verifier(!lettres(julien, 'feuille').length && !prochains().length, 'annulée sur le téléphone, elle se rouvre sur l’ordinateur : rien n’est parti, ni feuille ni prochain cours');
 
   // Pour de bon.
   await pages.tel.page.click('[data-geste="clore"]');
   await titre(ordi, 'Clos et signé').waitFor();
+  await pages.ordi.contexte.clock.setSystemTime(horloge() + 36_000);
+  await ordi.waitForTimeout(2500);
+  verifier(!lettres(julien, 'feuille').length, 'l’horloge de l’ordinateur avance : il n’envoie pas la feuille à la place du téléphone');
   await avancer(36_000);
   await jusqua(() => lettres(julien, 'feuille').length, 'la feuille chez Julien');
   await jusqua(() => registre.depots.length, 'le dépôt au registre');
   for (const nom of ['tel', 'ordi']) await pages[nom].page.locator('[data-geste="voirLaFeuille"]').waitFor();
   await ordi.waitForTimeout(2500);
   verifier(lettres(julien, 'feuille').length === 1 && registre.depots.length === 1, 'close sur le téléphone : une seule feuille part, et une seule va au registre');
+  const partie = coeur.Appel.relire(lettres(julien, 'feuille')[0].journal, undefined, julien);
+  const signees = Object.fromEntries(partie.lignes().map((l) => [l.prenom, l.voie]));
+  verifier(
+    ['Léa', 'Inès', 'Noah'].every((prenom) => signees[prenom] === 'reseau') && signees['Yanis'] === 'ici' && !signees['Karim'],
+    'elle porte les signatures reçues par l’un et par l’autre',
+  );
   await ordi.click('[data-geste="voirLaFeuille"]');
   await ordi.getByText('Yanis Haddad').first().waitFor();
   verifier((await texteDe(ordi)).includes('Karim Benali'), 'la feuille s’ouvre aussi sur l’ordinateur');
