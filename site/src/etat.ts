@@ -442,6 +442,8 @@ export interface Secours {
   /// « C'est noté » : la phrase n'est plus due, et la copie part. Puis, quand la copie a été arrêtée.
   notee?: number;
   arretee?: number;
+  /// Les morceaux que les relais ont encore d'une copie arrêtée.
+  aVider?: string[];
   place?: Place;
   /// Ce que les relais ont de chaque morceau de la copie : son empreinte, et quand il est parti, en secondes.
   morceaux?: Record<string, { empreinte: string; quand: number }>;

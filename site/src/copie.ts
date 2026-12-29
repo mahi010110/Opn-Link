@@ -98,31 +98,49 @@ async function regarder(): Promise<void> {
   await ctx!.relais.confier([...vider(quittees, quand), ...partent.map(([nom, octets]) => coffre.evenement(nom, octets, quand + DUREE, quand))]);
   const apres = secours();
   // On l'a arrêtée pendant qu'elle partait.
-  if (apres.arretee) return toutVider(partent.map(([nom]) => nom));
+  if (apres.arretee) return arreter(partent.map(([nom]) => nom));
+  // Un autre appareil a écrit pendant ce temps, daté plus tard : les relais ont pu garder le sien.
+  if (dernier > quand) {
+    aRegarder = 0;
+    return;
+  }
   const gardes = { ...apres.morceaux };
   for (const nom of quittees) delete gardes[nom];
   for (const [nom, , empreinte] of partent) gardes[nom] = { empreinte, quand };
   noterLeSecours({ morceaux: gardes });
 }
 
+/// `arretee` date ce vide : un relais injoignable ce jour-là se videra plus tard, sans toucher à ce qu'un autre
+/// appareil a pu écrire depuis.
+async function viderLesRelais(noms: string[], arretee: number): Promise<void> {
+  await ctx!.relais.confier(vider(noms, arretee / 1000));
+  const reste = secours().aVider?.filter((nom) => !noms.includes(nom));
+  noterLeSecours({ aVider: reste?.length ? reste : undefined });
+}
+
+/// Rien ne part avant d'avoir lu qui a la place : sinon, un téléphone resté sans réseau viderait la copie de celui
+/// qui l'a remplacé.
 function passer(): void {
-  const { notee, arretee, remplacee } = secours();
-  if (enCours || !notee || arretee || remplacee || dUneAutreVersion || Date.now() < aRegarder || !ctx!.relais.aLu('place')) return;
-  aRegarder = Date.now() + UN_JOUR * 1000;
-  [enCours, aChange] = [true, false];
-  regarder()
+  const { notee, arretee, aVider, remplacee } = secours();
+  if (enCours || !notee || remplacee || !ctx!.relais.aLu('place')) return;
+  if (arretee ? !aVider : dUneAutreVersion || Date.now() < aRegarder) return;
+  enCours = true;
+  if (!arretee) [aRegarder, aChange] = [Date.now() + UN_JOUR * 1000, false];
+  (arretee ? viderLesRelais(aVider!, arretee) : regarder())
     .catch((e) => console.error(e))
     .finally(() => {
       enCours = false;
     });
 }
 
-/// Vide ces morceaux partout. `arretee` date ce vide : un relais injoignable ce jour-là se videra plus tard, sans
-/// toucher à ce qu'un autre appareil a pu écrire depuis.
-function toutVider(noms: string[]): void {
-  const quand = aLaSuite();
-  noterLeSecours({ arretee: quand * 1000, morceaux: undefined });
-  for (const e of vider(noms, quand)) ctx!.relais.publier(e);
+/// Des morceaux que les relais ont encore, alors que la copie est arrêtée.
+function encoreAVider(noms: string[]): void {
+  const tous = new Set([...(secours().aVider ?? []), ...noms]);
+  if (tous.size) noterLeSecours({ aVider: [...tous] });
+}
+function arreter(noms: string[]): void {
+  noterLeSecours({ arretee: aLaSuite() * 1000, morceaux: undefined });
+  encoreAVider(noms);
 }
 
 /// Écoute sa place. Une fois la copie arrêtée, écoute tous ses morceaux : un relais peut en avoir encore.
@@ -138,14 +156,14 @@ function lireUnMorceau({ content, created_at: quand, tags }: EvenementNostr): vo
   if (!nom) return;
   const octets = ouvrir(content);
   if (octets?.length === 0) {
-    // L'ancien appareil, sans réseau depuis longtemps, a arrêté sa copie : la nôtre repart en entier.
-    if (nom !== MOI || arretee || quand <= (morceaux?.[MOI]?.quand ?? Infinity)) return;
+    // Un autre appareil a arrêté sa copie sans savoir qu'il n'avait plus la place : la nôtre repart en entier.
+    if (nom !== MOI || arretee || quand < (morceaux?.[MOI]?.quand ?? Infinity)) return;
     noterLeSecours({ morceaux: {} });
     aRegarder = 0;
     return;
   }
   if (nom === MOI) lireLaPlace(octets, quand);
-  if (arretee && quand * 1000 < arretee) for (const e of vider([nom], arretee / 1000)) ctx!.relais.publier(e);
+  if (arretee && quand * 1000 < arretee) encoreAVider([nom]);
 }
 /// Un morceau en clair, ou rien si une version plus récente l'a chiffré autrement.
 function ouvrir(contenu: string): Uint8Array | undefined {
@@ -216,7 +234,7 @@ export function tenirSaPlace(contexte: Contexte): void {
 /// « C'est noté », ou la copie qu'on refait.
 export function garderUneCopie(): void {
   const { notee, place, arretee } = secours();
-  noterLeSecours({ notee: notee ?? Date.now(), place: place ?? nouvellePlace(Date.now()), arretee: undefined });
+  noterLeSecours({ notee: notee ?? Date.now(), place: place ?? nouvellePlace(Date.now()), arretee: undefined, aVider: undefined });
   if (arretee) ecouter();
   aRegarder = 0;
   passer();
@@ -224,7 +242,7 @@ export function garderUneCopie(): void {
 
 /// La copie s'arrête, et ce que les relais en ont s'efface.
 export function arreterLaCopie(): void {
-  toutVider(Object.keys(secours().morceaux ?? {}));
+  arreter(Object.keys(secours().morceaux ?? {}));
   ecouter();
 }
 

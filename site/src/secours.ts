@@ -12,9 +12,9 @@ export function pageDuSecours(ctx: Contexte, retour: () => void, redessiner: () 
   const sansLesFeuilles = classes().some(estResponsable) ? ' Les feuilles de présence n’y sont pas : exporte-les.' : '';
 
   const laCopie = (): string => {
-    const { arretee } = secours();
+    const { arretee, aVider } = secours();
     const partie = derniereCopie();
-    const etat = arretee ? (ctx.relais.attend ? 's’efface d’Internet dès qu’il y a du réseau' : `effacée d’Internet le ${jour(arretee)}, ${heure(arretee)}`) : partie ? `partie le ${jour(partie)}, ${heure(partie)}` : 'part dès qu’il y a du réseau';
+    const etat = arretee ? (aVider ? `s’efface d’Internet${ctx.relais.ouvert ? '' : ' dès qu’il y a du réseau'}` : `effacée d’Internet le ${jour(arretee)}, ${heure(arretee)}`) : partie ? `partie le ${jour(partie)}, ${heure(partie)}` : 'part dès qu’il y a du réseau';
     const bouton = arretee ? `<button class="btn" id="copie" data-geste="refaireLaCopie">Refaire</button>` : `<button class="btn" id="copie" data-geste="arreterLaCopie">Arrêter</button>`;
     return `<section class="bloc"><p class="etiquette">La copie de tes classes</p>
       <div class="liste"><div class="rangee"><div><b>${arretee ? 'Copie arrêtée' : 'Copie chiffrée, sur Internet'}</b><span class="mono">${etat}</span></div>${bouton}</div></div>

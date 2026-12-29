@@ -175,17 +175,21 @@ secondes après un changement, cinq minutes au moins après l'envoi d'avant, ou 
 passe derrière. Il le renvoie au bout de trente jours. Chaque envoi date d'après le
 précédent, d'une seconde au moins. Un relais qui a plus récent répond « replaced: », et
 ce n'est pas un refus. Le morceau d'une classe quittée se vide. Quand la personne arrête
-sa copie, tous se vident. Un morceau vidé expire le lendemain. Un relais injoignable ce
-jour-là garde l'ancien, chiffré : à chaque ouverture, l'app écoute tous ses morceaux, et
-vide ceux d'avant l'arrêt. Ce vide date du jour de l'arrêt : il ne remplace pas ce qu'un
-autre appareil a écrit depuis.
+sa copie, tous se vident, une fois que l'app a relu `moi` et que la place est toujours la
+sienne : un téléphone resté sans réseau ne vide pas la copie de celui qui l'a remplacé.
+Un morceau vidé expire le lendemain. Un relais injoignable ce jour-là garde l'ancien,
+chiffré : à chaque ouverture, l'app écoute tous ses morceaux, et vide ceux d'avant
+l'arrêt. Ce vide date du jour de l'arrêt : il ne remplace pas ce qu'un autre appareil a
+écrit depuis.
 
 L'appareil qui a montré les mots, ou à qui on les a tapés, écoute `moi`. Une place qui a
 un `depuis` plus grand que la sienne, ou le même et un `id` plus grand, l'emporte : il
 n'écrit plus rien, n'ouvre plus les classes et le dit. Une place plus ancienne ne compte
-pas, et la sienne repart. Si `moi` est vidé après son dernier envoi, c'est que l'ancien
-appareil a arrêté sa copie sans réseau, sans rien savoir : tout repart. Un `moi` qu'il ne
-sait pas lire vient d'une version plus récente : il n'écrit pas par-dessus.
+pas, et la sienne repart. Si `moi` est vidé à la seconde de son dernier envoi ou après,
+c'est qu'un autre appareil a arrêté sa copie sans rien savoir : tout repart. Tout repart
+aussi quand un événement daté plus tard arrive pendant un envoi : un relais a pu garder
+celui-là. Un `moi` qu'il ne sait pas lire vient d'une version plus récente : il n'écrit
+pas par-dessus.
 
 Reprendre sa place : lire les morceaux, écrire les clés et les classes, tirer une place
 neuve, plus récente que celle de la copie, puis tout renvoyer, car un relais a pu perdre
@@ -1760,9 +1764,9 @@ nom de l'appareil. Elles disparaîtront avec lui.
   l'app passe derrière ou se ferme ;
 - `phrase` : la graine de la phrase de secours. Elle ne quitte pas l'appareil ;
 - `secours` : quand les mots se sont montrés (`vue`), quand la personne les a notés
-  (`notee`), quand elle a arrêté la copie (`arretee`), la place de l'appareil
-  (`place`), ce que les relais ont de chaque morceau, son empreinte et sa date en
-  secondes (`morceaux`). Après une reprise, ce que les responsables ne savent pas
+  (`notee`), quand elle a arrêté la copie (`arretee`) et les morceaux que les relais
+  en ont encore (`aVider`), la place de l'appareil (`place`), ce que les relais ont de
+  chaque morceau, son empreinte et sa date en secondes (`morceaux`). Après une reprise, ce que les responsables ne savent pas
   encore (`aDire`), ou qu'il n'y avait pas de copie (`sansCopie`). Quand un autre
   appareil a pris la place (`remplacee`), et quand celui-ci s'efface (`efface`), le
   temps d'annuler ;

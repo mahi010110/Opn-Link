@@ -1,8 +1,9 @@
 // La phrase de secours d'un responsable. Le téléphone d'Awa date d'avant la phrase : ses clés sont tirées au
 // hasard, et la copie les porte. Elle le perd, reprend sa place sur un autre, y accepte Inès, puis retrouve le
-// premier. Sans réseau, elle y accepte Noah, et arrête la copie : celle du nouveau n'en souffre pas. Elle reprend sa
-// place sur l'ancien : ses feuilles n'en avaient pas bougé, et la classe a tout le monde. Son ordinateur, lui, ne
-// s'ouvre plus. Sandrine, au centre, n'a la phrase à noter qu'une fois pour ses trois classes.
+// premier. Sans réseau, elle y accepte Noah, et arrête la copie : celle du nouveau n'en souffre pas, et repart si un
+// autre appareil la vide. Elle reprend sa place sur l'ancien : ses feuilles n'en avaient pas bougé, et la classe a tout
+// le monde. Son ordinateur, lui, ne s'ouvre plus. Sandrine, au centre, n'a la phrase à noter qu'une fois pour ses trois
+// classes.
 //
 // Le scénario d'un apprenant est à part (secours.mjs).
 //
@@ -14,13 +15,13 @@ import { gunzipSync } from 'node:zlib';
 
 import { lancerRelais } from '../outils/relais.mjs';
 import { ORDI, TEL, coeur, horloge, lancerLeNavigateur, leChemin, pages, regler, serveur, seTient, uneClasse } from './banc.mjs';
-import { aLaClasse, avancer, boiteDe, capturer, capturerLEchec, classeDe, conclure, eteindre, gardesDe, jusqua, net, ouvrirUnAppareil, publierSur, rallumer, reseau, stocke, texteDe, verifier } from './banc.mjs';
+import { aLaClasse, avancer, boiteDe, capturer, capturerLEchec, classeDe, conclure, eteindre, gardesDe, jusqua, net, ouvrirUnAppareil, publierSur, rallumer, rendreAuRelais, reseau, stocke, texteDe, verifier } from './banc.mjs';
 
 const MERCREDI = new Date('2026-11-18T09:05:00+01:00');
 const ENTREE = MERCREDI.getTime() - 9 * 86_400_000;
 regler(MERCREDI);
 const relais = await lancerRelais(0, { horloge });
-const leReseau = await reseau(relais);
+const [leReseau, leReseauDuNeuf] = [await reseau(relais), await reseau(relais)];
 const navigateur = await lancerLeNavigateur();
 
 const [awa, sandrine, lea, yanis, ines, noah] = Array.from({ length: 6 }, () => new coeur.Appareil());
@@ -91,7 +92,7 @@ async function awaPerdSonTelephone() {
   verifier(moi.cles === awa.secrets() && moi.nom.prenom === 'Awa' && classe.role === 'chef' && classe.membres.length === 2 && !['messages', 'feuilles', 'cours', 'annoncesAppel'].some((champ) => champ in classe), 'la copie porte ses clés, et de quoi rester responsable : ni messages, ni feuilles');
   await eteindre('awa');
 
-  const neuf = await ouvrir('neuf', TEL, {});
+  const neuf = await ouvrir('neuf', TEL, { liste: { principaux: leReseauDuNeuf.urls, secours: [] } });
   await reprendreAvec(neuf, mots);
   const apercu = await texteDe(neuf);
   verifier(/BTS SIO 2 Centre Exemple · tu en es responsable/.test(apercu) && /Tes feuilles de présence ne sont pas dans la copie\./.test(apercu) && !/Tes responsables verront/.test(apercu), 'l’aperçu dit ce qui revient à un responsable, et ce qui ne revient pas');
@@ -99,19 +100,39 @@ async function awaPerdSonTelephone() {
   await pourDeBon(neuf);
   await neuf.locator('[data-geste="classe"]').waitFor();
   verifier(!!(await classeDe('neuf')).effacee, 'l’app retient que le reste de la classe manque');
+  await jusqua(() => morceau('moi').place.id !== moi.place.id, 'la place du nouveau téléphone, dite au relais');
+  const place = morceau('moi').place.id;
   await jusqua(async () => (await classeDe('neuf')).messages?.length === 1, 'le message de Léa, par les relais');
   await ecrireA(awa, { t: 'entree', code: sio2.code, demande: ines.demander_entree(sio2.code, 'Inès', 'Roux', horloge()) });
   await neuf.click('[data-geste="accepter"]');
   await neuf.click('.touche[data-geste="valider"]');
   await jusqua(async () => (await classeDe('neuf')).membres.length === 3, 'Inès dans la classe');
   verifier(true, 'sur le nouveau téléphone, elle est toujours chef : elle accepte Inès');
+
+  // La copie part, et la réponse du relais se perd. Pendant ce temps, un appareil qui ne sait rien de la reprise la vide.
+  const coffre = coeur.Phrase.relire(phrase).coffre();
+  const unVide = (nom, quand) => JSON.parse(coffre.evenement(nom, new Uint8Array(), quand + 86_400, quand));
+  relais.tait = (e) => e.kind === 30078 && coffre.ouvrir(e.content).length > 0;
   await neuf.evaluate(() => {
     Object.defineProperty(document, 'hidden', { value: true, configurable: true });
     document.dispatchEvent(new Event('visibilitychange'));
     delete document.hidden;
   });
   await jusqua(() => morceau(sio2.code).classe.membres.length === 3, 'Inès dans la copie');
-  const place = morceau('moi').place.id;
+  const copieEntiere = () => morceau('moi')?.place.id === place && morceau(sio2.code)?.classe.membres.length === 3;
+  await rendreAuRelais(relais, ['moi', sio2.code].map((nom) => unVide(nom, Math.floor(horloge() / 1000) + 5)));
+  relais.tait = () => false;
+  leReseauDuNeuf.couper();
+  leReseauDuNeuf.retablir();
+  await jusqua(copieEntiere, 'la copie vidée, repartie');
+  verifier(true, 'un autre appareil vide la copie pendant qu’elle part : elle repart en entier');
+  // Deux morceaux de la même seconde : le relais garde celui dont le numéro est le plus petit.
+  const sien = relais.gardes.find((e) => e.kind === 30078 && e.tags[0][1] === coffre.etiquette('moi'));
+  let vide = unVide('moi', sien.created_at);
+  while (vide.id > sien.id) vide = unVide('moi', sien.created_at);
+  await rendreAuRelais(relais, [vide]);
+  await jusqua(copieEntiere, 'la place, redite');
+  verifier(true, 'un vide daté de la même seconde ne reste pas non plus');
 
   // Elle retrouve l'ancien. Il n'a pas de réseau : il ne sait rien de tout ça.
   leReseau.couper();
@@ -125,10 +146,14 @@ async function awaPerdSonTelephone() {
   await tel.click('[data-geste="arreterLaCopie"]');
   await tel.locator('.mono', { hasText: 's’efface d’Internet dès qu’il y a du réseau' }).waitFor();
   verifier(true, 'sans réseau, l’ancien téléphone arrête sa copie, et dit qu’elle n’est pas encore effacée');
+  // Le relais tarde à dire qui a la place.
+  const morceauxDeLaCopie = () => relais.gardes.filter((e) => e.kind === 30078).map((e) => e.id).join();
+  const avantSonRetour = morceauxDeLaCopie();
+  relais.lectureMs = 2500;
   leReseau.retablir();
   await titre(tel, 'Ta place est sur un autre appareil').waitFor({ timeout: 25_000 });
-  await jusqua(() => morceau('moi')?.place.id === place && morceau(sio2.code)?.classe.membres.length === 3, 'la copie du nouveau téléphone, refaite');
-  verifier(true, 'le réseau revient : l’ancien apprend qu’il n’a plus la place. La copie qu’il a vidée repart du nouveau');
+  relais.lectureMs = 0;
+  verifier(copieEntiere() && morceauxDeLaCopie() === avantSonRetour, 'le réseau revient : l’ancien apprend qu’il n’a plus la place, et ne vide pas la copie du nouveau');
   const dit = await texteDe(tel);
   verifier(dit.includes('Les feuilles de présence que tu as gardées ici n’ont pas suivi. Reprends ta place pour les exporter, puis efface.'), 'il dit que des feuilles sont restées là');
   await seTient(tel, '309-place-ailleurs-responsable', '« Ta place est sur un autre appareil », chez un responsable');
@@ -215,6 +240,6 @@ try {
 } finally {
   await navigateur.close();
   serveur.close();
-  await Promise.all([leReseau.fermer(), relais.fermer()]);
+  await Promise.all([leReseau, leReseauDuNeuf, relais].map((r) => r.fermer()));
 }
 conclure();
