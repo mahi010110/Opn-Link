@@ -70,7 +70,7 @@ try {
   await aLEntree(tel);
   await pasLa(tel, 'accepterAdjoint');
   const { role } = (await laPorteDe('tel')).responsables.find((r) => r.cle === sandrine.cle());
-  const restent = (await Promise.all(['tel', 'ordi'].map(classeDe))).flatMap((c) => [...(c.candidats ?? []), ...(c.invitations ?? [])]);
+  const restent = (await Promise.all(['tel', 'ordi'].map((nom) => classeDe(nom)))).flatMap((c) => [...(c.candidats ?? []), ...(c.invitations ?? [])]);
   verifier(role === 'centre' && !restent.length, 'invitée depuis le téléphone, acceptée à l’ordinateur : Sandrine est responsable sur les deux, n’attend plus nulle part, et son invitation ne sert plus');
 
   // Inès demande à entrer.
@@ -132,7 +132,7 @@ try {
   await avancer(31_000);
   await Promise.all([tel, ordi].map((page) => pasLa(page, 'nommer')));
   const chefs = await Promise.all([tel, ordi].map(async (page) => (await textes(page.locator('.rangee', { hasText: 'chef' }))).map(net).join()));
-  const roles = (await Promise.all(['tel', 'ordi'].map(classeDe))).map((c) => c.role);
+  const roles = (await Promise.all(['tel', 'ordi'].map((nom) => classeDe(nom)))).map((c) => c.role);
   verifier(chefs.every((t) => t.startsWith('Julien Morel')) && roles.join() === 'adjoint,adjoint' && !(await ordi.locator('[data-geste="reglages"]').count()), `elle passe la main depuis le téléphone : l’ordinateur sait qu’elle n’est plus chef (${chefs.join(' / ')})`);
 
   await saventPareil('tel', 'ordi');

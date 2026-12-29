@@ -229,9 +229,15 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
   // Les fichiers des documents et des annonces arrivent en morceaux, à côté des textes qui portent
   // leur clé. Celui d'une annonce retirée s'efface d'ici.
   let attendus: ReturnType<typeof import('./fichiers').fichiersAttendus> | undefined;
+  // Ce que l'apprenant a envoyé d'un autre de ses appareils n'arrive ici que s'il l'ouvre.
+  const lesSiens = new Set<string>();
+  const attendreLeSien = (texte: string) => {
+    lesSiens.add(texte);
+    void suivreLesFichiers();
+  };
   const suivreLesFichiers = async () => {
     const joints = () => enVigueur(annoncesDeLaClasse).flatMap((a) => a.joint ?? []);
-    if (!classe.documents?.length && !joints().length && !supports.manquants().length && !lire('fichiers')) return;
+    if (!classe.documents?.length && !joints().length && !supports.manquants().length && !lesSiens.size && !lire('fichiers')) return;
     const { balayer, fichiersAttendus } = await fichiers();
     const gardes = await balayer(coeur);
     if (arrete) return;
@@ -241,7 +247,7 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
       if (!arrete && vue.ecran === 'page') rendre();
     });
     // Une annonce a pu arriver pendant ce temps : la liste se fait maintenant.
-    const manquants = joints().filter((j) => !gardes.has(j.empreinte));
+    const manquants = [...joints(), ...[...lesSiens].map((texte) => lireLeTexte(coeur, texte))].filter((j) => !gardes.has(j.empreinte));
     attendus.suivre([...documents.manquants(), ...supports.manquants(), ...manquants.map((j) => j.texte)]);
   };
   const recevoirProchain = (texte: string): boolean => {
@@ -582,6 +588,7 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
         responsable: nomDeLaCle,
         role: (cle) => porte.responsables.find((r) => r.cle === cle)?.role ?? '',
         aQui: lesNoms,
+        attendre: attendreLeSien,
         faits: () => faits(relais),
         redessiner: () => rendre(),
         retour: () => vers(depart),
@@ -599,6 +606,7 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
         aRemplir,
         responsable: nomDeLaCle,
         aQui: lesNoms,
+        attendre: attendreLeSien,
         faits: () => faits(relais),
         redessiner: () => rendre(),
         retour: () => vers(depart),

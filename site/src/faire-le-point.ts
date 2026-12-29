@@ -24,6 +24,8 @@ export interface PourFaireLePoint {
   responsable: (cle: string) => string;
   /// Ceux qui le recevront : « Awa Diallo et Sandrine Robert ».
   aQui: () => string;
+  /// La preuve qu'il a jointe, qui n'est peut-être que sur un autre de ses appareils.
+  attendre: (fichier: string) => void;
   faits: () => string;
   redessiner: () => void;
   retour: () => void;
@@ -93,7 +95,9 @@ export function faireLePoint(o: PourFaireLePoint): Page {
       o.parti();
     },
     ouvrir: () => {
-      lecture = lireLeJoint(lireLeTexte(coeur, recherche.points().at(-1)!.fichier!), 'ta preuve', o.faits, () => {
+      const fichier = recherche.points().at(-1)!.fichier!;
+      o.attendre(fichier);
+      lecture = lireLeJoint(lireLeTexte(coeur, fichier), 'ta preuve', o.faits, () => {
         lecture?.fermer?.();
         lecture = undefined;
         o.redessiner();

@@ -5,7 +5,7 @@
 import { sePresenter } from './cet-appareil';
 import { accueillir, congedier, entendre, leSuivi } from './classes';
 import { type Contexte, aLeCoeurEntier } from './contexte';
-import { CLASSES_AU_PLUS, type ClasseGardee, appelGarde, classes, ecrire, lire, mesAppareils, noterMesAppareils, pourUnResponsable } from './etat';
+import { type AutreAppareil, CLASSES_AU_PLUS, type ClasseGardee, appelGarde, classes, ecrire, lire, mesAppareils, noterMesAppareils, pourUnResponsable } from './etat';
 import { attendusDepuis, confierLeFichier, lireLeFichier } from './fichiers';
 import { UN_JOUR } from './lettres';
 import { type Attendus, CONNU, MON_FIL, type Mot, type Recu, ecouterMonFil, unMot } from './mon-fil';
@@ -251,7 +251,7 @@ export function suivreMesAppareils(ctx: Contexte): void {
     if (parts) leSuivi(code)?.actualiser();
   };
   /// Réunit une part d'une classe à ce qu'on en sait ici. Faux si elle ne suffit pas à l'ouvrir.
-  const prendre = async (code: string, la: Part): Promise<boolean> => {
+  const prendre = async (code: string, la: Part, quand: number): Promise<boolean> => {
     if ((la.role ?? 'apprenant') !== 'apprenant' || pourUnResponsable()) {
       if (!aLeCoeurEntier(ctx)) {
         noterMesAppareils({ ...miens(), responsable: true });
@@ -264,13 +264,18 @@ export function suivreMesAppareils(ctx: Contexte): void {
     const ici = classes().find((c) => c.code === code);
     if (!ici && (!la.porte || classes().length >= CLASSES_AU_PLUS)) return false;
     if (la.secrets) coeur.reprendre_les_secrets(code, la.secrets);
-    accueillir(unirLesClasses(ctx, ici ?? socle(la as ClasseGardee), la));
+    accueillir(unirLesClasses(ctx, ici ?? socle(la as ClasseGardee), la), quand);
     const role = ici?.role ?? la.role;
     noter((c) => {
       // Celle qu'on lui a redemandée reste à redire en entier.
       if (c.gestes[code] !== null) c.gestes[code] = [...new Set([...(c.gestes[code] ?? []), ...sesGestes(la, role).map(([marque]) => marque)])];
     });
     return true;
+  };
+  /// « Moi » les montre : s'il est à l'écran, il se redessine.
+  const lesAutres = (autres: AutreAppareil[]) => {
+    noterMesAppareils({ ...miens(), autres });
+    relais.changement();
   };
   /// Vrai si le mot a servi, ou ne servira jamais. Sinon, il se relit à l'ouverture suivante.
   const lireUn = async (id: string, mot: Recu & { parts?: Part[] }): Promise<boolean> => {
@@ -292,7 +297,7 @@ export function suivreMesAppareils(ctx: Contexte): void {
         return false;
       }
       for (const la of mot.parts ?? [mot.la ?? {}]) {
-        if (await prendre(code, la)) continue;
+        if (await prendre(code, la, quand)) continue;
         if (!inconnues.has(code)) inconnues.set(code, Date.now());
         enAvance.set(id, mot);
         return false;
@@ -302,7 +307,7 @@ export function suivreMesAppareils(ctx: Contexte): void {
         noter((c) => (c.entieres[`${code} ${de}`] = quand));
         if (relie && !miens().servi) noterMesAppareils({ ...miens(), servi: true });
         const ici = classes().find((c) => c.code === code);
-        if (ici?.effacee) accueillir({ ...ici, effacee: undefined });
+        if (ici?.effacee) accueillir({ ...ici, effacee: undefined }, quand);
       }
     } else if (mot.t === 'paquet') {
       const { code, nom, quand } = mot;
@@ -347,9 +352,9 @@ export function suivreMesAppareils(ctx: Contexte): void {
       });
     } else if (mot.t === 'principal') {
       const { sorte, navigateur, depuis } = mot;
-      if (relie && depuis > (autres[0]?.depuis ?? 0)) noterMesAppareils({ ...miens(), autres: [{ id: mot.de, sorte, navigateur, depuis }] });
+      if (relie && depuis > (autres[0]?.depuis ?? 0)) lesAutres([{ id: mot.de, sorte, navigateur, depuis }]);
     } else if (mot.t === 'parti' && !relie) {
-      noterMesAppareils({ ...miens(), autres: autres.filter((a) => a.id !== mot.de) });
+      lesAutres(autres.filter((a) => a.id !== mot.de));
     }
     return true;
   };

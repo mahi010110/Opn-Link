@@ -8,6 +8,10 @@ export const octetsDe = (texte: string): number => new TextEncoder().encode(text
 const fin = (texte: string): string => texte.slice(-10);
 
 export type Part = Partial<ClasseGardee>;
+// Le fichier joint à ce qu'elle a fait part de cet appareil, parfois longtemps après. Ses autres appareils l'apprennent
+// aussi : ils ne le renvoient pas, et ne le disent plus « en cours d'envoi ».
+const siParti = (quand?: number): string => (quand ? 'p' : '');
+
 /// Ce qu'une personne a fait dans une classe et que ses autres appareils n'apprennent que d'elle : une marque
 /// courte, et la part de la classe qui le dit. Un responsable écrit le reste à tous les responsables, lui compris.
 export function sesGestes(c: Part, role = c.role): [marque: string, la: Part][] {
@@ -21,13 +25,13 @@ export function sesGestes(c: Part, role = c.role): [marque: string, la: Part][] 
     ...lus,
     ...(c.nom ? [[`n${fin(c.nom)}`, { nom: c.nom }] as [string, Part]] : []),
     ...(c.presences ?? []).map((p): [string, Part] => [`p${fin(p.presence)}`, { presences: [p] }]),
-    ...(c.justifications ?? []).map((j): [string, Part] => [`j${j.quand}`, { justifications: [j] }]),
+    ...(c.justifications ?? []).map((j): [string, Part] => [`j${j.quand}${siParti(j.parti)}`, { justifications: [j] }]),
     ...(c.documents ?? []).flatMap((d): [string, Part][] => [
       ...(d.lu ? [[`l${fin(d.id)}`, { documents: [d] }] as [string, Part]] : []),
       ...(d.signature ? [[`s${fin(d.signature.texte)}`, { documents: [d] }] as [string, Part]] : []),
     ]),
-    ...(c.demandesSuivies ?? []).flatMap((d): [string, Part][] => (d.reponse ? [[`r${fin(d.reponse.texte)}`, { demandesSuivies: [d] }]] : [])),
-    ...(c.maRecherche?.points ?? []).map((p): [string, Part] => [`t${fin(p.texte)}`, { maRecherche: { points: [p] } }]),
+    ...(c.demandesSuivies ?? []).flatMap((d): [string, Part][] => (d.reponse ? [[`r${fin(d.reponse.texte)}${siParti(d.reponse.publie)}`, { demandesSuivies: [d] }]] : [])),
+    ...(c.maRecherche?.points ?? []).map((p): [string, Part] => [`t${fin(p.texte)}${siParti(p.publie)}`, { maRecherche: { points: [p] } }]),
   ];
 }
 /// Plusieurs parts en une. La même chose, deux fois, n'y est qu'une.

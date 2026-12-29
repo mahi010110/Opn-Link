@@ -216,6 +216,9 @@ quand on le relie, en base64url), l'heure (`quand`), et `t` :
   par elle : un message écrit ou lu, une présence signée, une justification, un document lu
   ou signé, une réponse, un point sur sa recherche, son nom corrigé, une invitation
   d'adjoint, le questionnaire éteint. C'est une classe où ne sont que ces champs (`la`).
+  Une justification, une réponse ou un point avec un fichier joint se redit quand les relais
+  ont eu ce fichier en entier. Un autre appareil de l'apprenant ne le télécharge que si on
+  l'ouvre, et jamais celui d'une justification.
   Au-delà de 40 000 octets, elle est dans des fichiers `application/gzip` (`fichiers`, leurs
   textes, partie « Le fichier joint »), 900 000 octets au plus avant d'être compressés.
   Chacun dit de quoi ouvrir la classe : ils arrivent dans n'importe quel ordre. Chez un
@@ -238,7 +241,8 @@ quand on le relie, en base64url), l'heure (`quand`), et `t` :
   son système (`navigateur`), et l'heure où il l'a prise (`depuis`) ;
 - `retire` : l'appareil `appareil` est retiré. Il laisse partir ce qui attend, dix secondes
   au plus, puis s'efface ;
-- `parti` : l'appareil qui parle s'efface de lui-même ;
+- `parti` : l'appareil qui parle s'efface de lui-même, ou la personne a annulé pendant les
+  trente secondes où il se reliait ;
 - `appel` : l'appel d'une classe (`code`), tel que l'a l'appareil qui parle, son journal
   (`journal`) et son secret (`secret`). Il part quand l'appel s'ouvre, se clôt ou se rouvre,
   et avec une classe entière ;

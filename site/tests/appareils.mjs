@@ -3,7 +3,9 @@
 // phrase de secours, et ce qu'elle fait sur l'un, l'autre l'apprend. Elle signe sa présence sur le téléphone, et
 // nulle part ailleurs. Elle retire l'ordinateur : il s'efface, et plus rien ne part vers lui.
 //
-// Le scénario des responsables est à part (appareils-responsables.mjs).
+// La suite chez l'apprenante, un document signé à l'ordinateur ou un téléphone perdu, est dans
+// appareils-apprenant.mjs. Les responsables ont les leurs : appareils-responsables, -envois, -appel, -coupures et
+// -paquets.
 //
 // npm run construire, puis npm run appareils.
 
@@ -16,7 +18,6 @@ const ENTREE = MERCREDI.getTime() - 9 * 86_400_000;
 regler(MERCREDI);
 const relais = await lancerRelais(0, { horloge });
 const leReseau = await reseau(relais);
-const LISTE = { principaux: leReseau.urls, secours: [] };
 const navigateur = await lancerLeNavigateur();
 
 const phrase = new coeur.Phrase();
@@ -34,7 +35,9 @@ const ecrireA = (a, lettre) => publierSur(relais, boiteDe(a), coeur.sceller(a.bo
 const unMessage = (texte) => ecrireA(lea, { t: 'message', code: sio2.code, message: awa.ecrire_message(sio2.code, lea.cle(), undefined, texte, horloge(), horloge()) });
 
 const ouvrir = async (nom, options, stockage, plus = {}) => {
-  const page = await ouvrirUnAppareil(navigateur, nom, options, { quand: new Date(horloge()), liste: LISTE, stockage, ...plus });
+  // Le téléphone de Léa a son réseau, que l'essai coupe.
+  const liste = { principaux: nom === 'lea' ? leReseau.urls : [relais.url], secours: [] };
+  const page = await ouvrirUnAppareil(navigateur, nom, options, { quand: new Date(horloge()), liste, stockage, ...plus });
   page.setDefaultTimeout(10_000);
   return page;
 };
@@ -190,12 +193,17 @@ try {
   await capturer(ordi, '323-appel-vu-de-l-ordinateur');
   await tel.click('[data-geste="signer"]');
   for (const n of appel.qr(horloge()).code) await tel.click(`[data-geste="chiffre"][data-n="${n}"]`);
-  await jusqua(async () => (await laClasse('ordi', sio2)).presences?.length === 1, 'la présence sur l’ordinateur');
-  const presence = (await laClasse('ordi', sio2)).presences[0].presence;
-  appel.recevoir(presence, 'reseau', horloge());
-  ecrireA(lea, { t: 'recu', seance: appel.seance(), quand: horloge(), par: 'Awa Diallo' });
+  // Son téléphone perd le réseau aussitôt : l'ordinateur reçoit le reçu d'Awa avant de savoir que Léa a signé.
+  const presence = () => sous(boiteDe(awa)).map((e) => JSON.parse(awa.ouvrir(e.content))).find((l) => l.t === 'presence')?.presence;
+  await jusqua(presence, 'sa présence, chez Awa');
+  leReseau.couper();
+  appel.recevoir(presence(), 'reseau', horloge());
+  await ecrireA(lea, { t: 'recu', seance: appel.seance(), quand: horloge(), par: 'Awa Diallo' });
+  await ordi.waitForTimeout(500);
+  const avantLeMot = (await laClasse('ordi', sio2)).presences?.length ?? 0;
+  leReseau.retablir();
   for (const page of [ordi, tel]) await page.locator('.reponse', { hasText: /Présence signée\s*9\sh\s1\d · reçue par Awa Diallo/ }).waitFor();
-  verifier(appel.compte()[0] === 1, 'elle signe sur le téléphone : les deux écrans disent qu’Awa l’a reçue');
+  verifier(!avantLeMot && appel.compte()[0] === 1, 'elle signe sur le téléphone : les deux écrans disent qu’Awa l’a reçue, même si l’ordinateur l’a su avant de voir la signature');
 
   // L'ordinateur éteint rattrape ce qu'elle a fait sans lui.
   await eteindre('ordi');

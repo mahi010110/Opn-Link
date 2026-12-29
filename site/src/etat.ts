@@ -665,6 +665,8 @@ const RELAIS_PAR_DEFAUT = {
   principaux: ['wss://nostr.sathoarder.com', 'wss://nos.lol'],
   secours: ['wss://nostr-relay.corb.net', 'wss://nostr-01.yakihonne.com'],
 };
+/// Ce qui attend de partir, gardé d'une ouverture à l'autre.
+export const envois = { lire: () => lire<string[]>('envois') ?? [], ecrire: (e: string[]) => ecrire('envois', e) };
 export const listeDesRelais = (): { principaux: string[]; secours: string[] } => lire('relais') ?? RELAIS_PAR_DEFAUT;
 
 /// Le thème choisi dans « Moi », ou rien pour suivre le téléphone.

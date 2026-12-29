@@ -331,8 +331,12 @@ function classesEnRoute(): void {
   );
 }
 
-/// Une classe que donne un autre appareil de la personne : neuve ici, ou complétée.
-export function accueillir(classe: ClasseGardee): void {
+// L'autre appareil dit d'abord la classe qu'il montrait. Une grosse classe arrive après les autres : l'écran, ouvert sur
+// la première venue, passe alors à elle, sauf si la personne a déjà fait un geste.
+let ouverteSur = 0;
+
+/// Une classe que donne un autre appareil de la personne : neuve ici, ou complétée. `dite` : l'heure de son mot.
+export function accueillir(classe: ClasseGardee, dite: number): void {
   const { code } = classe;
   const avant = classes().find((c) => c.code === code);
   garderClasse(classe);
@@ -341,11 +345,16 @@ export function accueillir(classe: ClasseGardee): void {
   // Une demande acceptée change la nature de l'écran.
   if (suivi?.prendre && !avant?.fil === !classe.fil) return suivi.prendre(classe);
   if (suivi) return relancer(code);
-  if (arrivent) return ouvrirLesClasses(ctx, code);
+  if (arrivent) {
+    ouverteSur = dite;
+    return ouvrirLesClasses(ctx);
+  }
   const suite = () => {
     const gardee = classes().find((c) => c.code === code);
     if (gardee && !suivis.has(code)) lancerLeSuivi(gardee);
-    actualiser();
+    if (dite >= ouverteSur || aLEcran !== 'classe') return actualiser();
+    ouverteSur = dite;
+    montrer(code);
   };
   if (classe.role === 'apprenant' || responsables) suite();
   else void chargerLesEcransDesResponsables(ctx).then(suite);
@@ -462,7 +471,9 @@ function redessiner(): void {
   actualiser();
 }
 document.addEventListener('click', (e) => {
-  if (prevu && (e.target as Element).closest('[data-geste]')) redessiner();
+  if (!(e.target as Element).closest('[data-geste]')) return;
+  ouverteSur = 0;
+  if (prevu) redessiner();
 });
 
 function actualiser(): void {

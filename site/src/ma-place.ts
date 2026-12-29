@@ -18,7 +18,7 @@ interface Attente {
   dit: string;
   mot: string;
   faits: string;
-  annuler: () => void;
+  annuler: () => void | Promise<void>;
 }
 /// Fait une chose à l'heure dite. Jusque-là, l'écran montre les secondes qui restent, et « Annuler ».
 function aLHeure(fin: number, faire: () => Promise<void>, { titre, barre, pictogramme, dit, mot, faits, annuler }: Attente): void {
@@ -35,9 +35,9 @@ function aLHeure(fin: number, faire: () => Promise<void>, { titre, barre, pictog
        <main class="page"><section class="reponse">${ic(pictogramme, 'ic-32')}<div><h2 class="tres-gros" tabindex="-1">${dit}</h2><p class="mono">dans ${reste}\u00a0s · ${mot}</p></div></section></main>
        <footer class="bas"><div class="gestes"><button class="btn retour" data-geste="annuler">${ic('undo', 'ic-20')}Annuler</button></div><p class="faits"><span>${faits}</span></p></footer>`,
       {
-        annuler: () => {
+        annuler: async () => {
           clearInterval(minuterie);
-          annuler();
+          await annuler();
           location.reload();
         },
       },
@@ -99,7 +99,10 @@ export function reprendreLaPlace(): void {
       dit: `${enTitre(cetAppareil())} se relie`,
       mot: 'jusque-là, rien ne change',
       faits: 'Rien n’est encore effacé',
-      annuler: () => ecrire('reprise', null),
+      annuler: async () => {
+        ecrire('reprise', null);
+        await charger(() => import('./partir')).then(({ direQuIlRenonce }) => direQuIlRenonce(reprise)).catch((e) => console.error(e));
+      },
     });
   }
   aLHeure(reprise.part, () => prendreLaPlace(reprise), {

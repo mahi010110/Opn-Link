@@ -2,7 +2,7 @@ import { chargerLesEcransDesResponsables, ouvrirLesClasses, plein } from './clas
 import { chargerCoeur } from './coeur';
 import { aLeCoeurEntier } from './contexte';
 import { rejoindreParLien } from './entree';
-import { appliquerLeTheme, classes, clesDeLAppareil, ecran, ecrire, lire, listeDesRelais, mesAppareils, pourUnResponsable, rangerParClasse, secours } from './etat';
+import { appliquerLeTheme, classes, clesDeLAppareil, ecran, envois, lire, listeDesRelais, mesAppareils, pourUnResponsable, rangerParClasse, secours } from './etat';
 import { lireLien, lireLienDAdjoint, lireLienDAppareil } from './lettres';
 import { A_NEUF, attendreLeReseau, charger, neSOuvrePas, oublierLeLien } from './pages';
 import { Relais } from './relais';
@@ -49,7 +49,6 @@ async function ouvrir(): Promise<void> {
     const { seRelier } = await charger(() => import('./se-relier')).catch(attendreLeReseau);
     return seRelier(coeur, aRelier);
   }
-  const envois = { lire: () => lire<string[]>('envois') ?? [], ecrire: (e: string[]) => ecrire('envois', e) };
   const ctx = { coeur, relais: new Relais(listeDesRelais(), envois), moi: clesDeLAppareil(coeur) };
   coeur.reprendre_les_verifiees(lire<string>('verifiees') ?? '');
   if (ecran === 'salle') {

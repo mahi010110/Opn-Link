@@ -321,8 +321,8 @@ export async function stocke(page, nom, cle) {
   const rangees = [...(await laBase(page, nom, 'classes'))];
   return garde.map((c) => (c.enBase ? Object.assign({}, ...rangees.filter(([ou]) => ou.startsWith(`${c.code} `)).map(([, champ]) => champ)) : c));
 }
-/// Sa première classe.
-export const classeDe = async (nom) => (await stocke(pages[nom].page, nom, 'classes'))[0];
+/// Sa première classe, ou celle de ce code.
+export const classeDe = async (nom, code) => (await stocke(pages[nom].page, nom, 'classes')).find((c) => !code || c.code === code);
 /// Ce que gardent le téléphone et l'ordinateur d'un même responsable, reliés depuis `depuis`.
 export function deuxAppareils(stockage, depuis) {
   const [tel, ordi] = [coeur.nouvel_identifiant(), coeur.nouvel_identifiant()];
@@ -344,21 +344,22 @@ export const surSonFil = (relais, cles, t) =>
     .filter((m) => m.t === t);
 // Ce qui n'est qu'à un appareil : ce qui y attend de partir, ce qu'il a dans ses fichiers, et quand il a publié.
 const QU_ICI = /EnAttente$|^(portePubliee|partageLe|auRegistre|tuteursADire|enBase|effacee|exports|aConfier|publie|rendu|arrive|entiere)$/;
-/// Ce qu'un appareil sait de sa première classe, champ par champ, en texte et dans un ordre qui se compare.
-export async function ceQuIlSait(nom) {
+/// Ce qu'un appareil sait d'une classe, champ par champ, en texte et dans un ordre qui se compare.
+async function ceQuIlSait(nom, code) {
   const ranger = (x) => {
     if (Array.isArray(x)) return x.map(ranger).sort((a, b) => (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1));
     if (!x || typeof x !== 'object') return x;
     return Object.fromEntries(Object.keys(x).sort().flatMap((k) => (QU_ICI.test(k) || x[k] === undefined ? [] : [[k, ranger(x[k])]])));
   };
   // Un champ vide et un champ absent disent la même chose.
-  return Object.fromEntries(Object.entries(ranger(await classeDe(nom))).map(([champ, x]) => [champ, JSON.stringify(x)]).filter(([, x]) => !['[]', '{}'].includes(x)));
+  return Object.fromEntries(Object.entries(ranger(await classeDe(nom, code))).map(([champ, x]) => [champ, JSON.stringify(x)]).filter(([, x]) => !['[]', '{}'].includes(x)));
 }
-/// Attend que deux appareils sachent la même chose de la classe. Sinon, dit quoi ne va pas.
-export async function saventPareil(un, autre) {
+/// Attend que deux appareils sachent la même chose de leur première classe, ou de celle de ce code. Sinon, dit
+/// quoi ne va pas.
+export async function saventPareil(un, autre, code) {
   let differences = [];
   await jusqua(async () => {
-    const [a, b] = await Promise.all([ceQuIlSait(un), ceQuIlSait(autre)]);
+    const [a, b] = await Promise.all([ceQuIlSait(un, code), ceQuIlSait(autre, code)]);
     differences = [...new Set([...Object.keys(a), ...Object.keys(b)])]
       .filter((champ) => a[champ] !== b[champ])
       .map((champ) => {

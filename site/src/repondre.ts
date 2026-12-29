@@ -22,6 +22,8 @@ export interface PourRepondre {
   role: (cle: string) => string;
   /// Ceux qui la recevront : « Awa Diallo et Sandrine Robert ».
   aQui: () => string;
+  /// Le fichier d'une réponse, qui n'est peut-être que sur un autre de ses appareils.
+  attendre: (fichier: string) => void;
   faits: () => string;
   redessiner: () => void;
   retour: () => void;
@@ -98,6 +100,7 @@ export function repondre(o: PourRepondre): Page {
     },
     ouvrir: () => {
       const { fichier } = demandes.un(o.id)!.reponse!;
+      o.attendre(fichier!);
       lecture = lireLeJoint(lireLeTexte(coeur, fichier!), 'ta réponse', o.faits, () => {
         lecture?.fermer?.();
         dessiner(() => (lecture = undefined));
