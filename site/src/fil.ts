@@ -4,7 +4,7 @@
 
 import { type AnnonceDeLaClasse, enVigueur, garderLaVersion, lireAnnonce, noteHtml, relireLesAnnonces, tropLong } from './annonces';
 import type { CoeurEntier } from './coeur';
-import { fichiersConfies } from './confier';
+import type { AConfier } from './confier';
 import { type ContexteEntier, faits } from './contexte';
 import { arrivee } from './creneaux';
 import { garderDeQuoiLire, iconeDe, sorteEtPoids } from './documents';
@@ -25,6 +25,7 @@ export interface PourLeFil {
   porte: () => ReturnType<CoeurEntier['lire_porte']>;
   /// Garde la classe sur cet appareil.
   noter: (c: ClasseGardee) => void;
+  fichiers: AConfier;
   /// Les annonces ont changé : les fichiers à attendre, et ceux qui ne servent plus.
   aChange: () => void;
   /// Le nom d'un responsable et son rôle, tels que la classe les voit.
@@ -62,12 +63,9 @@ export function leFilDeLaClasse(o: PourLeFil) {
   let erreur: string | undefined;
 
   const une = (id?: string) => annonces.find((a) => a.id === id);
-  const partis = () => o.classe().jointsPartis ?? {};
   const garder = (liste: AnnonceDeLaClasse[], avec: Partial<ClasseGardee> = {}) => {
     annonces = liste;
-    const cites = annonces.map((a) => a.joint?.etiquette);
-    const jointsPartis = Object.fromEntries(Object.entries(partis()).filter(([etiquette]) => cites.includes(etiquette)));
-    o.noter({ ...o.classe(), ...avec, jointsPartis, annoncesDeLaClasse: annonces.map((a) => a.signee) });
+    o.noter({ ...o.classe(), ...avec, annoncesDeLaClasse: annonces.map((a) => a.signee) });
     if (enVigueur(annonces).some((a) => a.joint?.sorte === 'application/pdf')) garderDeQuoiLire();
     o.aChange();
   };
@@ -82,13 +80,6 @@ export function leFilDeLaClasse(o: PourLeFil) {
   const preparer = (attente: Omit<NonNullable<ClasseGardee['annonceEnAttente']>, 'part'>) =>
     o.noter({ ...o.classe(), annonceEnAttente: { ...attente, part: Date.now() + ANNULER_MS } });
 
-  const confies = fichiersConfies(coeur, relais, (fichier, quand) =>
-    o.noter({ ...o.classe(), jointsPartis: { ...partis(), [coeur.lire_fichier(fichier).etiquette]: quand } }),
-  );
-  const confierLesFichiers = () => {
-    for (const { joint, auteur, arrivee } of enVigueur(annonces)) if (joint && auteur === moi.cle() && !partis()[joint.etiquette]) void confies.confier(joint.texte, arrivee);
-  };
-
   // Une nouvelle version ou un retrait date d'après la version qu'il remplace, même si l'horloge de
   // cet appareil retarde sur celle d'un autre responsable.
   const envoyerALHeure = () => {
@@ -101,9 +92,12 @@ export function leFilDeLaClasse(o: PourLeFil) {
         ? moi.retirer_annonce(fil, attente.id, attente.auteur, creee, quand)
         : moi.publier_annonce(fil, attente.id, creee, attente.texte, quand, arrivee(o.porte(), quand), attente.joint);
     const a = lireAnnonce(coeur, fil, signee, responsables())!;
+    const joint = a.joint?.texte;
+    // Une annonce modifiée garde souvent son fichier : les relais l'ont déjà.
+    const neufs = joint && joint !== une(attente.id)?.joint?.texte ? [{ fichier: joint, arrivee: a.arrivee }] : [];
     publierSurLeFil(coeur, relais, fil, signee, a.arrivee);
-    garder(garderLaVersion(annonces, a) ?? annonces, { annonceEnAttente: undefined });
-    confierLesFichiers();
+    garder(garderLaVersion(annonces, a) ?? annonces, { annonceEnAttente: undefined, ...o.fichiers.avec(neufs) });
+    o.fichiers.donner();
   };
 
   const joindre = async (fichier: File) => {
@@ -208,8 +202,6 @@ export function leFilDeLaClasse(o: PourLeFil) {
     },
     /// Les fichiers joints aux annonces en vigueur.
     joints: () => enVigueur(annonces).flatMap((a) => a.joint ?? []),
-    /// À l'ouverture : le fichier qui n'était pas parti en entier.
-    reprendre: confierLesFichiers,
     /// Ce que le fil garde tant que la classe est ouverte. Un retrait y reste aussi.
     surLeFil: (): SurLeFil[] => annonces.map(({ signee, arrivee, joint }) => ({ texte: signee, arrivee, fichier: joint?.texte })),
     envoyerALHeure,

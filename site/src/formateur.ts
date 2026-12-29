@@ -9,6 +9,7 @@ import { garderLAppel, lireUnAppel } from './appels';
 import { couper, poser, viser } from './camera';
 import type { Moment, Navigation, Suivi } from './classes';
 import type { Appel } from './coeur';
+import { lesFichiersAConfier } from './confier';
 import { type ContexteEntier, faits, nomDe } from './contexte';
 import { type Creneau, type Demi, arrivee, bornes, enJour, enTexte, lireCreneau, lundiDe, nomDeLaSemaine, ouvre, pareil, plusJours, proposerLeProchain, rang, suivant } from './creneaux';
 import { estUnEnvoi, garderDeQuoiLire } from './documents';
@@ -321,6 +322,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     onglet: () => vers({ ecran: 'presences' }),
     redessiner: () => rendre(),
   });
+  const fichiers = lesFichiersAConfier({ ctx, classe: () => classe, noter });
   const pourLesEnvois: PourLesEnvois = {
     ctx,
     classe: () => classe,
@@ -328,6 +330,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     apprenants,
     noter,
     arrete: () => arrete,
+    fichiers,
     aChange: () => {
       void suivreLesFichiers();
       relireCeQuiAttend();
@@ -364,6 +367,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     classe: () => classe,
     porte: () => porte,
     noter,
+    fichiers,
     aChange: () => void suivreLesFichiers(),
     vers: (page) => vers({ ecran: 'page', page }),
     fil: () => vers({ ecran: 'fil' }),
@@ -1656,7 +1660,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
   envoyerMonNomALHeure();
   identites.envoyerALHeure();
   annonces.envoyerALHeure();
-  for (const e of [annonces, documents, supports]) e.reprendre();
+  fichiers.donner();
   void feuilles.oublierLesAnciennes();
   if (lesAnnonces().length < (classe.annoncesAppel?.length ?? 0)) noter({ ...classe, annoncesAppel: lesAnnonces() });
   feuilles.chaqueSeconde(enCours.aPartager());

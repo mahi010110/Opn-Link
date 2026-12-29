@@ -170,7 +170,6 @@ async function essayer({ tirages, seul }) {
       recherches: peutEtre(() => ({ points: chacun(() => parmi(periodes, (periode) => ({ periode, ...rendu() })) ?? []) ?? {}, relances: chacun(relance) ?? {} })),
       identites: parmi(GENS, (cle) => ({ cle, prenom: un(['Léa', 'Lia']), ...relance() })),
       reprises: chacun(quand),
-      jointsPartis: chacun(quand),
       exports: { reste: [], quand: 1 },
       auRegistre: [{ feuille: 'f', quand: quand() }],
     };
@@ -256,8 +255,8 @@ async function essayer({ tirages, seul }) {
     'une classe où l’on est admis n’attend plus': !unirLesClasses({ coeur, moi: lea }, { ...eleve, fil: undefined, demande: demandes[0] }, aPartager(eleve)).demande,
     'un adjoint nommé entre-temps n’est plus candidat': !unirLesClasses({ coeur, moi: awa }, { ...responsable, candidats: [{ jeton: 'j', role: 'formateur', demande: julien.demander_entree(code, 'Julien', 'Essai', T) }] }, { ...portes[1] }).candidats.length,
     'ce qui attend ici, et les fichiers d’ici, ne sortent pas': (() => {
-      const dit = aPartager({ ...eleve, annonceEnAttente: { part: 1 }, documents: document(undefined, { arrive: true }), feuilles: feuille(5, { entiere: true }) });
-      return !('annonceEnAttente' in dit) && !('arrive' in dit.documents[0]) && !('entiere' in dit.feuilles[0]) && dit.documents[0].id === 'a';
+      const dit = aPartager({ ...eleve, annonceEnAttente: { part: 1 }, aConfier: [{ fichier: 'f', arrivee: 1 }], documents: document(undefined, { arrive: true }), feuilles: feuille(5, { entiere: true }) });
+      return !('annonceEnAttente' in dit) && !('aConfier' in dit) && !('arrive' in dit.documents[0]) && !('entiere' in dit.feuilles[0]) && dit.documents[0].id === 'a';
     })(),
   };
   return { faux, combien: dernier - premier + 1, regles };

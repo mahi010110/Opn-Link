@@ -21,8 +21,8 @@ export async function garderLesFichiers(plusieurs: [empreinte: string, octets: U
 
 export const lireLeFichier = (empreinte: string): Promise<Uint8Array | undefined> => fichiers.lire(empreinte);
 
-// Un justificatif que l'apprenant a fait parvenir ne reste pas sur son téléphone.
-const cites = (c: ClasseGardee): string[] => [
+/// Les fichiers dont une classe a besoin. Un justificatif que l'apprenant a fait parvenir ne reste pas sur son téléphone.
+export const cites = (c: ClasseGardee): string[] => [
   ...(c.justifications ?? []).flatMap((j) => (j.justificatif && !j.recu ? [j.justificatif] : [])),
   ...(c.documents ?? []).filter(garde).map((d) => d.fichier),
   ...(c.envoiEnAttente?.documents ?? []).map((d) => d.fichier),

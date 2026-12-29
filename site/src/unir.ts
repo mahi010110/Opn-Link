@@ -149,7 +149,6 @@ const REGLES: { [C in keyof Required<ClasseGardee>]: 'ici' | 'signe' | Regle<Non
   presences: liste((p) => p.seance, unePresence),
   annoncesAppel: liste((a: AnnonceGardee) => `${a.seance} ${a.par}`, laDerniere, plusRecent),
   corrections: liste<CorrectionRecue>(enTexte, laDerniere),
-  jointsPartis: lesPlusGrands,
   messages: liste((m) => `${m.de} ${m.pour} ${m.quand}`, (a, b) => ({ ...a, nouveau: a.nouveau && b.nouveau })),
   feuilles: liste(
     (f) => `${enTexte(f)} ${f.par}`,
@@ -180,6 +179,7 @@ const REGLES: { [C in keyof Required<ClasseGardee>]: 'ici' | 'signe' | Regle<Non
   nomEnAttente: 'ici',
   annonceEnAttente: 'ici',
   auRegistre: 'ici',
+  aConfier: 'ici',
   correctionsEnAttente: 'ici',
   questionnaireEnAttente: 'ici',
   envoiEnAttente: 'ici',

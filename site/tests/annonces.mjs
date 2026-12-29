@@ -126,7 +126,7 @@ try {
   await attendre30s(telAwa);
   const [duPlanning] = await jointsDe('awa');
   await jusqua(() => sous(duPlanning.etiquette).length === 1, 'le planning sur le relais');
-  await jusqua(async () => (await classeDe('awa')).jointsPartis?.[duPlanning.etiquette], 'le planning, noté comme parti');
+  await jusqua(async () => !(await classeDe('awa')).aConfier.length, 'le planning, noté comme parti');
   await jusqua(() => deQuoiLire(telAwa), 'de quoi relire son planning sans réseau, gardé chez Awa');
 
   // Léa le lit, avec son lien et son fichier. Julien aussi, sans pouvoir le modifier.
@@ -221,7 +221,8 @@ try {
   await telNoah.locator('img.piece').waitFor();
   verifier(true, 'son dernier morceau arrive pendant que Noah regarde son autre classe : la photo s’ouvre à son retour');
 
-  // Julien joint le même planning à deux annonces. Son réseau tombe avant que la deuxième parte.
+  // Julien joint le même planning à trois annonces. Son réseau tombe avant que la deuxième parte, et il retire la
+  // troisième avant qu'il revienne.
   const annoncer = async (texte) => {
     await ordiJulien.fill('#annonce', texte);
     await choisirUnFichier(ordiJulien, '[data-geste="joindre"]', 'planning.pdf', planning);
@@ -234,6 +235,13 @@ try {
   await annoncer('Le groupe B aussi.');
   reseauDeJulien.couper();
   await attendre30s(ordiJulien);
+  await annoncer('Le groupe C non plus.');
+  await attendre30s(ordiJulien);
+  await laNote(ordiJulien, 'Le groupe C non plus.').waitFor();
+  const retire = (await jointsDe('julien')).filter((f) => f.nom === 'planning.pdf');
+  await laNote(ordiJulien, 'Le groupe C non plus.').locator('[data-geste="retirer"]').click();
+  await attendre30s(ordiJulien);
+  await laNote(ordiJulien, 'Le groupe C non plus.').waitFor({ state: 'detached' });
   await eteindre('julien');
   reseauDeJulien.retablir();
   await telLea.waitForTimeout(500);
@@ -246,6 +254,9 @@ try {
     lesPlannings.length === 2 && lesPlannings[0].etiquette !== lesPlannings[1].etiquette && lesPlannings[0].empreinte === lesPlannings[1].empreinte,
     'il rouvre l’app avec du réseau : l’annonce part, et son fichier aussi. Le même fichier joint deux fois part deux fois, chacun avec sa clé',
   );
+  await ordiJulien.getByText('Tout est parti').first().waitFor();
+  await ordiJulien.waitForTimeout(500);
+  verifier(retire.length === 3 && retire.filter((f) => sous(f.etiquette).length).length === 2, 'le fichier de l’annonce retirée ne part pas');
   await auFil(ordiJulien);
   await laNote(ordiJulien, 'Le groupe A suit ce planning.').locator('[data-geste="retirer"]').click();
   await attendre30s(ordiJulien);
@@ -338,7 +349,7 @@ try {
   await attendre30s(telAwa);
   await laNote(telKarim, 'Le groupe B aussi.').waitFor({ state: 'detached' });
   for (const nom of ['awa', 'karim']) await jusqua(async () => !(await empreintesDe(nom)).length, `chez ${nom}, plus de fichier`);
-  verifier(!Object.keys((await classeDe('awa')).jointsPartis).length, 'la dernière annonce retirée, plus aucun fichier ne reste, ni sa trace');
+  verifier(!(await empreintesDe('awa')).length && !(await classeDe('awa')).aConfier.length, 'la dernière annonce retirée, plus aucun fichier ne reste');
   verifier([...adresses].every((a) => a.startsWith('127.0.0.1')), `aucune requête ne quitte la machine (${[...adresses].join(', ')})`);
 } catch (e) {
   await capturerLEchec();

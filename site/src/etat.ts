@@ -106,7 +106,7 @@ export interface DocumentGarde {
   /// Les responsables : ceux qui l'ont signé, par leur clé. Les textes signés sont à part (documents-envoyes.ts).
   signatures?: Record<string, SignatureRecue>;
   relances?: RelanceDUnEnvoi[];
-  /// Quand les relais ont eu son fichier en entier.
+  /// Quand son fichier a été redonné aux relais, qui l'effacent au bout de trente jours.
   publie?: number;
   /// Quand son retrait s'est redit à ceux à qui il est envoyé, si ce n'est pas toute la classe.
   redit?: number;
@@ -164,7 +164,7 @@ export interface SupportGarde {
 
   /// Les responsables : rien s'il est à toute la classe, vide s'il leur est réservé.
   pour?: string[];
-  /// Quand les relais ont eu son fichier en entier.
+  /// Quand son fichier a été redonné aux relais, qui l'effacent au bout de trente jours.
   publie?: number;
 }
 
@@ -363,8 +363,8 @@ export interface ClasseGardee {
   /// Le responsable : l'annonce qui part dans trente secondes, une nouvelle version ou un retrait,
   /// le temps d'annuler. Sans texte, c'est un retrait ; sans création, une annonce neuve.
   annonceEnAttente?: { id: string; auteur: string; creee?: number; texte?: string; joint?: string; part: number };
-  /// Le responsable : quand les relais ont eu en entier le fichier joint à une annonce, par étiquette.
-  jointsPartis?: Record<string, number>;
+  /// Le responsable : les fichiers que cet appareil n'a pas fini de donner aux relais, et quand arrive ce qui les porte.
+  aConfier?: { fichier: string; arrivee: number }[];
   /// Chez chacun, les messages privés écrits et reçus, déjà vérifiés, jusqu'à la fermeture de la classe.
   messages?: MessageGarde[];
   /// Chez les responsables, ce que disent les feuilles closes de la classe, huit semaines, et celles qui

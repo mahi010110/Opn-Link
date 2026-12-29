@@ -343,7 +343,7 @@ export const surSonFil = (relais, cles, t) =>
     .map((e) => JSON.parse(coeur.dechiffrer_du_fil(cles.fil(), e.content)))
     .filter((m) => m.t === t);
 // Ce qui n'est qu'à un appareil : ce qui y attend de partir, ce qu'il a dans ses fichiers, et quand il a publié.
-const QU_ICI = /EnAttente$|^(portePubliee|partageLe|auRegistre|tuteursADire|enBase|effacee|exports|jointsPartis|publie|rendu|arrive|entiere)$/;
+const QU_ICI = /EnAttente$|^(portePubliee|partageLe|auRegistre|tuteursADire|enBase|effacee|exports|aConfier|publie|rendu|arrive|entiere)$/;
 /// Ce qu'un appareil sait de sa première classe, champ par champ, en texte et dans un ordre qui se compare.
 export async function ceQuIlSait(nom) {
   const ranger = (x) => {

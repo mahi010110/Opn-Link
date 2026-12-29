@@ -3,7 +3,9 @@
 // repartent au bout de trois semaines, tant que quelqu'un peut en avoir besoin.
 
 import type { Coeur } from './coeur';
-import { confierLeFichier, lireLeFichier, surLesRelais } from './fichiers';
+import type { PourLesEnvois } from './envoyes';
+import type { ClasseGardee } from './etat';
+import { cites, confierLeFichier, lireLeFichier, surLesRelais } from './fichiers';
 import { TRENTE_JOURS, TROIS_SEMAINES_MS, secondes } from './lettres';
 import type { Relais } from './relais';
 
@@ -44,5 +46,26 @@ export function fichiersConfies(coeur: Coeur, relais: Relais, parti: (fichier: s
         const dejaLa = await surLesRelais(coeur, relais, fichier, Math.floor(limite / 1000));
         return dejaLa ? dejaLa * 1000 : donner(fichier, arrivee);
       }),
+  };
+}
+
+export type AConfier = ReturnType<typeof lesFichiersAConfier>;
+
+/// Les fichiers qu'un responsable envoie avec un document, un support ou une annonce. L'appareil qui les envoie garde
+/// ceux que les relais n'ont pas encore eus en entier. Les autres appareils de la même personne n'ont rien à renvoyer.
+export function lesFichiersAConfier({ ctx, classe, noter }: Pick<PourLesEnvois, 'ctx' | 'classe' | 'noter'>) {
+  const reste = () => classe().aConfier ?? [];
+  const confies = fichiersConfies(ctx.coeur, ctx.relais, (fichier) => noter({ ...classe(), aConfier: reste().filter((x) => x.fichier !== fichier) }));
+  return {
+    /// Se garde avec l'envoi, avant de partir.
+    avec: (envois: { fichier: string; arrivee: number }[]): Pick<ClasseGardee, 'aConfier'> => {
+      const encore = cites(classe());
+      return { aConfier: [...reste().filter((x) => encore.includes(x.fichier)), ...envois.map(({ fichier, arrivee }) => ({ fichier, arrivee }))] };
+    },
+    /// À l'envoi, puis à chaque ouverture tant qu'il en reste.
+    donner: () => {
+      const encore = cites(classe());
+      for (const { fichier, arrivee } of reste()) if (encore.includes(fichier)) void confies.confier(fichier, arrivee);
+    },
   };
 }

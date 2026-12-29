@@ -22,9 +22,6 @@ export function lesSupports(o: PourLesEnvois) {
   const enVigueur = () => tous().filter((s) => !s.retrait);
 
   const confies = fichiersConfies(coeur, relais, (fichier, publie) => garder(tous().map((s) => (s.fichier === fichier ? { ...s, publie } : s))));
-  const confierLesFichiers = () => {
-    for (const s of enVigueur()) if (s.fichier && s.par === moi.cle() && !s.publie) void confies.confier(s.fichier, s.arrivee);
-  };
   const preparer = (support: Omit<SupportEnAttente, 'part'>) => attendre({ supportEnAttente: { ...support, part: Date.now() + ANNULER_MS } });
   /// Annuler rend ce qui allait partir.
   const annulerLeSupport = (): SupportEnAttente | undefined => {
@@ -42,9 +39,9 @@ export function lesSupports(o: PourLesEnvois) {
     const arrive = reserve ? quand : arrivee(o.porte(), quand);
     const texte = moi.deposer_support(code, id, reserve ? 'responsables' : 'classe', titre, (fichier ?? lien)!, quand, arrive);
     const support: SupportGarde = { id, par: moi.cle(), quand, arrivee: arrive, titre, fichier, lien, texte, pour: reserve ? [] : undefined };
-    garder([...tous(), support], { supportEnAttente: undefined });
+    garder([...tous(), support], { supportEnAttente: undefined, ...o.fichiers.avec(fichier ? [{ fichier, arrivee: arrive }] : []) });
     diffuser(support, texte);
-    confierLesFichiers();
+    o.fichiers.donner();
   };
 
   return {
@@ -60,8 +57,6 @@ export function lesSupports(o: PourLesEnvois) {
       const supports = noterCeuxQuiSontLa(coeur, tous(), la);
       if (supports) garder(supports);
     },
-    /// À l'ouverture : les fichiers qui n'étaient pas partis en entier.
-    reprendre: confierLesFichiers,
     /// Une fois par jour : les fichiers réservés que les relais vont effacer. Un nouvel adjoint les
     /// attendra.
     entretenir: async () => {

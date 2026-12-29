@@ -73,15 +73,12 @@ export function lesDocumentsEnvoyes(o: PourLesEnvois) {
       const texte = moi.envoyer_document(code, id, envoi, pour ? 'personnes' : 'classe', usage, avant, titre, fichier, quand, arrive);
       return { id, envoi, par: moi.cle(), quand, arrivee: arrive, aSigner, pourLeCentre, avant, titre, fichier, texte, arrive: true, pour };
     });
-    garder([...tous(), ...nouveaux], { envoiEnAttente: undefined });
+    garder([...tous(), ...nouveaux], { envoiEnAttente: undefined, ...o.fichiers.avec(nouveaux) });
     for (const d of nouveaux) diffuser(d, d.texte);
-    confierLesFichiers();
+    o.fichiers.donner();
   };
 
   const confies = fichiersConfies(coeur, relais, (fichier, publie) => garder(tous().map((d) => (d.fichier === fichier ? { ...d, publie } : d))));
-  const confierLesFichiers = () => {
-    for (const d of tous()) if (d.par === moi.cle() && !d.publie && !d.retrait) void confies.confier(d.fichier, d.arrivee);
-  };
 
   // Une signature ne compte que d'un apprenant à qui le document est envoyé. La plus ancienne
   // compte. Sa preuve se garde d'abord : un reçu parti veut dire qu'elle est là. Les relais
@@ -226,8 +223,6 @@ export function lesDocumentsEnvoyes(o: PourLesEnvois) {
     fichiersLa: (la: (fichier: string) => boolean) => {
       if (tous().some((d) => !!d.arrive !== la(d.fichier))) garder(tous().map((d) => ({ ...d, arrive: la(d.fichier) || undefined })));
     },
-    /// À l'ouverture : les fichiers qui n'étaient pas partis en entier.
-    reprendre: confierLesFichiers,
     chaqueSeconde: () => {
       envoyerALHeure();
       envoyes.retirerALHeure();

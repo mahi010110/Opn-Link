@@ -246,10 +246,11 @@ quand on le relie, en base64url), l'heure (`quand`), et `t` :
   journal (`lignes`), une fois par seconde au plus.
 
 Ce qui attend trente secondes ne passe pas par ce fil, ni ce qui ne parle que de l'appareil :
-si un fichier ou une feuille entière y sont, ce qu'il lui reste à dire ou à dater. Une
-classe qui arrive se réunit à celle de l'appareil, champ par champ (`site/src/unir.ts`) :
-une liste s'unit, un retrait se garde, et ce qui ne peut être qu'un suit le plus récent. Les
-deux appareils finissent avec la même classe, dans quelque ordre que les mots arrivent.
+si un fichier ou une feuille entière y sont, ce qu'il lui reste à dire, à donner ou à
+dater. Une classe qui arrive se réunit à celle de l'appareil, champ par champ
+(`site/src/unir.ts`) : une liste s'unit, un retrait se garde, et ce qui ne peut être qu'un
+suit le plus récent. Les deux appareils finissent avec la même classe, dans quelque ordre
+que les mots arrivent.
 
 Un paquet a un nom et un contenu, un JSON :
 
@@ -1871,8 +1872,9 @@ n'a pas le secret du fil. En plus :
   dernier prochain cours annoncé (`prochain`) et celui qui attend la fin des
   trente secondes (`prochainEnAttente`), et l'annonce qui part dans trente
   secondes, une nouvelle version avec le texte de son fichier, ou un retrait
-  (`annonceEnAttente`). Quand les relais ont eu en entier le fichier de
-  chaque annonce, par son étiquette (`jointsPartis`). `noms` y garde aussi
+  (`annonceEnAttente`). Les fichiers que cet appareil n'a pas fini de donner aux
+  relais, chacun avec l'heure où arrive ce qui le porte (`aConfier`) : les autres
+  appareils de la personne n'ont rien à renvoyer. `noms` y garde aussi
   la correction la plus récente du nom de chaque membre, qui voyage entre
   eux. Les feuilles closes de la classe, huit semaines, déjà
   vérifiées : leur demi-journée, qui a tenu l'appel, l'heure de chaque
@@ -1904,14 +1906,14 @@ n'a pas le secret du fil. En plus :
   chaque tuteur ce que disent les feuilles, ou aux responsables qu'un partage
   est arrêté (`tuteursADire`). Pour chaque document, à qui il est envoyé, qui
   l'a signé et quand, qui a contresigné, les relances, chacune avec la clé de
-  l'apprenant quand elle n'est allée qu'à lui (`a`), et quand les relais ont eu
-  le fichier en entier (`publie`). Pour chaque demande suivie, à qui elle est
+  l'apprenant quand elle n'est allée qu'à lui (`a`), et quand le fichier a été
+  redonné aux relais (`publie`). Pour chaque demande suivie, à qui elle est
   faite, la dernière réponse de chacun (`reponses`), si son fichier est là
   (`arrive`), quand est partie la lettre qui la portait et celle dont le reçu est
   rendu (`partie`, `rendu`), les relances, et les réponses redemandées. Pour les
   deux, quand leur retrait est reparti chez ceux qui les avaient reçus (`redit`).
-  Pour chaque support, s'il est réservé aux responsables (`pour`), et quand les
-  relais ont eu son fichier en entier (`publie`). Les points de chaque apprenant
+  Pour chaque support, s'il est réservé aux responsables (`pour`), et quand son
+  fichier a été redonné aux relais (`publie`). Les points de chaque apprenant
   sur sa recherche, le dernier de chaque période, de même que les réponses, et sa
   dernière relance (`recherches`). L'envoi, la demande, le support et les
   retraits qui partent dans trente secondes (`envoiEnAttente`,
@@ -1933,7 +1935,9 @@ Le 24 novembre 2026, ce que l'appareil gardait à part rejoint sa classe :
 dans la classe de l'apprenant, et `classe-de-la-salle` devient
 `classes-de-la-salle`. L'app relit une fois les anciennes clés, puis les
 efface. `presence`, qui gardait la seule présence du moment, avait été
-remplacée par `presences` le 23 novembre 2026.
+remplacée par `presences` le 23 novembre 2026. `jointsPartis`, qui gardait
+quand le fichier d'une annonce était parti, ne se lit plus depuis le
+29 décembre 2026 : `aConfier` dit ce qui reste à donner.
 
 L'app n'écrit jamais par-dessus une clé qu'elle ne sait pas relire. Une classe
 illisible reste telle quelle dans `classes`, et les autres s'écrivent à côté. Des

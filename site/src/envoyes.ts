@@ -3,6 +3,7 @@
 // fil de la classe.
 
 import type { CoeurEntier } from './coeur';
+import type { AConfier } from './confier';
 import type { ContexteEntier } from './contexte';
 import { joursEntre } from './creneaux';
 import { type DansLaClasse, type Envoye, changerLe, enCours, idDe, parUrgence, ranger } from './documents';
@@ -27,6 +28,7 @@ export interface PourLesEnvois {
   /// Garde la classe sur cet appareil.
   noter: (c: ClasseGardee) => void;
   arrete: () => boolean;
+  fichiers: AConfier;
   /// Les envois ont changé : l'écran, et les fichiers à attendre.
   aChange: () => void;
 }
