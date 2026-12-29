@@ -126,6 +126,7 @@ try {
   // Elle dit oui, puis annule à l'ordinateur.
   await (await relier(tel, ordi))();
   verifier((await appareilsDe(tel)).length === 3, 'elle dit oui : le téléphone montre l’ordinateur');
+  verifier(/dans \d+\s?s · avec les classes de Léa Martin/.test(net(await texteDe(ordi))), 'trente secondes pour annuler, et l’écran dit de qui viennent les classes');
   await capturer(ordi, '335-relier-annuler');
   await avancer(20_000);
   await ordi.click('[data-geste="annuler"]');

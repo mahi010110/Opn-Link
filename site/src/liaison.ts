@@ -21,8 +21,8 @@ type Mot =
   | { t: 'oui'; engagement: string; cles: string }
   | { t: 'non'; engagement: string };
 
-/// Ce que reçoit l'appareil relié, scellé pour lui. `qui` : le nom de la personne, à montrer.
-export type Cles = Omit<Liaison, 'part'> & { v: 1; t: 'cles'; qui?: string };
+/// Ce que reçoit l'appareil relié, scellé pour lui.
+export type Cles = Omit<Liaison, 'part'> & { v: 1; t: 'cles' };
 
 const SORTES: Sorte[] = ['telephone', 'tablette', 'ordinateur'];
 

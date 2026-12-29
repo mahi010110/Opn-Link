@@ -496,6 +496,8 @@ export interface Liaison {
   part: number;
   cles: string;
   nom?: Moi;
+  /// Le nom de la personne, à montrer avant que ses classes arrivent.
+  qui?: string;
   appareils: MesAppareils;
 }
 

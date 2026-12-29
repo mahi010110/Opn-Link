@@ -64,8 +64,8 @@ export function seRelier(coeur: Coeur, code: string): void {
     const encore = refus === 'silence' ? `<button class="touche" data-geste="reessayer">${ic('reload', 'ic-24')}<span>Réessayer</span></button>` : '';
     ecran(`Relier · ${titre}`, reponse('info-box', titre, mot), encore, 'Rien n’est relié');
   };
-  const relie = ({ cles, nom, appareils }: Cles) => {
-    ecrire('reprise', { part: Date.now() + (siennes.length ? ANNULER_MS : 0), cles, nom, appareils } satisfies Liaison);
+  const relie = ({ cles, nom, qui, appareils }: Cles) => {
+    ecrire('reprise', { part: Date.now() + (siennes.length ? ANNULER_MS : 0), cles, nom, qui, appareils } satisfies Liaison);
     if (!neSeGardePas()) return reprendreLaPlace();
     ecrire('reprise', null);
     ecran('Relier · plein', reponse('info-box', `${enTitre(cetAppareil())} n’a plus de place`, 'libères-en, puis demande un autre code'), '', 'Rien n’est gardé ici');

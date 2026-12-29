@@ -7,7 +7,7 @@ import { toutEffacer } from './effacer';
 import { type Liaison, type Reprise, type Secours, classes, ecrire, estResponsable, garderClasse, lire, mesAppareils, noterLeSecours, secours } from './etat';
 import { attendreLeReseau, charger, neSOuvrePas, oublierLeLien, ouvrirLeLien } from './pages';
 import { enTitre } from './textes';
-import { afficher, cetAppareil, heure, ic, jour } from './vue';
+import { afficher, cetAppareil, esc, heure, ic, jour } from './vue';
 
 export const ANNULER_MS = 30_000;
 
@@ -97,7 +97,7 @@ export function reprendreLaPlace(): void {
       barre: 'Relier',
       pictogramme: 'link',
       dit: `${enTitre(cetAppareil())} se relie`,
-      mot: 'jusque-là, rien ne change',
+      mot: reprise.qui ? `avec les classes de ${esc(reprise.qui)}` : 'jusque-là, rien ne change',
       faits: 'Rien n’est encore effacé',
       annuler: async () => {
         ecrire('reprise', null);
