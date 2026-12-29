@@ -2,22 +2,14 @@
 // et la porte de la classe, chiffrée par son code.
 
 import type { Appareil, Coeur } from './coeur';
-import type { ClasseGardee } from './etat';
 import type { Relais } from './relais';
 
 export type Lettre =
   | { v: 1; t: 'entree'; code: string; demande: string; reprise?: true }
   | { v: 1; t: 'admis'; code: string; porte: string; fil: string; acceptation: string }
-  | { v: 1; t: 'classe'; classe: ClasseGardee }
-  | { v: 1; t: 'montrer'; code: string; quoi: 'rejoindre' | 'rien'; quand?: number }
-  | { v: 1; t: 'ensemble'; code: string; quoi?: 'demande'; titre: string; fait: number; total: number; quand: number }
-  | { v: 1; t: 'appel'; code?: string; journal: string; secret: string }
   | { v: 1; t: 'presence'; presence: string }
   | { v: 1; t: 'recu'; seance: string; quand: number; par: string }
   | { v: 1; t: 'refus'; seance: string; raison: string; de?: string; presence?: string }
-  | { v: 1; t: 'compte'; seance: string; presents: number; inscrits: number }
-  | { v: 1; t: 'clos'; seance: string; presents: number; absents: number; quand: number }
-  | { v: 1; t: 'reouvert'; seance: string }
   | { v: 1; t: 'adjoint'; code: string; demande: string; jeton: string }
   | { v: 1; t: 'nom'; code: string; correction: string }
   | { v: 1; t: 'responsables'; code: string; porte: string; passations: string[]; lettre: string }

@@ -4,7 +4,7 @@ import { ouvrirLesClasses } from './classes';
 import { type ContexteEntier, avisDuNavigateur } from './contexte';
 import { type ClasseGardee, type Moi, ecrire, garderClasse, lire } from './etat';
 import { aTaper, champsDesHoraires, lireLesHoraires } from './horaires';
-import { codeNormal, envoyer } from './lettres';
+import { codeNormal } from './lettres';
 import { oublierLeLien } from './pages';
 import { publierPorte } from './publier';
 import { propre } from './textes';
@@ -76,7 +76,6 @@ export function creer(ctx: ContexteEntier, retour: () => void, role: Role = 'for
         ecrire('moi', { prenom: lue.prenom, nom: lue.nom });
         garderClasse(classe);
         publierPorte(coeur, relais, code, porte);
-        envoyer(coeur, relais, ctx.moi.boite(), { v: 1, t: 'classe', classe });
         oublierLeLien();
         ouvrirLesClasses(ctx, code);
       },

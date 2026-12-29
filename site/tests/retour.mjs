@@ -5,7 +5,7 @@
 // npm run construire, puis npm run retour.
 
 import { lancerRelais } from '../outils/relais.mjs';
-import { TEL, auSuivi, avancer, boiteDe, capturerLEchec, choisirUnFichier, coeur, conclure, demander, deposer, enPdf, envoyerASigner, horloge, jusqua, lancerLeNavigateur, lireEtSigner, lireJusquAuBout, ouvrirUnAppareil, publierSur, regler, serveur, uneClasse, verifier } from './banc.mjs';
+import { TEL, auSuivi, avancer, boiteDe, capturerLEchec, choisirUnFichier, coeur, conclure, demander, deposer, enPdf, envoyerASigner, horloge, jusqua, lancerLAppel, lancerLeNavigateur, lireEtSigner, lireJusquAuBout, ouvrirUnAppareil, publierSur, regler, serveur, uneClasse, verifier } from './banc.mjs';
 
 regler(new Date('2026-11-17T10:00:00+01:00'));
 const relais = await lancerRelais(0, { horloge });
@@ -38,7 +38,7 @@ const surLeFil = (texte) => publierSur(relais, coeur.etiquette_du_fil(fil), coeu
 // Tout le reste s'essaie.
 const AGISSENT = new RegExp(
   [
-    '\\|(accepterAdjoint|agrandir|ajouterCelleCi|annoncerProchain|annuler\\w*|arreter\\w*|basculer|clore|contester|corriger|depart|documentA\\w+|ecouter|effacer|enlever|enregistrer\\w*|envoyer\\w*|exporter|garder|ici|installer|joindre|lancer|montrer|noterLaPhrase|page|partir|pasMaClasse|pdf|photo|preparer|publier|reessayer|relancer|retard|retirer\\w*|retour|suivreLaRecherche|valider|verifier)$',
+    '\\|(accepterAdjoint|agrandir|ajouterCelleCi|annoncerProchain|annuler\\w*|arreter\\w*|basculer|clore|contester|corriger|depart|documentA\\w+|ecouter|effacer|enlever|enregistrer\\w*|envoyer\\w*|exporter|garder|ici|installer|joindre|lancer|noterLaPhrase|page|partir|pasMaClasse|pdf|photo|preparer|publier|reessayer|relancer|retard|retirer\\w*|retour|suivreLaRecherche|valider|verifier|voirLesNoms|voirLeQr)$',
     '^Créer une classe\\|creer$',
     '^Mes (cours|classes)\\|choisir$',
     '^Passer la main\\|passerLaMain$',
@@ -230,13 +230,22 @@ try {
       ['Fil', 'Suivi', 'Tableau', 'Noah Petit', 'Ses présences', 'Tuteur', 'Noah Petit · Messages', 'Demande', 'Redemander', 'Document', 'Contresigner', 'Nouvelle demande', 'Présences', 'Feuille', 'Corriger la feuille', 'Documentation', 'Support, Chapitre 5', 'Support', 'Membres', 'Identité · Léa Martin', 'Tuteurs', 'L’e-mail du centre', 'Inviter', 'Adjoint', 'Réglages', 'Questionnaire', 'Horaires', 'Passer la main', 'Messages', 'Mes cours', 'Créer une classe', 'Moi', 'Nom', 'Relier · code', 'Accepter', 'Secours'],
       faits,
     ),
-    toutOuvrir(tabJulien, 'à la tablette', 5, ['Tableau', 'Noah Petit', 'Ses présences', 'Noah Petit · Messages', 'Demande', 'Redemander', 'Document', 'Contresigner', 'Nouvelle demande', 'Support', 'Support, Chapitre 5', 'Identité · Léa Martin', 'Tuteur', 'Inviter', 'Accepter', 'Messages', 'Moi', 'Nom', 'Relier · code', 'Secours']),
+    toutOuvrir(tabJulien, 'à la tablette', 5, ['Tableau', 'Noah Petit', 'Ses présences', 'Noah Petit · Messages', 'Demande', 'Redemander', 'Document', 'Contresigner', 'Nouvelle demande', 'Support', 'Support, Chapitre 5', 'Identité · Léa Martin', 'Tuteur', 'Inviter', 'Rejoindre · BTS SIO 2', 'Ensemble · BTS SIO 2', 'Accepter', 'Messages', 'Moi', 'Nom', 'Relier · code', 'Secours']),
   ]);
 
   // L'appel, puis sa clôture.
-  await telAwa.click('.touche[data-geste="lancer"]');
+  await lancerLAppel(telAwa);
   await telLea.locator('.touche', { hasText: 'Signer' }).waitFor();
   await Promise.all([toutOuvrir(telAwa, 'pendant l’appel', 2, ['Léa Martin', 'Lire son QR'], faits), toutOuvrir(telLea, 'chez Léa pendant l’appel', 3, ['Présence', 'Réponse'])]);
+  // Le QR et les noms se remplacent : aucun n'est une fenêtre de plus.
+  await telAwa.click('[data-geste="voirLeQr"]');
+  const auQr = await calme(telAwa);
+  await telAwa.click('[data-geste="voirLesNoms"]');
+  const auxNoms = await calme(telAwa);
+  verifier(
+    auQr.titre === 'L’appel · QR' && !auQr.ouvertes && !auxNoms.ouvertes,
+    `du QR aux noms, l’écran change sans ouvrir de fenêtre (« ${auQr.titre} », ${auQr.ouvertes} ; « ${auxNoms.titre} », ${auxNoms.ouvertes})`,
+  );
   await telAwa.click('.touche[data-geste="clore"]');
   await telAwa.locator('[data-geste="changerProchain"]').waitFor();
   await toutOuvrir(telAwa, 'après l’appel', 2, ['Prochain cours'], faits);

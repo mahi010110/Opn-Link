@@ -1,6 +1,7 @@
 // Ce que partagent « Suivi », la page d'un document et celle d'une demande, chez les responsables : où
 // on en est, montrer à la salle, relancer, retirer.
 
+import type { AMontrer, laSalle } from './a-la-salle';
 import { nomDe } from './contexte';
 import { enJour, estArrive } from './creneaux';
 import { avantLe, enCours, estEnRetard } from './documents';
@@ -8,21 +9,14 @@ import type { Partage, Suivis } from './envoyes';
 import type { Apprenant } from './tuteurs';
 import { aQuelMoment, dateIso, esc, heure, ic, jour } from './vue';
 
-/// Ce que montre la salle pendant que la classe signe ou répond ensemble. Jamais un nom (règle 4).
-export interface Ensemble {
-  quoi?: 'demande';
-  titre: string;
-  fait: number;
-  total: number;
-}
-
 export interface PourUnePage {
   nomDeLaClasse: () => string;
   /// Le nom d'un autre responsable, ou rien si c'est soi.
   responsable: (cle: string) => string | undefined;
   /// L'heure où arrive ce qui part maintenant.
   arrivee: () => number;
-  montrer: (ensemble: Ensemble | undefined) => void;
+  /// « Montrer à la salle », et l'arrêter.
+  salle: Pick<ReturnType<typeof laSalle>, 'bouton' | 'montrer' | 'quitter'>;
   faits: () => string;
   /// Revient à « Suivi ».
   suivi: () => void;
@@ -64,23 +58,13 @@ export function ouEnSont<T extends Partage>(suivis: Suivis<T>) {
 }
 
 /// Les gestes que partagent la page d'un document et celle d'une demande.
-export function pageSuivie<T extends Partage>(o: PourUnePage, suivis: Suivis<T>, id: string, ensemble: (x: T) => Ensemble) {
-  let montre = false;
-  let ditALaSalle = '';
+export function pageSuivie<T extends Partage>(o: PourUnePage, suivis: Suivis<T>, quoi: 'document' | 'demande', id: string) {
+  const aMontrer: AMontrer = { quoi, id };
   const enVigueur = (x: T) => !x.retrait && !suivis.retrait(x.id);
   return {
     enVigueur,
-    /// À chaque dessin de la page : la salle suit le compte.
-    direALaSalle: (x: T) => {
-      if (x.retrait) montre = false;
-      const texte = montre ? JSON.stringify(ensemble(x)) : '';
-      if (texte === ditALaSalle) return;
-      ditALaSalle = texte;
-      o.montrer(montre ? ensemble(x) : undefined);
-    },
     /// Ce qui n'est que pour quelques-uns ne se montre pas à la salle.
-    montrer: (x: T): string =>
-      !x.pour && enVigueur(x) && enCours(x) ? `<button class="btn" data-geste="montrer">${ic('projector')}${montre ? 'Arrêter de montrer' : 'Montrer à la salle'}</button>` : '',
+    montrer: (x: T): string => (!x.pour && enVigueur(x) && enCours(x) ? o.salle.bouton(aMontrer) : ''),
     retirer: (x: T): string => (enVigueur(x) ? `<button class="btn" id="retrait" data-geste="retirer">${ic('trash')}Retirer</button>` : ''),
     /// Le retrait qui attend ses trente secondes.
     quiPart: (x: T, quoi: string, ensuite: string): string => {
@@ -103,18 +87,11 @@ export function pageSuivie<T extends Partage>(o: PourUnePage, suivis: Suivis<T>,
     },
     gestes: {
       retour: o.suivi,
-      montrer: () => {
-        montre = !montre;
-        o.redessiner();
-      },
+      montrer: () => o.salle.montrer(aMontrer),
       relancer: () => suivis.relancer(id),
       retirer: () => suivis.retirer(id),
       annulerRetrait: () => suivis.annulerLeRetrait(id),
     },
-    fermer: () => {
-      montre = false;
-      if (ditALaSalle) o.montrer(undefined);
-      ditALaSalle = '';
-    },
+    fermer: o.salle.quitter,
   };
 }

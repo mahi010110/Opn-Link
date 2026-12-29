@@ -23,11 +23,10 @@ un appareil différent.
    https://mahi010110.github.io/Opn-Link/?appareil=lea, tapez ce code et
    demandez à entrer : vous êtes Léa, une apprenante.
 3. Revenez au formateur, et acceptez Léa dans « À suivre ».
-4. Dans un troisième onglet, ouvrez
-   https://mahi010110.github.io/Opn-Link/?ecran=salle : c'est l'écran de la
-   salle, lié au formateur.
-5. Lancez l'appel chez le formateur. La salle montre le QR et six chiffres.
-   Chez Léa, « Signer ma présence », puis tapez les chiffres.
+4. Lancez l'appel. Il s'ouvre sur ce que voit la salle : un QR et six chiffres,
+   sans aucun nom. À l'ordinateur, « Voir les noms » rend la liste au formateur, et
+   au téléphone c'est « Liste ».
+5. Chez Léa, « Signer ma présence », puis tapez les chiffres.
 
 Les lettres passent par des relais Nostr publics : il faut le réseau, et
 quelques secondes parfois.

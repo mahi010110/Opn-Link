@@ -234,10 +234,12 @@ export async function capturerLEchec() {
   for (const [nom, { page }] of Object.entries(pages)) await page.screenshot({ path: join(CAPTURES, `echec-${nom}.png`) }).catch(() => {});
 }
 /// Rien ne sort en largeur, ni de l'écran, ni d'une partie qui défile : là, le document ne grandit pas.
-/// Une grille, elle, défile de côté dans son cadre.
+/// Une grille, elle, défile de côté dans son cadre. Ce qui est écrit sur un bouton tient dedans.
 export const tientEnLargeur = (page) =>
-  page.evaluate(() =>
-    [document.documentElement, ...document.querySelectorAll('header, nav, main, footer, section, div:not(.defile)')].every((e) => (e !== document.documentElement && getComputedStyle(e).overflowX === 'visible') || e.scrollWidth <= e.clientWidth),
+  page.evaluate(
+    () =>
+      [document.documentElement, ...document.querySelectorAll('header, nav, main, footer, section, div:not(.defile)')].every((e) => (e !== document.documentElement && getComputedStyle(e).overflowX === 'visible') || e.scrollWidth <= e.clientWidth) &&
+      [...document.querySelectorAll('button')].every((e) => e.scrollWidth <= e.clientWidth + 1),
   );
 /// Les gestes trop petits : moins de 44 pixels au doigt, ou de 32 à la souris (docs/regles.md). À la souris,
 /// une case de grille a au moins 24 pixels, et le titre de sa colonne fait la même chose en 32.
@@ -507,6 +509,39 @@ export async function lireEtSigner(page) {
   await dessiner(page);
   await page.click('.touche[data-geste="valider"]');
   await page.locator('.semaine').waitFor();
+}
+/// À mettre dans `avant`, chez un responsable : un guetteur note chaque fois qu'un de ces noms passe à côté de ce que voit
+/// la salle, même un instant, dans l'app et dans ses fenêtres à part. `nomsALaSalle` le relit.
+export const guetterLesNoms = (noms) =>
+  `(${(noms) => {
+    if (location.protocol === 'about:' && !window.opener) return;
+    new MutationObserver(() => {
+      if (!document.querySelector('[data-qr], .salle-corps, .bande-corps')) return;
+      const dit = `${document.title} ${document.body.textContent}`;
+      const vus = noms.filter((n) => dit.includes(n));
+      if (vus.length) localStorage.setItem('noms-a-la-salle', `${vus.join(', ')} sur « ${document.title} »`);
+    }).observe(document, { subtree: true, childList: true, characterData: true });
+    window.guette = true;
+  }})(${JSON.stringify(noms)});`;
+export const nomsALaSalle = (page) => page.evaluate(() => localStorage.getItem('noms-a-la-salle'));
+
+/// Lance l'appel, puis passe du QR aux noms.
+export async function lancerLAppel(page) {
+  await page.click('.touche[data-geste="lancer"]');
+  await page.click('[data-geste="voirLesNoms"]');
+  await page.locator('[data-geste="voirLeQr"]').waitFor();
+}
+/// Relie un appareil neuf à ce téléphone, par le code. Les deux restent où ils étaient.
+export async function relier(tel, neuf) {
+  await tel.click('[data-geste="moi"]');
+  await tel.click('[data-geste="relier"]');
+  const code = await tel.locator('.grand-code[data-code]').getAttribute('data-code');
+  await neuf.click('[data-geste="code"]');
+  await neuf.fill('#code', code);
+  await tel.locator('#nombre').waitFor();
+  await tel.click('[data-geste="relier"]');
+  await tel.locator('[data-geste="retirerAppareil"]').waitFor();
+  await tel.click('[data-geste="retour"]');
 }
 /// Un responsable ouvre sa classe : par « Classe », ou par la liste quand il est du centre. Elle est déjà là
 /// quand elle tient à côté du reste, ou quand l'app s'ouvre dessus.

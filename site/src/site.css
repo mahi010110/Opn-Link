@@ -10,6 +10,40 @@
   width: 100%;
   height: 100%;
 }
+/* Au téléphone, le QR de l'appel et son code prennent la place des noms, sans faire défiler la page. */
+.page > .qr-entier {
+  flex: 1 0 17rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  container-type: size;
+}
+.qr-entier .qr {
+  width: min(100cqw, 100cqh - 2.5rem - 16px);
+}
+.qr-entier .grand-code {
+  font-size: 2.5rem;
+  line-height: 1;
+}
+/* La fenêtre que garde le navigateur au-dessus des diapositives : on la tire, le texte suit. */
+.bande-corps {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4vw;
+  height: 100vh;
+  padding: 0 4vw;
+  background: var(--surface-window);
+}
+.bande-corps .salle-code {
+  margin: 0;
+  font-size: min(13vw, 60vh);
+}
+.bande-corps .salle-compte {
+  font-size: min(6vw, 30vh);
+}
 .code6 span:empty::after {
   content: "\00a0";
 }

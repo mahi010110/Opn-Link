@@ -7,7 +7,7 @@
 
 import { lancerRelais } from '../outils/relais.mjs';
 import { ORDI, avancer, capturer, capturerLEchec, coeur, conclure, horloge, lancerLeNavigateur, pages, regler, serveur, uneClasse, verifier } from './banc.mjs';
-import { boiteDe, jusqua, ouvrirUnAppareil, publierSur, reseau, seRecouvrent, stocke, tabuler, texteDe, tientEnLargeur, tropPetits } from './banc.mjs';
+import { boiteDe, jusqua, lancerLAppel, ouvrirUnAppareil, publierSur, reseau, seRecouvrent, stocke, tabuler, texteDe, tientEnLargeur, tropPetits } from './banc.mjs';
 
 const TABLETTE = { viewport: { width: 820, height: 1180 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 };
 const COUCHEE = { width: 1180, height: 820 };
@@ -117,7 +117,7 @@ try {
   // L'appel : les gestes d'Inès à côté de la liste, puis la tablette tourne.
   await tailler(tab, 820, 1180);
   await tab.click('[data-onglet="suivi"]');
-  await tab.click('.touche[data-geste="lancer"]');
+  await lancerLAppel(tab);
   await aGauche(tab).getByText('0 sur 4').waitFor();
   const appelGarde = (await stocke(tab, 'tablette', 'appels'))[sio2.code];
   const appel = coeur.Appel.relire(appelGarde.journal, appelGarde.secret, awa);
@@ -187,11 +187,11 @@ try {
   reseauDAwa.couper();
   await ligne(tab, 'Yanis Haddad').click();
   await aDroite(tab).locator('[data-geste="ici"]').click();
-  await jusqua(async () => /^Pas de réseau · \d envois? attend(ent)?$/.test((await aLEcran(tab)).faits), 'une seule ligne de faits, sans réseau');
+  await jusqua(async () => (await aLEcran(tab)).faits === 'Pas de réseau · tout est parti', 'une seule ligne de faits, sans réseau');
   await pages.tablette.contexte.setOffline(false);
   reseauDAwa.retablir();
-  await jusqua(async () => (await aLEcran(tab)).faits === 'Ton ordinateur montre le QR à la salle', 'tout est parti');
-  verifier(true, 'sans réseau, une seule ligne dit ce qui attend, pour les deux fenêtres');
+  await jusqua(async () => (await aLEcran(tab)).faits === 'Tout est parti', 'le réseau revenu');
+  verifier(true, 'sans réseau, une seule ligne le dit, pour les deux fenêtres');
   await tab.click('.touche[data-geste="clore"]');
   await aGauche(tab).locator('.bas [data-geste="annuler"]').waitFor();
   await seTient(tab, '250-tablette-clos', 'La feuille close, à la tablette');
@@ -251,6 +251,7 @@ try {
   };
   await entrer(`.cote [data-code="${sio1.code}"]`);
   await entrer('.touche[data-geste="lancer"]');
+  await entrer('[data-geste="voirLesNoms"]');
   await aGauche(ordi).getByText('0 sur 2').waitFor();
   await entrer(`[data-geste="nom"][data-cle="${tom.cle()}"]`);
   await entrer('[data-geste="ici"]');

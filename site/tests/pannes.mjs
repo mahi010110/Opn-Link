@@ -3,7 +3,7 @@
 //
 // Noah change de navigateur : trop ancien, sans JavaScript, ou qui bloque WebAssembly. Le téléphone de
 // Yanis garde des clés abîmées. Léa suit deux classes, dont une d'une version plus récente. Awa y
-// tient un appel, et l'écran de la salle reste ouvert sur l'ancienne version. Le navigateur d'Inès ne
+// tient un appel, et son ordinateur reste ouvert sur l'ancienne version. Le navigateur d'Inès ne
 // garde rien, et l'ordinateur de Julien n'a plus de place.
 //
 // npm run construire, puis npm run pannes.
@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { lancerRelais } from '../outils/relais.mjs';
 import { DIST, ORDI, TEL, coeur, horloge, lancerLeNavigateur, pages, regler, serveur, servi, site, uneClasse } from './banc.mjs';
-import { agrandir, avancer, boiteDe, capturer, capturerLEchec, conclure, jusqua, ouvrirUnAppareil, publierSur, stocke, texteDe, tropPetits, verifier } from './banc.mjs';
+import { agrandir, avancer, boiteDe, capturer, capturerLEchec, conclure, deuxAppareils, eteindre, jusqua, ouvrirUnAppareil, publierSur, stocke, texteDe, tropPetits, verifier } from './banc.mjs';
 
 const MERCREDI = new Date('2026-11-18T09:05:00+01:00');
 regler(MERCREDI);
@@ -151,35 +151,35 @@ try {
   await telAwa.getByText(CLASSE).waitFor();
   verifier((await telAwa.locator('[data-geste="lancer"], [data-geste="mesCours"]').count()) === 0 && JSON.stringify(await stocke(telAwa, 'awa', 'appels')) === JSON.stringify(ouvert), 'un appel ouvert ne se lit pas : la classe le dit, et l’app n’en lance pas un autre par-dessus');
 
-  // La salle est restée ouverte. L'appel de la veille, puis celui de ce matin, sont d'une version plus récente.
-  const lettreDAppel = (journal) => ({ v: 1, t: 'appel', code: x.code, journal, secret: appel.secret() });
-  await ecrireA(awa, lettreDAppel(plusRecent(appel.journal())));
-  const salle = await ouvrir('ordi', awa, { url: '/index.html?ecran=salle', stockage: { 'classes-de-la-salle': { [x.code]: x.chezUnResponsable('chef') } } }, ORDI);
-  await salle.waitForFunction(() => navigator.serviceWorker.controller);
-  await salle.reload();
-  await salle.getByText('Lance l’appel depuis ton téléphone').waitFor();
-  await salle.waitForTimeout(1000);
-  verifier((await texteDe(salle)).includes('Lance l’appel depuis ton téléphone'), 'un ancien appel que les relais redonnent n’affiche rien sur l’écran de la salle');
-  await ecrireA(awa, lettreDAppel(appel.journal()));
-  await salle.locator('[data-qr]').waitFor();
+  // Son ordinateur est resté ouvert sur l'ancienne version, et son téléphone ouvre l'appel avec la nouvelle.
+  const sesAppareils = deuxAppareils({ classes: [x.chezUnResponsable('chef')], moi: { prenom: 'Awa', nom: 'Diallo' } }, ENTREE);
+  const ordi = await ouvrir('ordi', awa, { stockage: sesAppareils.ordi, attendues: /WebSocket|journal-abime/ }, ORDI);
+  await ordi.waitForFunction(() => navigator.serviceWorker.controller);
+  await ordi.reload();
+  await ordi.locator('[data-geste="lancer"]').waitFor();
+  // Le navigateur cherche lui-même une version, une seconde après chaque ouverture : ici, c'est à l'app de la demander.
+  await ordi.waitForTimeout(3000);
   publierLaVersion('deux');
-  await salle.evaluate(() => navigator.serviceWorker.getRegistration().then((r) => r.update()));
-  await jusqua(() => aLaVersion(salle, 'deux'), 'la version deux dans la salle');
-  await salle.locator('[data-qr]').waitFor();
-  verifier(true, 'une nouvelle version arrive pendant l’appel : la salle la prend toute seule, et remontre le QR');
-  await ecrireA(awa, lettreDAppel(plusRecent(appel.journal())));
-  await salle.getByText('Cette page ne sait pas lire l’appel').waitFor();
-  verifier((await texteDe(salle)).includes('Recharge-la pour prendre la dernière version.'), 'un appel qu’elle ne sait pas lire, et pas de version plus récente : la salle dit de recharger la page');
-  await capturer(salle, '147-salle-a-recharger');
-  await ecrireA(awa, lettreDAppel(appel.journal()));
-  await salle.locator('[data-qr]').waitFor();
-  verifier(true, 'un appel qu’elle sait lire s’affiche ensuite');
-  // Le navigateur cherche lui-même une version, une seconde après chaque ouverture : ici, c'est à la salle de la demander.
-  await salle.waitForTimeout(3000);
+  const mot = { v: 1, de: sesAppareils.tel.appareils.moi, quand: horloge(), t: 'appel', code: x.code, journal: plusRecent(appel.journal()), secret: appel.secret() };
+  await publierSur(relais, coeur.etiquette_du_fil(awa.fil()), coeur.chiffrer_pour_le_fil(awa.fil(), JSON.stringify(mot)));
+  await jusqua(() => aLaVersion(ordi, 'deux'), 'la version deux à l’ordinateur');
+  verifier(true, 'l’ordinateur d’Awa ne sait pas lire l’appel ouvert sur son téléphone : il prend tout seul la dernière version');
+  await ordi.getByText('L’appel est sur ton téléphone').waitFor();
+  verifier(
+    (await texteDe(ordi)).includes('Cette version d’Opn-Link ne sait pas le lire. Recharge la page pour prendre la dernière.') && !(await ordi.locator('[data-geste="lancer"]').count()),
+    'elle ne le lit pas non plus : l’écran le dit, et ne propose pas de lancer un second appel',
+  );
+  await capturer(ordi, '147-appel-d-une-autre-version');
+  await ordi.evaluate(() => (window.avant = true));
+  await ordi.click('.touche[data-geste="recharger"]');
+  await jusqua(() => ordi.evaluate(() => !window.avant).catch(() => false), 'la page rechargée');
+  await ordi.getByText('L’appel est sur ton téléphone').waitFor();
+  await pages.ordi.contexte.clock.setSystemTime(new Date(horloge() + 4 * 3_600_000));
+  await ordi.locator('[data-geste="lancer"]').waitFor();
+  verifier(!(await ordi.getByText('L’appel est sur ton téléphone').count()), '« Recharger » recharge la page, et l’après-midi, l’appel du matin n’empêche plus d’en lancer un');
+  await eteindre('ordi');
+
   publierLaVersion('trois');
-  await ecrireA(awa, lettreDAppel(plusRecent(appel.journal())));
-  await jusqua(() => aLaVersion(salle, 'trois'), 'la version trois dans la salle');
-  verifier(true, 'le même, une fois la version suivante en ligne : la salle la demande elle-même, et la prend');
   // Léa écrit un message dans l'autre classe quand la nouvelle version arrive.
   await telLea.click('[data-geste="messages"]');
   await telLea.locator('button.rangee', { hasText: 'Awa Diallo' }).click();

@@ -7,7 +7,7 @@
 
 import { lancerRelais } from '../outils/relais.mjs';
 import { ORDI, TEL, avancer, boiteDe, capturer, capturerLEchec, coeur, conclure, horloge, jusqua, lancerLeNavigateur, ouvrirUnAppareil, pages, publierSur, regler } from './banc.mjs';
-import { leChemin, leFocus, net, seTient, serveur, stocke, textes, uneClasse, verifier } from './banc.mjs';
+import { lancerLAppel, leChemin, leFocus, net, seTient, serveur, stocke, textes, uneClasse, verifier } from './banc.mjs';
 
 const TABLETTE = { viewport: { width: 1180, height: 820 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 };
 /// Un jour de novembre 2026, à l'heure de Paris.
@@ -318,7 +318,7 @@ try {
   await ordi.locator('.touche[data-geste="lancer"]').waitFor();
   await seTient(ordi, '271-bureau-ordinateur-appel', 'L’appel fait par le centre, à l’ordinateur', 32);
   const pourLAppel = await fenetres(ordi);
-  await ordi.click('.touche[data-geste="lancer"]');
+  await lancerLAppel(ordi);
   await ordi.getByText('l’appel est ouvert').waitFor();
   await dansLaColonne(ordi, 'À compléter').click();
   await ordi.locator('.chemin').waitFor();

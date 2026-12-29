@@ -26,16 +26,24 @@ export type Mot =
   /// L'appel d'une classe, tel que l'a l'appareil qui parle : il vient de s'ouvrir, de se clore ou de se rouvrir.
   | { t: 'appel'; code: string; journal: string; secret?: string }
   /// Ce qui vient d'y être noté : des lignes du journal de l'appel lancé à cette heure.
-  | { t: 'lignes'; code: string; lance: number; lignes: string[] };
+  | { t: 'lignes'; code: string; lance: number; lignes: string[] }
+  /// Cet appareil montre à la salle le QR de l'appel lancé à cette heure. Sans heure, il ne montre plus rien.
+  | { t: 'montre'; code: string; lance?: number }
+  /// « Montrer à la salle », touché sur un téléphone : c'est à l'ordinateur de le faire.
+  | { t: 'montrer'; code: string; quoi: 'rejoindre' | 'document' | 'demande' | 'rien'; id?: string };
 export type DUnAppel = Extract<Mot, { t: 'appel' | 'lignes' }>;
 /// `de` : l'appareil qui le dit.
 export type Recu = Mot & { v: 1; de: string; quand: number };
+/// Ce qui ne vaut que pendant qu'on fait cours. Il n'attend pas son tour, et se relit sans dommage.
+export type DuCours = Extract<Recu, { t: 'appel' | 'lignes' | 'montre' | 'montrer' }>;
+export type DeLaSalle = Extract<DuCours, { t: 'montre' | 'montrer' }>;
+export const estDuCours = (mot: Recu): mot is DuCours => ['appel', 'lignes', 'montre', 'montrer'].includes(mot.t);
 
 const etiquette = ({ coeur, moi }: Pick<Contexte, 'coeur' | 'moi'>): string => coeur.etiquette_du_fil(moi.fil());
 
 // Ce qui s'efface d'un appareil l'attend un an sur les relais : un ordinateur reste parfois éteint tout un été. Un
 // appel ne sert que le jour même, et sa feuille part à part (feuilles-closes.ts).
-const JOURS: Partial<Record<Mot['t'], number>> = { retire: 366, quittee: 366, appel: 2, lignes: 2 };
+const JOURS: Partial<Record<Mot['t'], number>> = { retire: 366, quittee: 366, appel: 2, lignes: 2, montre: 1, montrer: 1 };
 // Les autres appareils lisent ces mots dans l'ordre de leur heure : deux mots du même instant n'ont pas la même.
 let dernier = 0;
 /// Un mot, prêt pour les relais.

@@ -30,7 +30,7 @@ const leMoment = (ms: number): string => `${jour(ms)}, ${heure(ms)}`;
 export function pageDUneDemande(o: PourUneDemande, id: string): Page {
   const { coeur, demandes } = o;
   const { combien, dernierJour } = ouEnSont(demandes);
-  const page = pageSuivie(o, demandes, id, (d) => ({ quoi: 'demande', titre: d.titre, ...combien(d) }));
+  const page = pageSuivie(o, demandes, 'demande', id);
   const deplies = new Set<string>();
   let lecture: Page | undefined;
   let aRefaire: { cle: string; mot: string; erreur?: string } | undefined;
@@ -151,7 +151,6 @@ export function pageDUneDemande(o: PourUneDemande, id: string): Page {
     rendre: () => {
       const d = demandes.un(id);
       if (!d || (d.retrait && !Object.keys(d.reponses ?? {}).length)) return o.suivi();
-      page.direALaSalle(d);
       if (lecture) return lecture.rendre();
       // Un autre responsable l'a déjà redemandée, ou a retiré la demande.
       if (aRefaire && page.enVigueur(d) && !demandes.redemandee(d, aRefaire.cle)) return ceQuiNeVaPas(d, aRefaire);

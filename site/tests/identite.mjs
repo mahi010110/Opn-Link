@@ -10,7 +10,7 @@
 import { lancerRelais } from '../outils/relais.mjs';
 import { ORDI, TEL, coeur, enPdf, enregistre, horloge, lancerLeNavigateur, pages, regler, reseau, serveur, uneClasse } from './banc.mjs';
 import { aLaClasse, agrandir, auSuivi, avancer, boiteDe, capturer, capturerLEchec, classeDe, conclure, envoyerASigner, eteindre, filmer, jusqua, lireEtSigner, ouvrirUnAppareil } from './banc.mjs';
-import { pagesDuPdf, photoDuQr, publierSur, rallumer, seRecouvrent, simulerUneCamera, stocke, texteDe, tropPetits, verifier } from './banc.mjs';
+import { lancerLAppel, pagesDuPdf, photoDuQr, publierSur, rallumer, seRecouvrent, simulerUneCamera, stocke, texteDe, tropPetits, verifier } from './banc.mjs';
 
 const a = (quand) => new Date(`${quand}:00+01:00`).getTime();
 regler(a('2026-11-17T09:02'));
@@ -93,7 +93,7 @@ try {
   const [telYanis, telInes, telNoah] = [await apprenant('yanis', yanis, 1), await apprenant('ines', ines, 2), await apprenant('noah', noah, 3)];
 
   // Le réglage est éteint : rien n'en parle, sauf « Réglages ».
-  await telAwa.click('[data-geste="lancer"]');
+  await lancerLAppel(telAwa);
   await telAwa.getByRole('heading', { name: '0 sur 4' }).waitFor();
   await ouvrirMoi(telLea);
   await auxMembres(ordiJulien);
@@ -226,6 +226,7 @@ try {
   await avancer(40_000);
   const attendait = !lettresPour(yanis, 'identite').length;
   await rallumer('awa');
+  await telAwa.click('[data-geste="voirLesNoms"]');
   await telYanis.getByText('Identité vérifiée').waitFor();
   verifier(attendait, 'l’app fermée avant les trente secondes : la vérification part à la prochaine ouverture');
 

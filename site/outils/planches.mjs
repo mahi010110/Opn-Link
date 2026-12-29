@@ -86,7 +86,7 @@ const PLANCHES = [
   {
     nom: 'planche-3-salle',
     titre: 'L’écran de la salle',
-    sous: 'Le premier jour, le QR de la classe. Puis celui de l’appel, qui change toutes les dix secondes. Aucun nom d’apprenant, vérifié à chaque étape.',
+    sous: 'Sur l’ordinateur d’Awa, relié à son téléphone. Le premier jour, le QR de la classe. Puis celui de l’appel, qui change toutes les dix secondes. Aucun nom d’apprenant, vérifié à chaque étape.',
     colonnes: 1,
     largeur: 1280,
     images: [

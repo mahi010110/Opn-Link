@@ -36,7 +36,7 @@
 //   node outils/avant-apres.mjs presences le formateur : l'appel clos, « Présences », une feuille, « Corriger »
 //   node outils/avant-apres.mjs depart    le formateur : la liste de l'appel, « Noter un départ »
 //   node outils/avant-apres.mjs identite  l'identité à vérifier : « Réglages », la liste de l'appel, « Identité », « Membres », « Moi »
-//   node outils/avant-apres.mjs pannes    l'app ne s'ouvre pas, une classe non plus, rien ne se garde, la salle à recharger
+//   node outils/avant-apres.mjs pannes    l'app ne s'ouvre pas, une classe non plus, rien ne se garde, l'ordinateur à recharger
 //   node outils/avant-apres.mjs fenetres  le formateur à la tablette et à l'ordinateur : l'appel, « Suivi », « Présences »
 //   node outils/avant-apres.mjs bureau    le centre : ce qui manque, une classe, un apprenant
 //   node outils/avant-apres.mjs secours   la phrase de secours : la noter, reprendre sa place, et ce qu'en voit le formateur
@@ -769,11 +769,16 @@ const CAS = {
           },
         },
         {
-          nom: 'La salle, quand l’appel vient d’une version plus récente',
+          nom: 'À l’ordinateur, quand l’appel ouvert au téléphone vient d’une version plus récente',
           qui: 'awa',
-          ancre: '&ecran=salle',
-          stockage: { cles: awa.secrets(), 'classes-de-la-salle': { [code]: { code, role: 'chef', porte, membres: [acceptation] } } },
-          geste: () => deposer(relaisVide, coeur.etiquette_de_boite(awa.boite()), coeur.sceller(awa.boite(), JSON.stringify({ v: 1, t: 'appel', code, journal: plusRecent(appelOuvert.journal), secret: appelOuvert.secret }))),
+          stockage: { ...awaTientLaClasse(OUVERTURE), appareils: { moi: 'ordi', relie: OUVERTURE, servi: true, responsable: true, autres: [{ id: 'tel', sorte: 'telephone', navigateur: 'Chrome sur Android', depuis: OUVERTURE }] } },
+          geste: () =>
+            deposer(relaisVide, coeur.etiquette_du_fil(awa.fil()), coeur.chiffrer_pour_le_fil(awa.fil(), JSON.stringify({ v: 1, de: 'tel', quand: OUVERTURE, t: 'appel', code, journal: plusRecent(appelOuvert.journal), secret: appelOuvert.secret }))),
+          avant: {
+            ancre: '&ecran=salle',
+            stockage: { cles: awa.secrets(), 'classes-de-la-salle': { [code]: { code, role: 'chef', porte, membres: [acceptation] } } },
+            geste: () => deposer(relaisVide, coeur.etiquette_de_boite(awa.boite()), coeur.sceller(awa.boite(), JSON.stringify({ v: 1, t: 'appel', code, journal: plusRecent(appelOuvert.journal), secret: appelOuvert.secret }))),
+          },
         },
       ].map((etat) => ({ relais: relaisVide, heure: OUVERTURE + 60_000, ...etat })),
     };

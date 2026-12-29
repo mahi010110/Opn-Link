@@ -1,8 +1,7 @@
 import { chargerLesEcransDesResponsables, ouvrirLesClasses, plein } from './classes';
 import { chargerCoeur } from './coeur';
-import { aLeCoeurEntier } from './contexte';
 import { rejoindreParLien } from './entree';
-import { appliquerLeTheme, classes, clesDeLAppareil, ecran, envois, lire, listeDesRelais, mesAppareils, pourUnResponsable, rangerParClasse, secours } from './etat';
+import { appliquerLeTheme, classes, clesDeLAppareil, envois, lire, listeDesRelais, mesAppareils, pourUnResponsable, rangerParClasse, secours } from './etat';
 import { lireLien, lireLienDAdjoint, lireLienDAppareil } from './lettres';
 import { A_NEUF, attendreLeReseau, charger, neSOuvrePas, oublierLeLien } from './pages';
 import { Relais } from './relais';
@@ -26,7 +25,7 @@ async function ouvrir(): Promise<void> {
   // Elle s'ouvre même quand ce que garde l'appareil ne se lit plus : rien ne s'en lit avant elle.
   const auSecours = location.hash.startsWith('#secours');
   const aRelier = lireLienDAppareil(location.hash);
-  const deResponsable = () => ecran === 'salle' || location.hash === '#creer' || !!invitation || !!mesAppareils()?.responsable || pourUnResponsable();
+  const deResponsable = () => location.hash === '#creer' || !!invitation || !!mesAppareils()?.responsable || pourUnResponsable();
   const version = !auSecours && !aRelier && deResponsable() ? 'entier' : 'leger';
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('sw.js').catch(() => {});
@@ -51,11 +50,6 @@ async function ouvrir(): Promise<void> {
   }
   const ctx = { coeur, relais: new Relais(listeDesRelais(), envois), moi: clesDeLAppareil(coeur) };
   coeur.reprendre_les_verifiees(lire<string>('verifiees') ?? '');
-  if (ecran === 'salle') {
-    const { salle } = await charger(() => import('./salle')).catch(attendreLeReseau);
-    if (aLeCoeurEntier(ctx)) salle(ctx);
-    return;
-  }
   rangerParClasse();
   if (secours().vue) charger(() => import('./copie')).then((c) => c.tenirSaPlace(ctx));
   if (lire('fichiers')) charger(() => import('./fichiers')).then((f) => f.balayer(coeur));

@@ -10,7 +10,7 @@
 
 import { lancerRelais } from '../outils/relais.mjs';
 import { TEL, adresses, avancer, chromium, coeur, horloge, pages, regler, serveur } from './banc.mjs';
-import { capturer, capturerLEchec, conclure, eteindre, jusqua, ouvrirUnAppareil, publierSur, rallumer, reseau, stocke, tientEnLargeur, verifier } from './banc.mjs';
+import { capturer, capturerLEchec, conclure, eteindre, jusqua, lancerLAppel, ouvrirUnAppareil, publierSur, rallumer, reseau, stocke, tientEnLargeur, verifier } from './banc.mjs';
 
 const MERCREDI = new Date('2026-11-18T10:00:00+01:00');
 const JOUR = 86_400_000;
@@ -222,7 +222,7 @@ try {
   // L'appel de ce matin : Léa est là, Karim et Yanis manquent. Tant que la clôture s'annule,
   // personne dehors ne l'apprend.
   await lAccueil(telAwa);
-  await telAwa.click('[data-geste="lancer"]');
+  await lancerLAppel(telAwa);
   await telAwa.click(`[data-geste="nom"][data-cle="${lea.cle()}"]`);
   await telAwa.click('[data-geste="ici"]');
   await telAwa.click('[data-geste="clore"]');

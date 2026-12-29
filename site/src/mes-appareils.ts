@@ -8,7 +8,7 @@ import { type Contexte, aLeCoeurEntier } from './contexte';
 import { type AutreAppareil, CLASSES_AU_PLUS, type ClasseGardee, appelGarde, classes, ecrire, lire, mesAppareils, noterMesAppareils, pourUnResponsable } from './etat';
 import { attendusDepuis, confierLeFichier, lireLeFichier } from './fichiers';
 import { UN_JOUR } from './lettres';
-import { type Attendus, CONNU, MON_FIL, type Mot, type Recu, ecouterMonFil, unMot } from './mon-fil';
+import { type Attendus, CONNU, MON_FIL, type Mot, type Recu, ecouterMonFil, estDuCours, unMot } from './mon-fil';
 import { charger } from './pages';
 import { type Paquet, SANS_NOUVELLES_MS, desFichiers, enFichiers, partsDuPaquet } from './paquets';
 import { type Part, enParts, ensemble, octetsDe, sesGestes, socle } from './parts';
@@ -385,8 +385,8 @@ export function suivreMesAppareils(ctx: Contexte): void {
     const { moi, relie } = miens();
     if (mot.t === 'retire' && mot.appareil === moi && relie) return void seRetirer();
     if (mot.de === moi) return;
-    // Un appel n'attend pas son tour, et se relit sans dommage : il n'a pas de place dans `vus`.
-    if (mot.t === 'appel' || mot.t === 'lignes') return entendre(mot);
+    // Il n'a pas de place dans `vus`.
+    if (estDuCours(mot)) return entendre(mot);
     if (connu().vus[id]) return;
     aLire.set(id, mot);
     lireBientot();

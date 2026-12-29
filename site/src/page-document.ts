@@ -27,7 +27,7 @@ export function pageDUnDocument(o: PourUnDocument, id: string): Page {
   const { documents } = o;
   const { coeur, moi } = o.ctx;
   const { combien, dernierJour, quelques } = ouEnSont(documents);
-  const page = pageSuivie(o, documents, id, (d) => ({ titre: d.titre, ...combien(d) }));
+  const page = pageSuivie(o, documents, 'document', id);
   // L'apprenant dont le PDF se fait, et pourquoi le dernier n'a pas pu se faire.
   let enTrain = '';
   let erreur = '';
@@ -149,7 +149,6 @@ export function pageDUnDocument(o: PourUnDocument, id: string): Page {
     rendre: () => {
       const d = documents.un(id);
       if (!d || (d.retrait && !documents.ontRepondu(d).length)) return o.suivi();
-      page.direALaSalle(d);
       if (cadre && documents.aContresigner(d).length) return ecranDuContreseing(d, cadre);
       cadre = undefined;
       ecranDuDocument(d);

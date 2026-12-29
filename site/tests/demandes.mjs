@@ -7,7 +7,7 @@
 
 import { lancerRelais } from '../outils/relais.mjs';
 import { ORDI, TEL, adresses, auSuivi, choisirUnFichier, coeur, enregistre, horloge, laColonne, lancerLeNavigateur, regler, registre, serveur, uneClasse } from './banc.mjs';
-import { agrandir, avancer, boiteDe, capturer, capturerLEchec, classeDe, conclure, enPdf, gardesDe, jusqua, ouvrirUnAppareil, seRecouvrent, texteDe, tropPetits, verifier } from './banc.mjs';
+import { agrandir, avancer, boiteDe, capturer, capturerLEchec, classeDe, conclure, deuxAppareils, enPdf, gardesDe, jusqua, ouvrirUnAppareil, seRecouvrent, texteDe, tropPetits, verifier } from './banc.mjs';
 
 regler(new Date('2026-11-16T10:00:00+01:00'));
 const relais = await lancerRelais(0, { horloge });
@@ -18,8 +18,8 @@ const [awa, julien, noah, yanis, lea, ines] = Array.from({ length: 6 }, () => ne
 const LUNDI_9 = new Date('2026-11-09T09:00:00+01:00').getTime();
 const classe = uneClasse('BTS SIO 2', [['Awa', 'Diallo', awa], ['Julien', 'Morel', julien]], [['Noah', 'Petit', noah], ['Yanis', 'Haddad', yanis], ['Léa', 'Martin', lea], ['Inès', 'Roux', ines]], LUNDI_9);
 const [deNoah, deYanis, deLea, dInes] = classe.membres;
-const ouvrir = async (nom, cles, stockage, options = TEL, url = undefined) => {
-  const page = await ouvrirUnAppareil(navigateur, nom, options, { quand: new Date(horloge()), url, cles: cles.secrets(), liste: LISTE, stockage });
+const ouvrir = async (nom, cles, stockage, options = TEL) => {
+  const page = await ouvrirUnAppareil(navigateur, nom, options, { quand: new Date(horloge()), cles: cles.secrets(), liste: LISTE, stockage });
   page.setDefaultTimeout(15_000);
   return page;
 };
@@ -42,7 +42,8 @@ try {
   const attestation = await enPdf(navigateur, '<h1>Attestation d’assurance</h1><p>Responsabilité civile, du 1er septembre 2026 au 31 août 2027.</p>');
 
   // « Nouvelle demande », avec ce qui empêche de l'envoyer.
-  const telAwa = await ouvrir('awa', awa, { classes: [classe.chezUnResponsable('chef')], moi: { prenom: 'Awa', nom: 'Diallo' } });
+  const chezAwa = deuxAppareils({ classes: [classe.chezUnResponsable('chef')], moi: { prenom: 'Awa', nom: 'Diallo' } }, LUNDI_9);
+  const telAwa = await ouvrir('awa', awa, chezAwa.tel);
   await auSuivi(telAwa);
   verifier(/Rien à suivre pour l’instant\. Demande quelque chose à la classe, ou envoie-lui un document\. Document à signer Document à garder Retour Nouvelle demande/.test(await texteDe(telAwa)), '« Suivi » vide dit quoi faire, et propose une demande ou un document');
   await telAwa.click('.touche[data-geste="nouvelleDemande"]');
@@ -130,20 +131,21 @@ try {
   await capturer(telLea, '197-apprenant-envoyes');
   verifier(!sous(boiteDe(lea)).some((e) => /ouvert|lu/.test(Object.keys(JSON.parse(lea.ouvrir(e.content))).join())) && lettresDe(lea, 'recu-reponse').length === 1, 'chez Léa, « Envoyés » : l’appareil d’Awa a rendu un seul reçu, qui ne dit pas si Awa l’a ouverte');
 
-  const salle = await ouvrir('salle', awa, { 'classes-de-la-salle': { [classe.code]: classe.chezUnResponsable('chef') } }, ORDI, '/index.html?ecran=salle');
-  await salle.getByText('Lance l’appel depuis ton téléphone').waitFor();
+  const ordi = await ouvrir('ordi', awa, chezAwa.ordi, ORDI);
+  const compte = (texte) => ordi.locator('.salle-compte', { hasText: texte });
+  await ordi.locator('.onglets').waitFor();
   await telAwa.click('[data-geste="montrer"]');
-  await salle.getByText('1 sur 4').waitFor();
+  await compte('1 sur 4').waitFor();
   const telYanis = await lApprenant('yanis', yanis, deYanis);
   await telYanis.click('.touche[data-geste="ouvrirDemande"]');
   await telYanis.click('[data-geste="ecrire"]');
   await telYanis.keyboard.type('Je ne l’ai pas encore reçue : mon assurance me l’envoie jeudi.\nJe te la donne vendredi matin.\nhttps://assurance.exemple/suivi');
   await telYanis.click('.touche[data-geste="envoyer"]');
-  await salle.getByText('2 sur 4').waitFor();
-  await capturer(salle, '198-salle-demande');
-  verifier((await texteDe(salle)).includes(`Répondez sur votre téléphone ${ATTESTATION}`) && (await sansNom(salle)), 'la salle montre la demande et le compte, qui suit les réponses, sans aucun nom (règle 4)');
+  await compte('2 sur 4').waitFor();
+  await capturer(ordi, '198-salle-demande');
+  verifier((await texteDe(ordi)).includes(`Répondez sur votre téléphone ${ATTESTATION}`) && (await sansNom(ordi)), 'la salle montre la demande et le compte, qui suit les réponses, sans aucun nom (règle 4)');
   await telAwa.click('[data-geste="montrer"]');
-  await salle.getByText('Lance l’appel depuis ton téléphone').waitFor();
+  await ordi.locator('.onglets').waitFor();
   const deYanisChezAwa = await laLigne(telAwa, 'Yanis Haddad').innerText();
   await laLigne(telAwa, 'Yanis Haddad').click();
   verifier(

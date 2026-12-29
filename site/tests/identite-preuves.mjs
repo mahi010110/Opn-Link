@@ -9,7 +9,7 @@
 import { lancerRelais } from '../outils/relais.mjs';
 import { TEL, coeur, enPdf, enregistre, horloge, lancerLeNavigateur, pages, regler, serveur, uneClasse } from './banc.mjs';
 import { aLaClasse, agrandir, auSuivi, avancer, boiteDe, capturer, capturerLEchec, classeDe, conclure, ecrireDansLaBase, envoyerASigner, eteindreSurPlace, filmer, jusqua, lireEtSigner, ouvrirUnAppareil } from './banc.mjs';
-import { pagesDuPdf, photoDuQr, rallumer, seRecouvrent, simulerUneCamera, texteDe, tropPetits, verifier } from './banc.mjs';
+import { lancerLAppel, pagesDuPdf, photoDuQr, rallumer, seRecouvrent, simulerUneCamera, texteDe, tropPetits, verifier } from './banc.mjs';
 
 const a = (quand) => new Date(`${quand}:00+01:00`).getTime();
 const LUNDI_9 = a('2026-11-09T09:10');
@@ -165,7 +165,7 @@ try {
   verifier(deNoah.includes('Signé par Noah Petit') && !deNoah.includes('Identité vérifiée'), 'celui de Noah, pas encore vérifié, n’en dit rien');
 
   await aLEntree(telAwa);
-  await telAwa.click('[data-geste="lancer"]');
+  await lancerLAppel(telAwa);
   await telAwa.click(`[data-cle="${lea.cle()}"]`);
   await telAwa.click('[data-geste="ici"]');
   await telAwa.getByRole('heading', { name: '1 sur 4' }).waitFor();

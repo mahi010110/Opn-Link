@@ -79,6 +79,7 @@ try {
 
   // L'ordinateur d'Awa dort pendant que son téléphone compte.
   const ordi = await ouvrir('ordi', ORDI, DE_AWA.ordi);
+  for (const page of [tel, ordi]) await page.click('[data-geste="voirLesNoms"]');
   await compte('ordi', 1);
   await ordi.locator('.touche[data-geste="clore"]:not(.attend)').waitFor();
   chez.ordi.rendreMuettes();

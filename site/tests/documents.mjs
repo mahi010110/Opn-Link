@@ -1,6 +1,6 @@
 // Les documents, de bout en bout. Awa envoie le règlement et la charte à sa classe, après quatre PDF
 // que l'app refuse. Noah les lit jusqu'au bout et les signe d'un seul dessin, pendant que son réseau
-// tombe. Yanis signe de son nom, pendant qu'Awa montre le règlement à la salle. Chacun fait le PDF
+// tombe. Yanis signe de son nom, pendant que l'ordinateur d'Awa montre le règlement à la salle. Chacun fait le PDF
 // signé sur son appareil. Awa envoie ensuite à Léa seule un certificat à garder, et à tous une photo.
 // Le soir, elle envoie un dernier document, qui n'arrive que le lendemain. Ce qui attend une autre heure
 // se montre à la sienne.
@@ -15,7 +15,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { lancerRelais } from '../outils/relais.mjs';
 import { DIST, ORDI, TEL, adresses, choisirUnFichier, coeur, deQuoiLire, enregistre, horloge, lancerLeNavigateur, lireJusquAuBout, pages, regler, serveur, uneClasse } from './banc.mjs';
-import { agrandir, auSuivi, avancer, boiteDe, capturer, capturerLEchec, classeDe, conclure, enPdf, gardesDe, jusqua, ouvrirUnAppareil, pagesDuPdf, pdfEcrit, publierSur, reseau, stocke, texteDe, tropPetits, verifier } from './banc.mjs';
+import { agrandir, auSuivi, avancer, boiteDe, capturer, capturerLEchec, classeDe, conclure, deuxAppareils, enPdf, gardesDe, jusqua, ouvrirUnAppareil, pagesDuPdf, pdfEcrit, publierSur, reseau, stocke, texteDe, tropPetits, verifier } from './banc.mjs';
 
 const papier = await import(pathToFileURL(join(DIST, 'papier', 'opn_papier.js')).href);
 await papier.default({ module_or_path: readFileSync(join(DIST, 'papier', 'opn_papier_bg.wasm')) });
@@ -31,8 +31,8 @@ const navigateur = await lancerLeNavigateur();
 const [awa, julien, noah, yanis, lea, ines] = Array.from({ length: 6 }, () => new coeur.Appareil());
 const LUNDI_9 = new Date('2026-11-09T09:00:00+01:00').getTime();
 const classe = uneClasse('BTS SIO 2', [['Awa', 'Diallo', awa], ['Julien', 'Morel', julien]], [['Noah', 'Petit', noah], ['Yanis', 'Haddad', yanis], ['Léa', 'Martin', lea], ['Inès', 'Roux', ines]], LUNDI_9);
-const ouvrir = async (nom, cles, stockage, { options = TEL, url, liste = LISTE } = {}) => {
-  const page = await ouvrirUnAppareil(navigateur, nom, options, { quand: new Date(horloge()), url, cles: cles.secrets(), liste, stockage });
+const ouvrir = async (nom, cles, stockage, { options = TEL, liste = LISTE } = {}) => {
+  const page = await ouvrirUnAppareil(navigateur, nom, options, { quand: new Date(horloge()), cles: cles.secrets(), liste, stockage });
   page.setDefaultTimeout(15_000);
   return page;
 };
@@ -48,7 +48,8 @@ try {
   const certificat = await enPdf(navigateur, '<h1>Certificat de scolarité</h1><p>Léa Martin suit la formation BTS SIO 2.</p>');
 
   // Quatre fichiers qu'on ne peut pas faire signer : l'app le dit avant de les envoyer.
-  const telAwa = await ouvrir('awa', awa, { classes: [classe.chezUnResponsable('chef')], moi: { prenom: 'Awa', nom: 'Diallo' } });
+  const appareilsDAwa = deuxAppareils({ classes: [classe.chezUnResponsable('chef')], moi: { prenom: 'Awa', nom: 'Diallo' } }, LUNDI_9);
+  const telAwa = await ouvrir('awa', awa, appareilsDAwa.tel);
   await telAwa.click('[data-geste="classe"]');
   await telAwa.click('[data-onglet="suivi"]');
   await capturer(telAwa, '80-formateur-suivi-vide');
@@ -263,13 +264,15 @@ try {
   await telNoah.click('[data-geste="retour"]');
   await telNoah.locator('.barre-titre', { hasText: 'Mes documents' }).waitFor();
 
-  // « Ensemble », sur l'écran de la salle.
-  const salle = await ouvrir('salle', awa, { 'classes-de-la-salle': { [classe.code]: classe.chezUnResponsable('chef') } }, { options: ORDI, url: '/index.html?ecran=salle' });
-  await salle.getByText('Lance l’appel depuis ton téléphone').waitFor();
+  // « Ensemble », sur l'ordinateur d'Awa, que voit la salle.
+  const ordi = await ouvrir('ordi', awa, appareilsDAwa.ordi, { options: ORDI });
+  const montre = (texte) => ordi.locator('.salle-corps', { hasText: texte });
+  const compte = (texte) => ordi.locator('.salle-compte', { hasText: texte });
+  await ordi.locator('.onglets').waitFor();
   await telAwa.click('[data-geste="montrer"]');
-  await salle.getByText('1 sur 4').waitFor();
-  await capturer(salle, '93-salle-ensemble');
-  verifier((await texteDe(salle)).includes('À lire et à signer sur votre téléphone Règlement intérieur') && (await sansNom(salle)), 'Awa montre le règlement à la salle : le titre et « 1 sur 4 », aucun nom (règle 4)');
+  await compte('1 sur 4').waitFor();
+  await capturer(ordi, '93-salle-ensemble');
+  verifier((await texteDe(ordi)).includes('À lire et à signer sur votre téléphone Règlement intérieur') && (await sansNom(ordi)), 'Awa montre le règlement à la salle : le titre et « 1 sur 4 », aucun nom (règle 4)');
   const telYanis = await ouvrir('yanis', yanis, { classes: [classe.chezUnApprenant(classe.membres[1])] });
   await telYanis.click('.touche[data-geste="lireEtSigner"]');
   await lireJusquAuBout(telYanis);
@@ -284,12 +287,12 @@ try {
   await telYanis.fill('#nom-tape', 'Yanis Haddad');
   await capturer(telYanis, '94-apprenant-taper-mon-nom');
   await telYanis.click('.touche[data-geste="valider"]');
-  await salle.getByText('2 sur 4').waitFor();
+  await compte('2 sur 4').waitFor();
   await telAwa.getByText('2 sur 4 ont signé').waitFor();
-  verifier(await sansNom(salle), 'Yanis signe de son nom : la salle passe à « 2 sur 4 », toujours sans nom');
+  verifier(await sansNom(ordi), 'Yanis signe de son nom : la salle passe à « 2 sur 4 », toujours sans nom');
   await telAwa.click('[data-geste="retour"]');
-  await salle.getByText('Lance l’appel depuis ton téléphone').waitFor();
-  verifier(true, 'Awa quitte la page : la salle ne montre plus rien');
+  await ordi.locator('.onglets').waitFor();
+  verifier(!(await ordi.locator('.salle-corps').count()), 'Awa quitte la page : l’ordinateur ne montre plus rien à la salle, et revient au cours');
 
   // Un document à garder, pour Léa seule, puis une photo pour tous.
   await choisirUnFichier(telAwa, '[data-geste="documentAGarder"]', 'certificat-de-scolarité.pdf'.normalize('NFD'), certificat); // Un Mac écrit ses noms ainsi.
@@ -414,30 +417,17 @@ try {
   await telAwa.click('[data-onglet="suivi"]');
   await telAwa.locator('[data-geste="document"]', { hasText: SORTIE }).click();
   await telAwa.click('[data-geste="montrer"]');
-  await salle.getByText(SORTIE).waitFor();
+  await montre(SORTIE).waitFor();
   await telAwa.goto('about:blank');
-  const lendemains = [];
-  const nePassePasLaNuit = async (montre) => {
-    await salle.reload();
-    await montre.waitFor();
-    await avancer(24 * HEURE);
-    const enAttente = salle.getByText('Lance l’appel depuis ton téléphone');
-    await enAttente.waitFor();
-    lendemains.push(await salle.locator('.barre .mono').textContent());
-    await salle.reload();
-    await enAttente.waitFor();
-    await salle.waitForTimeout(1500);
-    return !(await montre.count());
-  };
-  verifier(
-    await nePassePasLaNuit(salle.getByText(SORTIE)),
-    'le lendemain, la salle ne montre plus le document, qu’elle soit restée ouverte ou qu’on la rouvre',
-  );
-  await publierSur(relais[0], boiteDe(awa), coeur.sceller(awa.boite(), JSON.stringify({ v: 1, t: 'montrer', code: classe.code, quoi: 'rejoindre', quand: horloge() })), 7);
-  verifier(
-    (await nePassePasLaNuit(salle.locator('[data-lien]'))) && lendemains.join() === 'jeu. 19 nov.,ven. 20 nov.',
-    `ni le QR de la classe, et sa date suit les jours (${lendemains.join(', ')})`,
-  );
+  await ordi.reload();
+  await montre(SORTIE).waitFor();
+  await avancer(24 * HEURE);
+  await ordi.locator('.onglets').waitFor();
+  const resteOuvert = await montre(SORTIE).count();
+  await ordi.reload();
+  await ordi.locator('.onglets').waitFor();
+  await ordi.waitForTimeout(1500);
+  verifier(!resteOuvert && !(await montre(SORTIE).count()), 'le lendemain, l’ordinateur ne montre plus le document à la salle, qu’il soit resté ouvert ou qu’on le rouvre');
 
   const attendues = [new URL(relais[0].url).host, new URL(relais[1].url).host, ...reseauDeNoah.urls.map((u) => new URL(u).host), `127.0.0.1:${serveur.address().port}`];
   verifier([...adresses].every((a) => attendues.includes(a)), `l’app ne parle qu’à son site et aux relais (${adresses.size} adresses)`);

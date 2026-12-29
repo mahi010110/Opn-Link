@@ -247,7 +247,15 @@ quand on le relie, en base64url), l'heure (`quand`), et `t` :
   (`journal`) et son secret (`secret`). Il part quand l'appel s'ouvre, se clôt ou se rouvre,
   et avec une classe entière ;
 - `lignes` : ce qui vient d'être noté dans l'appel lancé à l'heure `lance`, des lignes de son
-  journal (`lignes`), une fois par seconde au plus.
+  journal (`lignes`), une fois par seconde au plus ;
+- `montre` : l'appareil qui parle montre à la salle le QR de l'appel lancé à l'heure `lance`,
+  dans la classe `code`. Sans `lance`, il ne le montre plus. Un téléphone ne le dit
+  jamais ;
+- `montrer` : ce qu'un téléphone demande à un plus grand écran de montrer à la salle (`quoi`),
+  dans la classe `code`. `rejoindre` est le QR de la classe, `document` et `demande` disent où
+  elle en est de celui-là (`id`). `rien`, dans un sens ou dans l'autre, dit que ce qu'il avait
+  demandé ne se montre plus. L'autre appareil le suit s'il le lit dans les dix minutes, et
+  s'arrête de lui-même quand le jour change.
 
 Ce qui attend trente secondes ne passe pas par ce fil, ni ce qui ne parle que de l'appareil :
 si un fichier ou une feuille entière y sont, ce qu'il lui reste à dire, à donner ou à
@@ -1481,8 +1489,8 @@ données possible ». Pour l'appel :
   porte, trente jours sur les relais ;
 - ce que se disent les appareils d'une même personne reste trente jours sur les
   relais. Un appareil retiré et une classe quittée s'y disent un an : un ordinateur
-  peut rester éteint tout un été. Un appel n'y reste que deux jours, et ce qui sert à
-  relier une heure. Les fichiers d'une classe et d'un paquet y restent sept jours :
+  peut rester éteint tout un été. Un appel n'y reste que deux jours, ce qui se montre à
+  la salle un jour, et ce qui sert à relier une heure. Les fichiers d'une classe et d'un paquet y restent sept jours :
   passé ce temps, un appareil les redemande. La liste de ses appareils, et ce que
   chacun a lu et dit sur leur fil, vivent sur l'appareil tant qu'il en reste deux ;
 - la copie que rouvre la phrase de secours reste 180 jours sur les relais, et
@@ -1568,15 +1576,11 @@ destinataire. Elles ne sont pas encore figées.
 
 | Lettre | De qui, à qui | Ce qu'elle porte |
 |---|---|---|
-| `appel` | le formateur, à ses propres appareils | le code de la classe, le journal à l'ouverture et le secret, pour que l'écran de la salle montre le QR |
 | `presence` | l'apprenant, au formateur | sa présence `OPS1.` |
 | `recu` | le formateur, à l'apprenant | la séance, l'heure de réception et le nom de qui l'a reçue |
 | `refus` | le formateur, à l'apprenant | la séance, le code de l'erreur, la clé de ce formateur (`de`) et la présence refusée (`presence`). Une présence n'est refusée qu'une fois que tous les appels encore ouverts de sa séance l'ont refusée. Avant le 23 décembre 2026, `de` et `presence` n'y sont pas : le refus compte tout de suite |
-| `compte`, `clos`, `reouvert` | le formateur, à ses propres appareils | ce que la salle affiche : le compte, la clôture, son annulation |
 | `entree` | l'apprenant, à chaque responsable | sa demande d'entrée. Avec `reprise`, il a repris sa place sur un autre appareil. Le responsable qui le connaît le note et lui renvoie `admis`. Celui qui ne le connaît pas y lit une demande comme une autre |
 | `admis` | le responsable, à l'apprenant | la porte, l'acceptation et le secret du fil |
-| `classe`, `montrer` | le formateur, à ses propres appareils | la porte, les membres et les demandes d'une classe, et ce que la salle montre de quelle classe, avec l'heure |
-| `ensemble` | le formateur, à ses propres appareils | le document que la classe signe ensemble, ou la demande à laquelle elle répond (`quoi` vaut alors `demande`) : son titre, combien l'ont fait, sur combien, et l'heure. La salle le montre, sans aucun nom (règle 4) |
 | `adjoint` | l'adjoint invité, au chef seul | sa demande, signée comme celle d'un apprenant, et le jeton de l'invitation |
 | `nom` | l'apprenant, à chaque responsable | son nom corrigé (partie « Le nom corrigé ») |
 | `responsables` | un responsable, à chacun des autres, et à lui-même s'il a plusieurs appareils | la porte et les passations, puis une lettre entre responsables (partie du même nom) |
@@ -1599,6 +1603,10 @@ destinataire. Elles ne sont pas encore figées.
 | `recu-point` | l'appareil d'un responsable, à l'apprenant | le code de la classe, et une lettre signée comme entre responsables, `recu-point`. Il part quand le point et son fichier sont là |
 | `relance-recherche` | un responsable, à chaque apprenant dont il attend des nouvelles | le code de la classe, et une lettre signée comme entre responsables, `relance-recherche` |
 | `arrive` | un responsable, à l'apprenant | le code de la classe, l'étiquette et l'empreinte du justificatif que son appareil a reçu en entier. L'apprenant ne le croit que si les deux sont les bonnes : l'étiquette se lit sur les relais, l'empreinte seulement dans la justification. Elle ne dit pas si quelqu'un l'a ouvert (règle 3) |
+
+Jusqu'au 29 décembre 2026, l'écran de la salle était une page à part, avec ses lettres :
+`appel`, `compte`, `clos`, `reouvert`, `classe`, `montrer` et `ensemble`. L'app ne les lit
+plus.
 
 Une feuille gardée ne laisse sa place qu'à un journal qui commence par le sien,
 ligne pour ligne (règle 5). La porte qui l'accompagne dit les horaires du jour et
@@ -1746,8 +1754,6 @@ nom de l'appareil. Elles disparaîtront avec lui.
   lignes que les autres ne savent pas encore (`aDire`), et celles que la feuille
   close n'a pas (`tropTard`) ;
 - `derniere-classe` : le code de la dernière classe montrée ;
-- `classes-de-la-salle` : sur l'ordinateur de la salle, l'état de chaque
-  classe, par code ;
 - `accueil-propose`, `accueil-redemande` : quand l'app a proposé l'écran
   d'accueil, puis quand elle l'a redemandé ;
 - `theme` : le thème choisi dans « Moi », `clair` ou `sombre`, ou rien pour
@@ -1938,7 +1944,8 @@ Le 24 novembre 2026, ce que l'appareil gardait à part rejoint sa classe :
 `appel` devient `appels`, `presences`, `annonces-appel` et `prochain` vont
 dans la classe de l'apprenant, et `classe-de-la-salle` devient
 `classes-de-la-salle`. L'app relit une fois les anciennes clés, puis les
-efface. `presence`, qui gardait la seule présence du moment, avait été
+efface. Les deux dernières servaient à la page de la salle : elle est dans l'app
+depuis le 29 décembre 2026, qui les efface à l'ouverture. `presence`, qui gardait la seule présence du moment, avait été
 remplacée par `presences` le 23 novembre 2026. `jointsPartis`, qui gardait
 quand le fichier d'une annonce était parti, ne se lit plus depuis le
 29 décembre 2026 : `aConfier` dit ce qui reste à donner.

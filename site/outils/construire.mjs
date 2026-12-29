@@ -40,9 +40,9 @@ const enWebAssembly = async (dossier, nom, cible, sortie, options = []) => {
   // wasm-bindgen écrit son JavaScript avec ses commentaires : 6 Ko compressés de trop.
   await build({ entryPoints: [join(sortie, `${nom}.js`)], outfile: join(sortie, `${nom}.js`), allowOverwrite: true, format: 'esm', target: 'es2020', minify: true, logLevel: 'warning' });
 };
-// Le cœur entier sert aux responsables et à l'écran de la salle, le léger aux apprenants et aux
-// tuteurs. Chacun a son dossier de construction : cargo donne le même nom aux deux fichiers. Ce qui
-// écrit un PDF signé est à part : il ne se charge que pour en faire un.
+// Le cœur entier sert aux responsables, le léger aux apprenants et aux tuteurs. Chacun a son dossier
+// de construction : cargo donne le même nom aux deux fichiers. Ce qui écrit un PDF signé est à part :
+// il ne se charge que pour en faire un.
 await Promise.all([
   enWebAssembly(COEUR, 'opn_core', join(COEUR, 'target', 'entier'), join(DIST, 'coeur', 'entier')),
   enWebAssembly(COEUR, 'opn_core', join(COEUR, 'target', 'leger'), join(DIST, 'coeur', 'leger'), ['--no-default-features', '--features', 'site']),
@@ -87,7 +87,7 @@ await build({
   logLevel: 'warning',
 });
 
-// Les écrans des responsables et de la salle partent en morceaux à part, chargés quand il le faut :
+// Les écrans des responsables partent en morceaux à part, chargés quand il le faut :
 // un apprenant ne les télécharge pas (docs/regles.md, partie 4).
 const { metafile } = await build({
   entryPoints: [join(SITE, 'src', 'main.ts')],
@@ -116,7 +116,7 @@ const demandesPar = (depart, { sauf = [], sortes = ['import-statement', 'dynamic
   return [...vus].map((f) => relative('dist', f));
 };
 const APP = 'dist/app.js';
-const ECRANS_DES_RESPONSABLES = ['formateur', 'creer', 'adjoint', 'fenetres', 'bureau', 'base-des-classes', 'salle'].map(morceauDe);
+const ECRANS_DES_RESPONSABLES = ['formateur', 'creer', 'adjoint', 'fenetres', 'bureau', 'base-des-classes'].map(morceauDe);
 
 // Les couleurs du manifeste et de l'icône viennent des jetons du matériel, jamais écrites à la main.
 const jetons = readFileSync(join(DIST, 'kit', 'styles', 'tokens', 'colors.css'), 'utf8');

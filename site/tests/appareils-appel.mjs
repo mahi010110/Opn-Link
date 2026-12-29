@@ -9,7 +9,7 @@
 
 import { lancerRelais } from '../outils/relais.mjs';
 import { ORDI, TEL, coeur, horloge, lancerLeNavigateur, pages, regler, registre, serveur, seTient, uneClasse } from './banc.mjs';
-import { avancer, boiteDe, capturer, capturerLEchec, conclure, eteindre, jusqua, net, ouvrirUnAppareil, publierSur, rallumer, reseau, stocke, texteDe, verifier } from './banc.mjs';
+import { avancer, boiteDe, capturer, capturerLEchec, conclure, eteindre, jusqua, lancerLAppel, net, ouvrirUnAppareil, publierSur, rallumer, relier, reseau, stocke, texteDe, verifier } from './banc.mjs';
 
 const MARDI = new Date('2026-11-17T09:05:00+01:00');
 const ENTREE = MARDI.getTime() - 9 * 86_400_000;
@@ -73,7 +73,7 @@ try {
     'derniere-classe': sio2.code,
     classes: [sio2.chezUnResponsable('chef')],
   });
-  await tel.click('[data-geste="lancer"]');
+  await lancerLAppel(tel);
   await compte('tel', 0);
   await signe(lea);
   await compte('tel', 1);
@@ -81,15 +81,9 @@ try {
   verifier(!surSonFil('appel').length && !surSonFil('lignes').length, 'un seul appareil : l’appel ne se dit à personne d’autre');
 
   // Elle relie son ordinateur pendant l'appel.
-  await tel.click('[data-geste="moi"]');
-  await tel.click('[data-geste="relier"]');
-  const code = await tel.locator('.grand-code[data-code]').getAttribute('data-code');
   const ordi = await ouvrir('ordi', ORDI, chezLOrdinateur, {});
-  await ordi.click('[data-geste="code"]');
-  await ordi.fill('#code', code);
-  await tel.locator('#nombre').waitFor();
-  await tel.click('[data-geste="relier"]');
-  await tel.click('[data-geste="retour"]');
+  await relier(tel, ordi);
+  await ordi.click('[data-geste="voirLesNoms"]');
   await lesDeuxComptent(1);
   verifier((await rangeeDe('ordi', 'Léa Martin')).startsWith('Léa Martin 9:0'), 'l’ordinateur relié reçoit la classe, et l’appel en cours avec elle');
   verifier(surSonFil('appel').every((m) => m.jours === 2 && m.code === sio2.code), 'l’appel ne reste que deux jours sur les relais');
@@ -116,6 +110,7 @@ try {
   await jusqua(() => lettres(noah, 'recu').length === 1, 'le reçu de Noah');
   verifier(true, 'le téléphone dort : l’ordinateur compte Noah, et lui répond');
   await rallumer('tel');
+  await pages.tel.page.click('[data-geste="voirLesNoms"]');
   await compte('tel', 4);
   verifier(/départ noté à 9:0\d/.test(await rangeeDe('tel', 'Yanis Haddad')), 'il se réveille : il sait qui a signé, et le départ noté sans lui');
   await pages.tel.page.waitForTimeout(6500);

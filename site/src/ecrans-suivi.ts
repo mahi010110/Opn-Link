@@ -1,6 +1,7 @@
 // « Suivi », dans la classe, chez les responsables : les demandes et les documents qui sont partis, où
 // on en est, et de quoi en envoyer d'autres.
 
+import type { AMontrer } from './a-la-salle';
 import type { ContexteEntier } from './contexte';
 import type { DemandesEnvoyees } from './demandes-envoyees';
 import { demander } from './demander';
@@ -19,6 +20,7 @@ import { dans, ouEnSont, uneLigne } from './page-suivie';
 import { type Page, charger } from './pages';
 import type { Apprenant } from './tuteurs';
 import { esc, heure, ic, jour } from './vue';
+import type { Ensemble } from './vue-salle';
 
 export interface PourLeSuivi extends Omit<PourUnDocument & PourUneDemande, 'coeur'> {
   ctx: ContexteEntier;
@@ -184,10 +186,20 @@ export function ecransDuSuivi(o: PourLeSuivi) {
     o.vers(geste === 'document' ? pageDUnDocument(pour, id) : pageDUneDemande(pour, id));
   };
 
+  /// Où en est la classe d'un document ou d'une demande, pour l'écran de la salle. Rien une fois retiré.
+  const ensemble = ({ quoi, id }: AMontrer): Ensemble | undefined => {
+    const dit = <T extends Partage>(suivis: Suivis<T>, { combien }: ReturnType<typeof ouEnSont<T>>) => {
+      const x = suivis.un(id!);
+      return x && !x.retrait ? { demande: quoi === 'demande', titre: x.titre, ...combien(x) } : undefined;
+    };
+    return quoi === 'demande' ? dit(demandes, desDemandes) : dit(documents, desDocuments);
+  };
+
   return {
     onglet,
     aSuivre,
     ouvrir,
+    ensemble,
     gestes: {
       document: (c: HTMLElement) => ouvrir('document', c.dataset.envoi!),
       demande: (c: HTMLElement) => ouvrir('demande', c.dataset.envoi!),

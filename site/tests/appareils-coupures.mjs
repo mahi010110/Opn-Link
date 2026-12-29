@@ -8,7 +8,7 @@
 
 import { lancerRelais } from '../outils/relais.mjs';
 import { ORDI, TEL, coeur, horloge, lancerLeNavigateur, pages, regler, serveur, uneClasse } from './banc.mjs';
-import { avancer, boiteDe, capturer, capturerLEchec, conclure, deuxAppareils, eteindre, jusqua, net, ouvrirUnAppareil, publierSur, rallumer, reseau, stocke, texteDe, verifier } from './banc.mjs';
+import { avancer, boiteDe, capturer, capturerLEchec, conclure, deuxAppareils, eteindre, jusqua, lancerLAppel, net, ouvrirUnAppareil, publierSur, rallumer, reseau, stocke, texteDe, verifier } from './banc.mjs';
 
 const MARDI = new Date('2026-11-17T09:05:00+01:00');
 const ENTREE = MARDI.getTime() - 9 * 86_400_000;
@@ -46,6 +46,12 @@ const garde = async (nom) => (await stocke(pages[nom].page, nom, 'appels'))[sio2
 const titre = (nom, texte) => pages[nom].page.locator(':is(h1, h2)', { hasText: texte }).first();
 const compte = (nom, combien) => titre(nom, new RegExp(`^${combien} sur 3$`)).waitFor();
 const geste = (nom, quoi) => pages[nom].page.click(`[data-geste="${quoi}"]`);
+/// Le téléphone lance l'appel. L'ordinateur le montre à la salle, et le téléphone passe seul aux noms.
+const lancer = async () => {
+  await geste('tel', 'lancer');
+  await pages.tel.page.locator('[data-geste="voirLeQr"]').waitFor();
+  await geste('ordi', 'voirLesNoms');
+};
 const rangeeDe = async (nom, qui) => net(await pages[nom].page.locator('.rangee', { hasText: qui }).first().innerText());
 const signerSur = async (nom, qui) => {
   await pages[nom].page.locator('.rangee', { hasText: qui }).first().click();
@@ -59,7 +65,7 @@ const couper = async (nom) => {
 
 try {
   await surLes((nom) => ouvrir(nom, nom === 'tel' ? TEL : ORDI));
-  await geste('tel', 'lancer');
+  await lancer();
   await surLes((nom) => compte(nom, 0));
 
   // L'ordinateur perd le réseau, et note Yanis. Le téléphone clôt sans le savoir.
@@ -102,7 +108,7 @@ try {
 
   // L'après-midi, l'ordinateur se ferme au milieu de l'appel. Le lendemain, le téléphone en a lancé un autre.
   await avancer(4.5 * 3_600_000);
-  await geste('tel', 'lancer');
+  await lancer();
   await surLes((nom) => compte(nom, 0));
   await signerSur('ordi', 'Inès Roux');
   await surLes((nom) => compte(nom, 1));
@@ -111,15 +117,17 @@ try {
   await avancer(40_000);
   await jusqua(() => lettres(julien, 'feuille').length === 2, 'la feuille de l’après-midi');
   await avancer(19 * 3_600_000);
-  await geste('tel', 'lancer');
+  await lancerLAppel(pages.tel.page);
   await compte('tel', 0);
   await rallumer('ordi');
+  await geste('ordi', 'voirLesNoms');
   await compte('ordi', 0);
   const [debutTel, debutOrdi] = await Promise.all(['tel', 'ordi'].map(async (nom) => (await garde(nom)).journal.split('\n')[1]));
   verifier(debutTel === debutOrdi, 'fermé pendant l’appel de la veille, l’ordinateur le voit clos, et suit celui du jour');
 
   // Les deux sans réseau. Chacun clôt de son côté : la première clôture compte.
   await surLes(couper);
+  await surLes((nom) => pages[nom].page.getByText(/en a peut-être compté d’autres/).first().waitFor());
   await signerSur('tel', 'Léa Martin');
   await geste('tel', 'clore');
   await avancer(5000);
@@ -133,7 +141,7 @@ try {
 
   // Jeudi, le matin se clôt juste avant l'heure où l'app passe à l'après-midi.
   await avancer(new Date('2026-11-19T12:29:35+01:00').getTime() - horloge());
-  await geste('tel', 'lancer');
+  await lancer();
   await surLes((nom) => compte(nom, 0));
   await signerSur('tel', 'Yanis Haddad');
   await compte('ordi', 1);
@@ -142,7 +150,7 @@ try {
   const duMatin = () => lettres(julien, 'feuille').filter((l) => /\t2026-11-19\tmatin\t/.test(l.journal)).length;
   const avantDeRelancer = duMatin();
   await avancer(new Date('2026-11-19T12:30:01+01:00').getTime() - horloge());
-  await geste('tel', 'lancer');
+  await lancer();
   await surLes((nom) => compte(nom, 0));
   await jusqua(duMatin, 'la feuille de jeudi matin');
   await pages.ordi.page.waitForTimeout(1500);

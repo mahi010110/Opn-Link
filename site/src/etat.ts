@@ -545,9 +545,7 @@ export interface SupportEnAttente {
 
 export const estResponsable = (c: ClasseGardee): boolean => c.role === 'chef' || c.role === 'adjoint';
 
-const parametres = new URLSearchParams(location.search);
-export const appareil = parametres.get('appareil') ?? 'moi';
-export const ecran = parametres.get('ecran');
+export const appareil = new URLSearchParams(location.search).get('appareil') ?? 'moi';
 export const prefixe = `opl_proto_${appareil}_`;
 const cle = (nom: string) => prefixe + nom;
 
@@ -690,7 +688,8 @@ export function garderAppel(code: string, appel: AppelGarde | undefined): void {
 
 /// Avant le 24 novembre 2026, le téléphone ne suivait qu'une classe : l'appel du formateur, et les
 /// présences, les annonces et le prochain cours de l'apprenant, étaient gardés à part. Ils
-/// rejoignent leur classe, sans rien perdre.
+/// rejoignent leur classe, sans rien perdre. L'écran de la salle était une page à part jusqu'au 29 décembre
+/// 2026 : ce qu'elle gardait des classes s'efface.
 export function rangerParClasse(): void {
   const gardees = liste();
   const appel = lire<AppelGarde>('appel');
@@ -699,5 +698,5 @@ export function rangerParClasse(): void {
   const apprenant = gardees.find((c) => c.role === 'apprenant');
   const anciennes = { presences: lire<PresenceGardee[]>('presences'), annoncesAppel: lire<AnnonceGardee[]>('annonces-appel'), prochain: lire<ClasseGardee['prochain']>('prochain') };
   if (apprenant && Object.values(anciennes).some(Boolean)) garderClasse({ ...anciennes, ...apprenant });
-  for (const ancienne of ['appel', 'presence', 'presences', 'annonces-appel', 'prochain']) ecrire(ancienne, null);
+  for (const ancienne of ['appel', 'presence', 'presences', 'annonces-appel', 'prochain', 'classe-de-la-salle', 'classes-de-la-salle']) ecrire(ancienne, null);
 }

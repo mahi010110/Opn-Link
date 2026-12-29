@@ -5,7 +5,7 @@
 
 import type { Appel, CoeurEntier } from './coeur';
 import type { ContexteEntier } from './contexte';
-import { pareil } from './creneaux';
+import { type Creneau, pareil } from './creneaux';
 import { type ClasseGardee, appelGarde, garderAppel, plusieursAppareils } from './etat';
 import { type FeuilleGardee, sansVerifier } from './feuilles';
 import { boiteLue, envoyer } from './lettres';
@@ -40,6 +40,8 @@ export interface PourLAppel {
   aChange: (rouvert: boolean) => void;
   /// L'appareil qui a clos ne répond plus : ce que fait une clôture se fait d'ici.
   prendreLaSuite: (appel: Appel) => void;
+  /// Un autre appareil a l'app dans une version plus récente, et celle-ci ne sait pas lire son appel.
+  neSeLitPas: () => void;
 }
 
 const lignesDe = (journal: string): string[] => journal.split('\n').slice(1);
@@ -75,13 +77,11 @@ export function lAppelEnCours(o: PourLAppel) {
     return boiteLue(relais) && relais.aLu(MON_FIL) ? 'tout' : 'pas-encore';
   };
   const aJour = () => sait() !== 'pas-encore';
+  /// L'heure où l'appel s'est ouvert : tous les appareils du formateur le reconnaissent à elle.
+  const lanceA = () => (appel ? sansVerifier(appel.journal()).quand : 0);
   /// Cet appareil connaît sa feuille : elle est partie.
   const partagee = (a: Appel) => o.feuilles().some((f) => f.empreinte === a.empreinte());
 
-  const versLaSalle = () => {
-    const [presents, inscrits] = appel!.compte();
-    envoyer(coeur, relais, moi.boite(), { v: 1, t: 'compte', seance: appel!.seance(), presents, inscrits });
-  };
   // Les apprenants l'apprennent sur le fil de la classe : leur téléphone montre « L'appel est ouvert », puis clos.
   const annoncer = () => {
     const { fil } = o.classe();
@@ -98,18 +98,17 @@ export function lAppelEnCours(o: PourLAppel) {
   const direLesLignes = () => {
     if (!aDire.length || Date.now() - ditA < DIRE_CHAQUE_MS) return;
     ditA = Date.now();
-    direAuxMiens(o.ctx, { t: 'lignes', code, lance: sansVerifier(appel!.journal()).quand, lignes: aDire });
+    direAuxMiens(o.ctx, { t: 'lignes', code, lance: lanceA(), lignes: aDire });
     aDire = [];
     sauver();
   };
   const noter = (geste: (a: Appel) => void) => {
     const a = appel!;
-    const [avant, [presents]] = [lignesDe(a.journal()).length, a.compte()];
+    const avant = lignesDe(a.journal()).length;
     geste(a);
     if (plusieursAppareils()) aDire = [...aDire, ...lignesDe(a.journal()).slice(avant)];
     sauver();
     direLesLignes();
-    if (a.compte()[0] !== presents) versLaSalle();
   };
 
   /// Juge une présence, à l'heure où elle est arrivée ici. Rend le code de l'erreur si elle ne compte pas.
@@ -230,10 +229,9 @@ export function lAppelEnCours(o: PourLAppel) {
 
   // Ce qui se dit d'un appel que cet appareil n'a pas encore : les relais rendent le plus récent d'abord.
   let enAvance: DUnAppel[] = [];
-  /// Ce qu'un autre de ses appareils dit d'un appel.
-  const entendre = (mot: DUnAppel): void => {
+  const lire = (mot: DUnAppel): void => {
     const lance = mot.t === 'lignes' ? mot.lance : sansVerifier(mot.journal).quand;
-    const ici = appel ? sansVerifier(appel.journal()).quand : 0;
+    const ici = lanceA();
     if (lance < ici) return;
     if (mot.t === 'appel') {
       if (lance === ici) reunir(mot.journal, false);
@@ -244,6 +242,18 @@ export function lAppelEnCours(o: PourLAppel) {
     else if (rejouer(mot.lignes)) {
       sauver();
       o.aChange(false);
+    }
+  };
+  /// La demi-journée d'un appel que cette version de l'app ne sait pas lire.
+  let illisible: Creneau | undefined;
+  /// Ce qu'un autre de ses appareils dit d'un appel.
+  const entendre = (mot: DUnAppel): void => {
+    try {
+      lire(mot);
+    } catch (e) {
+      console.error(e);
+      if (mot.t === 'appel') illisible = sansVerifier(mot.journal);
+      o.neSeLitPas();
     }
   };
   const reentendre = () => {
@@ -257,15 +267,17 @@ export function lAppelEnCours(o: PourLAppel) {
 
   return {
     appel: () => appel,
+    lanceA,
+    leSuit,
     sait,
     aJour,
     entendre,
+    illisible: () => illisible,
     lancer: () => {
       if (appel) o.partager(appel);
       const maintenant = Date.now();
       appel = coeur.Appel.ouvrir(code, dateIso(maintenant), demiJournee(maintenant, o.porte().apres_midi), moi, o.inscrits(), maintenant);
       [repondues, suivi, tropTard] = [[], undefined, []];
-      envoyer(coeur, relais, moi.boite(), { v: 1, t: 'appel', code, journal: appel.journal(), secret: appel.secret()! });
       toutDire();
       annoncer();
     },
@@ -283,9 +295,8 @@ export function lAppelEnCours(o: PourLAppel) {
     clore: (): Appel => {
       jugerCellesQuiAttendent(true);
       const clos = appel!;
-      const [presents, absents] = clos.clore(Date.now());
+      clos.clore(Date.now());
       suivi = undefined;
-      envoyer(coeur, relais, moi.boite(), { v: 1, t: 'clos', seance: clos.seance(), presents, absents, quand: Date.now() });
       toutDire();
       annoncer();
       reentendre();
@@ -296,10 +307,8 @@ export function lAppelEnCours(o: PourLAppel) {
       const aReprendre = tropTard;
       [suivi, tropTard] = [undefined, []];
       rejouer(aReprendre);
-      envoyer(coeur, relais, moi.boite(), { v: 1, t: 'reouvert', seance: appel!.seance() });
       toutDire();
       annoncer();
-      versLaSalle();
     },
     /// La feuille de cet appel vient d'être corrigée ici.
     corrigee: (journal: string) => {

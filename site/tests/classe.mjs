@@ -1,5 +1,5 @@
 // Une classe de bout en bout, jouée par Playwright avec de vrais appareils et des relais locaux.
-// Awa crée la classe et l'invite à la salle. Léa, Inès, Noah et Kevin ouvrent le lien du QR,
+// Awa crée la classe sur son téléphone, y relie son ordinateur, et montre le QR à la salle. Léa, Inès, Noah et Kevin l'ouvrent,
 // Yanis tape le code, d'abord de travers, Noah sans réseau. Awa accepte tout le monde sauf
 // Kevin, qu'elle ne connaît pas. Puis l'appel, annoncé sur le fil de la classe : Léa signe en
 // visant le QR de la salle avec la caméra simulée de Chromium, Yanis se trompe de code puis signe, et tente de clore l'appel avec sa propre clé. Inès n'a plus
@@ -18,7 +18,7 @@ import { gzipSync } from 'node:zlib';
 import { WebSocket } from 'ws';
 import { lancerRelais, lancerRelaisMort } from '../outils/relais.mjs';
 import { CAPTURES, DIST, ORDI, TEL, adresses, avancer, chromium, coeur, horloge, pages, regler, serveur, site } from './banc.mjs';
-import { capturer, capturerLEchec, conclure, ditsALaVoix, ecrireDansLaBase, ouvrirUnAppareil, publierSur, reseau, simulerUneVoix, stocke, tientEnLargeur, verifier } from './banc.mjs';
+import { capturer, capturerLEchec, conclure, ditsALaVoix, ecrireDansLaBase, ouvrirUnAppareil, publierSur, relier, reseau, simulerUneVoix, stocke, tientEnLargeur, verifier } from './banc.mjs';
 
 // Les appareils vivent le mardi 17 novembre 2026 au matin, comme dans les maquettes, et les
 // relais avec eux.
@@ -104,7 +104,6 @@ async function filmerLeQr(texte) {
   await page.close();
   filmer(images);
 }
-// Le téléphone et l'ordinateur d'Awa ont les mêmes clés : « relier un appareil » viendra plus tard.
 const clesDAwa = new coeur.Appareil().secrets();
 
 const ACCENTS = { prenom: 'Zoé', nom: 'Préau', classe: 'CAP Mécanique 2', centre: 'Centre Hévéa' };
@@ -140,7 +139,6 @@ const rejoindre = async (page, prenom, nom) => {
 };
 
 try {
-  const salle = await appareil('awa-ordi', ORDI, { url: '/index.html?ecran=salle', cles: clesDAwa });
   const tel = await appareil('awa-tel', TEL, { url: '/index.html#creer', cles: clesDAwa, camera: true });
 
   await tel.fill('#prenom', 'Awa');
@@ -160,12 +158,16 @@ try {
   verifier(await tel.getByText('Matin, 9 h à 12 h 30 · 0 apprenant').count() === 1, 'la classe neuve n’a personne, et la touche invite');
   await capturer(tel, '02-formateur-classe-neuve');
 
+  // Awa relie son ordinateur : c'est lui que voit la salle.
+  const ordi = await appareil('awa-ordi', ORDI);
+  await relier(tel, ordi);
+
   await tel.click('[data-geste="inviter"]');
   await capturer(tel, '03-formateur-inviter');
   await tel.click('[data-geste="montrer"]');
-  await salle.locator('[data-lien]').waitFor({ timeout: 15_000 });
-  const lien = await salle.locator('[data-lien]').getAttribute('data-lien');
-  const code = await salle.locator('[data-code]').getAttribute('data-code');
+  await ordi.locator('[data-lien]').waitFor({ timeout: 15_000 });
+  const lien = await ordi.locator('[data-lien]').getAttribute('data-lien');
+  const code = await ordi.locator('[data-code]').getAttribute('data-code');
   verifier(lien === (await tel.locator('[data-lien]').getAttribute('data-lien')), 'la salle montre le même lien que le téléphone');
   verifier(lien.length < 110, `le lien du QR reste court (${lien.length} caractères)`);
   const ancre = lien.split('#')[1];
@@ -241,9 +243,9 @@ try {
   verifier((await telKevin.getByText('Centre Exemple · Awa Diallo, formateur').count()) === 1, 'viser le QR de la salle depuis l’app ouvre la classe');
   await rejoindre(telKevin, 'Kevin', 'Intrus');
 
-  await salle.getByText('5 ont rejoint').waitFor({ timeout: 15_000 });
-  await capturer(salle, '08-salle-rejoindre');
-  await sansNom(salle, 'pour rejoindre');
+  await ordi.getByText('5 ont rejoint').waitFor({ timeout: 15_000 });
+  await capturer(ordi, '08-salle-rejoindre');
+  await sansNom(ordi, 'pour rejoindre');
 
   await tel.click('[data-geste="retour"]');
   await tel.getByText('5 demandent à entrer').waitFor({ timeout: 15_000 });
@@ -337,10 +339,12 @@ try {
   for (const { contexte } of Object.values(pages)) await contexte.clock.setSystemTime(NEUF_HEURES);
   await tel.click('[data-geste="lancer"]');
   await tel.getByText('0 sur 4').first().waitFor();
-  await salle.locator('[data-qr]').waitFor({ timeout: 15_000 });
-  await capturer(salle, '13-salle-appel');
-  await sansNom(salle, 'pendant l’appel');
-  const codeDeLAppel = () => salle.locator('.salle-code[data-code]').getAttribute('data-code');
+  await ordi.locator('[data-qr]').waitFor({ timeout: 15_000 });
+  await tel.locator('[data-geste="voirLeQr"]').waitFor({ timeout: 15_000 });
+  verifier((await tel.getByText('Ton ordinateur montre le QR à la salle').count()) === 1, 'l’appel lancé du téléphone s’affiche à l’ordinateur : le téléphone le dit, et passe seul aux noms');
+  await capturer(ordi, '13-salle-appel');
+  await sansNom(ordi, 'pendant l’appel');
+  const codeDeLAppel = () => ordi.locator('.salle-code[data-code]').getAttribute('data-code');
   for (const page of [telLea, telYanis, telInes, telNoah]) await page.getByText('L’appel est ouvert').waitFor({ timeout: 15_000 });
   await capturer(telLea, '13b-apprenant-appel-ouvert');
   verifier(
@@ -355,7 +359,7 @@ try {
   await capturer(telLea, '13c-apprenant-viseur');
   verifier(true, 'viser le QR de la classe au lieu de celui de l’appel : une phrase, et rien ne part');
   await telLea.click('[data-geste="retour"]');
-  await filmerLeQr(await salle.locator('[data-qr]').getAttribute('data-qr'));
+  await filmerLeQr(await ordi.locator('[data-qr]').getAttribute('data-qr'));
   await telLea.click('[data-geste="signer"]');
   await telLea.getByText('Présence signée').waitFor({ timeout: 15_000 });
   verifier(true, 'Léa signe en visant le QR de la salle : la caméra le lit, sans un chiffre tapé');
@@ -426,25 +430,24 @@ try {
   await telInes.reload();
   await telInes.getByText('Pas de réseau · 2 envois attendent').waitFor({ timeout: 15_000 });
   verifier(enAttente.length === 2, 'ce qui attend se garde sur le téléphone : rechargé, il dit encore « 2 envois attendent »');
-  await filmerLeQr(await salle.locator('[data-qr]').getAttribute('data-qr'));
+  await filmerLeQr(await ordi.locator('[data-qr]').getAttribute('data-qr'));
   await tel.click(`[data-geste="nom"][data-cle="${cleDInes}"]`);
   await tel.click('[data-geste="lireQr"]');
   await tel.getByText('Ce QR n’est pas une présence').waitFor({ timeout: 15_000 });
   await capturer(tel, '15b-formateur-lire-qr');
-  verifier((await salle.getByText('2 sur 4').count()) === 1, 'le formateur vise le QR de la salle au lieu de celui d’Inès : une phrase, et rien n’entre');
+  verifier((await ordi.getByText('2 sur 4').count()) === 1, 'le formateur vise le QR de la salle au lieu de celui d’Inès : une phrase, et rien n’entre');
   await tel.click('[data-geste="retour"]');
   await filmerLeQr(presenceDInes);
   await tel.click('[data-geste="lireQr"]');
   await tel.getByText('3 sur 4').first().waitFor({ timeout: 15_000 });
   verifier(true, 'Awa lit le QR d’Inès avec la caméra de son téléphone, sans rien taper');
-  await salle.getByText('3 sur 4').waitFor({ timeout: 15_000 });
+  await ordi.getByText('3 sur 4').waitFor({ timeout: 15_000 });
 
-  // « Appel clos » ne reste que trois secondes à la salle : on la guette avant de clore.
-  const clotureALaSalle = salle.getByText('Appel clos').waitFor({ timeout: 15_000 }).then(() => sansNom(salle, 'à la clôture'));
   await tel.click('[data-geste="clore"]');
   await tel.getByText('Clos et signé').waitFor();
   await capturer(tel, '16-formateur-clos');
-  await clotureALaSalle;
+  await ordi.getByText('Appel clos').waitFor({ timeout: 15_000 });
+  await sansNom(ordi, 'à la clôture');
   verifier(await tel.getByText('Noah Petit').count() === 1, 'Noah, qui n’a pas signé, est noté absent');
   await telNoah.getByText('Une absence', { exact: true }).waitFor({ timeout: 15_000 });
   await capturer(telNoah, '16b-apprenant-absence');
@@ -766,10 +769,10 @@ try {
   verifier((await tel.locator('h2', { hasText: 'BTS SIO 1' }).count()) === 1, 'la classe créée s’ouvre : BTS SIO 1, sans personne');
   await tel.click('[data-geste="inviter"]');
   await tel.click('[data-geste="montrer"]');
-  await salle.getByText('Rejoindre · BTS SIO 1').waitFor({ timeout: 15_000 });
+  await ordi.getByText('Rejoindre · BTS SIO 1').waitFor({ timeout: 15_000 });
   verifier(true, 'la salle montre la classe que le téléphone lui montre : BTS SIO 1, et pas BTS SIO 2');
-  const ancreSio1 = (await salle.locator('[data-lien]').getAttribute('data-lien')).split('#')[1];
-  const codeSio1 = await salle.locator('[data-code]').getAttribute('data-code');
+  const ancreSio1 = (await ordi.locator('[data-lien]').getAttribute('data-lien')).split('#')[1];
+  const codeSio1 = await ordi.locator('[data-code]').getAttribute('data-code');
 
   // Le seul relais qui a la porte répond sept secondes après l'autre, qui n'a rien : la recherche
   // l'attend, au lieu de conclure « Aucune classe n'a ce code ».
@@ -806,10 +809,10 @@ try {
 
   const avantLAppelDeSio1 = Math.floor(horloge() / 1000);
   await tel.click('[data-geste="lancer"]');
-  await salle.getByText('Appel · BTS SIO 1').waitFor({ timeout: 15_000 });
-  await capturer(salle, '25-salle-appel-autre-classe');
+  await ordi.getByText('Appel · BTS SIO 1').waitFor({ timeout: 15_000 });
+  await capturer(ordi, '25-salle-appel-autre-classe');
   verifier(true, 'la salle montre l’appel de BTS SIO 1');
-  await sansNom(salle, 'pendant l’appel de BTS SIO 1');
+  await sansNom(ordi, 'pendant l’appel de BTS SIO 1');
   await telInes.getByText('L’appel est ouvert').waitFor({ timeout: 15_000 });
   await capturer(telInes, '26-apprenant-appel-autre-classe');
   verifier((await telInes.locator('header.barre [data-geste="mesClasses"]').innerText()) === 'BTS SIO 1', 'l’appel s’ouvre en BTS SIO 1 : le téléphone d’Inès, qui montrait BTS SIO 2, montre BTS SIO 1');
@@ -977,7 +980,9 @@ try {
   // « À suivre », puis dans « Messages », pour toutes ses classes, et répond. Ouvrir la réponse
   // n'envoie rien. Le soir, le message d'Inès n'arrive chez Awa qu'à l'ouverture suivante, lundi.
   // Yanis, un autre apprenant, ne peut pas écrire à Inès.
-  const evenementsSurLesRelais = () => principal.gardes.length + secours.gardes.length;
+  // Sans ce que se disent le téléphone et l'ordinateur d'Awa.
+  const filDAwa = coeur.etiquette_du_fil(coeur.Appareil.relire(clesDAwa).fil());
+  const evenementsSurLesRelais = () => [...principal.gardes, ...secours.gardes].filter((e) => e.tags[0][1] !== filDAwa).length;
   const vendredi = new Date('2026-11-20T07:40:00+01:00');
   await pages['awa-tel'].contexte.clock.setSystemTime(vendredi);
   await pages.ines.contexte.clock.setSystemTime(vendredi);

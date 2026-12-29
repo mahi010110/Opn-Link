@@ -42,6 +42,8 @@
     "appareils-apprenant": "node tests/appareils-apprenant.mjs",
     "appareils-coupures": "node tests/appareils-coupures.mjs",
     "appareils-paquets": "node tests/appareils-paquets.mjs",
+    "appareils-salle": "node tests/appareils-salle.mjs",
+    "salle": "node tests/salle.mjs",
     "reveil": "node tests/reveil.mjs",
     "secours": "node tests/secours.mjs",
     "secours-responsables": "node tests/secours-responsables.mjs",

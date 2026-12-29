@@ -8,8 +8,9 @@
 import { type Ecrit, type Gestes, brancher, compterLesFenetres, curseur, dejaEcrit, ic, passer, reecrire, rendreLeFocus, repereDe, sansHeure, titreDeLaPage } from './vue';
 
 export type Place = 'cote' | 'entree' | 'ouverte';
-/// Ce qu'un grand écran montre : le cours et sa classe, une classe sans cours, ou le bureau du centre.
-export type Disposition = 'cours' | 'seule' | 'bureau';
+/// Ce qu'un grand écran montre : le cours et sa classe, une classe sans cours, le bureau du centre, ou ce que voit la
+/// salle, sans aucune fenêtre.
+export type Disposition = 'cours' | 'seule' | 'bureau' | 'salle';
 
 // Les largeurs de docs/regles.md, partie 2. En rem : avec un texte agrandi, il tient moins de fenêtres.
 const DEUX = 600 / 16;
@@ -42,7 +43,17 @@ let titreADroite = '';
 /// Ce qu'on vient de toucher hors de la fenêtre de droite, et qui va peut-être y ouvrir quelque chose.
 let touche: { place: string; repere: string; ligne: boolean } | undefined;
 
+/// Ce qu'on tapait quand la salle a pris tout l'écran : les fenêtres le retrouvent.
+let tapeAvant: [string, string][] = [];
+
+const largeur = (): number => {
+  const html = document.documentElement;
+  return html.clientWidth / parseFloat(getComputedStyle(html).fontSize);
+};
 export const yALaPlace = (place: Place): boolean => places.includes(place);
+/// L'écran en tient plusieurs, même quand la salle n'en voit aucune.
+export const plusieursTiennent = (): boolean => largeur() >= DEUX;
+export const enSalle = (): boolean => montree === 'salle';
 export const aLOrdinateur = (): boolean => ordinateur;
 /// Une fenêtre dont le `main` est `large` peut prendre la place du cours et de la classe.
 export const tientUnTableau = (): boolean => largePourUnTableau;
@@ -274,7 +285,7 @@ const champs = () => [...document.querySelectorAll<HTMLInputElement>('input[id]:
 /// Les fenêtres qui tiennent sur l'écran. Le bureau n'en a que deux à l'ordinateur : « À compléter » y est
 /// aussi large qu'une classe.
 function quiTiennent(quoi: Disposition | undefined, largeur: number, souris: boolean): Place[] {
-  if (!quoi || largeur < DEUX) return [];
+  if (!quoi || quoi === 'salle' || largeur < DEUX) return [];
   const trois = largeur >= TROIS;
   if (quoi === 'bureau') return trois && !souris ? ['cote', 'entree', 'ouverte'] : ['cote', 'ouverte'];
   if (quoi === 'seule') return trois ? ['cote', 'ouverte'] : [];
@@ -286,17 +297,18 @@ function quiTiennent(quoi: Disposition | undefined, largeur: number, souris: boo
 /// qui s'ouvre. `nomDeLaClasse` : celle qui est à l'écran, s'il y en a une.
 export function disposer(quoi: Disposition | undefined, redessiner: () => void, nomDeLaClasse: () => string | undefined): void {
   laClasse = nomDeLaClasse;
-  const html = document.documentElement;
-  const largeur = html.clientWidth / parseFloat(getComputedStyle(html).fontSize);
+  const enRem = largeur();
   const fine = matchMedia('(pointer: fine)').matches;
-  const suite = quiTiennent(quoi, largeur, fine);
-  const souris = fine && largeur >= TROIS && suite.includes('cote');
-  const large = souris && largeur >= TABLEAU;
+  const suite = quiTiennent(quoi, enRem, fine);
+  const souris = fine && enRem >= TROIS && suite.includes('cote');
+  const large = souris && enRem >= TABLEAU;
   const auBureau = quoi === 'bureau' && suite.length > 0;
-  if (suite.join() === places.join() && souris === ordinateur && large === largePourUnTableau && auBureau === bureau) return;
+  const memeCadre = suite.join() === places.join() && souris === ordinateur && large === largePourUnTableau && auBureau === bureau;
+  if (memeCadre && enSalle() === (quoi === 'salle')) return;
 
   const autre = places.length > 0 && (!ecrits.has('ouverte') || quoi !== montree);
-  const tapes = new Map(champs().map((c) => [c.id, c.value]));
+  const tapes = new Map([...tapeAvant, ...champs().map((c): [string, string] => [c.id, c.value])]);
+  tapeAvant = quoi === 'salle' ? [...tapes] : [];
   const tenu = !autre && document.activeElement?.matches('a, button, input, textarea') ? repereDe(document.activeElement) : undefined;
   const ou = tenu ? curseur() : undefined;
   // Tourner la tablette laisse ouverte la fenêtre de droite, et sa ligne marquée.

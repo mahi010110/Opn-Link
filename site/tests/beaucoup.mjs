@@ -9,7 +9,7 @@ import { createHash } from 'node:crypto';
 
 import { lancerRelais } from '../outils/relais.mjs';
 import { ORDI, TEL, coeur, horloge, lancerLeNavigateur, regler, serveur, uneClasse } from './banc.mjs';
-import { boiteDe, capturerLEchec, classeDe, conclure, eteindreSurPlace, jusqua, ouvrirUnAppareil, pages, publierSur, rallumer, reseau, stocke, texteDe, verifier } from './banc.mjs';
+import { boiteDe, capturerLEchec, classeDe, conclure, eteindreSurPlace, jusqua, lancerLAppel, ouvrirUnAppareil, pages, publierSur, rallumer, reseau, stocke, texteDe, verifier } from './banc.mjs';
 
 const MERCREDI = new Date('2026-11-18T09:05:00+01:00');
 const ENTREE = MERCREDI.getTime() - 40 * 86_400_000;
@@ -132,7 +132,7 @@ try {
     stockage: { classes: [{ ...sio2.chezUnResponsable('chef'), portePubliee: horloge(), partageLe: horloge() }], moi: { prenom: 'Awa', nom: 'Diallo' } },
   });
   ordiAwa.setDefaultTimeout(10_000);
-  await ordiAwa.click('[data-geste="lancer"]');
+  await lancerLAppel(ordiAwa);
   const clore = ordiAwa.locator('[data-geste="clore"]');
   await clore.getByText('0 présent').waitFor();
   const lAppel = async () => (await stocke(ordiAwa, 'awa', 'appels'))[sio2.code];

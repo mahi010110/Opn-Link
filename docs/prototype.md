@@ -1317,9 +1317,8 @@ Pour rejoindre une classe (17 novembre 2026) :
 - le service worker garde d'avance les polices que les écrans emploient, 167 Ko
   en tout (corrigé le 22 décembre 2026 : seules celles des premiers écrans
   l'étaient) ;
-- en attendant « relier un appareil », le téléphone et l'ordinateur du
-  formateur ont les mêmes clés. C'est ainsi que l'ordinateur reçoit l'état de
-  la classe et montre la salle.
+- l'écran de la salle est dans l'app depuis le 29 décembre 2026. Il avait sa page
+  à part, `?ecran=salle`, en attendant « Relier ».
 
 Pour les relais (17 novembre 2026) :
 
@@ -1426,8 +1425,8 @@ Pour plusieurs classes (24 novembre 2026) :
 - un appareil suit vingt classes au plus
   ([questions-ouvertes.md](questions-ouvertes.md)). C'était dix jusqu'au 24 décembre
   2026. Au-delà, l'écran dit « Une classe fermée libère sa place » ;
-- la salle montre la classe de la dernière lettre « appel » ou « montrer »
-  du téléphone, et sa seule classe s'il n'en a qu'une ;
+- un ordinateur relié passe à la classe dont le téléphone lance l'appel ou qu'il lui
+  demande de montrer, sauf si on y écrit dans une autre ;
 - les secrets d'une classe se gardent sur l'appareil, avec elle.
 
 Pour le nom d'un responsable (24 novembre 2026) :

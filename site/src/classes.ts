@@ -12,7 +12,7 @@ import { sansClasse } from './entree';
 import { CLASSES_AU_PLUS, type ClasseGardee, classes, ecrire, estResponsable, garderClasse, lire, mesAppareils, oublierClasse, plusieursAppareils, pourUnResponsable } from './etat';
 import { type Lettre, distribuer, recevoir } from './lettres';
 import { type Correspondance, afficherLesMessages } from './messages';
-import type { DUnAppel } from './mon-fil';
+import type { DuCours } from './mon-fil';
 import { attendreLeReseau, charger, oublierLeLien, prendreLaDerniereVersion } from './pages';
 import type { Paquets } from './paquets';
 import { enTitre } from './textes';
@@ -37,6 +37,8 @@ export interface Suivi {
   /// Son écran d'entrée se montre à côté de la fenêtre ouverte, s'il y a la place. Au bureau du centre,
   /// une classe n'en a un que pendant l'appel.
   entreeACote?(): boolean;
+  /// Chez un responsable : ce que voit la salle prend tout l'écran, à la place des fenêtres.
+  enGrand?(): boolean;
   /// Chez un responsable : ce que la classe donne au bureau du centre.
   bureau?: SaPart;
   rendre(): void;
@@ -55,8 +57,8 @@ export interface Suivi {
   apprenant?(cle: string): void;
   /// Un autre appareil de la personne a complété la classe, déjà gardée. Ce qu'on tape à l'écran y reste.
   prendre?(classe: ClasseGardee): void;
-  /// Chez un responsable : ce qu'un autre de ses appareils dit d'un appel de la classe.
-  entendre?(mot: DUnAppel): void;
+  /// Chez un responsable : ce qu'un autre de ses appareils dit d'un appel de la classe, ou de l'écran de la salle.
+  entendre?(mot: DuCours): void;
   /// Chez un responsable : ce qu'il garde de la classe à part d'elle.
   paquets?: Paquets;
   /// Chez un responsable : les feuilles d'un PDF enregistré sur un autre de ses appareils.
@@ -73,6 +75,10 @@ export interface Navigation {
   /// La fenêtre de droite devient la sienne : on y ouvre quelque chose de sa classe. Depuis une ligne du
   /// bureau, sa classe passe à l'écran.
   prendre(depuisLeBureau: boolean): void;
+  /// Sa classe passe à l'écran, sauf si on écrit dans une autre.
+  venir(): void;
+  /// Ce que voit la salle prend tout l'écran, ou le rend aux fenêtres.
+  disposer(): void;
   /// Ce responsable a le bureau du centre.
   auBureau(): boolean;
   leBureau(): void;
@@ -200,6 +206,10 @@ function suivre(classe: ClasseGardee): Suivi {
       } else if (affichee === code && yALaPlace('entree')) aLEcran = 'classe';
       if (affichee === code) disposer();
     },
+    venir: () => {
+      if (!nav.affichee() && !onEcrit()) devenir(code);
+    },
+    disposer: () => disposer(),
     auBureau: () => !!bureau(),
     leBureau: () => montrerLeBureau(false),
     change: () => leBureau && bientot(),
@@ -230,7 +240,7 @@ function suivre(classe: ClasseGardee): Suivi {
 // relais ne les redonnent qu'à l'ouverture suivante. Ils l'attendent ici.
 const EN_AVANCE_AU_PLUS = 1000;
 let lettresEnAvance: Lettre[] = [];
-let motsEnAvance: DUnAppel[] = [];
+let motsEnAvance: DuCours[] = [];
 let boiteSuivie = false;
 function suivreLaBoite(): void {
   if (boiteSuivie || !(suivis.size || plusieursAppareils())) return;
@@ -241,8 +251,8 @@ function suivreLaBoite(): void {
 }
 /// La classe telle qu'elle est ouverte sur cet appareil, une fois qu'elle l'est.
 export const leSuivi = (code: string): Suivi | undefined => suivis.get(code);
-/// Ce qu'un autre appareil de la personne dit d'un appel.
-export function entendre(mot: DUnAppel): void {
+/// Ce qu'un autre appareil de la personne dit d'un appel, ou de l'écran de la salle.
+export function entendre(mot: DuCours): void {
   const suivi = suivis.get(mot.code);
   if (suivi) suivi.entendre?.(mot);
   else motsEnAvance.push(mot);
@@ -251,12 +261,18 @@ function lancerLeSuivi(classe: ClasseGardee): void {
   const { code } = classe;
   const suivi = suivre(classe);
   suivis.set(code, suivi);
-  const mots = motsEnAvance.filter((m) => m.code === code);
+  const mots = motsEnAvance.filter((m) => m.code === code && m.t !== 'montrer');
   const lettres = lettresEnAvance.filter((l) => 'code' in l && l.code === code);
-  motsEnAvance = motsEnAvance.filter((m) => m.code !== code);
+  motsEnAvance = motsEnAvance.filter((m) => !mots.includes(m));
   lettresEnAvance = lettresEnAvance.filter((l) => !lettres.includes(l));
   for (const mot of mots) suivi.entendre?.(mot);
   distribuer(lettres);
+}
+/// Ce qu'un téléphone a demandé de montrer à la salle avant que l'app soit ouverte ici.
+function montrerCeQuiEstDemande(): void {
+  const mots = motsEnAvance.filter((m) => suivis.has(m.code));
+  motsEnAvance = motsEnAvance.filter((m) => !mots.includes(m));
+  mots.forEach(entendre);
 }
 
 /// Une classe abîmée, ou gardée par une version plus récente. Les autres s'ouvrent quand même. Celle-ci
@@ -309,12 +325,15 @@ export function ouvrirLesClasses(contexte: Contexte, code?: string): void {
     arrivent = !!miens?.relie && !miens.servi;
     return arrivent ? classesEnRoute() : sansClasse(contexte);
   }
-  if (code && suivis.has(code)) return montrer(code);
   const { suivi, moment } = duMoment()!;
+  if (code && suivis.has(code)) montrer(code);
   // Le centre arrive à son bureau, sauf pendant un appel qu'il tient.
-  if (!bureau() || moment.urgence === 2) return montrer(suivi.code);
-  if (!suivis.has(affichee ?? '')) affichee = suivi.code;
-  montrerLeBureau(true);
+  else if (!bureau() || moment.urgence === 2) montrer(suivi.code);
+  else {
+    if (!suivis.has(affichee ?? '')) affichee = suivi.code;
+    montrerLeBureau(true);
+  }
+  montrerCeQuiEstDemande();
 }
 
 // L'appareil vient de se relier, et n'a encore reçu aucune classe.
@@ -352,9 +371,12 @@ export function accueillir(classe: ClasseGardee, dite: number): void {
   const suite = () => {
     const gardee = classes().find((c) => c.code === code);
     if (gardee && !suivis.has(code)) lancerLeSuivi(gardee);
-    if (dite >= ouverteSur || aLEcran !== 'classe') return actualiser();
-    ouverteSur = dite;
-    montrer(code);
+    if (dite >= ouverteSur || aLEcran !== 'classe') actualiser();
+    else {
+      ouverteSur = dite;
+      montrer(code);
+    }
+    montrerCeQuiEstDemande();
   };
   if (classe.role === 'apprenant' || responsables) suite();
   else void chargerLesEcransDesResponsables(ctx).then(suite);
@@ -398,13 +420,12 @@ function devenir(code: string): Suivi {
 
 const yALaPlace = (place: 'cote' | 'entree'): boolean => !!responsables?.yALaPlace(place);
 
-/// Autant de fenêtres que l'écran en tient, chez un responsable qui suit une classe.
+/// Autant de fenêtres que l'écran en tient, chez un responsable qui suit une classe. Aucune quand la salle le regarde.
 function disposer(): void {
   const suivi = suivis.get(affichee ?? '');
   const seule = bureau() ? 'bureau' : 'seule';
-  responsables?.disposer(!suivi ? undefined : aLEcran !== 'bureau' && suivi.entreeACote?.() ? 'cours' : seule, dessiner, () =>
-    aLEcran === 'classe' ? suivis.get(affichee ?? '')?.porte()?.nom : undefined,
-  );
+  const quoi = suivi?.enGrand?.() ? 'salle' : aLEcran !== 'bureau' && suivi?.entreeACote?.() ? 'cours' : seule;
+  responsables?.disposer(suivi && quoi, dessiner, () => (aLEcran === 'classe' ? suivis.get(affichee ?? '')?.porte()?.nom : undefined));
 }
 
 function dessiner(): void {
@@ -447,12 +468,14 @@ const duMoment = (): Rangee | undefined => {
   return rangees((a, b) => Number(b.code === derniere) - Number(a.code === derniere))[0];
 };
 
+const onEcrit = (): boolean => !!document.activeElement?.matches('textarea, input:not([type="radio"])');
+
 // Un appel s'ouvre dans une autre classe pendant qu'on regarde l'écran d'entrée d'une classe où
 // rien ne presse : l'app montre celle de l'appel. Au milieu d'un geste, elle ne bouge pas.
 function reconsiderer(): void {
   if (sousLeDoigt(reconsiderer)) return;
   dessinerACote();
-  if (aLEcran !== 'classe' || !affichee || bureau() || document.activeElement?.matches('textarea, input:not([type="radio"])')) return;
+  if (aLEcran !== 'classe' || !affichee || bureau() || onEcrit()) return;
   const actuelle = suivis.get(affichee);
   if (!actuelle?.aLEntree()) return;
   const meilleure = duMoment()!;

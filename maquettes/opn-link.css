@@ -917,6 +917,7 @@ body.salle {
   display: flex;
   flex-direction: column;
   height: 100vh;
+  height: 100dvh;
   overflow: hidden;
   background: var(--surface-window);
 }
@@ -929,20 +930,30 @@ body.salle {
   line-height: 28px;
 }
 .salle .barre .mono {
-  font-size: 2.6vh;
+  font-size: max(2.6vmin, var(--text-12));
   font-weight: var(--weight-medium);
+}
+.salle .barre .btn {
+  min-height: var(--control-h);
+  margin: 6px 0 6px 12px;
 }
 .salle-corps {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: 5vw;
   padding: 4vh 4vw;
+  container-type: size;
 }
+.salle-corps.seul {
+  grid-template-columns: minmax(0, 1fr);
+}
+/* Les gestes du formateur prennent de la place sous le compte : le QR tient dans ce qui reste. */
 .salle-qr {
   height: 62vh;
+  height: min(62vh, 100cqh, 46cqw);
   aspect-ratio: 1;
   padding: 2.4vh;
   background: #fff;
@@ -955,22 +966,33 @@ body.salle {
   height: 100%;
   image-rendering: pixelated;
 }
+.salle-a-cote {
+  container-type: inline-size;
+}
 .salle-mot {
-  font-size: 4.4vh;
+  font-size: 4.4vmin;
   font-weight: var(--weight-semibold);
   line-height: 1.2;
+}
+.salle-mot + .salle-mot {
+  margin-top: 5vmin;
 }
 .salle-code {
   margin: 1vh 0 0;
   font-family: var(--font-mono);
-  font-size: 11.2vw;
+  font-size: 9vw;
+  font-size: min(11.2vw, 24cqw);
   font-weight: var(--weight-semibold);
   line-height: 1;
   letter-spacing: -0.02em;
   white-space: nowrap;
 }
+.salle-code.long {
+  font-size: 4vw;
+  font-size: min(4.9vw, 10cqw);
+}
 .salle-titre {
-  font-size: 9vh;
+  font-size: 9vmin;
   font-weight: var(--weight-bold);
   line-height: 1.1;
   letter-spacing: var(--tracking-tight);
@@ -986,7 +1008,7 @@ body.salle {
   border-top: 1px solid var(--border-strong);
 }
 .salle-bas .paves {
-  height: 6vh;
+  height: 6vmin;
   gap: 0.5vw;
 }
 .salle-bas .pave {
@@ -994,10 +1016,50 @@ body.salle {
 }
 .salle-compte {
   font-family: var(--font-mono);
-  font-size: 6vh;
+  font-size: 6vmin;
   font-weight: var(--weight-semibold);
   line-height: 1;
   white-space: nowrap;
+}
+.salle-gestes {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.salle-gestes .btn {
+  background: var(--surface-window);
+}
+.salle-gestes .touche {
+  flex: 0 1 auto;
+  margin-left: auto;
+}
+.salle-gestes > :is(.faits, .erreur) {
+  flex: 1 0 100%;
+}
+/* Une tablette debout : le QR, puis le code dessous. */
+@media (orientation: portrait) {
+  .salle-corps {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+    justify-items: center;
+    gap: 4vh;
+    text-align: center;
+  }
+  .salle-qr {
+    height: 70vw;
+    height: min(80cqw, 55cqh);
+  }
+  .salle-a-cote {
+    width: 100%;
+  }
+  .salle-code {
+    font-size: 16vw;
+  }
+  .salle-code.long {
+    font-size: 8.4vw;
+  }
 }
 
 /* ---------- la réponse, en tête de l'écran d'entrée ---------- */
@@ -1058,6 +1120,9 @@ body.salle {
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
+}
+.tete-appel > .btn {
+  flex: none;
 }
 .rangee > .mono {
   flex: none;
