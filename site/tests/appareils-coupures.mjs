@@ -7,7 +7,7 @@
 
 import { lancerRelais } from '../outils/relais.mjs';
 import { ORDI, TEL, coeur, horloge, lancerLeNavigateur, pages, regler, serveur, uneClasse } from './banc.mjs';
-import { avancer, boiteDe, capturer, capturerLEchec, conclure, eteindre, jusqua, net, ouvrirUnAppareil, publierSur, rallumer, reseau, stocke, texteDe, verifier } from './banc.mjs';
+import { avancer, boiteDe, capturer, capturerLEchec, conclure, deuxAppareils, eteindre, jusqua, net, ouvrirUnAppareil, publierSur, rallumer, reseau, stocke, texteDe, verifier } from './banc.mjs';
 
 const MARDI = new Date('2026-11-17T09:05:00+01:00');
 const ENTREE = MARDI.getTime() - 9 * 86_400_000;
@@ -19,11 +19,7 @@ const navigateur = await lancerLeNavigateur();
 const [awa, julien, lea, yanis, ines] = Array.from({ length: 5 }, () => new coeur.Appareil());
 const APPRENANTS = [['Léa', 'Martin', lea], ['Yanis', 'Haddad', yanis], ['Inès', 'Roux', ines]];
 const sio2 = uneClasse('BTS SIO 2', [['Awa', 'Diallo', awa], ['Julien', 'Morel', julien]], APPRENANTS, ENTREE);
-const IDS = { tel: coeur.nouvel_identifiant(), ordi: coeur.nouvel_identifiant() };
-const RELIES = {
-  tel: { moi: IDS.tel, autres: [{ id: IDS.ordi, sorte: 'ordinateur', navigateur: 'Chrome sur Linux', depuis: ENTREE }] },
-  ordi: { moi: IDS.ordi, relie: ENTREE, servi: true, responsable: true, autres: [{ id: IDS.tel, sorte: 'telephone', navigateur: 'Chrome sur Android', depuis: ENTREE }] },
-};
+const STOCKAGES = deuxAppareils({ cles: awa.secrets(), moi: { prenom: 'Awa', nom: 'Diallo' }, 'derniere-classe': sio2.code, classes: [sio2.chezUnResponsable('chef')] }, ENTREE);
 
 const lettres = (a, t) =>
   relais.gardes
@@ -40,14 +36,7 @@ const ouvrir = async (nom, options) => {
   const page = await ouvrirUnAppareil(navigateur, nom, options, {
     quand: new Date(horloge()),
     liste: { principaux: chez[nom].urls, secours: [] },
-    stockage: {
-      cles: awa.secrets(),
-      moi: { prenom: 'Awa', nom: 'Diallo' },
-      appareils: RELIES[nom],
-      'derniere-classe': sio2.code,
-      classes: [sio2.chezUnResponsable('chef')],
-      ...(nom === 'tel' ? { secours: { vue: ENTREE, arretee: ENTREE, notee: ENTREE }, phrase: new coeur.Phrase().texte() } : {}),
-    },
+    stockage: STOCKAGES[nom],
   });
   page.setDefaultTimeout(12_000);
 };

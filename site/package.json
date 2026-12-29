@@ -37,6 +37,7 @@
     "place": "node tests/place.mjs",
     "appareils": "node tests/appareils.mjs",
     "appareils-appel": "node tests/appareils-appel.mjs",
+    "appareils-responsables": "node tests/appareils-responsables.mjs",
     "appareils-coupures": "node tests/appareils-coupures.mjs",
     "appareils-paquets": "node tests/appareils-paquets.mjs",
     "reveil": "node tests/reveil.mjs",

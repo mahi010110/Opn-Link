@@ -7,7 +7,7 @@
 
 import { lancerRelais } from '../outils/relais.mjs';
 import { ORDI, TEL, coeur, horloge, lancerLeNavigateur, pages, regler, serveur, uneClasse } from './banc.mjs';
-import { avancer, capturer, capturerLEchec, conclure, jusqua, ouvrirUnAppareil, reseau, stocke, texteDe, verifier } from './banc.mjs';
+import { avancer, capturer, capturerLEchec, conclure, deuxAppareils, jusqua, ouvrirUnAppareil, reseau, stocke, texteDe, verifier } from './banc.mjs';
 
 const MARDI = new Date('2026-11-17T09:05:00+01:00');
 const ENTREE = MARDI.getTime() - 9 * 86_400_000;
@@ -18,22 +18,16 @@ const navigateur = await lancerLeNavigateur();
 
 const [awa, lea, yanis] = Array.from({ length: 3 }, () => new coeur.Appareil());
 const sio2 = uneClasse('BTS SIO 2', [['Awa', 'Diallo', awa]], [['Léa', 'Martin', lea], ['Yanis', 'Haddad', yanis]], ENTREE);
-const IDS = { tel: coeur.nouvel_identifiant(), ordi: coeur.nouvel_identifiant() };
-const RELIES = {
-  tel: { moi: IDS.tel, autres: [{ id: IDS.ordi, sorte: 'ordinateur', navigateur: 'Chrome sur Linux', depuis: ENTREE }] },
-  ordi: { moi: IDS.ordi, relie: ENTREE, servi: true, responsable: true, autres: [{ id: IDS.tel, sorte: 'telephone', navigateur: 'Chrome sur Android', depuis: ENTREE }] },
-};
-const SECOURS = { secours: { vue: ENTREE, arretee: ENTREE, notee: ENTREE }, phrase: new coeur.Phrase().texte() };
+const DE_AWA = deuxAppareils({ cles: awa.secrets(), moi: { prenom: 'Awa', nom: 'Diallo' }, 'derniere-classe': sio2.code, classes: [sio2.chezUnResponsable('chef')] }, ENTREE);
 const ouvrir = async (nom, options, stockage) => {
   const page = await ouvrirUnAppareil(navigateur, nom, options, {
     quand: new Date(horloge()),
     liste: { principaux: chez[nom].urls, secours: [] },
-    stockage: { 'derniere-classe': sio2.code, ...stockage },
+    stockage,
   });
   page.setDefaultTimeout(12_000);
   return page;
 };
-const deAwa = { cles: awa.secrets(), moi: { prenom: 'Awa', nom: 'Diallo' }, classes: [sio2.chezUnResponsable('chef')] };
 const compte = (nom, combien) => pages[nom].page.locator('h2', { hasText: new RegExp(`^${combien} sur 2$`) }).first().waitFor();
 const codeDeLAppel = async () => {
   const { journal, secret } = (await stocke(pages.tel.page, 'tel', 'appels'))[sio2.code];
@@ -50,8 +44,8 @@ const attendreEveille = async (ms) => {
 
 try {
   const [tel, telLea] = await Promise.all([
-    ouvrir('tel', TEL, { ...deAwa, ...SECOURS, appareils: RELIES.tel }),
-    ouvrir('lea', TEL, { cles: lea.secrets(), moi: { prenom: 'Léa', nom: 'Martin' }, classes: [sio2.chezUnApprenant(sio2.membres[0])], ...SECOURS }),
+    ouvrir('tel', TEL, DE_AWA.tel),
+    ouvrir('lea', TEL, { cles: lea.secrets(), classes: [sio2.chezUnApprenant(sio2.membres[0])], secours: DE_AWA.tel.secours, phrase: DE_AWA.tel.phrase }),
   ]);
   await telLea.getByText('Pas d’appel ouvert').or(telLea.locator('main')).first().waitFor();
   await jusqua(() => relais.connexions.length >= 2, 'les deux téléphones joignent le relais');
@@ -84,7 +78,7 @@ try {
   await telLea.getByText(/reçue par Awa Diallo/).first().waitFor();
 
   // L'ordinateur d'Awa dort pendant que son téléphone compte.
-  const ordi = await ouvrir('ordi', ORDI, { ...deAwa, appareils: RELIES.ordi });
+  const ordi = await ouvrir('ordi', ORDI, DE_AWA.ordi);
   await compte('ordi', 1);
   await ordi.locator('.touche[data-geste="clore"]:not(.attend)').waitFor();
   chez.ordi.rendreMuettes();

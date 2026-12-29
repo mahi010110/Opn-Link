@@ -6,7 +6,7 @@ import { garderLaVersion, relireLesAnnonces } from './annonces';
 import { type Contexte, aLeCoeurEntier } from './contexte';
 import { type Creneau, enTexte } from './creneaux';
 import type { AnnonceGardee, ClasseGardee, CorrectionRecue, DemandeGardee, DocumentGarde, JustificationGardee, MailPrepare, PresenceGardee, SupportGarde } from './etat';
-import { chefActuel, partage, unir } from './partage';
+import { partage, selonLaPorte, unir } from './partage';
 import type { Rendu } from './rendus';
 import { suivreLaClasse, union } from './responsables';
 
@@ -216,12 +216,11 @@ function unTexte(a: string | undefined, b: string | undefined, lire: (texte: str
 /// Ce que le cœur vérifie avant de le garder : qui est responsable, qui est dans la classe, et ce que chacun
 /// a signé.
 function ceQuiEstSigne(ctx: Contexte, ici: ClasseGardee, la: Partial<ClasseGardee>): ClasseGardee {
-  const { coeur, moi } = ctx;
+  const { coeur } = ctx;
   const { code } = ici;
   let classe = ici;
   if (la.porte && ici.role !== 'apprenant' && aLeCoeurEntier(ctx)) {
-    classe = unir(ctx, ici, partage(la as ClasseGardee));
-    classe = { ...classe, role: chefActuel(ctx, classe) === moi.cle() ? 'chef' : 'adjoint' };
+    classe = selonLaPorte(ctx, unir(ctx, ici, partage(la as ClasseGardee)));
   } else {
     for (const texte of [...(la.passations ?? []), la.porte, ...(la.noms ?? [])]) if (texte) classe = suivreLaClasse(ctx, classe, texte) ?? classe;
     classe = { ...classe, fil: ici.fil ?? la.fil };
@@ -231,14 +230,13 @@ function ceQuiEstSigne(ctx: Contexte, ici: ClasseGardee, la: Partial<ClasseGarde
   const demande = classe.fil ? undefined : unTexte(ici.demande, la.demande, (t) => coeur.lire_demande(code, t), laDerniere);
   const acceptation = unTexte(ici.acceptation, la.acceptation, (t) => coeur.lire_acceptation(code, t, responsables), laPremiere);
   const nom = unTexte(ici.nom, la.nom, (t) => coeur.lire_correction_de_nom(code, t), laDerniere);
-  const candidats = classe.candidats?.filter((c) => !responsables.includes(coeur.lire_demande(code, c.demande).cle));
   let { annoncesDeLaClasse } = ici;
   if (la.annoncesDeLaClasse) {
     let annonces = relireLesAnnonces(coeur, classe.fil, annoncesDeLaClasse, responsables);
     for (const a of relireLesAnnonces(coeur, classe.fil, la.annoncesDeLaClasse, responsables)) annonces = garderLaVersion(annonces, a) ?? annonces;
     annoncesDeLaClasse = annonces.map((a) => a.signee);
   }
-  return { ...classe, demande, acceptation, nom, candidats, annoncesDeLaClasse };
+  return { ...classe, demande, acceptation, nom, annoncesDeLaClasse };
 }
 
 /// La classe d'ici, complétée par ce qu'en sait un autre appareil de la même personne. `la` peut n'en être

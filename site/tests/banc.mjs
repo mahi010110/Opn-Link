@@ -323,6 +323,54 @@ export async function stocke(page, nom, cle) {
 }
 /// Sa première classe.
 export const classeDe = async (nom) => (await stocke(pages[nom].page, nom, 'classes'))[0];
+/// Ce que gardent le téléphone et l'ordinateur d'un même responsable, reliés depuis `depuis`.
+export function deuxAppareils(stockage, depuis) {
+  const [tel, ordi] = [coeur.nouvel_identifiant(), coeur.nouvel_identifiant()];
+  return {
+    tel: {
+      ...stockage,
+      phrase: new coeur.Phrase().texte(),
+      secours: { vue: depuis, arretee: depuis, notee: depuis },
+      appareils: { moi: tel, autres: [{ id: ordi, sorte: 'ordinateur', navigateur: 'Chrome sur Linux', depuis }] },
+    },
+    ordi: { ...stockage, appareils: { moi: ordi, relie: depuis, servi: true, responsable: true, autres: [{ id: tel, sorte: 'telephone', navigateur: 'Chrome sur Android', depuis }] } },
+  };
+}
+/// Ce que se disent les appareils d'une même personne, sous cette sorte de mot.
+export const surSonFil = (relais, cles, t) =>
+  relais.gardes
+    .filter((e) => e.tags[0][1] === coeur.etiquette_du_fil(cles.fil()))
+    .map((e) => JSON.parse(coeur.dechiffrer_du_fil(cles.fil(), e.content)))
+    .filter((m) => m.t === t);
+// Ce qui n'est qu'à un appareil : ce qui y attend de partir, ce qu'il a dans ses fichiers, et quand il a publié.
+const QU_ICI = /EnAttente$|^(portePubliee|partageLe|auRegistre|tuteursADire|enBase|effacee|exports|jointsPartis|publie|rendu|arrive|entiere)$/;
+/// Ce qu'un appareil sait de sa première classe, champ par champ, en texte et dans un ordre qui se compare.
+export async function ceQuIlSait(nom) {
+  const ranger = (x) => {
+    if (Array.isArray(x)) return x.map(ranger).sort((a, b) => (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1));
+    if (!x || typeof x !== 'object') return x;
+    return Object.fromEntries(Object.keys(x).sort().flatMap((k) => (QU_ICI.test(k) || x[k] === undefined ? [] : [[k, ranger(x[k])]])));
+  };
+  // Un champ vide et un champ absent disent la même chose.
+  return Object.fromEntries(Object.entries(ranger(await classeDe(nom))).map(([champ, x]) => [champ, JSON.stringify(x)]).filter(([, x]) => !['[]', '{}'].includes(x)));
+}
+/// Attend que deux appareils sachent la même chose de la classe. Sinon, dit quoi ne va pas.
+export async function saventPareil(un, autre) {
+  let differences = [];
+  await jusqua(async () => {
+    const [a, b] = await Promise.all([ceQuIlSait(un), ceQuIlSait(autre)]);
+    differences = [...new Set([...Object.keys(a), ...Object.keys(b)])]
+      .filter((champ) => a[champ] !== b[champ])
+      .map((champ) => {
+        const [x = '', y = ''] = [a[champ], b[champ]];
+        const ou = Math.max(0, [...x].findIndex((c, n) => c !== y[n]) - 80);
+        return `${champ} : …${x.slice(ou, ou + 240)} / …${y.slice(ou, ou + 240)}`;
+      });
+    return !differences.length;
+  }, 'la même classe sur les deux').catch((e) => {
+    throw new Error(`${e.message}\n${differences.join('\n')}`);
+  });
+}
 /// Tout ce qu'on lit à l'écran, sur une ligne.
 export const texteDe = async (page) => (await page.evaluate(() => document.body.innerText)).replace(/\s+/g, ' ');
 /// L'étiquette sous laquelle arrivent les lettres de quelqu'un.

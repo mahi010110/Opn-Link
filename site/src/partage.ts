@@ -236,6 +236,17 @@ export function unir(ctx: ContexteEntier, classe: ClasseGardee, recu: EtatPartag
   };
 }
 
+/// Ce qui se déduit de la porte et des passations : son propre rôle, et les invitations qui ont servi. Un adjoint
+/// nommé n'est plus candidat, et son invitation ne vaut pour personne d'autre.
+export function selonLaPorte(ctx: ContexteEntier, classe: ClasseGardee): ClasseGardee {
+  const { coeur, moi } = ctx;
+  const responsables = coeur.lire_porte(classe.code, classe.porte).responsables.map((r) => r.cle);
+  const nommes = classe.candidats?.filter((c) => responsables.includes(coeur.lire_demande(classe.code, c.demande).cle)).map((c) => c.jeton);
+  const encore = <T extends { jeton: string }>(liste?: T[]) => (nommes?.length ? liste?.filter((x) => !nommes.includes(x.jeton)) : liste);
+  const role = chefActuel(ctx, classe) === moi.cle() ? 'chef' : 'adjoint';
+  return { ...classe, role, candidats: encore(classe.candidats), invitations: encore(classe.invitations) };
+}
+
 /// Après une fusion, ce qu'on sait de plus repart aux autres. Deux responsables convergent ainsi
 /// en un échange : la fusion ne fait qu'ajouter.
 export const aDeQuoiRepondre = (fusionnee: ClasseGardee, recu: EtatPartage): boolean => canon(partage(fusionnee)) !== canon(recu);

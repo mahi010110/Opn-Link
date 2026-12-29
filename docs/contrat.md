@@ -1718,8 +1718,9 @@ L'invitation d'un adjoint : l'adresse du site, puis
 `#a=<code>.<clé du chef, forme courte>.<jeton>.<f ou c>`. Le jeton, 16
 octets tirés au hasard en base64url, ne sert qu'à elle. Le chef ne voit une
 demande d'adjoint que si elle porte le jeton d'une invitation qu'il a
-montrée ou envoyée il y a moins de sept jours. La dernière lettre dit le
-rôle proposé, formateur ou centre ; le chef garde le rôle de son côté.
+montrée ou envoyée il y a moins de sept jours. Elle s'efface quand celui
+qu'il a invité entre dans la porte. La dernière lettre dit le rôle proposé,
+formateur ou centre ; le chef garde le rôle de son côté.
 
 Le lien d'un tuteur : l'adresse du site, puis `#t=<lien>`, le lien de la
 partie « Ce que lit un tuteur ». Un tuteur qui suit plusieurs apprentis a

@@ -37,7 +37,7 @@ import { type PourQui, afficherMoi, afficherNom, gestesDesAppareils, ligneDeLaPh
 import { type Ensemble, quandDit } from './page-suivie';
 import { type Page, charger, ouvrirLeLien } from './pages';
 import { lAutreAppareil, lesPaquets } from './paquets';
-import { type EtatPartage, aDeQuoiRepondre, chefActuel, ecrireAuxResponsables, etatChange, fusionner, ouvrirLaLettre } from './partage';
+import { type EtatPartage, aDeQuoiRepondre, chefActuel, ecrireAuxResponsables, etatChange, fusionner, ouvrirLaLettre, selonLaPorte } from './partage';
 import { annoncerLeProchain, copieVue, lienDAdjoint, lienDeLaClasse, nouveauJeton, publierPorte } from './publier';
 import { lesRecherches } from './recherches';
 import { type DansLaPorte, lesReglages } from './reglages';
@@ -230,16 +230,15 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
   );
 
   const estChef = () => chefActuel(ctx, classe) === moi.cle();
-  /// Accepté depuis un autre appareil, un candidat est déjà responsable.
-  const candidats = () => (classe.candidats ?? []).map((c) => ({ ...c, qui: coeur.lire_demande(classe.code, c.demande) })).filter((c) => !responsables().includes(c.qui.cle));
+  const candidats = () => (classe.candidats ?? []).map((c) => ({ ...c, qui: coeur.lire_demande(classe.code, c.demande) }));
 
   // Ce que les responsables partagent repart aux autres, par une lettre signée.
   const changer = (nouvelle: ClasseGardee, diffuser = true) => {
     const change = etatChange(classe, nouvelle);
     const connus = responsables();
-    const suite = change ? { ...nouvelle, partageLe: diffuser ? Date.now() : undefined } : nouvelle;
-    porte = coeur.lire_porte(suite.code, suite.porte);
-    noter(suite);
+    porte = coeur.lire_porte(nouvelle.code, nouvelle.porte);
+    const suite = selonLaPorte(ctx, nouvelle);
+    noter(change ? { ...suite, partageLe: diffuser ? Date.now() : undefined } : suite);
     // La salle n'a besoin que de la porte, des membres et des demandes : la lettre reste petite.
     const { code, role, porte: p, membres, demandes, secrets } = classe;
     envoyer(coeur, relais, moi.boite(), { v: 1, t: 'classe', classe: { code, role, porte: p, membres, demandes, secrets } });
@@ -439,7 +438,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
   const prendreLaMain = () => {
     if (!estChef() || porte.responsables[0].cle === moi.cle()) return;
     const moiDAbord = [...porte.responsables].sort((a, b) => Number(b.cle === moi.cle()) - Number(a.cle === moi.cle()));
-    changerLaPorte({ qui: moiDAbord.map(enLigne) }, { role: 'chef' });
+    changerLaPorte({ qui: moiDAbord.map(enLigne) });
   };
   // Une porte ou une passation venue des relais : la porte suit le chef actuel. Le nom corrigé
   // d'un responsable voyage aussi par là.
@@ -482,7 +481,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     if (!estChef()) return changer({ ...classe, passationEnAttente: undefined });
     const passation = moi.passer_la_main(classe.code, attente.vers, heureSuivante());
     publierPorte(coeur, relais, classe.code, passation);
-    changer({ ...classe, role: 'adjoint', passations: [...(classe.passations ?? []), passation], passationEnAttente: undefined });
+    changer({ ...classe, passations: [...(classe.passations ?? []), passation], passationEnAttente: undefined });
   };
   // Le nom corrigé part trente secondes après, le temps d'annuler (règle 6). Il voyage avec la
   // porte, que toute la classe lit, et les autres responsables le reçoivent avec l'état partagé.
@@ -817,10 +816,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
       const candidat = candidats().find((x) => x.qui.cle === c.dataset.cle);
       if (!candidat || !estChef()) return;
       const { prenom, nom, cle, boite } = candidat.qui;
-      changerLaPorte(
-        { qui: [...porte.responsables, { prenom, nom, role: candidat.role, cle, boite }].map(enLigne) },
-        { candidats: (classe.candidats ?? []).filter((x) => x.jeton !== candidat.jeton), invitations: (classe.invitations ?? []).filter((i) => i.jeton !== candidat.jeton) },
-      );
+      changerLaPorte({ qui: [...porte.responsables, { prenom, nom, role: candidat.role, cle, boite }].map(enLigne) });
       for (const e of [...lesEnvois, identites]) e.direTout();
       rendre();
     },
@@ -1528,7 +1524,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
       } catch {
         return true;
       }
-      if (responsables().includes(qui.cle) || candidats().some((c) => c.qui.cle === qui.cle)) return true;
+      if (candidats().some((c) => c.qui.cle === qui.cle)) return true;
       changer({ ...classe, candidats: [...(classe.candidats ?? []), { demande: l.demande, role: invitation.role, jeton: l.jeton }] });
     } else if (l.t === 'feuille' && l.code === classe.code) {
       enCours.feuilleArrivee(l.journal);
