@@ -79,6 +79,7 @@ try {
   const telAwa = await ouvrir('awa', awa, { classes: [{ ...classe.chezUnResponsable('chef'), porte, portePubliee: 0 }], moi: { prenom: 'Awa', nom: 'Diallo' } });
   const ordiJulien = await ouvrir('julien', julien, { classes: [{ ...classe.chezUnResponsable('adjoint'), porte }], moi: { prenom: 'Julien', nom: 'Morel' } }, { options: ORDI });
   const telLea = await ouvrir('lea', lea, { classes: [{ ...classe.chezUnApprenant(deLea), porte }] });
+  await jusqua(() => relais.gardes.some((e) => e.tags[0][1] === coeur.etiquette_de_classe(code)), 'la porte de la classe, sur le relais');
   await auSuivi(telAwa);
   await envoyerASigner(telAwa, 'Règlement intérieur', reglement);
   await telAwa.click('[data-geste="retour"]');
