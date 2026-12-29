@@ -219,7 +219,8 @@ export function lAppelEnCours(o: PourLAppel) {
     const [la, neuf] = [sansVerifier(journal), coeur.Appel.relire(journal, secret, moi)];
     // Sa feuille est déjà ici : c'est sa clôture qui n'est pas arrivée.
     if (!neuf.close() && o.feuilles().some((f) => f.par === la.par && pareil(f, la))) return;
-    if (appel) o.partager(appel);
+    // Clos ailleurs, il est déjà parti de là-bas, ou part avec le nouvel appel.
+    if (appel && !leSuit()) o.partager(appel);
     [appel, repondues, suivi, aDire, tropTard] = [neuf, [], true, [], []];
     rejouer(lignesDe(journal));
     sauver();

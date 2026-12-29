@@ -1,7 +1,8 @@
 // Un appel tenu sur le téléphone et sur l'ordinateur d'un formateur, quand l'un des deux perd le réseau, dort ou
 // s'éteint. Ce que l'ordinateur a noté sans réseau arrive après la clôture : l'app le dit, et rouvrir l'appel le compte.
 // Celui qui a clos s'éteint aussitôt : l'autre envoie la feuille et annonce le prochain cours. Un ordinateur fermé au
-// milieu d'un appel retrouve le suivant. Deux clôtures sans réseau : la première compte.
+// milieu d'un appel retrouve le suivant. Deux clôtures sans réseau : la première compte. L'appel de l'après-midi se
+// lance quelques secondes après la clôture du matin : la feuille du matin part quand même.
 //
 // npm run construire, puis npm run appareils-coupures.
 
@@ -129,6 +130,23 @@ try {
   await jusqua(async () => (await garde('tel')).journal === (await garde('ordi')).journal, 'la même feuille sur les deux');
   const feuille = coeur.Appel.relire((await garde('ordi')).journal, undefined, awa);
   verifier(feuille.lignes().filter((l) => l.etat === 'present').map((l) => l.prenom).join() === 'Léa' && /Inès Roux une absence ce matin · signature arrivée après la clôture/.test(net(await texteDe(pages.ordi.page))), 'close deux fois sans réseau, la première clôture compte sur les deux');
+
+  // Jeudi, le matin se clôt juste avant l'heure où l'app passe à l'après-midi.
+  await avancer(new Date('2026-11-19T12:29:35+01:00').getTime() - horloge());
+  await geste('tel', 'lancer');
+  await surLes((nom) => compte(nom, 0));
+  await signerSur('tel', 'Yanis Haddad');
+  await compte('ordi', 1);
+  await geste('tel', 'clore');
+  await surLes((nom) => titre(nom, 'Clos et signé').waitFor());
+  const duMatin = () => lettres(julien, 'feuille').filter((l) => /\t2026-11-19\tmatin\t/.test(l.journal)).length;
+  const avantDeRelancer = duMatin();
+  await avancer(new Date('2026-11-19T12:30:01+01:00').getTime() - horloge());
+  await geste('tel', 'lancer');
+  await surLes((nom) => compte(nom, 0));
+  await jusqua(duMatin, 'la feuille de jeudi matin');
+  await pages.ordi.page.waitForTimeout(1500);
+  verifier(!avantDeRelancer && duMatin() === 1, 'l’appel de l’après-midi se lance moins de trente secondes après la clôture : la feuille du matin part aussitôt, une fois');
 } catch (e) {
   console.error(e);
   await capturerLEchec();
