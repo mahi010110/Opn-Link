@@ -3,6 +3,7 @@
 // rend un reçu tout seul, qui ne dit pas si quelqu'un les a ouvertes (règle 3).
 
 import type { CoeurEntier } from './coeur';
+import { empreinteDe } from './coffre';
 import { fichiersConfies } from './confier';
 import { arrivee } from './creneaux';
 import { garde, garderDeQuoiLire, idDe, leSuit, lireUnDocument, parEnvoi } from './documents';
@@ -181,6 +182,12 @@ export function lesDocumentsEnvoyes(o: PourLesEnvois) {
     }
   };
 
+  /// Ceux qui ont une signature ou un contreseing depuis cette heure, le plus récent d'abord.
+  const signesDepuis = (depuis: number): DocumentGarde[] =>
+    tous()
+      .filter((d) => Object.values(d.signatures ?? {}).some((s) => Math.max(s.quand, s.contresignee?.quand ?? 0) >= depuis))
+      .sort(parEnvoi);
+
   return {
     ...envoyes,
     ...signatures,
@@ -204,12 +211,12 @@ export function lesDocumentsEnvoyes(o: PourLesEnvois) {
     annulerLEnvoi,
     contresigner,
     preuvesDe,
-    /// Ceux qui ont une signature ou un contreseing depuis cette heure, le plus récent d'abord.
-    signesDepuis: (depuis: number) =>
-      tous()
-        .filter((d) => Object.values(d.signatures ?? {}).some((s) => Math.max(s.quand, s.contresignee?.quand ?? 0) >= depuis))
-        .sort(parEnvoi)
-        .map((d) => d.id),
+    signesDepuis: (depuis: number) => signesDepuis(depuis).map((d) => d.id),
+    /// Ceux que suit ce responsable, chacun avec une empreinte : la même là où sont les mêmes signatures.
+    empreintesDepuis: (depuis: number, lui: { role: string }) => {
+      const empreinte = (d: DocumentGarde) => empreinteDe(Object.entries(d.signatures!).map(([cle, s]) => `${cle} ${s.quand} ${!!s.contresignee}`).sort().join('\n'));
+      return Promise.all(signesDepuis(depuis).filter((d) => leSuit(lui, d)).map(async (d): Promise<[string, string]> => [d.id, await empreinte(d)]));
+    },
     signaturesDe: async (id: string) => (await Promise.all(Object.keys(un(id)?.signatures ?? {}).map((cle) => preuvesDe(id, cle)))).flatMap((p) => p ?? []),
     rangerLesSignatures,
     /// Dit aux autres responsables tout ce qu'on sait des documents : à un nouvel adjoint, ou après

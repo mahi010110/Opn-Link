@@ -19,12 +19,18 @@ export interface Paquet {
 export interface Paquets {
   /// Leurs noms, du plus récent au plus ancien : ceux où quelque chose a changé depuis cette heure.
   noms: (depuis: number) => Promise<string[]>;
+  /// Ceux qui regardent un autre responsable, chacun avec une empreinte : la même là où il y a la même chose.
+  empreintes: (depuis: number, lui: { role: string }) => Promise<Record<string, string>>;
   lire: (nom: string) => Promise<Paquet>;
-  /// Garde ce que cet appareil n'a pas, une fois vérifié.
-  ranger: (nom: string, paquet: Paquet) => Promise<void>;
+  /// Garde ce que cet appareil n'a pas, une fois vérifié. `dUnAutre` : il vient d'un autre responsable.
+  ranger: (nom: string, paquet: Paquet, dUnAutre?: boolean) => Promise<void>;
 }
 
 const [FEUILLES, DOCUMENT] = ['feuilles', 'document'];
+/// Celui-ci porte les signatures d'un document, qui doit déjà être là.
+export const estDUnDocument = (nom: string): boolean => nom.startsWith(`${DOCUMENT} `);
+/// Les mois de feuilles que nomment ces paquets : « 2026-11 ».
+export const moisDe = (noms: string[]): string[] => noms.flatMap((nom) => (nom.startsWith(`${FEUILLES} `) ? [nom.slice(FEUILLES.length + 1)] : [])).sort();
 export function lesPaquets(feuilles: FeuillesCloses, documents: DocumentsEnvoyes): Paquets {
   return {
     noms: async (depuis) => [...(await feuilles.moisDepuis(depuis)).map((mois) => `${FEUILLES} ${mois}`), ...documents.signesDepuis(depuis).map((id) => `${DOCUMENT} ${id}`)],
@@ -33,15 +39,20 @@ export function lesPaquets(feuilles: FeuillesCloses, documents: DocumentsEnvoyes
       if (sorte !== FEUILLES) return { signatures: await documents.signaturesDe(quoi) };
       return { feuilles: (await feuilles.duMois(quoi)).map(({ journal, porte, preuves }) => ({ journal, porte, preuves })) };
     },
-    ranger: async (nom, paquet) => {
+    empreintes: async (depuis, lui) => {
+      const [mois, signes] = await Promise.all([feuilles.empreintesDepuis(depuis), documents.empreintesDepuis(depuis, lui)]);
+      const nommes = (sorte: string, liste: [string, string][]) => liste.map(([quoi, empreinte]) => [`${sorte} ${quoi}`, empreinte.slice(0, 12)]);
+      return Object.fromEntries([...nommes(FEUILLES, mois), ...nommes(DOCUMENT, signes)]);
+    },
+    ranger: async (nom, paquet, dUnAutre) => {
       const [sorte, quoi] = nom.split(' ');
-      if (sorte === FEUILLES) await feuilles.ranger(paquet.feuilles ?? []);
+      if (sorte === FEUILLES) await feuilles.ranger(paquet.feuilles ?? [], dUnAutre);
       if (sorte === DOCUMENT) await documents.rangerLesSignatures(quoi, paquet.signatures ?? []);
     },
   };
 }
 /// Les mois dont un autre appareil n'a pas encore donné les feuilles à celui-ci : « 2026-11 ».
-export const moisAttendus = (code: string): string[] => paquetsAttendus(code).flatMap((nom) => (nom.startsWith(`${FEUILLES} `) ? [nom.slice(FEUILLES.length + 1)] : [])).sort();
+export const moisAttendus = (code: string): string[] => moisDe(paquetsAttendus(code));
 
 const leSeulAutre = () => {
   const autres = mesAppareils()?.autres ?? [];

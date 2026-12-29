@@ -72,7 +72,8 @@ async function prendreLaPlace(reprise: Reprise): Promise<void> {
   else ecrire('classes', rendues);
   const maintenant = Date.now();
   const sansCopie = !chezLui && !rendues.length;
-  ecrire('secours', { vue: maintenant, notee: maintenant, place, morceaux, ...(sansCopie ? { sansCopie } : { aDire: true }) } satisfies Secours);
+  const dirigees = rendues.filter(estResponsable).map((c) => c.code);
+  ecrire('secours', { vue: maintenant, notee: maintenant, place, morceaux, reprise: { quand: maintenant, classes: dirigees }, ...(sansCopie ? { sansCopie } : { aDire: true }) } satisfies Secours);
   ecrire('reprise', null);
   location.reload();
 }

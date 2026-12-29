@@ -47,6 +47,8 @@
     "reveil": "node tests/reveil.mjs",
     "secours": "node tests/secours.mjs",
     "secours-responsables": "node tests/secours-responsables.mjs",
+    "restitution": "node tests/restitution.mjs",
+    "restitution-absence": "node tests/restitution-absence.mjs",
     "beaucoup": "node tests/beaucoup.mjs",
     "unir": "node tests/unir.mjs",
     "avant-apres": "node outils/avant-apres.mjs"

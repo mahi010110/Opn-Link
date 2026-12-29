@@ -7,8 +7,8 @@ import { TRENTE_JOURS, UN_JOUR, secondes } from './lettres';
 
 export type Mot =
   /// Ce qu'un appareil sait d'une classe : tout, ou ce que la personne vient d'y faire. Trop long pour un mot, il
-  /// est dans des fichiers. `paquets` : les noms de ceux qui suivent.
-  | { t: 'classe'; code: string; entiere?: true; la?: Partial<ClasseGardee>; fichiers?: string[]; paquets?: string[] }
+  /// est dans des fichiers. `paquets` : les noms de ceux qui suivent. `incomplete` : il en a perdu, lui aussi.
+  | { t: 'classe'; code: string; entiere?: true; incomplete?: true; la?: Partial<ClasseGardee>; fichiers?: string[]; paquets?: string[] }
   /// Ce qu'un responsable garde de la classe à part d'elle (paquets.ts).
   | { t: 'paquet'; code: string; nom: string; fichiers: string[] }
   | { t: 'quittee'; code: string }
@@ -18,6 +18,8 @@ export type Mot =
   | { t: 'manque'; paquets?: [code: string, nom: string][]; fichiers?: string[] }
   /// Les feuilles d'un PDF enregistré : leur demi-journée, qui a tenu l'appel, et la longueur de leur journal.
   | { t: 'exportees'; code: string; feuilles: string[] }
+  /// Cet appareil répond au responsable de cette clé, qui a redemandé à cette heure ce qui lui manque.
+  | { t: 'rendu'; code: string; a: string; demande: number }
   /// L'appareil qui tient la place, quand il change.
   | ({ t: 'principal' } & Omit<AutreAppareil, 'id' | 'retire'>)
   /// Un appareil qu'on retire, ou qui s'en va.

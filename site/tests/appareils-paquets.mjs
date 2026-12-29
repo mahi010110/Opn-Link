@@ -8,96 +8,20 @@
 //
 // npm run construire, puis npm run appareils-paquets.
 
-import { promesse, suite } from '../outils/registre.mjs';
 import { lancerRelais } from '../outils/relais.mjs';
-import { ORDI, TEL, agrandir, coeur, enPdf, horloge, lancerLeNavigateur, pages, regler, registre, serveur, seTient, site, uneClasse } from './banc.mjs';
-import { auSuivi, avancer, boiteDe, capturer, capturerLEchec, classeDe, conclure, ecrireDansLaBase, enregistre, eteindre, eteindreSurPlace, gardesDe, jusqua, laColonne, net, ouvrirUnAppareil, pagesDuPdf, publierSur, rallumer, rendreAuRelais, reseau, stocke, textes, verifier } from './banc.mjs';
+import { COMPLETE, ENTREE, FEUILLES, JOUR, MINUTE, PREUVES, a, awa, classe, code, corrigee, deLea, empreinteDuFichier, feuillesDe, garnir, julien, kevin, lea, leReglement, navigateur } from './automne.mjs';
+import { noah, novembre, phrase, porte, reglement, repere, saClasse, sandrine, signee, tenirLAppel, toutDe, unAppelClos, unDocument, uneDate, yanis } from './automne.mjs';
+import { ORDI, TEL, agrandir, auSuivi, avancer, boiteDe, capturer, capturerLEchec, classeDe, coeur, conclure, enregistre, eteindre, eteindreSurPlace, gardesDe, horloge, jusqua } from './banc.mjs';
+import { laColonne, ouvrirUnAppareil, pages, pagesDuPdf, publierSur, rallumer, registre, rendreAuRelais, reseau, serveur, seTient, stocke, textes, verifier } from './banc.mjs';
 
-const [MINUTE, JOUR] = [60_000, 86_400_000];
-/// Une heure de Paris, à l'heure d'été jusqu'au 25 octobre.
-const a = (quand) => new Date(`${quand}:00+0${quand < '2026-10-25' ? 2 : 1}:00`).getTime();
-regler(a('2026-12-15T10:30'));
-const ENTREE = a('2026-10-01T09:00');
 const relais = await lancerRelais(0, { horloge });
 const [chezLeTelephone, chezLOrdinateur] = [await reseau(relais), await reseau(relais)];
-const navigateur = await lancerLeNavigateur();
-
-const phrase = new coeur.Phrase();
-const awa = phrase.appareil();
-const [julien, lea, noah, yanis, kevin] = Array.from({ length: 5 }, () => new coeur.Appareil());
-const APPRENANTS = [['Léa', 'Martin', lea], ['Noah', 'Petit', noah], ['Yanis', 'Haddad', yanis]];
-const classe = uneClasse('BTS SIO 2', [['Awa', 'Diallo', awa], ['Julien', 'Morel', julien]], APPRENANTS, ENTREE);
-const { code, porte } = classe;
-const RESPONSABLES = [awa.cle(), julien.cle()];
-
-const unAppelClos = (par, date, demi, heure, presences) => {
-  const ouvert = a(`${date}T${heure}`);
-  const appel = classe.tenirLAppel(par, date, demi, ouvert, presences);
-  appel.clore(ouvert + 12 * MINUTE);
-  return appel;
-};
-const [ATTENDUE, COMPLETE] = [false, true];
 // Un texte forgé qui ne se vérifie pas s'écrit dans la console, et ne se range pas.
 const ATTENDUES = /WebSocket|Failed to load resource|pas-le-formateur/;
-/// Ce que le registre public dit de cette version de la feuille.
-const uneDate = (appel, complete, quand) => {
-  const depot = coeur.DepotAuRegistre.nouveau(appel.empreinte());
-  depot.ajouter(new Uint8Array(promesse(registre.adresse)));
-  const preuve = depot.preuve();
-  const [{ message }] = coeur.lire_preuve(preuve).promesses;
-  return { texte: complete ? coeur.completer_preuve(preuve, message, new Uint8Array(suite(975_310))) : preuve, quand, longueur: appel.journal().split('\n').length - 1 };
-};
-/// Une feuille telle que l'app la garde.
-const gardee = (appel, preuves) => {
-  const journal = appel.journal();
-  const { date, demi, formateur: par, cloture, empreinte, longueur, lignes } = coeur.lire_feuille(code, journal);
-  const ceux = (quoi) => lignes.filter(quoi).map((l) => l.cle);
-  const presents = Object.fromEntries(lignes.filter((l) => l.etat === 'present').map((l) => [l.cle, l.quand]));
-  const corrections = Object.fromEntries(lignes.filter((l) => l.corrections).map((l) => [l.cle, l.corrections]));
-  return { date, demi, par, cloture, empreinte, longueur, presents, absents: ceux((l) => l.etat === 'absent'), notees: ceux((l) => l.voie === 'notee'), corrections, journal, porte, preuves };
-};
-const repere = ({ date, demi, par }) => `${date} ${demi} ${par}`;
 
-const octobre = unAppelClos(awa, '2026-10-06', 'matin', '09:00', [[lea, 'reseau', 2], [noah, 'qr', 3], [yanis, 'ici', 4]]);
-const corrigee = unAppelClos(julien, '2026-10-08', 'matin', '09:00', [[lea, 'reseau', 2], [yanis, 'reseau', 2]]);
-const avantCorrection = uneDate(corrigee, COMPLETE, a('2026-10-08T09:13'));
-corrigee.corriger(noah.cle(), true, a('2026-10-08T09:25'), undefined, 'Signature oubliée', a('2026-10-08T09:30'));
-const novembre = unAppelClos(awa, '2026-11-17', 'matin', '09:00', [[lea, 'reseau', 2], [noah, 'reseau', 3]]);
-const lApresMidi = unAppelClos(julien, '2026-11-17', 'apres-midi', '13:30', [[noah, 'reseau', 2], [yanis, 'reseau', 3]]);
-const hier = unAppelClos(awa, '2026-12-14', 'matin', '09:00', [[lea, 'reseau', 1], [noah, 'reseau', 2], [yanis, 'reseau', 2]]);
-const FEUILLES = [
-  gardee(octobre, [uneDate(octobre, COMPLETE, a('2026-10-06T09:13'))]),
-  gardee(corrigee, [avantCorrection, uneDate(corrigee, COMPLETE, a('2026-10-08T09:31'))]),
-  gardee(novembre, [uneDate(novembre, COMPLETE, a('2026-11-17T09:13'))]),
-  gardee(lApresMidi, [uneDate(lApresMidi, COMPLETE, a('2026-11-17T13:43'))]),
-  gardee(hier, [uneDate(hier, ATTENDUE, a('2026-12-14T09:13'))]),
-];
-const legere = ({ journal: _j, porte: _p, preuves, ...f }) => ({ ...f, entiere: true, deposee: preuves.at(-1).quand });
-
-const reglement = await enPdf(navigateur, '<section><h1>Règlement intérieur</h1><p>On arrive à l’heure.</p></section>');
 const attestation = Buffer.from('%PDF-1.7 l’attestation de Yanis');
-const unDocument = (id, titre, octets, aQui, sort) => {
-  const envoi = coeur.nouvel_identifiant();
-  const fichier = coeur.nouveau_fichier(`${titre}.pdf`, 'application/pdf', octets);
-  return { id, envoi, par: awa.cle(), quand: ENTREE, arrivee: ENTREE, aSigner: sort === 'a-signer', titre, fichier, signatures: {}, publie: ENTREE, texte: awa.envoyer_document(code, id, envoi, aQui, sort, undefined, titre, fichier, ENTREE, ENTREE) };
-};
-const leReglement = unDocument(coeur.nouvel_identifiant(), 'Règlement intérieur', reglement, 'classe', 'a-signer');
-const laCharte = unDocument(coeur.nouvel_identifiant(), 'Charte informatique', reglement, 'classe', 'a-signer');
-const deYanis = { ...unDocument(coeur.nouvel_identifiant(), 'Attestation de stage', attestation, 'personnes', 'a-garder'), pour: [yanis.cle()] };
-const signee = (qui, prenom, nom, quand, d = leReglement) => qui.signer_document(code, d.texte, RESPONSABLES, prenom, nom, 'nom', `${prenom} ${nom}`, quand);
-const [deLea, deNoah] = [signee(lea, 'Léa', 'Martin', a('2026-10-02T18:00')), signee(noah, 'Noah', 'Petit', a('2026-10-03T19:00'))];
-const contreseing = julien.contresigner(code, deLea, 'Julien', 'Morel', 'nom', 'Julien Morel', a('2026-10-05T09:00'));
-leReglement.signatures = {
-  [lea.cle()]: { quand: a('2026-10-02T18:00'), rendu: a('2026-10-02T18:00'), contresignee: { par: julien.cle(), quand: a('2026-10-05T09:00') } },
-  [noah.cle()]: { quand: a('2026-10-03T19:00'), rendu: a('2026-10-03T19:00') },
-};
-const PREUVES = [
-  [`signature ${leReglement.id} ${lea.cle()}`, deLea],
-  [`recu ${leReglement.id} ${lea.cle()}`, awa.recu_de_signature(code, deLea, a('2026-10-02T18:01'))],
-  [`contreseing ${leReglement.id} ${lea.cle()}`, contreseing],
-  [`signature ${leReglement.id} ${noah.cle()}`, deNoah],
-  [`recu ${leReglement.id} ${noah.cle()}`, awa.recu_de_signature(code, deNoah, a('2026-10-03T19:01'))],
-];
+const laCharte = unDocument('Charte informatique', reglement, 'a-signer');
+const deYanis = unDocument('Attestation de stage', attestation, 'a-garder', [yanis.cle()]);
 
 const FIL = coeur.etiquette_du_fil(awa.fil());
 /// Ce que se disent les appareils d'Awa.
@@ -131,9 +55,6 @@ const ouvrir = async (nom, options, chez, plus) => {
   page.setDefaultTimeout(15_000);
   return page;
 };
-const feuillesDe = async (nom) => new Map([...(await gardesDe(nom, 'feuilles'))].map(([cle, f]) => [cle.slice(code.length + 1), f]));
-/// Ce qu'un appareil garde des feuilles et des signatures, dans un ordre qui se compare.
-const toutDe = async (nom) => JSON.stringify([[...(await feuillesDe(nom))].map(([cle, { journal, porte, preuves }]) => [cle, journal, porte, preuves]).sort(), [...(await gardesDe(nom, 'preuves'))].sort()]);
 const lesMemes = (quoi) => jusqua(async () => (await toutDe('tel')) === (await toutDe('ordi')), quoi);
 const enAttente = async (nom) => (await stocke(pages[nom].page, nom, 'entre-appareils'))?.aRecevoir?.[code];
 /// La ligne de « Présences » qui dit ce qui arrive encore.
@@ -156,44 +77,17 @@ try {
       moi: { prenom: 'Awa', nom: 'Diallo' },
       secours: { vue: ENTREE, arretee: ENTREE, notee: ENTREE },
       'derniere-classe': code,
-      classes: [
-        {
-          ...classe.chezUnResponsable('chef'),
-          venuLe: ENTREE,
-          partageLe: horloge(),
-          documents: [leReglement, laCharte, deYanis],
-          feuilles: FEUILLES.filter((f) => f.date > '2026-10-20').map(legere),
-          exports: { reste: [repere(FEUILLES[4])], quand: a('2026-12-01T09:00') },
-        },
-      ],
+      classes: [saClasse('chef', { documents: [leReglement, laCharte, deYanis], exports: { reste: [repere(FEUILLES[4])], quand: a('2026-12-01T09:00') } })],
     },
   });
-  const empreinte = (d) => coeur.lire_fichier(d.fichier).empreinte;
-  await ecrireDansLaBase('tel', 'feuilles', FEUILLES.map((f) => [`${code} ${repere(f)}`, f]));
-  await ecrireDansLaBase('tel', 'preuves', PREUVES);
-  await tel.evaluate((octets) => (window.octets = octets.map((o) => Uint8Array.fromBase64(o))) && undefined, [reglement, attestation].map((o) => o.toString('base64')));
-  await tel.evaluate(
-    ([nom, cles]) =>
-      new Promise((ok) => {
-        const demande = indexedDB.open(nom);
-        demande.onupgradeneeded = () => demande.result.createObjectStore('fichiers');
-        demande.onsuccess = () => {
-          const transaction = demande.result.transaction('fichiers', 'readwrite');
-          cles.forEach((cle, n) => transaction.objectStore('fichiers').put(window.octets[n], cle));
-          transaction.oncomplete = () => ok(demande.result.close());
-        };
-      }),
-    ['opl_proto_tel_fichiers', [leReglement, deYanis].map(empreinte)],
-  );
-  pages.tel.adresse = `${site}/index.html?appareil=tel`;
-  await rallumer('tel');
+  await garnir('tel', FEUILLES, PREUVES, [[leReglement, reglement], [deYanis, attestation]]);
   await tel.click('[data-geste="moi"]');
   await tel.click('[data-geste="relier"]');
   const leCode = await tel.locator('.grand-code[data-code]').getAttribute('data-code');
 
   // L'ordinateur se relie. Le relais garde les morceaux de fichiers sans le dire au téléphone : la classe arrive, et
   // le premier paquet n'en finit pas de partir.
-  const connues = [FIL, coeur.etiquette_de_classe(code), coeur.etiquette_du_fil(classe.fil), ...[awa, julien, lea, noah, yanis].map(boiteDe)];
+  const connues = [FIL, coeur.etiquette_de_classe(code), coeur.etiquette_du_fil(classe.fil), ...[awa, julien, sandrine, lea, noah, yanis].map(boiteDe)];
   relais.tait = (e) => !connues.includes(e.tags[0][1]) && e.content.length > 1000;
   const ordi = await ouvrir('ordi', ORDI, chezLOrdinateur, { stockage: {}, attendues: ATTENDUES });
   await ordi.click('[data-geste="code"]');
@@ -275,9 +169,9 @@ try {
   await ordi.click('[data-geste="retour"]');
 
   // L'attestation n'est plus sur les relais depuis longtemps. L'ordinateur la demande.
-  verifier(!(await gardesDe('ordi', 'fichiers')).has(empreinte(deYanis)), 'l’attestation de Yanis n’est plus sur les relais');
+  verifier(!(await gardesDe('ordi', 'fichiers')).has(empreinteDuFichier(deYanis)), 'l’attestation de Yanis n’est plus sur les relais');
   await avancer(46_000);
-  await jusqua(async () => (await gardesDe('ordi', 'fichiers')).get(empreinte(deYanis))?.equals(attestation), 'l’attestation, redonnée');
+  await jusqua(async () => (await gardesDe('ordi', 'fichiers')).get(empreinteDuFichier(deYanis))?.equals(attestation), 'l’attestation, redonnée');
   verifier(surSonFil('manque').length === 1 && !surSonFil('manque')[0].paquets, 'l’ordinateur la demande une fois, et le téléphone la redonne');
 
   // Le téléphone se ferme. Julien clôt l'appel du matin : l'ordinateur reçoit sa feuille, complète la preuve d'hier et
@@ -315,19 +209,19 @@ try {
     await direSurSonFil({ t: 'paquet', code, nom, fichiers: [fichier] });
   };
   const deKevin = unAppelClos(kevin, '2026-12-10', 'matin', '09:00', [[lea, 'reseau', 2]]);
-  const pasClose = classe.tenirLAppel(julien, '2026-12-11', 'matin', a('2026-12-11T09:00'), [[lea, 'reseau', 2]]);
+  const pasClose = tenirLAppel(julien, '2026-12-11', 'matin', a('2026-12-11T09:00'), [[lea, 'reseau', 2]]);
   const changee = unAppelClos(julien, '2026-12-09', 'matin', '09:00', [[lea, 'reseau', 2]]);
   const bonne = unAppelClos(julien, '2026-12-10', 'apres-midi', '13:30', [[noah, 'reseau', 2]]);
   await paquetDe('feuilles 2026-12', {
     feuilles: [deKevin, pasClose, { journal: () => changee.journal().replace(lea.cle(), noah.cle()) }, bonne].map((x) => ({ journal: x.journal(), porte, preuves: x === bonne ? [uneDate(novembre, COMPLETE, horloge())] : [] })),
   });
-  const deYanisSignee = signee(yanis, 'Yanis', 'Haddad', a('2026-12-14T18:00'));
-  const deKevinSignee = signee(kevin, 'Kevin', 'Intrus', a('2026-12-14T18:00'));
+  const deYanisSignee = signee(yanis, 'Yanis', 'Haddad', a('2026-12-14T18:00'), leReglement);
+  const deKevinSignee = signee(kevin, 'Kevin', 'Intrus', a('2026-12-14T18:00'), leReglement);
   await paquetDe(`document ${leReglement.id}`, {
     signatures: [
       { signature: deKevinSignee, recu: awa.recu_de_signature(code, deKevinSignee, horloge()) },
       { signature: deYanisSignee, recu: yanis.recu_de_signature(code, deYanisSignee, horloge()) },
-      { signature: signee(lea, 'Léa', 'Martin', a('2026-12-14T18:00')) },
+      { signature: signee(lea, 'Léa', 'Martin', a('2026-12-14T18:00'), leReglement) },
     ],
   });
   const sonRecu = awa.recu_de_signature(code, deYanisSignee, horloge());

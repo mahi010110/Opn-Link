@@ -293,9 +293,10 @@ try {
   await telAwa.getByText('1 sur 1 a signé').waitFor();
   verifier(avantLaRelance.includes('Inès Roux · pas encore signé'), 'la signature d’Inès s’est perdue : Awa la relance, et son téléphone la renvoie tout seul');
 
-  // Trois semaines après, les relais vont effacer le règlement. Awa rouvre l'app, puis Julien.
+  // Trois semaines après, les relais vont effacer le règlement. Awa rouvre l'app, puis Julien, absent moins de
+  // vingt-cinq jours : il ne redemande rien à Awa.
   await Promise.all(['awa', 'noah', 'ines'].map(eteindre));
-  await avancer(22 * JOUR);
+  await avancer(21 * JOUR);
   const recents = (etiquette) => sous(etiquette).filter((e) => e.created_at > horloge() / 1000 - HEURE / 1000);
   const redonnes = () => recents(LE_FIL).map((e) => coeur.dechiffrer_du_fil(fil, e.content));
   await rallumer('awa');

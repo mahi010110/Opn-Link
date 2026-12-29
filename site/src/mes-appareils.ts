@@ -70,9 +70,10 @@ export function suivreMesAppareils(ctx: Contexte): void {
   const ratees = new Set<string>();
   const direLaClasse = async (code: string, classe: Part, entiere?: true, paquets?: string[]) => {
     const la = aPartager(classe);
-    if (octetsDe(JSON.stringify([la, paquets])) <= DANS_UN_MOT) return dire({ t: 'classe', code, entiere, la, paquets });
+    const mot = { t: 'classe', code, entiere, incomplete: classe.effacee || classe.perdues ? true : undefined, paquets } as const;
+    if (octetsDe(JSON.stringify([la, paquets])) <= DANS_UN_MOT) return dire({ ...mot, la });
     const fichiers = await enFichiers(coeur, relais, enParts(la));
-    if (!arrete) dire({ t: 'classe', code, entiere, fichiers, paquets });
+    if (!arrete) dire({ ...mot, fichiers });
   };
   /// Celui qui vient de recevoir la classe suit aussi l'appel qui s'y fait.
   const direSonAppel = (code: string) => {
@@ -200,7 +201,7 @@ export function suivreMesAppareils(ctx: Contexte): void {
     if (document.hidden && prevu) void toutDire();
   };
 
-  type DUneClasse = Extract<Recu, { t: 'classe' | 'paquet' | 'exportees' }>;
+  type DUneClasse = Extract<Recu, { t: 'classe' | 'paquet' | 'exportees' | 'rendu' }>;
   const aLire = new Map<string, Recu & { parts?: Part[] }>();
   /// Ce qui attend que sa classe arrive, ou s'ouvre.
   const enAvance = new Map<string, DUneClasse>();
@@ -307,7 +308,7 @@ export function suivreMesAppareils(ctx: Contexte): void {
         noter((c) => (c.entieres[`${code} ${de}`] = quand));
         if (relie && !miens().servi) noterMesAppareils({ ...miens(), servi: true });
         const ici = classes().find((c) => c.code === code);
-        if (ici?.effacee) accueillir({ ...ici, effacee: undefined }, quand);
+        if (!mot.incomplete && (ici?.effacee || ici?.perdues)) accueillir({ ...ici, effacee: undefined, perdues: undefined }, quand);
       }
     } else if (mot.t === 'paquet') {
       const { code, nom, quand } = mot;
@@ -327,6 +328,11 @@ export function suivreMesAppareils(ctx: Contexte): void {
       if (!suivi) return plusTard(id, mot);
       if (!suivi.exportees) return false;
       suivi.exportees(mot.feuilles, mot.quand);
+    } else if (mot.t === 'rendu') {
+      const suivi = leSuivi(mot.code);
+      if (!suivi) return plusTard(id, mot);
+      if (!suivi.rendueAilleurs) return false;
+      suivi.rendueAilleurs(mot.a, mot.demande);
     } else if (mot.t === 'quittee') {
       const { code, quand } = mot;
       noter((c) => {

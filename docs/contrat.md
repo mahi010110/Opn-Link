@@ -220,9 +220,10 @@ quand on le relie, en base64url), l'heure (`quand`), et `t` :
   ont eu ce fichier en entier. Un autre appareil de l'apprenant ne le télécharge que si on
   l'ouvre, et jamais celui d'une justification.
   Au-delà de 40 000 octets, elle est dans des fichiers `application/gzip` (`fichiers`, leurs
-  textes, partie « Le fichier joint »), 900 000 octets au plus avant d'être compressés.
+  textes, partie « Le fichier en morceaux »), 900 000 octets au plus avant d'être compressés.
   Chacun dit de quoi ouvrir la classe : ils arrivent dans n'importe quel ordre. Chez un
-  responsable, `paquets` dit le nom de ceux qui suivent ;
+  responsable, `paquets` dit le nom de ceux qui suivent, et `incomplete` qu'il en a perdu,
+  lui aussi : celui qui le lit ne croit pas avoir tout retrouvé ;
 - `paquet` : ce qu'un responsable garde de la classe `code` à part d'elle, sous un nom
   (`nom`), dans des fichiers `application/gzip` (`fichiers`) ;
 - `quittee` : la personne n'est plus dans la classe `code` ;
@@ -237,6 +238,8 @@ quand on le relie, en base64url), l'heure (`quand`), et `t` :
 - `exportees` : les feuilles de la classe `code` qui viennent d'aller dans un PDF
   (`feuilles`). Une ligne chacune, séparée par des espaces : la date, la demi-journée, la clé
   de qui a tenu l'appel, et la longueur de son journal ;
+- `rendu` : dans la classe `code`, l'appareil qui parle répond au responsable de la clé `a`,
+  qui a redemandé à l'heure `demande` ce qui lui manque. Les autres n'y répondent pas ;
 - `principal` : un autre appareil tient la place, avec sa sorte (`sorte`), son navigateur et
   son système (`navigateur`), et l'heure où il l'a prise (`depuis`) ;
 - `retire` : l'appareil `appareil` est retiré. Il laisse partir ce qui attend, dix secondes
@@ -1496,8 +1499,11 @@ données possible ». Pour l'appel :
 - la copie que rouvre la phrase de secours reste 180 jours sur les relais, et
   repart tant que l'app s'ouvre. Elle s'efface quand la personne l'arrête. La
   phrase et l'état de la copie vivent sur l'appareil jusqu'à ce qu'on l'efface.
-  Quand un apprenant a changé d'appareil, les responsables le gardent jusqu'à la
+  Quand quelqu'un a changé d'appareil, les responsables le gardent jusqu'à la
   fermeture de la classe ;
+- ce qu'un responsable redemande aux autres reste trente jours sur les relais, et ce
+  qu'ils lui rendent sept. Chacun se souvient trente-deux jours de ce qu'on lui a
+  redemandé ;
 - les demi-journées où l'appel a été clos restent huit semaines chez le
   formateur : l'app y apprend le rythme de la classe pour proposer le
   prochain cours ;
@@ -1569,6 +1575,68 @@ sait alors ce qu'un autre a retiré, et ce qu'un autre a déjà redonné.
   responsable dont il n'a pas de reçu, au bout de trois semaines, ou quand on
   la lui redemande.
 
+## Ce qui manque à un responsable
+
+Celui qui a perdu son téléphone n'a plus les feuilles closes, ni ce que la classe lui a
+rendu. Celui dont l'app est restée fermée vingt-cinq jours a pu manquer des lettres, que
+les relais n'ont plus. Les autres responsables ont encore tout. Son appareil le leur
+redemande, et le leur répond, sans que personne ait rien à faire.
+
+Trois contenus voyagent pour cela dans la lettre entre responsables :
+
+- `{"v":1,"t":"reprise"}`, à tous : celui qui écrit a repris sa place sur un autre appareil,
+  à l'heure de la lettre ;
+- `{"v":1,"t":"il-manque","a":[...],"depuis":...,"ai":{...}}` : il redemande ce qui a changé
+  depuis l'heure `depuis`, ou tout si elle est à zéro. `a` a les clés de ceux à qui il le
+  demande, et chacun a sa lettre. `ai` a l'empreinte de chaque paquet qu'il a déjà. Une
+  demande remplace celle d'avant. Avec une liste `a` vide, il ne demande plus rien ;
+- `{"v":1,"t":"voici","pour":...,"depuis":...,"paquets":[...],"nom":...,"fichiers":[...]}`, à
+  celui qui a demandé : un paquet (`nom`), dans des fichiers `application/gzip`. `pour` est
+  l'heure de sa demande, et `paquets` a les noms de tous ceux qui lui sont rendus. Celui qui
+  répond a lui-même tout reçu depuis l'heure `depuis`. Elle n'y est pas s'il lui manque des
+  choses, à lui aussi.
+
+Les deux premières restent trente jours sur les relais, la dernière et ses fichiers sept.
+
+Les paquets sont ceux du fil de ses appareils, `feuilles 2026-11` et
+`document <identifiant>`. Avant eux part le paquet `classe`, une liste de paires, la sorte
+d'une chose puis la chose :
+
+- `etat` : ce que porte la lettre `classe` ;
+- `documents`, `demandes`, `supports` : ce que la lettre du même nom dit de l'un d'eux. Un
+  document réservé au centre ne va qu'au centre, ses signatures aussi ;
+- `identites` : le texte signé d'une identité ;
+- `justifications`, `suites`, `mails`, `appels` : une absence justifiée, ce qui a été fait
+  d'une feuille ou d'une absence qui manque, un mail préparé, l'annonce d'un appel ;
+- `reponses`, `points` : la réponse d'un apprenant (`cle`) à une demande (`demande`), ou son
+  point sur sa recherche, sans texte signé : un responsable ne le garde pas ;
+- `relances`, `reprises` : la dernière relance d'un apprenant sur sa recherche, et quand
+  quelqu'un a changé d'appareil, avec sa clé (`cle`).
+
+L'empreinte d'un paquet a douze caractères : le début, en hexadécimal, du SHA-256 de ses
+lignes, triées et séparées par `\n`. Une feuille a une ligne, l'empreinte de son journal, un
+espace, puis le nombre de lignes que date chacune de ses preuves, du plus petit au plus
+grand, séparés par des virgules. Une signature aussi : la clé de l'apprenant, l'heure de la
+signature, et `true` si elle est contresignée, `false` sinon, séparées par des espaces. Celui
+qui répond ne rend pas un paquet qui a la même empreinte chez lui.
+
+L'appareil demande à un seul d'abord, dans l'ordre de la porte, puis à un autre chaque jour,
+tant qu'il n'a pas tout. Quelqu'un du centre commence par le centre. Quand tous sont
+sollicités et que rien ne vient, il redemande toutes les trois semaines. Il s'arrête quand
+l'un d'eux, qui avait tout, lui a tout rendu, et le dit aux autres. Si personne n'a les
+feuilles d'avant une date, il garde cette date et n'en demande plus.
+
+Celui qui répond envoie ses paquets l'un après l'autre, et reprend où il en était si l'app
+se ferme. S'il a plusieurs appareils, celui qui tient la place répond, ou un autre au bout
+de deux minutes.
+
+Celui qui reçoit vérifie chaque texte signé, comme pour un paquet de son propre fil. Une
+absence justifiée, une réponse ou un point n'en ont pas : il les tient de ce responsable, et
+ne garde que ceux des membres de la classe. Il laisse ce qui a déjà fait son temps, et ce qui
+n'a pas la forme attendue. Les feuilles qui lui manquaient sont à exporter. Un message privé
+ne revient pas : il n'est qu'à ceux qui l'ont écrit et reçu. Le fichier d'une réponse, d'un
+point ou d'une absence ne revient que si les relais l'ont encore.
+
 ## Les lettres du prototype
 
 Le prototype fait passer ces lettres, en JSON, scellées dans la boîte du
@@ -1637,7 +1705,8 @@ L'appareil les garde en mémoire, deux cents au plus par sorte, et les relit
 quand la porte ou les membres changent. Ils ne s'affichent pas avant. Une preuve
 du registre public attend de même sa feuille.
 
-D'autres contenus voyagent dans la même lettre signée, et restent trente
+Trois contenus redemandent et rendent ce qui manque à un responsable (partie « Ce qui
+manque à un responsable »). D'autres voyagent dans la même lettre signée, et restent trente
 jours sur les relais :
 
 - `{"v":1,"t":"tuteur","tuteur":{...}}`, aux autres responsables : le dernier
@@ -1778,8 +1847,10 @@ nom de l'appareil. Elles disparaîtront avec lui.
 - `secours` : quand les mots se sont montrés (`vue`), quand la personne les a notés
   (`notee`), quand elle a arrêté la copie (`arretee`) et les morceaux que les relais
   en ont encore (`aVider`), la place de l'appareil (`place`), ce que les relais ont de
-  chaque morceau, son empreinte et sa date en secondes (`morceaux`). Après une reprise, ce que les responsables ne savent pas
-  encore (`aDire`), ou qu'il n'y avait pas de copie (`sansCopie`). Quand un autre
+  chaque morceau, son empreinte et sa date en secondes (`morceaux`). Après une reprise, si ceux qui dirigent ses
+  classes ne le savent pas encore (`aDire`), son heure et les codes des classes dont les
+  autres responsables ne le savent pas non plus (`reprise`), ou qu'il n'y avait pas de
+  copie (`sansCopie`). Quand un autre
   appareil a pris la place (`remplacee`), et quand celui-ci s'efface (`efface`), le
   temps d'annuler ;
 - `reprise` : ce qui revient d'une copie, ou ce qu'a donné l'appareil qui relie celui-ci,
@@ -1930,9 +2001,18 @@ n'a pas le secret du fil. En plus :
   `demandeEnAttente`, `supportEnAttente`, `retraitsEnAttente`). Quand l'appareil
   a ouvert la classe pour la dernière fois, au jour près (`portePubliee`) : après
   plus de sept jours, il redit aux autres responsables tout ce qu'il sait. Quand
+  il a eu tout ce que gardent les relais, au jour près aussi (`toutLu`) : après
+  plus de vingt-cinq jours, il redemande aux autres ce qu'il a manqué. Quand
   il a vu que le navigateur avait effacé la classe de la base, ou qu'elle est
-  revenue de la copie d'un responsable (`effacee`). Quand un apprenant a repris sa
-  place sur un autre appareil, par sa clé (`reprises`) ;
+  revenue de la copie d'un responsable (`effacee`). Ce qui lui manque
+  (`aRetrouver`) : quand il l'a vu (`vu`), quand il l'a redemandé (`quand`) et à
+  qui (`a`), et, par la clé de chacun de ceux qui ont répondu (`reponses`), à
+  quelle demande (`pour`), depuis quand celui-là a tout (`depuis`) et les paquets
+  qui ne sont pas encore là (`attendus`). Ce que les autres lui redemandent, par
+  leur clé (`aRendre`) : la dernière demande de chacun (`quand`, `depuis`, `ai`),
+  les paquets à lui rendre (`paquets`) et combien sont partis (`partis`). La date
+  avant laquelle personne n'a pu lui rendre ses feuilles (`perdues`). Quand
+  quelqu'un a repris sa place sur un autre appareil, par sa clé (`reprises`) ;
 - chez le chef : les invitations d'adjoint de moins de sept jours
   (`invitations`), les demandes d'adjoint qui attendent son accord
   (`candidats`), la main qu'il passe (`passationEnAttente`), les horaires

@@ -170,6 +170,7 @@ const REGLES: { [C in keyof Required<ClasseGardee>]: 'ici' | 'signe' | Regle<Non
   mailsPrepares: liste<MailPrepare>(sienne, laPremiere),
   tuteur: laDerniere,
   reprises: lesPlusGrands,
+  toutLu: Math.max,
 
   portePubliee: 'ici',
   partageLe: 'ici',
@@ -191,6 +192,9 @@ const REGLES: { [C in keyof Required<ClasseGardee>]: 'ici' | 'signe' | Regle<Non
   arretsEnAttente: 'ici',
   enBase: 'ici',
   effacee: 'ici',
+  aRetrouver: 'ici',
+  aRendre: 'ici',
+  perdues: 'ici',
 };
 
 /// Ce qu'un autre appareil peut apprendre de cette classe : ni ce qui attend de partir d'ici, ni ce que

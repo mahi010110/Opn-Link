@@ -99,7 +99,8 @@ async function awaPerdSonTelephone() {
   await seTient(neuf, '308-reprendre-responsable', 'ce qui revient à un responsable');
   await pourDeBon(neuf);
   await neuf.locator('[data-geste="classe"]').waitFor();
-  verifier(!!(await classeDe('neuf')).effacee, 'l’app retient que le reste de la classe manque');
+  await jusqua(async () => (await classeDe('neuf')).perdues, 'ce que personne ne peut lui rendre');
+  verifier(!(await classeDe('neuf')).effacee, 'elle dirige la classe seule : l’app retient que ses feuilles sont perdues, et ne les redemande à personne');
   await jusqua(() => morceau('moi').place.id !== moi.place.id, 'la place du nouveau téléphone, dite au relais');
   const place = morceau('moi').place.id;
   await jusqua(async () => (await classeDe('neuf')).messages?.length === 1, 'le message de Léa, par les relais');

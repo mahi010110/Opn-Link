@@ -63,6 +63,8 @@ export interface Suivi {
   paquets?: Paquets;
   /// Chez un responsable : les feuilles d'un PDF enregistré sur un autre de ses appareils.
   exportees?(feuilles: string[], quand: number): void;
+  /// Chez un responsable : un autre de ses appareils répond à celui-ci, qui a redemandé à cette heure ce qui lui manque.
+  rendueAilleurs?(cle: string, demande: number): void;
 }
 
 /// Ce que l'app offre au suivi d'une classe.

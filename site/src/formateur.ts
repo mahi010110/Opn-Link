@@ -39,11 +39,12 @@ import { type PourQui, afficherMoi, afficherNom, gestesDesAppareils, ligneDeLaPh
 import { quandDit } from './page-suivie';
 import { type Page, charger, ouvrirLeLien, prendreLaDerniereVersion } from './pages';
 import { lAutreAppareil, lesPaquets } from './paquets';
-import { type EtatPartage, aDeQuoiRepondre, chefActuel, ecrireAuxResponsables, etatChange, fusionner, ouvrirLaLettre, selonLaPorte } from './partage';
+import { type EtatPartage, aDeQuoiRepondre, chefActuel, ecrireAuxResponsables, etatChange, fusionner, ouvrirLaLettre, selonLaPorte, unir } from './partage';
 import { annoncerLeProchain, copieVue, lienDAdjoint, lienDeLaClasse, nouveauJeton, publierPorte } from './publier';
 import { lesRecherches } from './recherches';
 import { type DansLaPorte, lesReglages } from './reglages';
 import { nomCorrige, nomsAJour, nomsDesResponsables, suivreLaClasse } from './responsables';
+import { laRestitution } from './restitution';
 import { dixHtml } from './semaine';
 import { type SesPresences, combienDAbsences, sesPresences } from './ses-presences';
 import { lesSupports } from './supports';
@@ -291,7 +292,8 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
   const lesAnnonces = () => (classe.annoncesAppel ?? []).filter(aGarder);
   const aGarder = (a: AnnonceGardee) => a.date === dateIso(Date.now()) || (a.date >= huitSemainesAvant() && sansSaFeuille(a));
   const noterUnAppel = (a: AnnonceGardee) => {
-    const ajour = a.par !== moi.cle() && aGarder(a) && garderLAppel(lesAnnonces(), a);
+    if (a.par === moi.cle()) return restitution.unDesSiens(a);
+    const ajour = aGarder(a) && garderLAppel(lesAnnonces(), a);
     if (!ajour) return;
     noter({ ...classe, annoncesAppel: ajour });
     if (seVoit('cours', 'conversation', 'page')) rendre();
@@ -361,6 +363,48 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
   const lesEnvois = Object.values(envois);
   const identites = lesIdentites({ ctx, classe: () => classe, porte: () => porte, apprenants, noter });
   const recherches = lesRecherches(pourLesEnvois);
+  const paquets = lesPaquets(feuilles, documents);
+  /// Ce qu'un autre responsable sait de plus. Il n'a pas besoin de le réapprendre.
+  const reunir = (completee: ClasseGardee) => {
+    const tuteursDAvant = classe.tuteurs;
+    if (etatChange(classe, completee)) changer(completee, false);
+    tuteurs.finir(tuteursDAvant);
+  };
+  /// La classe, complétée par un autre appareil.
+  const prendre = (completee: ClasseGardee) => {
+    classe = completee;
+    porte = coeur.lire_porte(classe.code, classe.porte);
+    [messages, justifications] = [classe.messages ?? [], classe.justifications ?? []];
+    annonces.relire();
+    nav.change();
+    nav.messagesChangent();
+    void suivreLesFichiers();
+    relireCeQuiAttend();
+    redessiner();
+  };
+  const restitution = laRestitution({
+    ctx,
+    classe: () => classe,
+    porte: () => porte,
+    membres,
+    paquets,
+    envois,
+    identites,
+    reunir: (etat) => {
+      reunir(unir(ctx, classe, etat));
+      prendreLaMain();
+    },
+    noter,
+    prendre: (completee) => {
+      noter(completee);
+      prendre(completee);
+    },
+    justifiee: (j) => feuilles.justifiee(j.cle, j),
+    arrete: () => arrete,
+    aChange: () => {
+      if (seVoit('presences', 'membres', 'page')) rendre();
+    },
+  });
   const manques = lesManques({
     ctx,
     classe: () => classe,
@@ -1699,12 +1743,14 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
         redessiner();
         return true;
       }
+      if (restitution.recevoir(lettre)) {
+        redessiner();
+        return true;
+      }
       const fusion = fusionner(ctx, classe, lettre);
       if (!fusion) return true;
       const { de, quand } = lettre;
-      const tuteursDAvant = classe.tuteurs;
-      if (etatChange(classe, fusion.classe)) changer(fusion.classe, false);
-      tuteurs.finir(tuteursDAvant);
+      reunir(fusion.classe);
       if (fusion.recu && quand > (derniersEtats.get(de)?.quand ?? 0)) derniersEtats.set(de, { quand, etat: fusion.recu });
       // Il vient d'écrire à tous exactement ce que sait cet appareil.
       const partageLe = Math.min(quand, Date.now());
@@ -1743,6 +1789,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     const identiteQuiPart = classe.identitesEnAttente?.length;
     const reglageQuiPart = reglages.enAttente();
     repondreAuxResponsables();
+    restitution.chaqueSeconde();
     tuteurs.chaqueSeconde();
     for (const e of lesEnvois) e.chaqueSeconde();
     entretenir();
@@ -1768,6 +1815,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
   void feuilles.oublierLesAnciennes();
   if (lesAnnonces().length < (classe.annoncesAppel?.length ?? 0)) noter({ ...classe, annoncesAppel: lesAnnonces() });
   feuilles.chaqueSeconde(enCours.aPartager());
+  restitution.chaqueSeconde();
   tuteurs.chaqueSeconde();
   for (const e of lesEnvois) e.chaqueSeconde();
 
@@ -1801,19 +1849,10 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     conversation: (cle: string) => vers({ ecran: 'conversation', cle, retour: 'messages' }),
     apprenant: (cle: string) => vers({ ecran: 'page', page: tableaux.apprenant(cle, nav.chercher) }),
     entendre: (mot) => (mot.t === 'montre' || mot.t === 'montrer' ? salle.entendre(mot) : enCours.entendre(mot)),
-    paquets: lesPaquets(feuilles, documents),
+    paquets,
     exportees: feuilles.exporteesAilleurs,
-    prendre: (completee) => {
-      classe = completee;
-      porte = coeur.lire_porte(classe.code, classe.porte);
-      [messages, justifications] = [classe.messages ?? [], classe.justifications ?? []];
-      annonces.relire();
-      nav.change();
-      nav.messagesChangent();
-      void suivreLesFichiers();
-      relireCeQuiAttend();
-      redessiner();
-    },
+    rendueAilleurs: restitution.rendueAilleurs,
+    prendre,
     arreter: () => {
       arrete = true;
       if (vue.ecran === 'lire' && nav.affichee()) couper();

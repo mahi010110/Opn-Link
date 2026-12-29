@@ -304,6 +304,28 @@ export interface AppelGarde {
   tropTard?: string[];
 }
 
+/// Ce qui manque à l'appareil d'un responsable, et qu'il redemande aux autres (restitution.ts).
+export interface ARetrouver {
+  /// Quand il l'a vu, et quand il l'a demandé pour la dernière fois.
+  vu: number;
+  quand?: number;
+  /// Les clés de ceux à qui il le demande.
+  a: string[];
+  /// Par la clé de celui qui a répondu : à la demande de quelle heure, depuis quand il a tout reçu lui-même, et
+  /// les paquets qui ne sont pas encore rangés ici.
+  reponses: Record<string, { pour: number; depuis?: number; attendus: string[] }>;
+}
+/// Ce qu'un autre responsable redemande à cet appareil.
+export interface ARendre {
+  /// L'heure de sa demande, depuis quand il lui en manque, et l'empreinte de chaque paquet qu'il a déjà.
+  quand: number;
+  depuis: number;
+  ai: Record<string, string>;
+  /// Les paquets à lui rendre, une fois qu'on a commencé, et combien sont partis. Aucun : un autre s'en charge.
+  paquets?: string[];
+  partis?: number;
+}
+
 /// Un appareil suit vingt classes au plus (docs/questions-ouvertes.md, « Le nombre de classes »).
 export const CLASSES_AU_PLUS = 20;
 
@@ -422,9 +444,18 @@ export interface ClasseGardee {
   tuteur?: { suit: boolean; quand: number };
   /// Chez un responsable, dans la liste de localStorage : le reste de la classe est dans la base.
   enBase?: true;
-  /// Quand on a vu que le navigateur avait effacé la base : il ne reste que ce que dit la liste.
+  /// Le responsable : quand le navigateur a effacé la base, ou quand la classe est revenue de sa copie. Il ne reste
+  /// que ce que disait la liste, ou la copie.
   effacee?: number;
-  /// Les responsables : quand un apprenant a repris sa place sur un autre appareil, par sa clé.
+  /// Quand cet appareil a eu tout ce que gardaient les relais, pour la dernière fois. Eux n'ont plus une lettre au
+  /// bout de trente jours.
+  toutLu?: number;
+  /// Ce qui lui manque et qu'il redemande aux autres, et ce que les autres lui redemandent, par leur clé.
+  aRetrouver?: ARetrouver;
+  aRendre?: Record<string, ARendre>;
+  /// Quand il a perdu des feuilles que personne n'a pu lui rendre.
+  perdues?: number;
+  /// Les responsables : quand quelqu'un a repris sa place sur un autre appareil, par sa clé.
   reprises?: Record<string, number>;
 }
 
@@ -447,6 +478,8 @@ export interface Secours {
   place?: Place;
   /// Ce que les relais ont de chaque morceau de la copie : son empreinte, et quand il est parti, en secondes.
   morceaux?: Record<string, { empreinte: string; quand: number }>;
+  /// Quand la place a été reprise ici, et les codes des classes dont les autres responsables ne le savent pas encore.
+  reprise?: { quand: number; classes: string[] };
   /// Une place reprise, que les responsables ne savent pas encore. Sans copie, la personne redemande à entrer
   /// dans ses classes, avec sa clé d'avant.
   aDire?: true;

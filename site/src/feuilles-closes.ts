@@ -4,6 +4,7 @@
 // ne tiendrait pas dans localStorage. Lui seul corrige sa feuille, qui repart alors aux mêmes endroits.
 
 import type { Appel, CoeurEntier } from './coeur';
+import { empreinteDe } from './coffre';
 import type { ContexteEntier } from './contexte';
 import { type Creneau, enTexte, pareil, plusJours } from './creneaux';
 import { type ClasseGardee, type Correction, type CorrectionEnAttente, plusieursAppareils } from './etat';
@@ -301,18 +302,22 @@ export function lesFeuillesCloses(o: PourLesFeuilles) {
   };
   // La feuille peut encore être déposée, ou une de ses preuves complétée.
   const attendLeRegistre = (f: FeuilleEntiere) => f.preuves.some((p) => !estComplete(coeur, p.texte)) || (f.par === moi.cle() && !f.preuves.some((p) => p.longueur === f.longueur));
-  /// Range des feuilles qu'un autre appareil gardait. La classe dit déjà lesquelles sont exportées, et ceux qui
-  /// doivent les connaître les connaissent.
-  const ranger = (recues: FeuilleProuvee[]): Promise<void> =>
+  /// Range des feuilles qu'un autre appareil gardait : ceux qui doivent les connaître les connaissent. S'il est à la
+  /// même personne, la classe dit déjà lesquelles sont exportées. Sinon, celles qui manquaient ici restent à exporter.
+  const ranger = (recues: FeuilleProuvee[], dUnAutre = false): Promise<void> =>
     aSonTour(async () => {
       const complete = (preuves: PreuveDuRegistre[], longueur: number) => preuves.some((p) => p.longueur === longueur && estComplete(coeur, p.texte));
       const rangees: FeuilleEntiere[] = [];
+      const manquaient: FeuilleEntiere[] = [];
       for (const { journal, porte, preuves } of recues) {
         if (o.arrete()) return;
-        if (!responsable(sansVerifier(journal).par)) continue;
+        const lue = sansVerifier(journal);
+        if (!responsable(lue.par)) continue;
+        const { longueur: avant = 0 } = (await entieres.lire(cleDe(lue))) ?? {};
         // Une feuille qui ne se vérifie pas ne se range pas.
         const f = await garder(journal, porteDe(porte));
         if (!f) continue;
+        if (f.longueur > avant) manquaient.push(f);
         const neuves = preuves.filter((p) => !complete(f.preuves, p.longueur) && dateDuJournal(f, p.texte) === p.longueur);
         rangees.push(neuves.length ? await avecSesPreuves(cleDe(f), f, neuves) : f);
       }
@@ -321,10 +326,20 @@ export function lesFeuillesCloses(o: PourLesFeuilles) {
       const prevues = new Set(auRegistre.map((a) => a.feuille));
       const quand = Date.now() + UNE_HEURE_MS;
       const aPrevoir = rangees.filter((f) => !prevues.has(cleDe(f)) && attendLeRegistre(f)).map((f) => ({ feuille: cleDe(f), quand }));
-      o.noter({ ...o.classe(), auRegistre: [...auRegistre, ...aPrevoir], feuilles: rangees.reduce((liste, f) => avecLaFeuille(liste, legere(f)), toutes()) });
+      const { exports } = dUnAutre ? aExporter(manquaient) : o.classe();
+      o.noter({ ...o.classe(), exports, auRegistre: [...auRegistre, ...aPrevoir], feuilles: rangees.reduce((liste, f) => avecLaFeuille(liste, legere(f)), toutes()) });
       o.aChange();
       rangees.forEach(preuvesEnAvance);
     });
+
+  const duMois = (mois: string) => entieres.lireTout(`${o.classe().code} ${mois}`);
+  /// Les mois où une feuille a changé depuis cette heure, le plus récent d'abord. La dernière ligne d'un journal
+  /// est sa clôture, ou une correction.
+  const moisDepuis = async (depuis: number): Promise<string[]> => {
+    if (!depuis) return [...new Set((await datees()).map((f) => f.date.slice(0, 7)))].sort().reverse();
+    const derniere = (journal: string) => Number(journal.slice(journal.lastIndexOf('\n') + 1).split('\t')[1]);
+    return [...new Set((await duMois('')).filter((f) => derniere(f.journal) >= depuis).map((f) => f.date.slice(0, 7)))].sort().reverse();
+  };
 
   // Une demande à la fois. Une correction faite pendant ce temps a sa place dans la file : elle y reste.
   let enRoute = false;
@@ -345,7 +360,7 @@ export function lesFeuillesCloses(o: PourLesFeuilles) {
     celleDe: (appel: Appel) => toutes().find((f) => f.empreinte === appel.empreinte()),
     /// Les mois qui ont une feuille ici, dans l'ordre : « 2026-11 ».
     mois: async () => [...new Set((await datees()).map((f) => f.date.slice(0, 7)))].sort(),
-    duMois: (mois: string) => entieres.lireTout(`${o.classe().code} ${mois}`),
+    duMois,
     /// Corrige ce que dit d'une personne la feuille que cet appareil a signée, dans trente secondes.
     corriger,
     correctionEnAttente,
@@ -356,14 +371,14 @@ export function lesFeuillesCloses(o: PourLesFeuilles) {
     },
     deviendra,
     leDitALApprenant,
-    /// Les mois où une feuille a changé depuis cette heure, le plus récent d'abord. La dernière ligne d'un journal
-    /// est sa clôture, ou une correction.
-    moisDepuis: async (depuis: number) => {
-      const { code } = o.classe();
-      if (!depuis) return [...new Set((await datees()).map((f) => f.date.slice(0, 7)))].sort().reverse();
-      const derniere = (journal: string) => Number(journal.slice(journal.lastIndexOf('\n') + 1).split('\t')[1]);
-      return [...new Set((await entieres.lireTout(`${code} `)).filter((f) => derniere(f.journal) >= depuis).map((f) => f.date.slice(0, 7)))].sort().reverse();
-    },
+    moisDepuis,
+    /// Ces mois, chacun avec une empreinte : la même chez deux responsables qui ont les mêmes feuilles, datées pareil.
+    empreintesDepuis: (depuis: number) =>
+      aSonTour(async () => {
+        const deLaFeuille = (f: FeuilleEntiere) => `${f.empreinte} ${f.preuves.map((p) => p.longueur).sort((a, b) => a - b)}`;
+        const empreinte = async (mois: string) => empreinteDe((await duMois(mois)).map(deLaFeuille).sort().join('\n'));
+        return Promise.all((await moisDepuis(depuis)).map(async (mois): Promise<[string, string]> => [mois, await empreinte(mois)]));
+      }),
     ranger,
     /// Celles d'un PDF qu'on vient d'enregistrer.
     exportees: (feuilles: FeuilleEntiere[]) => {

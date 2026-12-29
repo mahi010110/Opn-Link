@@ -110,7 +110,7 @@ function ecrireAChacun(
   contenu: unknown,
   quand: number,
   partir: typeof envoyerPourUnMois,
-  pourLui: (r: { role: string }) => boolean = () => true,
+  pourLui: (r: { role: string; cle: string }) => boolean = () => true,
 ): void {
   const { coeur, relais, moi } = ctx;
   const lettre = moi.ecrire_aux_responsables(classe.code, JSON.stringify(contenu), quand);
@@ -146,14 +146,44 @@ export const direLesRelances = (ctx: ContexteEntier, classe: ClasseGardee, cles:
 export const direLaPreuve = (ctx: ContexteEntier, classe: ClasseGardee, { date, demi }: Creneau, { texte, quand, longueur }: PreuveDuRegistre): void =>
   ecrireAChacun(ctx, classe, { v: 1, t: 'preuve', date, demi, longueur, preuve: texte }, quand, envoyerPourUnMois);
 
+/// Il a repris sa place sur un autre appareil.
+export const direSaReprise = (ctx: ContexteEntier, classe: ClasseGardee, quand: number): void => ecrireAChacun(ctx, classe, { v: 1, t: 'reprise' }, quand, envoyerPourUnMois);
+
+/// Ce qu'un responsable redemande à ceux dont voici les clés (`a`) : tout ce qui a changé depuis une heure, moins ce
+/// qu'il a déjà. Personne dans la liste : il ne demande plus rien.
+export interface CeQuiManque {
+  a: string[];
+  depuis: number;
+  /// Par le nom d'un paquet, son empreinte.
+  ai: Record<string, string>;
+}
+export const direCeQuiManque = (ctx: ContexteEntier, classe: ClasseGardee, lui: string, manque: CeQuiManque, quand: number): void =>
+  ecrireAChacun(ctx, classe, { v: 1, t: 'il-manque', ...manque }, quand, envoyerPourUnMois, (r) => r.cle === lui);
+
+/// Un paquet rendu à celui qui le redemande.
+export interface PaquetRendu {
+  /// L'heure de sa demande.
+  pour: number;
+  /// Depuis quand celui qui répond a tout reçu. Rien : il lui manque des choses, à lui aussi.
+  depuis?: number;
+  /// Tous ceux qu'il rend, et le nom de celui-ci.
+  paquets: string[];
+  nom: string;
+  fichiers: string[];
+}
+export const rendreUnPaquet = (ctx: ContexteEntier, classe: ClasseGardee, lui: string, rendu: PaquetRendu): void =>
+  ecrireAChacun(ctx, classe, { v: 1, t: 'voici', ...rendu }, Date.now(), envoyer, (r) => r.cle === lui);
+
 // Un relais refuse un événement de plus de 64 Ko, et une lettre scellée s'allonge d'un tiers.
 const LETTRE_AU_PLUS = 40_000;
+
+export const enPartage = ({ texte, retrait, pour, relances, redemandes }: EnvoiPartage): EnvoiPartage => ({ texte, retrait, pour, relances, redemandes });
 
 /// Ce que cet appareil sait de ces documents, de ces demandes ou de ces supports. Un formateur
 /// n'apprend rien des documents du centre.
 export function direLesEnvois(ctx: ContexteEntier, classe: ClasseGardee, sorte: 'documents' | 'demandes' | 'supports', envois: (EnvoiPartage & { pourLeCentre?: boolean })[]): void {
   for (const pourLeCentre of [false, true]) {
-    const partages = envois.filter((x) => !!x.pourLeCentre === pourLeCentre).map(({ texte, retrait, pour, relances, redemandes }): EnvoiPartage => ({ texte, retrait, pour, relances, redemandes }));
+    const partages = envois.filter((x) => !!x.pourLeCentre === pourLeCentre).map(enPartage);
     for (const lot of enLots(partages, LETTRE_AU_PLUS)) {
       ecrireAChacun(ctx, classe, { v: 1, t: sorte, [sorte]: lot }, Date.now(), envoyerPourUnMois, (r) => leSuit(r, { pourLeCentre }));
     }
