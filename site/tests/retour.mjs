@@ -197,7 +197,7 @@ try {
   await telLea.locator('.touche[data-geste="lireEtSigner"]').waitFor();
   await telLea.locator('[data-geste="ouvrirDemande"]').first().waitFor();
   await Promise.all([
-    toutOuvrir(telLea, 'chez Léa', 3, ['Mes classes', 'Classe', 'Documentation', 'Support, Chapitre 5', 'Messages', 'Awa Diallo · Messages', 'Mes documents', 'Document, Règlement intérieur', 'Signer', 'Moi', 'Nom', 'Mes présences', 'Absence', 'Demande', 'Suivi', 'Secours']),
+    toutOuvrir(telLea, 'chez Léa', 3, ['Mes classes', 'Classe', 'Documentation', 'Support, Chapitre 5', 'Messages', 'Awa Diallo · Messages', 'Mes documents', 'Document, Règlement intérieur', 'Signer', 'Moi', 'Nom', 'Relier · code', 'Mes présences', 'Absence', 'Demande', 'Suivi', 'Secours']),
     sansClasse(),
   ]);
 
@@ -227,10 +227,10 @@ try {
       telAwa,
       'chez Awa',
       5,
-      ['Fil', 'Suivi', 'Tableau', 'Noah Petit', 'Ses présences', 'Tuteur', 'Noah Petit · Messages', 'Demande', 'Redemander', 'Document', 'Contresigner', 'Nouvelle demande', 'Présences', 'Feuille', 'Corriger la feuille', 'Documentation', 'Support, Chapitre 5', 'Support', 'Membres', 'Identité · Léa Martin', 'Tuteurs', 'L’e-mail du centre', 'Inviter', 'Adjoint', 'Réglages', 'Questionnaire', 'Horaires', 'Passer la main', 'Messages', 'Mes cours', 'Créer une classe', 'Moi', 'Nom', 'Accepter', 'Secours'],
+      ['Fil', 'Suivi', 'Tableau', 'Noah Petit', 'Ses présences', 'Tuteur', 'Noah Petit · Messages', 'Demande', 'Redemander', 'Document', 'Contresigner', 'Nouvelle demande', 'Présences', 'Feuille', 'Corriger la feuille', 'Documentation', 'Support, Chapitre 5', 'Support', 'Membres', 'Identité · Léa Martin', 'Tuteurs', 'L’e-mail du centre', 'Inviter', 'Adjoint', 'Réglages', 'Questionnaire', 'Horaires', 'Passer la main', 'Messages', 'Mes cours', 'Créer une classe', 'Moi', 'Nom', 'Relier · code', 'Accepter', 'Secours'],
       faits,
     ),
-    toutOuvrir(tabJulien, 'à la tablette', 5, ['Tableau', 'Noah Petit', 'Ses présences', 'Noah Petit · Messages', 'Demande', 'Redemander', 'Document', 'Contresigner', 'Nouvelle demande', 'Support', 'Support, Chapitre 5', 'Identité · Léa Martin', 'Tuteur', 'Inviter', 'Accepter', 'Messages', 'Moi', 'Nom', 'Secours']),
+    toutOuvrir(tabJulien, 'à la tablette', 5, ['Tableau', 'Noah Petit', 'Ses présences', 'Noah Petit · Messages', 'Demande', 'Redemander', 'Document', 'Contresigner', 'Nouvelle demande', 'Support', 'Support, Chapitre 5', 'Identité · Léa Martin', 'Tuteur', 'Inviter', 'Accepter', 'Messages', 'Moi', 'Nom', 'Relier · code', 'Secours']),
   ]);
 
   // L'appel, puis sa clôture.

@@ -417,6 +417,14 @@ try {
     await tab.click('[data-geste="retour"]');
     await tab.locator('h1', { hasText: 'À compléter' }).waitFor();
   }
+  await tab.click('.menu [data-geste="moi"]');
+  await tab.click('[data-geste="relier"]');
+  await tab.locator('.grand-code[data-code]').waitFor();
+  for (const titre of ['Moi', 'À compléter']) {
+    await tab.click('[data-geste="retour"]');
+    await tab.locator('h1', { hasText: titre }).waitFor();
+  }
+  verifier(true, '« Relier un autre appareil », ouvert du bureau : « Retour » ramène à « Moi », puis au bureau');
   await tab.click('[data-geste="mesCours"]');
   await tab.locator('h1', { hasText: 'Classes' }).waitFor();
   await tab.setViewportSize({ width: 820, height: 1180 });
