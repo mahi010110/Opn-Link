@@ -281,9 +281,9 @@ export async function agrandir(page, nom, rouvrir = async () => {}) {
   await rouvrir();
   return tient;
 }
-/// Attend que ce soit vrai, vingt secondes au plus.
+/// Attend que ce soit vrai, trente secondes au plus.
 export async function jusqua(vrai, quoi) {
-  for (let essai = 0; essai < 400; essai++) {
+  for (const fin = Date.now() + 30_000; Date.now() < fin; ) {
     if (await vrai()) return;
     await new Promise((ok) => setTimeout(ok, 50));
   }

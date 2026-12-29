@@ -214,11 +214,22 @@ quand on le relie, en base64url), l'heure (`quand`), et `t` :
   d'adjoint, le questionnaire éteint. C'est une classe où ne sont que ces champs (`la`).
   Au-delà de 40 000 octets, elle est dans des fichiers `application/gzip` (`fichiers`, leurs
   textes, partie « Le fichier joint »), 900 000 octets au plus avant d'être compressés.
-  Chacun dit de quoi ouvrir la classe : ils arrivent dans n'importe quel ordre ;
+  Chacun dit de quoi ouvrir la classe : ils arrivent dans n'importe quel ordre. Chez un
+  responsable, `paquets` dit le nom de ceux qui suivent ;
+- `paquet` : ce qu'un responsable garde de la classe `code` à part d'elle, sous un nom
+  (`nom`), dans des fichiers `application/gzip` (`fichiers`) ;
 - `quittee` : la personne n'est plus dans la classe `code` ;
-- `redemande` : un appareil n'a pas pu lire les classes `codes`, ou il est resté fermé plus
-  de vingt-cinq jours et les redemande toutes. Celui qui tient la place les redit en
+- `redemande` : un appareil n'a pas pu lire les classes `codes`, son navigateur en a effacé
+  la base, ou il est resté fermé plus de vingt-cinq jours et les redemande toutes, avec
+  leurs paquets changés depuis l'heure `depuis`. Celui qui tient la place les redit en
   entier. Un appareil relié ne répond qu'à lui ;
+- `manque` : ce que les relais n'ont plus et qu'un appareil attend encore. Des paquets
+  (`paquets`, chacun `[code, nom]`), ou des fichiers que citent ses classes (`fichiers`, leurs
+  textes, quarante au plus). Y répond le même appareil qu'à `redemande`, s'il les a. Un
+  fichier ne se redemande qu'une fois par jour ;
+- `exportees` : les feuilles de la classe `code` qui viennent d'aller dans un PDF
+  (`feuilles`). Une ligne chacune, séparée par des espaces : la date, la demi-journée, la clé
+  de qui a tenu l'appel, et la longueur de son journal ;
 - `principal` : un autre appareil tient la place, avec sa sorte (`sorte`), son navigateur et
   son système (`navigateur`), et l'heure où il l'a prise (`depuis`) ;
 - `retire` : l'appareil `appareil` est retiré. Il laisse partir ce qui attend, dix secondes
@@ -235,6 +246,21 @@ si un fichier ou une feuille entière y sont, ce qu'il lui reste à dire ou à d
 classe qui arrive se réunit à celle de l'appareil, champ par champ (`site/src/unir.ts`) :
 une liste s'unit, un retrait se garde, et ce qui ne peut être qu'un suit le plus récent. Les
 deux appareils finissent avec la même classe, dans quelque ordre que les mots arrivent.
+
+Un paquet a un nom et un contenu, un JSON :
+
+- `feuilles 2026-11` : les feuilles closes d'un mois (`feuilles`), chacune avec son journal
+  (`journal`), la porte de sa clôture (`porte`) et ses preuves du registre public (`preuves`,
+  comme dans la base `feuilles`) ;
+- `document <identifiant>` : les signatures d'un document (`signatures`), chacune avec son
+  texte signé (`signature`), et quand ils existent le reçu (`recu`) et le contreseing
+  (`contreseing`).
+
+Au-delà de 900 000 octets, il est en plusieurs fichiers. Celui qui reçoit vérifie chaque
+texte avant de le garder : qui a tenu l'appel, chaque signature du journal, ce que date une
+preuve, à qui le document a été envoyé, et qui a fait le reçu et le contreseing. Un paquet au
+nom inconnu ne se garde pas. Les paquets partent l'un après l'autre, le mois le plus récent
+d'abord.
 
 Un appel tenu sur deux appareils ne se dit que là. Une boîte reçoit les lettres de tout le
 monde, et une ligne `ici` du journal n'est pas signée : venue d'une lettre, elle ferait
@@ -1447,9 +1473,9 @@ données possible ». Pour l'appel :
 - ce que se disent les appareils d'une même personne reste trente jours sur les
   relais. Un appareil retiré et une classe quittée s'y disent un an : un ordinateur
   peut rester éteint tout un été. Un appel n'y reste que deux jours, et ce qui sert à
-  relier une heure. La liste
-  de ses appareils, et ce que chacun a lu et dit sur leur fil, vivent sur l'appareil
-  tant qu'il en reste deux ;
+  relier une heure. Les fichiers d'une classe et d'un paquet y restent sept jours :
+  passé ce temps, un appareil les redemande. La liste de ses appareils, et ce que
+  chacun a lu et dit sur leur fil, vivent sur l'appareil tant qu'il en reste deux ;
 - la copie que rouvre la phrase de secours reste 180 jours sur les relais, et
   repart tant que l'app s'ouvre. Elle s'efface quand la personne l'arrête. La
   phrase et l'état de la copie vivent sur l'appareil jusqu'à ce qu'on l'efface.
@@ -1752,7 +1778,10 @@ nom de l'appareil. Elles disparaîtront avec lui.
 - `entre-appareils` : quand l'appareil a fini de lire leur fil (`lu`), les mots déjà lus et
   leur heure (`vus`), et, par classe, ce que les autres savent de ce que la personne y a fait
   (`gestes`), quand chacun l'a dite en entier (`entieres`), quand elle l'a quittée
-  (`quittees`) ;
+  (`quittees`), les noms des paquets à donner (`aDonner`) et de ceux qu'il attend, avec
+  l'heure où il les a demandés (`aRecevoir`), et l'heure depuis laquelle un autre appareil
+  les veut (`depuis`). Et les fichiers qu'un autre appareil demande (`fichiers`), et ceux
+  qu'il a demandés lui-même, un jour (`demandes`) ;
 - `delie` : quand un autre appareil a retiré celui-ci, jusqu'à ce que la personne l'ait lu.
 
 Un appareil remplacé garde ce qu'il avait, sans rien lire ni envoyer, jusqu'à ce que la
@@ -1849,10 +1878,11 @@ n'a pas le secret du fil. En plus :
   qui attendent le registre, et quand y retourner (`auRegistre`). Celles que
   l'appareil n'a pas exportées dans leur dernière version, une ligne chacune, la
   demi-journée puis la clé du formateur, et l'heure du dernier export
-  (`exports`, avec `reste` et `quand`) : ça ne sort pas de l'appareil. Les
-  annonces des appels que d'autres tiennent, le jour même, puis tant que la
-  feuille n'est pas là (`annoncesAppel`) : une absence attend la feuille de
-  l'autre groupe, jusqu'à la fin du jour. Ce que les responsables ont fait
+  (`exports`, avec `reste` et `quand`) : les autres responsables ne le savent
+  pas, seulement les autres appareils de la personne. Les annonces des appels
+  que d'autres tiennent, le jour même, puis tant que la feuille n'est pas là
+  (`annoncesAppel`) : une absence attend la feuille de l'autre groupe, jusqu'à
+  la fin du jour. Ce que les responsables ont fait
   d'une feuille ou d'une absence qui manque, avec qui et quand (`suites`). Chez
   un adjoint, l'heure de la première porte où il est (`venuLe`) : les feuilles
   d'avant ne lui ont pas été envoyées. Les corrections

@@ -3,14 +3,15 @@
 // ses classes. Tout s'arrête quand il ne reste qu'un appareil.
 
 import { sePresenter } from './cet-appareil';
-import { accueillir, congedier, entendre } from './classes';
-import { desserrer, serrer } from './coffre';
+import { accueillir, congedier, entendre, leSuivi } from './classes';
 import { type Contexte, aLeCoeurEntier } from './contexte';
 import { CLASSES_AU_PLUS, type ClasseGardee, appelGarde, classes, ecrire, lire, mesAppareils, noterMesAppareils, pourUnResponsable } from './etat';
-import { attendreLeFichier, confierLeFichier } from './fichiers';
+import { attendusDepuis, confierLeFichier, lireLeFichier } from './fichiers';
 import { UN_JOUR } from './lettres';
-import { MON_FIL, type Mot, type Recu, ecouterMonFil, unMot } from './mon-fil';
+import { type Attendus, CONNU, MON_FIL, type Mot, type Recu, ecouterMonFil, unMot } from './mon-fil';
 import { charger } from './pages';
+import { type Paquet, SANS_NOUVELLES_MS, desFichiers, enFichiers, partsDuPaquet } from './paquets';
+import { type Part, enParts, ensemble, octetsDe, sesGestes, socle } from './parts';
 import { aPartager, unirLesClasses } from './unir';
 
 /// Ce que cet appareil a lu et dit sur le fil.
@@ -25,88 +26,35 @@ interface Connu {
   entieres: Record<string, number>;
   /// Les classes qu'elle a quittées, et quand.
   quittees: Record<string, number>;
+  /// Par classe à redire en entier, depuis quand il lui en manque les paquets.
+  depuis: Record<string, number>;
+  /// Par classe, les paquets que cet appareil doit donner, et ceux qu'il attend.
+  aDonner: Record<string, string[]>;
+  aRecevoir: Attendus;
+  /// Les fichiers qu'on lui demande, et ceux qu'il a demandés, et quand.
+  fichiers: string[];
+  demandes: Record<string, number>;
 }
-const CLE = 'entre-appareils';
-const connu = (): Connu => ({ vus: {}, gestes: {}, entieres: {}, quittees: {}, ...lire<Connu>(CLE) });
+const connu = (): Connu => ({ vus: {}, gestes: {}, entieres: {}, quittees: {}, depuis: {}, aDonner: {}, aRecevoir: {}, fichiers: [], demandes: {}, ...lire<Connu>(CONNU) });
+/// Une classe qu'elle a quittée.
+const oublier = (c: Connu, code: string): void => [c.gestes, c.depuis, c.aDonner, c.aRecevoir].forEach((table) => delete table[code]);
 function noter(changer: (c: Connu) => void): void {
   const c = connu();
   changer(c);
-  ecrire(CLE, c);
+  ecrire(CONNU, c);
 }
 
-// Un relais garde un mot trente jours : au-delà, un appareil resté fermé en a manqué.
-const VINGT_CINQ_JOURS_MS = 25 * UN_JOUR * 1000;
-const UN_MOIS_ET_PLUS_MS = 32 * UN_JOUR * 1000;
+const UN_JOUR_MS = UN_JOUR * 1000;
+// Un relais garde un mot trente jours, et un fichier sept : au-delà, un appareil resté fermé en a manqué.
+const VINGT_CINQ_JOURS_MS = 25 * UN_JOUR_MS;
+const UN_MOIS_ET_PLUS_MS = 32 * UN_JOUR_MS;
+const SEPT_JOURS_MS = 7 * UN_JOUR_MS;
 // Plusieurs gestes de suite partent ensemble, et ce que rend un relais se lit d'un coup.
 const REUNIR_MS = 2000;
 const TOUT_LIRE_MS = 300;
-// Un fichier que les relais n'ont plus : au bout de ce temps, l'appareil le redemande.
-const SANS_NOUVELLES_MS = 45_000;
-// Un mot chiffré tient dans un événement de 64 Ko, et un fichier dans un million d'octets.
+// Un mot chiffré tient dans un événement de 64 Ko.
 const DANS_UN_MOT = 40_000;
-const DANS_UN_FICHIER = 900_000;
-
-const octetsDe = (texte: string): number => new TextEncoder().encode(texte).length;
-const fin = (texte: string): string => texte.slice(-10);
-
-type Part = Partial<ClasseGardee>;
-/// Ce qu'une personne a fait dans une classe et que ses autres appareils n'apprennent que d'elle : une marque
-/// courte, et la part de la classe qui le dit. Un responsable écrit le reste à tous les responsables, lui compris.
-function sesGestes(c: Part, role = c.role): [marque: string, la: Part][] {
-  const lus = (c.messages ?? []).filter((m) => !m.nouveau).map((m): [string, Part] => [`m${m.quand}${fin(m.de)}`, { messages: [m] }]);
-  if (role !== 'apprenant') {
-    const invitations = (c.invitations ?? []).map((i): [string, Part] => [`i${fin(i.jeton)}`, { invitations: [i] }]);
-    const eteint = c.questionnaireEteint;
-    return [...lus, ...invitations, ...(eteint ? [[`q${fin(eteint)}`, { questionnaireEteint: eteint }] as [string, Part]] : [])];
-  }
-  return [
-    ...lus,
-    ...(c.nom ? [[`n${fin(c.nom)}`, { nom: c.nom }] as [string, Part]] : []),
-    ...(c.presences ?? []).map((p): [string, Part] => [`p${fin(p.presence)}`, { presences: [p] }]),
-    ...(c.justifications ?? []).map((j): [string, Part] => [`j${j.quand}`, { justifications: [j] }]),
-    ...(c.documents ?? []).flatMap((d): [string, Part][] => [
-      ...(d.lu ? [[`l${fin(d.id)}`, { documents: [d] }] as [string, Part]] : []),
-      ...(d.signature ? [[`s${fin(d.signature.texte)}`, { documents: [d] }] as [string, Part]] : []),
-    ]),
-    ...(c.demandesSuivies ?? []).flatMap((d): [string, Part][] => (d.reponse ? [[`r${fin(d.reponse.texte)}`, { demandesSuivies: [d] }]] : [])),
-    ...(c.maRecherche?.points ?? []).map((p): [string, Part] => [`t${fin(p.texte)}`, { maRecherche: { points: [p] } }]),
-  ];
-}
-/// Plusieurs parts en une. La même chose, deux fois, n'y est qu'une.
-function ensemble(parts: Part[]): Part {
-  const la: Record<string, unknown> = {};
-  const points = parts.flatMap((p) => p.maRecherche?.points ?? []);
-  for (const part of parts) for (const [champ, x] of Object.entries(part)) la[champ] = Array.isArray(x) ? [...new Set([...((la[champ] as unknown[]) ?? []), ...x])] : x;
-  return points.length ? { ...la, maRecherche: { points } } : la;
-}
-
-const socle = ({ code, secrets, role, porte, passations, fil, acceptation, demande }: ClasseGardee): ClasseGardee => ({ code, secrets, role, porte, passations, fil, acceptation, demande });
-/// Une classe trop longue pour un fichier, en plusieurs parts. Chacune dit de quoi l'ouvrir : elles arrivent dans
-/// n'importe quel ordre.
-function enParts(la: Part): Part[] {
-  if (!la.porte || octetsDe(JSON.stringify(la)) <= DANS_UN_FICHIER) return [la];
-  const base = socle(la as ClasseGardee);
-  const debut = octetsDe(JSON.stringify(base));
-  const parts: Record<string, unknown>[] = [];
-  let poids = Infinity;
-  const ajouter = (champ: string, x: unknown, enListe: boolean) => {
-    const sien = octetsDe(JSON.stringify(x));
-    if (poids + sien > DANS_UN_FICHIER) {
-      parts.push({ ...base });
-      poids = debut;
-    }
-    const part = parts[parts.length - 1];
-    if (enListe) ((part[champ] ??= []) as unknown[]).push(x);
-    else part[champ] = x;
-    poids += sien;
-  };
-  for (const [champ, x] of Object.entries(la)) {
-    if (champ in base) continue;
-    if (Array.isArray(x)) for (const un of x) ajouter(champ, un, true);
-    else ajouter(champ, x, false);
-  }
-  return parts as Part[];
-}
+const FICHIERS_PAR_MOT = 40;
 
 let arreter: (() => void) | undefined;
 
@@ -120,26 +68,60 @@ export function suivreMesAppareils(ctx: Contexte): void {
 
   // Une chose à la fois : une classe entière peut peser plusieurs fichiers.
   const ratees = new Set<string>();
-  const direLaClasse = async (code: string, classe: Part, entiere?: true) => {
+  const direLaClasse = async (code: string, classe: Part, entiere?: true, paquets?: string[]) => {
     const la = aPartager(classe);
-    if (octetsDe(JSON.stringify(la)) <= DANS_UN_MOT) return dire({ t: 'classe', code, entiere, la });
-    const fichiers: string[] = [];
-    for (const part of enParts(la)) {
-      const octets = await serrer(JSON.stringify(part));
-      const fichier = coeur.nouveau_fichier('classe.json.gz', 'application/gzip', octets);
-      await confierLeFichier(coeur, relais, fichier, octets);
-      fichiers.push(fichier);
-    }
-    if (!arrete) dire({ t: 'classe', code, entiere, fichiers });
+    if (octetsDe(JSON.stringify([la, paquets])) <= DANS_UN_MOT) return dire({ t: 'classe', code, entiere, la, paquets });
+    const fichiers = await enFichiers(coeur, relais, enParts(la));
+    if (!arrete) dire({ t: 'classe', code, entiere, fichiers, paquets });
   };
   /// Celui qui vient de recevoir la classe suit aussi l'appel qui s'y fait.
   const direSonAppel = (code: string) => {
     const garde = appelGarde(code);
     if (garde) dire({ t: 'appel', code, journal: garde.journal, secret: garde.secret });
   };
+  // Une classe entière et ses paquets se lisent dans une classe ouverte : à l'ouverture de la page, elle ne l'est pas
+  // encore.
+  let pasOuverte = false;
+  /// Le premier fichier, ou le premier paquet, qu'un autre appareil attend de celui-ci. Il ne l'a pas toujours.
+  const aDonner = (): (() => Promise<void>) | undefined => {
+    const { fichiers, aDonner: noms } = connu();
+    const [texte] = fichiers;
+    if (texte) {
+      return async () => {
+        try {
+          const octets = await lireLeFichier(coeur.lire_fichier(texte).empreinte);
+          if (octets) await confierLeFichier(coeur, relais, texte, octets);
+        } catch (e) {
+          console.error(e);
+        }
+        if (!arrete) noter((c) => (c.fichiers = c.fichiers.filter((x) => x !== texte)));
+      };
+    }
+    for (const [code, [nom]] of Object.entries(noms)) {
+      const suivi = leSuivi(code);
+      if (!suivi) pasOuverte = true;
+      const paquets = suivi?.paquets;
+      if (!paquets) continue;
+      return async () => {
+        try {
+          const textes = await enFichiers(coeur, relais, partsDuPaquet(await paquets.lire(nom)));
+          if (!arrete) dire({ t: 'paquet', code, nom, fichiers: textes });
+        } catch (e) {
+          console.error(e);
+        }
+        if (arrete) return;
+        noter((c) => {
+          const reste = (c.aDonner[code] ?? []).filter((x) => x !== nom);
+          if (reste.length) c.aDonner[code] = reste;
+          else delete c.aDonner[code];
+        });
+      };
+    }
+    return undefined;
+  };
   /// La première chose que les autres appareils ne savent pas.
   const aDire = (): (() => void | Promise<void>) | undefined => {
-    const { gestes } = connu();
+    const { gestes, depuis } = connu();
     const derniere = lire<string>('derniere-classe');
     const siennes = [...classes()].sort((a, b) => Number(b.code === derniere) - Number(a.code === derniere));
     const quittee = Object.keys(gestes).find((code) => !siennes.some((c) => c.code === code));
@@ -147,7 +129,7 @@ export function suivreMesAppareils(ctx: Contexte): void {
       return () => {
         dire({ t: 'quittee', code: quittee });
         noter((c) => {
-          delete c.gestes[quittee];
+          oublier(c, quittee);
           c.quittees[quittee] = Date.now();
         });
       };
@@ -156,14 +138,23 @@ export function suivreMesAppareils(ctx: Contexte): void {
       const { code } = classe;
       // La copie d'une classe dont la base n'est pas encore relue ne dit pas tout.
       if (classe.enBase || ratees.has(code)) continue;
+      // Le navigateur en a effacé la base : un autre appareil l'a peut-être encore en entier.
+      if (classe.effacee && !redemandees.has(code)) return () => redemander([code]);
       const tous = sesGestes(classe);
       const connus = gestes[code] && new Set(gestes[code]);
       const neufs = connus ? tous.filter(([marque]) => !connus.has(marque)) : undefined;
       if (neufs && !neufs.length) continue;
+      const suivi = leSuivi(code);
+      if (!neufs && !suivi) {
+        pasOuverte = true;
+        continue;
+      }
       return async () => {
         const quand = Date.now();
+        let paquets: string[] | undefined;
         try {
-          await direLaClasse(code, neufs ? ensemble(neufs.map(([, la]) => la)) : classe, neufs ? undefined : true);
+          if (!neufs) paquets = await suivi!.paquets?.noms(depuis[code] ?? 0);
+          await direLaClasse(code, neufs ? ensemble(neufs.map(([, la]) => la)) : classe, neufs ? undefined : true, paquets);
         } catch (e) {
           console.error(e);
           ratees.add(code);
@@ -172,22 +163,35 @@ export function suivreMesAppareils(ctx: Contexte): void {
         if (arrete) return;
         if (!neufs) direSonAppel(code);
         noter((c) => {
+          // On l'a redemandée entre-temps, et il en manquait depuis plus longtemps : elle repart.
+          if (!neufs && (c.depuis[code] ?? 0) < (depuis[code] ?? 0)) return;
           c.gestes[code] = [...new Set([...(c.gestes[code] ?? []), ...tous.map(([marque]) => marque)])];
-          if (!neufs) c.entieres[`${code} ${miens().moi}`] = quand;
+          if (neufs) return;
+          c.entieres[`${code} ${miens().moi}`] = quand;
+          delete c.depuis[code];
+          if (paquets?.length) c.aDonner[code] = [...new Set([...paquets, ...(c.aDonner[code] ?? [])])];
         });
       };
     }
     return undefined;
   };
-  let parle = false;
+  const uneParUne = (suivante: () => (() => void | Promise<void>) | undefined) => {
+    let enCours = false;
+    return async () => {
+      if (enCours) return;
+      enCours = true;
+      for (let suite = suivante(); suite && !arrete; suite = suivante()) await suite();
+      enCours = false;
+    };
+  };
+  // Un paquet met parfois une minute à partir : ce que la personne fait pendant ce temps ne l'attend pas.
+  const [lesMots, lesPaquets] = [uneParUne(aDire), uneParUne(aDonner)];
   let prevu: ReturnType<typeof setTimeout> | undefined;
   const toutDire = async () => {
     clearTimeout(prevu);
     prevu = undefined;
-    if (parle) return;
-    parle = true;
-    for (let suite = aDire(); suite && !arrete; suite = aDire()) await suite();
-    parle = false;
+    await lesMots();
+    await lesPaquets();
   };
   const bientot = () => {
     if (!arrete) prevu ??= setTimeout(toutDire, REUNIR_MS);
@@ -196,21 +200,55 @@ export function suivreMesAppareils(ctx: Contexte): void {
     if (document.hidden && prevu) void toutDire();
   };
 
+  type DUneClasse = Extract<Recu, { t: 'classe' | 'paquet' | 'exportees' }>;
   const aLire = new Map<string, Recu & { parts?: Part[] }>();
-  /// Les classes dont il manque un morceau ici, et depuis quand.
-  const manquent = new Map<string, number>();
+  /// Ce qui attend que sa classe arrive, ou s'ouvre.
+  const enAvance = new Map<string, DUneClasse>();
+  /// Les classes que cet appareil n'a pas encore, et depuis quand il le sait.
+  const inconnues = new Map<string, number>();
   const redemandees = new Set<string>();
-  /// Ce que la personne a fait dans une classe que cet appareil n'a pas encore.
-  const enAvance = new Map<string, Extract<Recu, { t: 'classe' }>>();
-  const manque = (code: string) => manquent.has(code) || manquent.set(code, Date.now());
+  const redemander = (codes: string[]) => {
+    const neufs = codes.filter((code) => !redemandees.has(code));
+    neufs.forEach((code) => redemandees.add(code));
+    if (neufs.length) dire({ t: 'redemande', codes: neufs });
+  };
+  /// Des paquets que les relais n'ont plus, par code et par nom.
+  const perdus = new Map<string, [code: string, nom: string]>();
+  const redemanderDesPaquets = (paquets: [code: string, nom: string][]) => {
+    if (!paquets.length) return;
+    dire({ t: 'manque', paquets });
+    noter((c) => {
+      for (const [code, nom] of paquets) if (c.aRecevoir[code]?.[nom]) c.aRecevoir[code][nom] = Date.now();
+    });
+  };
 
-  const attendreLesFichiers = async (id: string, mot: Extract<Recu, { t: 'classe' }>) => {
-    manque(mot.code);
-    const parts = await Promise.all(
-      mot.fichiers!.map((texte) => new Promise<Uint8Array>((ok) => attendreLeFichier(coeur, relais, texte, ok)).then(async (octets) => JSON.parse(await desserrer(octets)) as Part)),
-    );
+  const attendreLesParts = async (id: string, mot: Extract<Recu, { t: 'classe' }>) => {
+    const parts = await desFichiers<Part>(coeur, relais, mot.fichiers!);
+    if (arrete) return;
+    if (!parts) return redemander([mot.code]);
     aLire.set(id, { ...mot, fichiers: undefined, parts });
     lireBientot();
+  };
+  const plusTard = (id: string, mot: DUneClasse): false => {
+    enAvance.set(id, mot);
+    return false;
+  };
+  // Les paquets se rangent l'un après l'autre : ceux d'une année pèsent plusieurs mégaoctets.
+  let rangement = Promise.resolve();
+  let aRanger = 0;
+  const ranger = async (id: string, { code, nom, fichiers, quand }: Extract<Recu, { t: 'paquet' }>) => {
+    if (arrete) return;
+    const parts = await desFichiers<Paquet>(coeur, relais, fichiers);
+    if (!parts && !arrete) redemanderDesPaquets([[code, nom]]);
+    for (const part of parts ?? []) await leSuivi(code)?.paquets?.ranger(nom, part);
+    if (arrete) return;
+    noter((c) => {
+      c.vus[id] = quand;
+      if (!parts || !c.aRecevoir[code]) return;
+      delete c.aRecevoir[code][nom];
+      if (!Object.keys(c.aRecevoir[code]).length) delete c.aRecevoir[code];
+    });
+    if (parts) leSuivi(code)?.actualiser();
   };
   /// Réunit une part d'une classe à ce qu'on en sait ici. Faux si elle ne suffit pas à l'ouvrir.
   const prendre = async (code: string, la: Part): Promise<boolean> => {
@@ -229,49 +267,83 @@ export function suivreMesAppareils(ctx: Contexte): void {
     accueillir(unirLesClasses(ctx, ici ?? socle(la as ClasseGardee), la));
     const role = ici?.role ?? la.role;
     noter((c) => {
-      c.gestes[code] = [...new Set([...(c.gestes[code] ?? []), ...sesGestes(la, role).map(([marque]) => marque)])];
+      // Celle qu'on lui a redemandée reste à redire en entier.
+      if (c.gestes[code] !== null) c.gestes[code] = [...new Set([...(c.gestes[code] ?? []), ...sesGestes(la, role).map(([marque]) => marque)])];
     });
-    for (const [id, mot] of enAvance) if (mot.code === code && enAvance.delete(id)) aLire.set(id, mot);
     return true;
   };
   /// Vrai si le mot a servi, ou ne servira jamais. Sinon, il se relit à l'ouverture suivante.
   const lireUn = async (id: string, mot: Recu & { parts?: Part[] }): Promise<boolean> => {
     const { relie, autres, moi } = miens();
+    // Celui qui tient la place répond à tous. Un appareil relié ne répond qu'à lui.
+    const pourMoi = !relie || mot.de === autres[0]?.id;
+    if ('code' in mot && mot.quand <= (connu().quittees[mot.code] ?? 0)) return true;
     if (mot.t === 'classe') {
-      const { code, de, quand } = mot;
-      const { quittees, entieres } = connu();
-      // Elle l'a quittée depuis, ou le même appareil l'a redite depuis, en entier.
-      if (quand <= (quittees[code] ?? 0) || quand < (entieres[`${code} ${de}`] ?? 0)) return true;
+      const { code, de, quand, paquets } = mot;
+      // Le même appareil l'a redite depuis, en entier.
+      if (quand < (connu().entieres[`${code} ${de}`] ?? 0)) return true;
+      // Ses paquets s'annoncent avant qu'elle soit là : leurs mots n'attendent pas les fichiers de la classe.
+      if (paquets?.length && !mot.parts) {
+        const maintenant = Date.now();
+        noter((c) => (c.aRecevoir[code] = { ...c.aRecevoir[code], ...Object.fromEntries(paquets.map((nom) => [nom, maintenant])) }));
+      }
       if (mot.fichiers) {
-        void attendreLesFichiers(id, mot).catch((e) => console.error(e));
+        void attendreLesParts(id, mot).catch((e) => console.error(e));
         return false;
       }
       for (const la of mot.parts ?? [mot.la ?? {}]) {
         if (await prendre(code, la)) continue;
-        manque(code);
+        if (!inconnues.has(code)) inconnues.set(code, Date.now());
         enAvance.set(id, mot);
         return false;
       }
-      manquent.delete(code);
+      inconnues.delete(code);
       if (mot.entiere) {
-        noter((c) => {
-          c.entieres[`${code} ${de}`] = quand;
-        });
+        noter((c) => (c.entieres[`${code} ${de}`] = quand));
         if (relie && !miens().servi) noterMesAppareils({ ...miens(), servi: true });
+        const ici = classes().find((c) => c.code === code);
+        if (ici?.effacee) accueillir({ ...ici, effacee: undefined });
       }
+    } else if (mot.t === 'paquet') {
+      const { code, nom, quand } = mot;
+      const suivi = leSuivi(code);
+      if (!suivi) return plusTard(id, mot);
+      if (!suivi.paquets) return false;
+      if (Date.now() - quand > SEPT_JOURS_MS) {
+        if (connu().aRecevoir[code]?.[nom]) perdus.set(`${code} ${nom}`, [code, nom]);
+        return true;
+      }
+      perdus.delete(`${code} ${nom}`);
+      aRanger++;
+      rangement = rangement.then(() => ranger(id, mot)).catch((e) => console.error(e)).finally(() => aRanger--);
+      return false;
+    } else if (mot.t === 'exportees') {
+      const suivi = leSuivi(mot.code);
+      if (!suivi) return plusTard(id, mot);
+      if (!suivi.exportees) return false;
+      suivi.exportees(mot.feuilles, mot.quand);
     } else if (mot.t === 'quittee') {
       const { code, quand } = mot;
-      if (quand <= (connu().quittees[code] ?? 0)) return true;
       noter((c) => {
         c.quittees[code] = quand;
-        delete c.gestes[code];
+        oublier(c, code);
       });
       congedier(code);
     } else if (mot.t === 'redemande') {
-      // Celui qui tient la place répond à tous. Un appareil relié ne répond qu'à lui.
-      if (relie && mot.de !== autres[0]?.id) return true;
+      if (!pourMoi) return true;
       noter((c) => {
-        for (const code of mot.codes ?? Object.keys(c.gestes)) if (code in c.gestes && (c.entieres[`${code} ${moi}`] ?? 0) < mot.quand) c.gestes[code] = null;
+        for (const code of mot.codes ?? Object.keys(c.gestes)) {
+          if (!(code in c.gestes) || (c.entieres[`${code} ${moi}`] ?? 0) >= mot.quand) continue;
+          c.gestes[code] = null;
+          c.depuis[code] = Math.min(mot.depuis ?? 0, c.depuis[code] ?? Infinity);
+        }
+      });
+    } else if (mot.t === 'manque') {
+      if (!pourMoi) return true;
+      const siennes = classes().map((c) => c.code);
+      noter((c) => {
+        c.fichiers = [...new Set([...c.fichiers, ...(mot.fichiers ?? [])])];
+        for (const [code, nom] of mot.paquets ?? []) if (siennes.includes(code)) c.aDonner[code] = [...new Set([...(c.aDonner[code] ?? []), nom])];
       });
     } else if (mot.t === 'principal') {
       const { sorte, navigateur, depuis } = mot;
@@ -297,6 +369,8 @@ export function suivreMesAppareils(ctx: Contexte): void {
       }
     }
     lit = false;
+    redemanderDesPaquets([...perdus.values()]);
+    perdus.clear();
     bientot();
   };
   const lireBientot = () => {
@@ -335,19 +409,34 @@ export function suivreMesAppareils(ctx: Contexte): void {
       noterMesAppareils({ ...miens(), autres: autres.filter((a) => !partis.includes(a)) });
       return;
     }
+    if (pasOuverte) {
+      pasOuverte = false;
+      bientot();
+    }
+    for (const [id, mot] of enAvance) {
+      if (!leSuivi(mot.code)) continue;
+      enAvance.delete(id);
+      aLire.set(id, mot);
+      lireBientot();
+    }
     if (!relais.aLu(MON_FIL) || lit || lecture) return;
-    const { lu } = connu();
-    if (Date.now() - (lu ?? 0) > UN_JOUR * 1000) {
-      if (lu && Date.now() - lu > VINGT_CINQ_JOURS_MS) dire({ t: 'redemande' });
+    redemander([...inconnues].flatMap(([code, depuis]) => (Date.now() - depuis > SANS_NOUVELLES_MS ? [code] : [])));
+    const { lu, demandes, aRecevoir } = connu();
+    const depuisHier = (quand = 0) => Date.now() - quand > UN_JOUR_MS;
+    if (depuisHier(lu)) {
+      if (lu && Date.now() - lu > VINGT_CINQ_JOURS_MS) dire({ t: 'redemande', depuis: lu });
+      if (!aRanger) redemanderDesPaquets(Object.entries(aRecevoir).flatMap(([code, noms]) => Object.keys(noms).flatMap((nom): [string, string][] => (depuisHier(noms[nom]) ? [[code, nom]] : []))));
       noter((c) => {
         c.lu = Date.now();
         for (const [id, quand] of Object.entries(c.vus)) if (Date.now() - quand > UN_MOIS_ET_PLUS_MS) delete c.vus[id];
+        for (const [texte, quand] of Object.entries(c.demandes)) if (depuisHier(quand)) delete c.demandes[texte];
       });
     }
-    const codes = [...manquent].flatMap(([code, depuis]) => (Date.now() - depuis > SANS_NOUVELLES_MS && !redemandees.has(code) ? [code] : []));
-    if (!codes.length) return;
-    codes.forEach((code) => redemandees.add(code));
-    dire({ t: 'redemande', codes });
+    const fichiers = relais.aLu('fichiers') ? attendusDepuis(SANS_NOUVELLES_MS).filter((texte) => depuisHier(demandes[texte.slice(-20)])) : [];
+    if (!fichiers.length) return;
+    const lot = fichiers.slice(0, FICHIERS_PAR_MOT);
+    dire({ t: 'manque', fichiers: lot });
+    noter((c) => lot.forEach((texte) => (c.demandes[texte.slice(-20)] = Date.now())));
   };
 
   const finir = () => {
@@ -360,7 +449,7 @@ export function suivreMesAppareils(ctx: Contexte): void {
     removeEventListener('garde', bientot);
     document.removeEventListener('visibilitychange', auPlusVite);
     relais.taire(MON_FIL);
-    ecrire(CLE, null);
+    ecrire(CONNU, null);
     if (!mesAppareils()?.relie) ecrire('appareils', null);
   };
   arreter = finir;
@@ -373,6 +462,7 @@ export function suivreMesAppareils(ctx: Contexte): void {
     noterMesAppareils(reste);
     dire({ t: 'principal', ...sePresenter(), depuis: Date.now() });
     dire({ t: 'redemande' });
+    for (const { code } of classes()) redemandees.add(code);
   }
   bientot();
 }
@@ -381,6 +471,7 @@ export function suivreMesAppareils(ctx: Contexte): void {
 export function toutDonner(ctx: Contexte): void {
   noter((c) => {
     c.gestes = {};
+    c.aDonner = {};
   });
   suivreMesAppareils(ctx);
   dispatchEvent(new Event('garde'));

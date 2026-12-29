@@ -36,6 +36,9 @@ export interface FeuilleEntiere extends FeuilleGardee {
   preuves: PreuveDuRegistre[];
 }
 
+/// Une feuille telle que la donne un autre appareil : le reste se lit dans son journal.
+export type FeuilleProuvee = Pick<FeuilleEntiere, 'journal' | 'porte' | 'preuves'>;
+
 /// Une preuve du registre public : quand elle a été demandée, et combien de lignes du journal elle date.
 export interface PreuveDuRegistre {
   texte: string;

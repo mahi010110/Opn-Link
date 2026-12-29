@@ -13,6 +13,7 @@ import { aLOrdinateur } from './fenetres';
 import { type Colonne, grilleDeLaClasse } from './grille';
 import { garderPourLongtemps } from './magasin';
 import { type Page, charger } from './pages';
+import { deLAutreAppareil, moisAttendus } from './paquets';
 import { estComplete } from './registre';
 import { deborde, grilleHtml, laDemiJournee, nomDeLaSemaine } from './semaine';
 import { codeDe, enumerer } from './textes';
@@ -173,6 +174,15 @@ export function ecransDesFeuilles(o: PourLesEcransDesFeuilles) {
     return grilleDeLaClasse({ nom: `Présences, ${nomDuMois(mois)}`, colonnes, apprenants: o.apprenants(), compte: { titre: 'abs.', de: (cle) => `${absences(cle) || ''}` } });
   };
 
+  /// Un autre appareil de la personne n'a pas encore donné toutes les feuilles à celui-ci.
+  const arriventEncore = (): string => {
+    const attendus = moisAttendus(o.classe().code);
+    if (!attendus.length) return '';
+    const dEux = `${deLAutreAppareil()}, quand l’app y est ouverte`;
+    if (!duMois.length) return `<p class="mono">Les feuilles arrivent ${dEux}.</p>`;
+    return `<p class="mono">D’autres feuilles arrivent encore ${dEux} : ${attendus.length > 3 ? `${attendus.length} mois` : enumerer(attendus.map((m) => nomDuMois(m, mois)))}.</p>`;
+  };
+
   /// L'onglet « Présences » de la classe : un mois à la fois.
   const onglet = (): { contenu: string; touche?: string; erreur?: string; legende?: string } => {
     // Au bureau du centre, une classe s'ouvre ici : ses feuilles se lisent d'abord.
@@ -180,7 +190,7 @@ export function ecransDesFeuilles(o: PourLesEcransDesFeuilles) {
       premiereLecture ??= ouvrir().then(o.redessiner);
       return { contenu: '' };
     }
-    if (!duMois.length) return { contenu: '<p class="mono">Pas encore de feuille. Elle arrive ici quand un appel est clos.</p>' };
+    if (!duMois.length) return { contenu: arriventEncore() || '<p class="mono">Pas encore de feuille. Elle arrive ici quand un appel est clos.</p>' };
     const ici = tous.indexOf(mois);
     const [avant, apres] = [tous[ici - 1], tous[ici + 1]];
     const enCours = mois === moisDe(o.maintenant().date);
@@ -188,7 +198,7 @@ export function ecransDesFeuilles(o: PourLesEcransDesFeuilles) {
     const enGrille = aLOrdinateur();
     return {
       contenu: `<section class="bloc"><h2 class="gros">${enMajuscule(nomDuMois(mois))}</h2>
-        ${avant || apres ? `<div class="note-gestes">${avant ? `<button class="btn" id="mois-avant" data-geste="mois" data-mois="${avant}">${ic('chevron-left')}${enMajuscule(nomDuMois(avant, mois))}</button>` : ''}${apres ? `<button class="btn" id="mois-apres" data-geste="mois" data-mois="${apres}">${enMajuscule(nomDuMois(apres, mois))}${ic('chevron-right')}</button>` : ''}</div>` : ''}</section>
+        ${avant || apres ? `<div class="note-gestes">${avant ? `<button class="btn" id="mois-avant" data-geste="mois" data-mois="${avant}">${ic('chevron-left')}${enMajuscule(nomDuMois(avant, mois))}</button>` : ''}${apres ? `<button class="btn" id="mois-apres" data-geste="mois" data-mois="${apres}">${enMajuscule(nomDuMois(apres, mois))}${ic('chevron-right')}</button>` : ''}</div>` : ''}${arriventEncore()}</section>
         ${enGrille ? grille() : lesSemaines()}`,
       legende: enGrille && duMois.some((f) => f.absents.length) ? 'A : absence · J : absence justifiée' : undefined,
       erreur: ligneDeLErreur(),

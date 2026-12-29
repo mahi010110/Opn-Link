@@ -65,12 +65,15 @@ export async function surLesRelais(coeur: Coeur, relais: Relais, texte: string, 
   return entier ? Math.min(...morceaux.map((e) => e.created_at)) : undefined;
 }
 
-/// Attend un fichier, et le rend une fois entier et vérifié. Rend de quoi arrêter d'attendre.
-export function attendreLeFichier(coeur: Coeur, relais: Relais, texte: string, rappel: (octets: Uint8Array) => void): () => void {
+/// Attend un fichier, et le rend une fois entier et vérifié. `avance` apprend l'arrivée de chaque morceau. Rend de
+/// quoi arrêter d'attendre.
+export function attendreLeFichier(coeur: Coeur, relais: Relais, texte: string, rappel: (octets: Uint8Array) => void, avance?: () => void): () => void {
   const arrivage = new coeur.Arrivage(texte);
   const arreter = ecouterLesMorceaux(relais, coeur.lire_fichier(texte).etiquette, (morceau) => {
     try {
-      if (arrivage.ajouter(morceau)) return;
+      const manquent = arrivage.ajouter(morceau);
+      avance?.();
+      if (manquent) return;
       const octets = arrivage.octets();
       arreter();
       rappel(octets);
@@ -80,6 +83,11 @@ export function attendreLeFichier(coeur: Coeur, relais: Relais, texte: string, r
   });
   return arreter;
 }
+
+// Ce qu'attend l'appareil, toutes classes confondues, et depuis quand.
+const attente = new Map<string, number>();
+/// Les fichiers qui se font attendre depuis plus longtemps que ça.
+export const attendusDepuis = (ms: number): string[] => [...attente].flatMap(([texte, depuis]) => (Date.now() - depuis > ms ? [texte] : []));
 
 /// Les fichiers que cet appareil attend des relais. `suivre` reçoit la liste de ceux qui manquent, et
 /// `arriver` apprend lequel vient d'être gardé, entier.
@@ -91,13 +99,16 @@ export function fichiersAttendus(coeur: Coeur, relais: Relais, arriver: (texte: 
         if (textes.includes(texte)) continue;
         arreter();
         attendus.delete(texte);
+        attente.delete(texte);
       }
       for (const texte of textes) {
         if (attendus.has(texte)) continue;
         const garderPuisDire = async (octets: Uint8Array) => {
+          attente.delete(texte);
           await garderLeFichier(coeur.lire_fichier(texte).empreinte, octets);
           if (attendus.delete(texte)) arriver(texte);
         };
+        attente.set(texte, Date.now());
         attendus.set(texte, attendreLeFichier(coeur, relais, texte, garderPuisDire));
       }
     },

@@ -14,6 +14,7 @@ import { type Lettre, distribuer, recevoir } from './lettres';
 import { type Correspondance, afficherLesMessages } from './messages';
 import type { DUnAppel } from './mon-fil';
 import { attendreLeReseau, charger, oublierLeLien, prendreLaDerniereVersion } from './pages';
+import type { Paquets } from './paquets';
 import { enTitre } from './textes';
 import { afficher, cetAppareil, dateIso, esc, horaire, ic, jour, lAppareil, sousLeDoigt } from './vue';
 
@@ -56,6 +57,10 @@ export interface Suivi {
   prendre?(classe: ClasseGardee): void;
   /// Chez un responsable : ce qu'un autre de ses appareils dit d'un appel de la classe.
   entendre?(mot: DUnAppel): void;
+  /// Chez un responsable : ce qu'il garde de la classe à part d'elle.
+  paquets?: Paquets;
+  /// Chez un responsable : les feuilles d'un PDF enregistré sur un autre de ses appareils.
+  exportees?(feuilles: string[], quand: number): void;
 }
 
 /// Ce que l'app offre au suivi d'une classe.
@@ -234,6 +239,8 @@ function suivreLaBoite(): void {
     if ('code' in l && l.code && !suivis.has(l.code) && plusieursAppareils() && lettresEnAvance.length < EN_AVANCE_AU_PLUS) lettresEnAvance.push(l);
   });
 }
+/// La classe telle qu'elle est ouverte sur cet appareil, une fois qu'elle l'est.
+export const leSuivi = (code: string): Suivi | undefined => suivis.get(code);
 /// Ce qu'un autre appareil de la personne dit d'un appel.
 export function entendre(mot: DUnAppel): void {
   const suivi = suivis.get(mot.code);

@@ -7,9 +7,10 @@ import type { Appel, CoeurEntier } from './coeur';
 import type { ContexteEntier } from './contexte';
 import { type Creneau, enTexte, pareil, plusJours } from './creneaux';
 import { type ClasseGardee, type Correction, type CorrectionEnAttente, plusieursAppareils } from './etat';
-import { type FeuilleEntiere, type FeuilleGardee, type PreuveDuRegistre, avecLaFeuille, dejaGardee, huitSemainesAvant, lireFeuille, sansVerifier } from './feuilles';
+import { type FeuilleEntiere, type FeuilleGardee, type FeuilleProuvee, type PreuveDuRegistre, avecLaFeuille, dejaGardee, huitSemainesAvant, lireFeuille, sansVerifier } from './feuilles';
 import { type Lettre, envoyerPourUnMois } from './lettres';
 import { magasin } from './magasin';
+import { direAuxMiens } from './mon-fil';
 import { direLaPreuve } from './partage';
 import { completer, deposer, estComplete } from './registre';
 import { dateIso } from './vue';
@@ -43,6 +44,9 @@ interface LettreDePreuve {
   contenu: Creneau & { longueur: number; preuve: string };
 }
 
+/// Une feuille, à une certaine longueur de son journal.
+type Version = Creneau & { par: string; longueur: number };
+
 export type FeuillesCloses = ReturnType<typeof lesFeuillesCloses>;
 
 export function lesFeuillesCloses(o: PourLesFeuilles) {
@@ -55,11 +59,20 @@ export function lesFeuillesCloses(o: PourLesFeuilles) {
     return (await entieres.cles()).filter((cle) => cle.startsWith(`${code} `)).map((cle) => ({ cle, date: cle.split(' ')[1] }));
   };
   const responsable = (cle: string) => o.porte().responsables.some((r) => r.cle === cle);
-  // Cet appareil a une version de ces feuilles qu'il n'a pas exportée.
+  // Cet appareil a une version de ces feuilles qui n'est pas exportée.
   const repere = (f: Creneau & { par: string }) => `${enTexte(f)} ${f.par}`;
   const aExporter = (feuilles: (Creneau & { par: string })[]): Partial<ClasseGardee> => {
     const { exports } = o.classe();
     return { exports: { ...exports, reste: [...new Set([...(exports?.reste ?? []), ...feuilles.map(repere)])] } };
+  };
+  // Un autre appareil de la personne dit parfois ce qu'il a exporté avant que la feuille arrive ici.
+  const exporteesEnAvance = new Map<string, number>();
+  /// Ces feuilles sont dans les fichiers du centre. Une version plus longue, arrivée entre-temps, n'y est pas.
+  const sontExportees = (feuilles: Version[], quand: number) => {
+    const depassee = (f: Version) => toutes().some((x) => x.par === f.par && pareil(x, f) && x.longueur > f.longueur);
+    const faites = new Set(feuilles.filter((f) => !depassee(f)).map(repere));
+    const { exports } = o.classe();
+    o.noter({ ...o.classe(), exports: { reste: (exports?.reste ?? []).filter((x) => !faites.has(x)), quand: Math.max(exports?.quand ?? 0, quand) } });
   };
 
   // Une feuille et sa preuve peuvent arriver ensemble : chacune lit ce qui est gardé et y ajoute, l'une
@@ -140,11 +153,10 @@ export function lesFeuillesCloses(o: PourLesFeuilles) {
       const corriges = Object.keys(f.corrections ?? {}).filter((cle) => f.corrections![cle] !== avant?.corrections?.[cle]);
       // L'autre groupe : les absences de ma feuille attendaient la sienne.
       const autreGroupe = !avant && toutes().some((x) => x.par === moi.cle() && pareil(x, f));
-      noter(f, { ...aExporter([f]), ...o.auxTuteurs(autreGroupe ? [...Object.keys(f.presents), ...f.absents] : corriges) });
+      const dejaExportee = f.longueur <= (exporteesEnAvance.get(repere(f)) ?? 0);
+      noter(f, { ...aExporter(dejaExportee ? [] : [f]), ...o.auxTuteurs(autreGroupe ? [...Object.keys(f.presents), ...f.absents] : corriges) });
       o.aChange();
-      const preuves = enAvance.get(cleDe(f)) ?? [];
-      enAvance.delete(cleDe(f));
-      preuves.forEach(recevoirUnePreuve);
+      preuvesEnAvance(f);
     });
     return true;
   };
@@ -211,14 +223,20 @@ export function lesFeuillesCloses(o: PourLesFeuilles) {
     envoyerPourUnMois(coeur, relais, boite, { v: 1, t: 'correction', code, lettre });
   };
 
+  /// La feuille avec ces preuves, chacune à la place de celle qui date les mêmes lignes.
+  const avecSesPreuves = async (cle: string, f: FeuilleEntiere, neuves: PreuveDuRegistre[]): Promise<FeuilleEntiere> => {
+    const autres = f.preuves.filter((p) => !neuves.some((n) => n.longueur === p.longueur));
+    const prouvee = { ...f, preuves: [...autres, ...neuves].sort((a, b) => a.longueur - b.longueur) };
+    await entieres.garder([[cle, prouvee]]);
+    return prouvee;
+  };
   const garderLaPreuve = (cle: string, preuve: PreuveDuRegistre) =>
     aSonTour(async () => {
       const f = await entieres.lire(cle);
       if (!f) return;
-      const preuves = [...f.preuves.filter((p) => p.longueur !== preuve.longueur), preuve].sort((a, b) => a.longueur - b.longueur);
-      await entieres.garder([[cle, { ...f, preuves }]]);
+      const prouvee = await avecSesPreuves(cle, f, [preuve]);
       if (o.arrete()) return;
-      noter({ ...f, preuves });
+      noter(prouvee);
       o.aChange();
     });
   /// Combien de lignes du journal date cette preuve, ou zéro si elle date autre chose.
@@ -232,6 +250,11 @@ export function lesFeuillesCloses(o: PourLesFeuilles) {
   };
   // Les relais rendent le plus récent d'abord : une preuve arrive souvent avant sa feuille, et l'attend ici.
   const enAvance = new Map<string, LettreDePreuve[]>();
+  const preuvesEnAvance = (f: FeuilleEntiere) => {
+    const preuves = enAvance.get(cleDe(f)) ?? [];
+    enAvance.delete(cleDe(f));
+    preuves.forEach(recevoirUnePreuve);
+  };
   /// Celui qui a tenu l'appel dit que sa feuille est datée.
   const recevoirUnePreuve = (lettre: LettreDePreuve): void => {
     const { de: par, quand, contenu } = lettre;
@@ -276,6 +299,33 @@ export function lesFeuillesCloses(o: PourLesFeuilles) {
     // En général, le bloc est là dans l'heure. Ensuite, on redemande de plus en plus rarement.
     return derniere ? Date.now() + Math.max(UNE_HEURE_MS, (Date.now() - derniere) / 2) : undefined;
   };
+  // La feuille peut encore être déposée, ou une de ses preuves complétée.
+  const attendLeRegistre = (f: FeuilleEntiere) => f.preuves.some((p) => !estComplete(coeur, p.texte)) || (f.par === moi.cle() && !f.preuves.some((p) => p.longueur === f.longueur));
+  /// Range des feuilles qu'un autre appareil gardait. La classe dit déjà lesquelles sont exportées, et ceux qui
+  /// doivent les connaître les connaissent.
+  const ranger = (recues: FeuilleProuvee[]): Promise<void> =>
+    aSonTour(async () => {
+      const complete = (preuves: PreuveDuRegistre[], longueur: number) => preuves.some((p) => p.longueur === longueur && estComplete(coeur, p.texte));
+      const rangees: FeuilleEntiere[] = [];
+      for (const { journal, porte, preuves } of recues) {
+        if (o.arrete()) return;
+        if (!responsable(sansVerifier(journal).par)) continue;
+        // Une feuille qui ne se vérifie pas ne se range pas.
+        const f = await garder(journal, porteDe(porte));
+        if (!f) continue;
+        const neuves = preuves.filter((p) => !complete(f.preuves, p.longueur) && dateDuJournal(f, p.texte) === p.longueur);
+        rangees.push(neuves.length ? await avecSesPreuves(cleDe(f), f, neuves) : f);
+      }
+      if (o.arrete()) return;
+      const { auRegistre = [] } = o.classe();
+      const prevues = new Set(auRegistre.map((a) => a.feuille));
+      const quand = Date.now() + UNE_HEURE_MS;
+      const aPrevoir = rangees.filter((f) => !prevues.has(cleDe(f)) && attendLeRegistre(f)).map((f) => ({ feuille: cleDe(f), quand }));
+      o.noter({ ...o.classe(), auRegistre: [...auRegistre, ...aPrevoir], feuilles: rangees.reduce((liste, f) => avecLaFeuille(liste, legere(f)), toutes()) });
+      o.aChange();
+      rangees.forEach(preuvesEnAvance);
+    });
+
   // Une demande à la fois. Une correction faite pendant ce temps a sa place dans la file : elle y reste.
   let enRoute = false;
   const allerAuRegistre = async () => {
@@ -306,11 +356,29 @@ export function lesFeuillesCloses(o: PourLesFeuilles) {
     },
     deviendra,
     leDitALApprenant,
-    /// Ces feuilles sont dans les fichiers du centre. Une version plus longue, arrivée entre-temps, n'y est pas.
+    /// Les mois où une feuille a changé depuis cette heure, le plus récent d'abord. La dernière ligne d'un journal
+    /// est sa clôture, ou une correction.
+    moisDepuis: async (depuis: number) => {
+      const { code } = o.classe();
+      if (!depuis) return [...new Set((await datees()).map((f) => f.date.slice(0, 7)))].sort().reverse();
+      const derniere = (journal: string) => Number(journal.slice(journal.lastIndexOf('\n') + 1).split('\t')[1]);
+      return [...new Set((await entieres.lireTout(`${code} `)).filter((f) => derniere(f.journal) >= depuis).map((f) => f.date.slice(0, 7)))].sort().reverse();
+    },
+    ranger,
+    /// Celles d'un PDF qu'on vient d'enregistrer.
     exportees: (feuilles: FeuilleEntiere[]) => {
-      const depassee = (f: FeuilleEntiere) => toutes().some((x) => x.par === f.par && pareil(x, f) && x.longueur > f.longueur);
-      const faites = new Set(feuilles.filter((f) => !depassee(f)).map(repere));
-      o.noter({ ...o.classe(), exports: { reste: (o.classe().exports?.reste ?? []).filter((x) => !faites.has(x)), quand: Date.now() } });
+      sontExportees(feuilles, Date.now());
+      direAuxMiens(o.ctx, { t: 'exportees', code: o.classe().code, feuilles: feuilles.map((f) => `${repere(f)} ${f.longueur}`) });
+    },
+    /// Celles d'un PDF enregistré sur un autre appareil de la personne.
+    exporteesAilleurs: (dites: string[], quand: number) => {
+      const versions = dites.map((dite): Version => {
+        const [date, demi, par, longueur] = dite.split(' ');
+        return { date, demi: demi as Creneau['demi'], par, longueur: Number(longueur) };
+      });
+      for (const v of versions) exporteesEnAvance.set(repere(v), Math.max(v.longueur, exporteesEnAvance.get(repere(v)) ?? 0));
+      sontExportees(versions, quand);
+      o.aChange();
     },
     /// À garder avec une absence qu'on vient de justifier : sa feuille ne s'exporte plus pareil.
     justifiee: (cle: string, c: Creneau): Partial<ClasseGardee> => aExporter(toutes().filter((f) => pareil(f, c) && f.absents.includes(cle))),

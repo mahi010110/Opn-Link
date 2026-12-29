@@ -2,16 +2,22 @@
 // d'elle (docs/contrat.md, « Le fil de ses appareils »).
 
 import type { Contexte } from './contexte';
-import { type AutreAppareil, type ClasseGardee, mesAppareils } from './etat';
+import { type AutreAppareil, type ClasseGardee, lire, mesAppareils } from './etat';
 import { TRENTE_JOURS, UN_JOUR, secondes } from './lettres';
 
 export type Mot =
   /// Ce qu'un appareil sait d'une classe : tout, ou ce que la personne vient d'y faire. Trop long pour un mot, il
-  /// est dans des fichiers.
-  | { t: 'classe'; code: string; entiere?: true; la?: Partial<ClasseGardee>; fichiers?: string[] }
+  /// est dans des fichiers. `paquets` : les noms de ceux qui suivent.
+  | { t: 'classe'; code: string; entiere?: true; la?: Partial<ClasseGardee>; fichiers?: string[]; paquets?: string[] }
+  /// Ce qu'un responsable garde de la classe à part d'elle (paquets.ts).
+  | { t: 'paquet'; code: string; nom: string; fichiers: string[] }
   | { t: 'quittee'; code: string }
-  /// Des classes à redire en entier : toutes, s'il ne dit pas lesquelles.
-  | { t: 'redemande'; codes?: string[] }
+  /// Des classes à redire en entier : toutes, s'il ne dit pas lesquelles. Leurs paquets, depuis cette heure.
+  | { t: 'redemande'; codes?: string[]; depuis?: number }
+  /// Ce que les relais n'ont plus : des paquets, ou des fichiers, chacun par son texte.
+  | { t: 'manque'; paquets?: [code: string, nom: string][]; fichiers?: string[] }
+  /// Les feuilles d'un PDF enregistré : leur demi-journée, qui a tenu l'appel, et la longueur de leur journal.
+  | { t: 'exportees'; code: string; feuilles: string[] }
   /// L'appareil qui tient la place, quand il change.
   | ({ t: 'principal' } & Omit<AutreAppareil, 'id' | 'retire'>)
   /// Un appareil qu'on retire, ou qui s'en va.
@@ -30,10 +36,13 @@ const etiquette = ({ coeur, moi }: Pick<Contexte, 'coeur' | 'moi'>): string => c
 // Ce qui s'efface d'un appareil l'attend un an sur les relais : un ordinateur reste parfois éteint tout un été. Un
 // appel ne sert que le jour même, et sa feuille part à part (feuilles-closes.ts).
 const JOURS: Partial<Record<Mot['t'], number>> = { retire: 366, quittee: 366, appel: 2, lignes: 2 };
+// Les autres appareils lisent ces mots dans l'ordre de leur heure : deux mots du même instant n'ont pas la même.
+let dernier = 0;
 /// Un mot, prêt pour les relais.
 export function unMot(ctx: Pick<Contexte, 'coeur' | 'moi'>, de: string, mot: Mot): string {
   const { coeur, moi } = ctx;
-  const texte = JSON.stringify({ v: 1, de, quand: Date.now(), ...mot } satisfies Recu);
+  dernier = Math.max(Date.now(), dernier + 1);
+  const texte = JSON.stringify({ v: 1, de, quand: dernier, ...mot } satisfies Recu);
   const maintenant = secondes();
   const { [mot.t]: jours } = JOURS;
   const jusqua = maintenant + (jours ? jours * UN_JOUR : TRENTE_JOURS);
@@ -44,6 +53,13 @@ export function direAuxMiens(ctx: Pick<Contexte, 'coeur' | 'moi' | 'relais'>, mo
   const miens = mesAppareils();
   if (miens?.autres.length) ctx.relais.publier(unMot(ctx, miens.moi, mot));
 }
+
+/// Où cet appareil note ce qu'il a lu et dit sur le fil (mes-appareils.ts).
+export const CONNU = 'entre-appareils';
+/// Les paquets annoncés par un autre appareil et pas encore là, par classe et par nom, et quand cet appareil les a
+/// demandés pour la dernière fois.
+export type Attendus = Record<string, Record<string, number>>;
+export const paquetsAttendus = (code: string): string[] => Object.keys(lire<{ aRecevoir?: Attendus }>(CONNU)?.aRecevoir?.[code] ?? {});
 
 export const MON_FIL = 'mes-appareils';
 /// Tout ce que gardent les relais, puis ce qui arrive.

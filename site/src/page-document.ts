@@ -9,6 +9,7 @@ import type { ClasseGardee, DocumentGarde } from './etat';
 import { lireLeFichier } from './fichiers';
 import { type PourUnePage, ouEnSont, pageSuivie, parNom, retour, uneLigne } from './page-suivie';
 import { type Page, charger } from './pages';
+import { deLAutreAppareil } from './paquets';
 import { codeDe } from './textes';
 import type { Apprenant } from './tuteurs';
 import { afficher, esc, heure, ic, jour, ligneDErreur, paves, poids, remplacer } from './vue';
@@ -39,14 +40,19 @@ export function pageDUnDocument(o: PourUnDocument, id: string): Page {
     o.redessiner();
     try {
       const [preuves, octets, { lePdfSigne }] = await Promise.all([documents.preuvesDe(id, cle), lireLeFichier(coeur.lire_fichier(d.fichier).empreinte), charger(() => import('./papier'))]);
+      if (!preuves) throw new Error('pas-encore-la');
       const { code, porte, identites } = o.classe();
       const classe = { code, secrets: coeur.secrets_de_la_classe(code) };
       const identite = identites?.find((i) => i.cle === cle)?.texte;
-      const signe = await lePdfSigne(classe, { ...preuves!, porte, acceptation: o.acceptation(cle), identite, document: d.texte }, octets!, moi);
+      const signe = await lePdfSigne(classe, { ...preuves, porte, acceptation: o.acceptation(cle), identite, document: d.texte }, octets!, moi);
       const qui = documents.destinataires(d).find((a) => a.cle === cle);
       enregistrer(signe, 'application/pdf', `${d.titre}, ${qui ? nomDe(qui) : 'signé'}`);
     } catch (e) {
-      erreur = codeDe(e) === 'sans-reseau' ? 'Pas de réseau pour faire ce PDF. Réessaie quand il revient.' : 'Ce PDF n’a pas pu se faire. Les preuves de la signature restent sur cet appareil.';
+      const pourquoi: Record<string, string> = {
+        'sans-reseau': 'Pas de réseau pour faire ce PDF. Réessaie quand il revient.',
+        'pas-encore-la': `Cette signature arrive encore ${deLAutreAppareil()}. Ouvre l’app dessus, puis réessaie.`,
+      };
+      erreur = pourquoi[codeDe(e)] ?? 'Ce PDF n’a pas pu se faire. Les preuves de la signature restent sur cet appareil.';
     } finally {
       enTrain = '';
       o.redessiner();

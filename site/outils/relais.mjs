@@ -6,8 +6,8 @@
 // le 15 novembre 2026 (docs/mesures.md). Un test qui vit à une autre date lui donne son horloge :
 // sinon une annonce qui dure un jour paraît expirée dès le lendemain du jour simulé. Avec
 // { reponseMs }, il prend son temps pour répondre, comme un relais à l'autre bout d'Internet. Un test
-// change deux choses en cours de route : « lectureMs » retarde ce que le relais gardait, et « auPlus »
-// est le nombre d'événements qu'il rend à une demande.
+// change trois choses en cours de route : « lectureMs » retarde ce que le relais gardait, « auPlus » est le
+// nombre d'événements qu'il rend à une demande, et « tait » dit lesquels il garde sans répondre qu'il les a.
 //
 // node outils/relais.mjs [port]  le lance seul ; sinon les tests appellent lancerRelais().
 
@@ -69,7 +69,7 @@ export async function lancerRelais(port = 0, { refuser = false, horloge = Date.n
         const repondre = (accepte, raison = '') => {
           const partir = () => {
             suivi.enCours--;
-            ws.send(JSON.stringify(['OK', e?.id ?? '', accepte, raison]));
+            if (!relais.tait(e)) ws.send(JSON.stringify(['OK', e?.id ?? '', accepte, raison]));
           };
           if (reponseMs) setTimeout(partir, reponseMs);
           else partir();
@@ -119,6 +119,7 @@ export async function lancerRelais(port = 0, { refuser = false, horloge = Date.n
     connexions,
     lectureMs: 0,
     auPlus: 500,
+    tait: () => false,
     fermer: () => new Promise((ok) => {
       if (arrete) return ok();
       arrete = true;

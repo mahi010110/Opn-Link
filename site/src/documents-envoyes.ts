@@ -14,6 +14,13 @@ import { magasin } from './magasin';
 /// Le réglage du chef, tel que l'écrit la porte de la classe.
 export const DOCUMENTS_AU_CENTRE = 'documents-au-centre';
 
+/// Une signature, et ce qui la prouve avec elle.
+export interface SignatureProuvee {
+  signature: string;
+  recu?: string;
+  contreseing?: string;
+}
+
 export type DocumentsEnvoyes = ReturnType<typeof lesDocumentsEnvoyes>;
 
 export function lesDocumentsEnvoyes(o: PourLesEnvois) {
@@ -145,9 +152,36 @@ export function lesDocumentsEnvoyes(o: PourLesEnvois) {
   };
 
   /// Les textes signés d'un apprenant, de quoi faire son PDF.
-  const preuvesDe = async (id: string, cle: string): Promise<{ signature: string; recu?: string; contreseing?: string } | undefined> => {
+  const preuvesDe = async (id: string, cle: string): Promise<SignatureProuvee | undefined> => {
     const [signature, recu, contreseing] = await Promise.all(['signature', 'recu', 'contreseing'].map((quoi) => preuves.lire(`${quoi} ${id} ${cle}`)));
     return signature ? { signature, recu, contreseing } : undefined;
+  };
+  /// Range les signatures d'un document qu'un autre appareil gardait. L'apprenant a déjà eu son reçu.
+  const rangerLesSignatures = async (id: string, recues: SignatureProuvee[]): Promise<void> => {
+    const d = un(id);
+    if (!d) return;
+    const { code } = o.classe();
+    const { empreinte } = coeur.lire_fichier(d.fichier);
+    for (const { signature, recu, contreseing } of recues) {
+      try {
+        const { cle, quand } = coeur.lire_signature(code, signature, id, empreinte);
+        const deja = un(id)?.signatures?.[cle];
+        // La plus ancienne compte, et celle d'un inconnu ne compte pas.
+        if (deja ? deja.quand < quand : !destinataires(d).some((a) => a.cle === cle)) continue;
+        const connue = deja?.quand === quand ? deja : undefined;
+        const avant = connue && (await preuvesDe(id, cle));
+        if (recu) coeur.lire_recu(code, recu, signature, responsables());
+        const contresignee = contreseing && coeur.lire_contreseing(code, contreseing, signature, responsables());
+        const neuves: Record<string, string | undefined> = { signature, recu, contreseing };
+        await preuves.garder(Object.entries(neuves).flatMap(([quoi, texte]): [string, string][] => (texte && !avant?.[quoi as keyof SignatureProuvee] ? [[`${quoi} ${id} ${cle}`, texte]] : [])));
+        if (o.arrete()) return;
+        if (connue && (connue.contresignee || !contresignee)) continue;
+        const { cle: par, quand: aQuand } = contresignee || {};
+        changer(id, (x) => ({ ...x, signatures: { ...x.signatures, [cle]: { quand, rendu: connue?.rendu ?? quand, contresignee: par ? { par, quand: aQuand! } : undefined } } }));
+      } catch (e) {
+        console.error(e); // Un texte qui ne se vérifie pas ne se range pas.
+      }
+    }
   };
 
   return {
@@ -173,6 +207,14 @@ export function lesDocumentsEnvoyes(o: PourLesEnvois) {
     annulerLEnvoi,
     contresigner,
     preuvesDe,
+    /// Ceux qui ont une signature ou un contreseing depuis cette heure, le plus récent d'abord.
+    signesDepuis: (depuis: number) =>
+      tous()
+        .filter((d) => Object.values(d.signatures ?? {}).some((s) => Math.max(s.quand, s.contresignee?.quand ?? 0) >= depuis))
+        .sort(parEnvoi)
+        .map((d) => d.id),
+    signaturesDe: async (id: string) => (await Promise.all(Object.keys(un(id)?.signatures ?? {}).map((cle) => preuvesDe(id, cle)))).flatMap((p) => p ?? []),
+    rangerLesSignatures,
     /// Dit aux autres responsables tout ce qu'on sait des documents : à un nouvel adjoint, ou après
     /// une longue absence.
     direTout: () => dire(tous()),

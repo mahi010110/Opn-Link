@@ -11,6 +11,7 @@ import { leSuit } from './documents';
 import { type ClasseGardee, type IdentiteGardee, type MailPrepare, type Redemande, type RelanceDUnEnvoi, type Suite, type TuteurGarde, plusieursAppareils } from './etat';
 import type { PreuveDuRegistre } from './feuilles';
 import { envoyer, envoyerPourUnMois } from './lettres';
+import { enLots } from './paquets';
 import { nomsAJour, passationsDe, porteAJour, union } from './responsables';
 
 export interface EtatPartage {
@@ -153,7 +154,7 @@ const LETTRE_AU_PLUS = 40_000;
 export function direLesEnvois(ctx: ContexteEntier, classe: ClasseGardee, sorte: 'documents' | 'demandes' | 'supports', envois: (EnvoiPartage & { pourLeCentre?: boolean })[]): void {
   for (const pourLeCentre of [false, true]) {
     const partages = envois.filter((x) => !!x.pourLeCentre === pourLeCentre).map(({ texte, retrait, pour, relances, redemandes }): EnvoiPartage => ({ texte, retrait, pour, relances, redemandes }));
-    for (const lot of enLettres(partages)) {
+    for (const lot of enLots(partages, LETTRE_AU_PLUS)) {
       ecrireAChacun(ctx, classe, { v: 1, t: sorte, [sorte]: lot }, Date.now(), envoyerPourUnMois, (r) => leSuit(r, { pourLeCentre }));
     }
   }
@@ -161,23 +162,7 @@ export function direLesEnvois(ctx: ContexteEntier, classe: ClasseGardee, sorte: 
 
 /// Des identités vérifiées, chacune déjà signée.
 export function direLesIdentites(ctx: ContexteEntier, classe: ClasseGardee, identites: IdentiteGardee[]): void {
-  for (const lot of enLettres(identites.map((i) => i.texte))) ecrireAChacun(ctx, classe, { v: 1, t: 'identites', identites: lot }, Date.now(), envoyerPourUnMois);
-}
-
-/// En autant de lettres qu'il faut.
-function enLettres<T>(choses: T[]): T[][] {
-  const lots: T[][] = [];
-  let poids = LETTRE_AU_PLUS;
-  for (const chose of choses) {
-    const pese = new TextEncoder().encode(JSON.stringify(chose)).length;
-    if (poids + pese > LETTRE_AU_PLUS) {
-      lots.push([]);
-      poids = 0;
-    }
-    lots[lots.length - 1].push(chose);
-    poids += pese;
-  }
-  return lots;
+  for (const lot of enLots(identites.map((i) => i.texte), LETTRE_AU_PLUS)) ecrireAChacun(ctx, classe, { v: 1, t: 'identites', identites: lot }, Date.now(), envoyerPourUnMois);
 }
 
 /// Ouvre la lettre d'un autre responsable, ou rien si elle n'est pas signée par un responsable de la

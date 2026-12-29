@@ -24,7 +24,7 @@ import { ceQueDisentLesFeuilles, huitSemainesAvant, sansVerifier } from './feuil
 import { lesFeuillesCloses } from './feuilles-closes';
 import { lEntretien } from './entretien';
 import type { PourLesEnvois } from './envoyes';
-import { type AnnonceGardee, type ClasseGardee, classes, ecrire, estRelie, garderClasse, mesAppareils, plusieursAppareils } from './etat';
+import { type AnnonceGardee, type ClasseGardee, classes, ecrire, estRelie, garderClasse, plusieursAppareils } from './etat';
 import { balayer, fichiersAttendus, lireLeFichier } from './fichiers';
 import { leFilDeLaClasse } from './fil';
 import { lesIdentites } from './identites';
@@ -36,6 +36,7 @@ import { type Correspondant, afficherConversation, avec, bullesHtml, dejaGarde, 
 import { type PourQui, afficherMoi, afficherNom, gestesDesAppareils, ligneDeLaPhrase, unSeRetire } from './moi';
 import { type Ensemble, quandDit } from './page-suivie';
 import { type Page, charger, ouvrirLeLien } from './pages';
+import { lAutreAppareil, lesPaquets } from './paquets';
 import { type EtatPartage, aDeQuoiRepondre, chefActuel, ecrireAuxResponsables, etatChange, fusionner, ouvrirLaLettre } from './partage';
 import { annoncerLeProchain, copieVue, lienDAdjoint, lienDeLaClasse, nouveauJeton, publierPorte } from './publier';
 import { lesRecherches } from './recherches';
@@ -1176,11 +1177,6 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     }
   };
 
-  /// L'appareil qui tient peut-être l'appel avec celui-ci.
-  const lAutre = () => {
-    const { autres } = mesAppareils()!;
-    return autres.length === 1 ? lAppareil('ton', autres[0].sorte) : 'un autre de tes appareils';
-  };
   const liste = (a: Appel, maintenant: number) => {
     const sait = enCours.sait();
     const attend = sait === 'pas-encore';
@@ -1207,7 +1203,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
       `${barre(maintenant, true)}
        <main class="page">
          <section class="bloc">
-           <div><h2 class="tres-gros" tabindex="-1">${presents} sur ${inscrits}</h2><p class="mono">${etLaClasse('l’appel est ouvert')}</p>${relance ? `<p class="mono">${esc(nomDeLaCle(relance.par))} attend cette feuille · relance ${quandDit(relance.quand)}</p>` : ''}${sait === 'sans-reseau' ? `<p class="mono">Pas de réseau · ${lAutre()} en a peut-être compté d’autres</p>` : ''}</div>
+           <div><h2 class="tres-gros" tabindex="-1">${presents} sur ${inscrits}</h2><p class="mono">${etLaClasse('l’appel est ouvert')}</p>${relance ? `<p class="mono">${esc(nomDeLaCle(relance.par))} attend cette feuille · relance ${quandDit(relance.quand)}</p>` : ''}${sait === 'sans-reseau' ? `<p class="mono">Pas de réseau · ${lAutreAppareil()} en a peut-être compté d’autres</p>` : ''}</div>
            ${paves(presents, inscrits)}
          </section>
          ${manquent.length ? `<section class="bloc"><p class="etiquette">Pas encore signé</p><div class="liste">${manquent
@@ -1217,7 +1213,7 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
            .map((l) => `<button class="rangee faite" data-geste="nom" data-cle="${l.cle}"><div><b>${esc(l.prenom)} ${esc(l.nom)}</b>${notees(l)}</div><span class="mono">${heureCourte(l.quand)}</span>${ic('chevron-right')}</button>`)
            .join('')}</div></section>` : ''}
        </main>
-       <footer class="bas"><div class="gestes"><button class="touche${attend ? ' attend' : ''}" data-geste="clore" aria-disabled="${attend}">${attend ? '' : ic('check', 'ic-24')}<span>Clore et signer<small>${attend ? `j’attends ce qu’a noté ${lAutre()}` : `${pluriel(presents, 'présent')} · ${pluriel(inscrits - presents, 'absent')}`}</small></span></button></div>${faits(relais, 'Ton ordinateur montre le QR à la salle')}</footer>`,
+       <footer class="bas"><div class="gestes"><button class="touche${attend ? ' attend' : ''}" data-geste="clore" aria-disabled="${attend}">${attend ? '' : ic('check', 'ic-24')}<span>Clore et signer<small>${attend ? `j’attends ce qu’a noté ${lAutreAppareil()}` : `${pluriel(presents, 'présent')} · ${pluriel(inscrits - presents, 'absent')}`}</small></span></button></div>${faits(relais, 'Ton ordinateur montre le QR à la salle')}</footer>`,
       gestes,
     );
   };
@@ -1698,6 +1694,8 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
     conversation: (cle: string) => vers({ ecran: 'conversation', cle, retour: 'messages' }),
     apprenant: (cle: string) => vers({ ecran: 'page', page: tableaux.apprenant(cle, nav.chercher) }),
     entendre: enCours.entendre,
+    paquets: lesPaquets(feuilles, documents),
+    exportees: feuilles.exporteesAilleurs,
     prendre: (completee) => {
       classe = completee;
       porte = coeur.lire_porte(classe.code, classe.porte);
