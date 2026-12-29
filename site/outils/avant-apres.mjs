@@ -40,6 +40,8 @@
 //   node outils/avant-apres.mjs fenetres  le formateur à la tablette et à l'ordinateur : l'appel, « Suivi », « Présences »
 //   node outils/avant-apres.mjs bureau    le centre : ce qui manque, une classe, un apprenant
 //   node outils/avant-apres.mjs secours   la phrase de secours : la noter, reprendre sa place, et ce qu'en voit le formateur
+//   node outils/avant-apres.mjs salle     l'appel vu de la salle : seul, avec l'ordinateur relié, clos, puis « Rejoindre »
+//   node outils/avant-apres.mjs relier    relier un ordinateur : le code, le nombre, « Moi » sur les deux, l'appel
 //   node outils/avant-apres.mjs mes-cours « Mes cours » chez le formateur, trois classes, puis « Créer une classe »
 //   node outils/avant-apres.mjs deux-classes  Léa dans deux classes : la barre, « Mes classes », l'appel de l'autre classe
 //   node outils/avant-apres.mjs signer bc08a5f   comparer à un autre commit que celui de GitHub
@@ -49,7 +51,7 @@
 // Un geste qui n'existe pas dans une version laisse l'écran tel quel.
 // Un cas neuf s'ajoute à CAS : ses états, et le geste qui mène à l'écran. Un écran qui n'existait pas du
 // tout est marqué `neuf` : la planche n'en montre que l'après. Un cas qui ne concerne pas le téléphone, ou
-// aussi la tablette, donne ses `ecrans`.
+// aussi la tablette, donne ses `ecrans`. Un état peut donner les siens.
 
 import { execSync } from 'node:child_process';
 import { createServer } from 'node:http';
@@ -611,8 +613,121 @@ async function laPhraseDeSecours() {
     ].map((etat) => ({ heure, ...etat })),
   };
 }
+const parLeCode = (relais, sousCe, mot) => deposer(relais, coeur.etiquette_de_classe(sousCe), coeur.chiffrer_pour_la_classe(sousCe, JSON.stringify({ v: 1, ...mot })));
+/// Le premier mot de cette sorte que l'app écrit sous un code, une fois arrivé au relais.
+async function leMot(relais, sousCe, t) {
+  for (let n = 0; n < 100; n++) {
+    const mots = relais.gardes.filter((e) => e.tags[0][1] === coeur.etiquette_de_classe(sousCe)).map((e) => JSON.parse(coeur.dechiffrer_pour_la_classe(sousCe, e.content)));
+    const mot = mots.find((m) => m.t === t);
+    if (mot) return mot;
+    await new Promise((ok) => setTimeout(ok, 50));
+  }
+  throw new Error(`« ${t} » n'est pas arrivé`);
+}
+const UN_TELEPHONE = { id: 'telephone-de-lea', sorte: 'telephone', navigateur: 'Safari sur iPhone', depuis: OUVERTURE - 3600_000 };
+const UN_ORDINATEUR = { id: 'ordinateur-relie', sorte: 'ordinateur', navigateur: 'Chrome sur Windows', depuis: OUVERTURE - 3600_000 };
+const relieA = (...autres) => ({ appareils: { moi: 'cet-appareil', autres } });
+/// L'appareil relié à un autre, qui tient la place.
+const relieDepuis = (autre) => ({ appareils: { moi: 'cet-appareil', relie: OUVERTURE - 3600_000, autres: [autre] } });
+async function relierUnAppareil() {
+  const relais = await relaisAvec();
+  const phrase = coeur.Phrase.relire('AAECAwQFBgcICQoLDA0ODw');
+  const chezLea = { relais, stockage: { phrase: phrase.texte() } };
+  const auMoi = (page) => page.locator('[data-geste="moi"]').click({ timeout: 2000 });
+  const auCode = async (page) => {
+    await auMoi(page);
+    await page.locator('[data-geste="relier"]').click({ timeout: 2000 });
+    return page.locator('.grand-code[data-code]').getAttribute('data-code', { timeout: 5000 });
+  };
+  const jetable = new coeur.Appareil();
+  const alea = coeur.nouvel_identifiant();
+  const engagement = coeur.engagement(jetable.boite(), alea);
+  return {
+    titre: 'Relier un autre appareil',
+    etats: [
+      { nom: '« Moi », chez l’apprenant', ...chezLea, geste: auMoi },
+      { nom: '« Relier », le code', neuf: true, ...chezLea, geste: auCode },
+      {
+        nom: 'Un appareil se présente',
+        neuf: true,
+        ...chezLea,
+        geste: async (page) => {
+          const sousCe = await auCode(page);
+          await parLeCode(relais, sousCe, { t: 'engagement', engagement, sorte: 'ordinateur', navigateur: 'Chrome sur Windows' });
+          await leMot(relais, sousCe, 'defi');
+          await parLeCode(relais, sousCe, { t: 'ouverture', engagement, boite: jetable.boite(), alea });
+          await page.locator('#nombre').waitFor({ timeout: 5000 });
+        },
+      },
+      {
+        nom: 'L’appareil qui se relie',
+        neuf: true,
+        qui: 'nadia',
+        relais,
+        stockage: {},
+        geste: async (page) => {
+          const sousCe = coeur.nouveau_code_de_classe().replace(/\s/g, '').toLowerCase();
+          await parLeCode(relais, sousCe, { t: 'offre' });
+          await page.locator('[data-geste="code"]').click({ timeout: 2000 });
+          await page.fill('#code', sousCe);
+          const { engagement: leSien } = await leMot(relais, sousCe, 'engagement');
+          await parLeCode(relais, sousCe, { t: 'defi', engagement: leSien, defi: coeur.nouvel_identifiant() });
+          await page.locator('#nombre').waitFor({ timeout: 5000 });
+        },
+      },
+      { nom: '« Moi », avec un ordinateur relié', neuf: true, relais, stockage: { ...chezLea.stockage, ...relieA(UN_ORDINATEUR) }, geste: auMoi },
+      { nom: '« Moi », sur l’appareil relié', neuf: true, relais, stockage: relieDepuis(UN_TELEPHONE), geste: auMoi },
+      { nom: 'L’appel, vu de l’appareil relié', neuf: true, relais: relaisOuvert, heure: OUVERTURE + 60_000, stockage: relieDepuis(UN_TELEPHONE) },
+      { nom: 'Retiré par l’autre', neuf: true, relais, stockage: { delie: OUVERTURE - 7 * 60_000 } },
+    ].map((etat) => ({ heure: OUVERTURE - 6 * 60_000, ...etat })),
+  };
+}
+async function laSalle() {
+  const classe = laClasseDes24();
+  const enAppel = (c, enPlus) => ({ ...awaTientLaClasse(OUVERTURE, gardeDe(appelDes24(c, classe, { date: '2026-11-17', demi: 'matin', ouvert: OUVERTURE, manquent: (i) => i > 19 })), { membres: classe.membres }), ...enPlus });
+  const heure = OUVERTURE + 10 * 60_000;
+  const lAppel = (enPlus) => ({ qui: 'awa', relais: relaisVide, heure, stockage: enAppel(coeur, enPlus), avant: { stockage: enAppel(coeurDAvant) } });
+  // L'ordinateur d'Awa dit à son téléphone qu'il montre le QR.
+  const relaisDeLOrdi = await relaisAvec();
+  const ilMontre = { v: 1, de: UN_ORDINATEUR.id, quand: heure - 5000, t: 'montre', code, lance: OUVERTURE };
+  await deposer(relaisDeLOrdi, coeur.etiquette_du_fil(awa.fil()), coeur.chiffrer_pour_le_fil(awa.fil(), JSON.stringify(ilMontre)));
+  const avantLeCours = { qui: 'awa', relais: relaisVide, heure: OUVERTURE - 6 * 60_000, stockage: awaTientLaClasse(OUVERTURE) };
+  const { awa: aDesDocuments } = await laClasseSigne();
+  const clique = (geste) => (page) => page.locator(`[data-geste="${geste}"]`).first().click({ timeout: 5000 });
+  return {
+    titre: 'L’appel, et ce que voit la salle',
+    etats: [
+      { nom: 'L’appel est ouvert', ...lAppel() },
+      { nom: 'Les noms', ...lAppel(), geste: clique('voirLesNoms') },
+      { nom: 'Le téléphone, quand l’ordinateur relié montre le QR', ...lAppel(relieA(UN_ORDINATEUR)), relais: relaisDeLOrdi, ecrans: ['tel'], geste: (page) => page.waitForTimeout(1500) },
+      { nom: 'Clos', ...lAppel(), heure: CLOTURE, geste: clique('clore') },
+      { nom: '« Inviter », sur un téléphone seul', ...avantLeCours, ecrans: ['tel'], geste: puis('inviter') },
+      {
+        nom: '« Montrer à la salle », à l’ordinateur : le QR de la classe',
+        ...avantLeCours,
+        ecrans: ['ordi'],
+        geste: async (page) => {
+          await puis('inviter')(page);
+          await clique('montrer')(page);
+        },
+      },
+      {
+        nom: '« Montrer à la salle », à l’ordinateur : un document à signer',
+        ...aDesDocuments,
+        ecrans: ['ordi'],
+        geste: async (page) => {
+          await page.locator('[data-onglet="suivi"]').click({ timeout: 5000 });
+          await page.locator('[data-geste="document"]', { hasText: 'Règlement' }).first().click({ timeout: 5000 });
+          await clique('montrer')(page);
+        },
+      },
+    ],
+  };
+}
 const CAS = {
   secours: laPhraseDeSecours,
+  relier: relierUnAppareil,
+  salle: laSalle,
   presences: async () => {
     const chezAwa = await laClasseADesFeuilles();
     return {
@@ -1406,8 +1521,9 @@ const rangs = [];
 for (const [n, etat] of ETATS.entries()) {
   for (const [version, libelle, site] of VERSIONS) {
     if (version === 'avant' && etat.neuf) continue;
+    const sesEcrans = ECRANS.filter(([ecran]) => !etat.ecrans || etat.ecrans.includes(ecran));
     const images = await Promise.all(
-      ECRANS.flatMap(([ecran, nomEcran, options]) =>
+      sesEcrans.flatMap(([ecran, nomEcran, options]) =>
         THEMES.map(async ([theme, nomTheme]) => {
           const fichier = join(SORTIE, `${n}-${version}-${ecran}-${theme}.png`);
           await photographier(version === 'avant' ? { ...etat, ...etat.avant } : { ...etat, apres: true }, site, options, theme, fichier);
@@ -1415,7 +1531,8 @@ for (const [n, etat] of ETATS.entries()) {
         }),
       ),
     );
-    rangs.push([`${etat.nom} · ${etat.neuf ? 'Nouveau' : libelle}`, images]);
+    const colonnes = sesEcrans.map(([ecran]) => (ecran === 'tel' ? '195px 195px' : '1fr 1fr')).join(' ');
+    rangs.push([`${etat.nom} · ${etat.neuf ? 'Nouveau' : libelle}`, images, colonnes]);
   }
 }
 
@@ -1424,10 +1541,10 @@ const LARGEUR = ecrans.length > 2 ? 3200 : 1800;
 const html = `<!doctype html><html lang="fr"><meta charset="utf-8"><style>
   body { width: ${LARGEUR}px; margin: 0; padding: 32px; background: #fff; color: #1d242c; font-family: system-ui, sans-serif; }
   h1 { font-size: 26px; margin: 0 0 8px; } h2 { font-size: 18px; margin: 24px 0 10px; }
-  .rang { display: grid; grid-template-columns: ${ECRANS.map(([ecran]) => (ecran === 'tel' ? '195px 195px' : '1fr 1fr')).join(' ')}; gap: 16px; align-items: start; }
+  .rang { display: grid; gap: 16px; align-items: start; }
   img { display: block; width: 100%; border: 1px solid #1d242c; } figure { margin: 0; } figcaption { font-size: 13px; margin-top: 6px; }
 </style><h1>${echappe(TITRE)}, avant et après</h1>${rangs
-  .map(([titre, images]) => `<h2>${echappe(titre)}</h2><div class="rang">${images.map(([f, l]) => `<figure><img src="${pathToFileURL(f)}"><figcaption>${l}</figcaption></figure>`).join('')}</div>`)
+  .map(([titre, images, colonnes]) => `<h2>${echappe(titre)}</h2><div class="rang" style="grid-template-columns: ${colonnes}">${images.map(([f, l]) => `<figure><img src="${pathToFileURL(f)}"><figcaption>${l}</figcaption></figure>`).join('')}</div>`)
   .join('')}`;
 const brouillon = join(SORTIE, 'planche.html');
 writeFileSync(brouillon, html);
