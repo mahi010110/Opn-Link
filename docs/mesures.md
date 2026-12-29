@@ -52,6 +52,10 @@ relais (base GeoLite, par le service du RIPE).
 - Quand on redonne l'ancien à un relais qui a plus récent, nostr.sathoarder.com,
   nos.lol et nostr-01.yakihonne.com répondent `false`, « replaced: have newer event ».
   nostr-relay.corb.net répond `true`, « duplicate: ». Mesuré le 28 décembre 2026.
+- À une question qui ne ramène rien, une étiquette que personne n'emploie, les
+  quatre relais répondent en moins de 230 millisecondes. nostr-relay.corb.net ne
+  répond pas à une demande de zéro événement (`limit: 0`). Mesuré le 28 décembre
+  2026.
 
 Ce qu'on en tire :
 
@@ -70,7 +74,10 @@ Ce qu'on en tire :
   apprenant fait 219 Ko, et 33 Ko une fois compressée : elle tient dans un
   événement (calculé le 24 décembre 2026 sur des données inventées). Qu'un
   relais rende encore dans six mois ce qu'il a accepté reste à relire : la
-  sonde a laissé un témoin d'un an sur chacun.
+  sonde a laissé un témoin d'un an sur chacun ;
+- l'app pose cette question à un relais muet depuis trente secondes, ou quand
+  la page se réveille. S'il ne répond pas en cinq secondes, elle rouvre la
+  connexion.
 
 ## Les gros fichiers
 

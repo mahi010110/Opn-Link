@@ -38,6 +38,7 @@
     "appareils": "node tests/appareils.mjs",
     "appareils-appel": "node tests/appareils-appel.mjs",
     "appareils-coupures": "node tests/appareils-coupures.mjs",
+    "reveil": "node tests/reveil.mjs",
     "secours": "node tests/secours.mjs",
     "secours-responsables": "node tests/secours-responsables.mjs",
     "beaucoup": "node tests/beaucoup.mjs",

@@ -20,8 +20,6 @@ const LAISSER_REPONDRE_MS = 5000;
 // De même pour la feuille, qui part dès que la clôture ne s'annule plus.
 const SANS_FEUILLE_MS = 120_000;
 const DIRE_CHAQUE_MS = 1000;
-/// Le temps, à l'ouverture, de joindre un relais.
-const HORS_LIGNE_MS = 5000;
 
 export interface PourLAppel {
   ctx: ContexteEntier;
@@ -54,7 +52,6 @@ const finDe = (presence: string): string => presence.slice(-16);
 export function lAppelEnCours(o: PourLAppel) {
   const { coeur, relais, moi } = o.ctx;
   const { code } = o.classe();
-  const ouvertA = Date.now();
   const garde = appelGarde(code);
   let appel = garde ? coeur.Appel.relire(garde.journal, garde.secret ?? undefined, moi) : undefined;
   /// La fin des présences qui ont eu leur réponse.
@@ -74,8 +71,8 @@ export function lAppelEnCours(o: PourLAppel) {
   /// Ce que cet appareil sait de ce que les autres ont noté pendant qu'il était fermé.
   const sait = (): 'tout' | 'pas-encore' | 'sans-reseau' => {
     if (!plusieursAppareils()) return 'tout';
-    if (relais.ouvert) return boiteLue(relais) && relais.aLu(MON_FIL) ? 'tout' : 'pas-encore';
-    return Date.now() - ouvertA < HORS_LIGNE_MS ? 'pas-encore' : 'sans-reseau';
+    if (relais.horsLigne) return 'sans-reseau';
+    return boiteLue(relais) && relais.aLu(MON_FIL) ? 'tout' : 'pas-encore';
   };
   const aJour = () => sait() !== 'pas-encore';
   /// Cet appareil connaît sa feuille : elle est partie.
@@ -335,9 +332,9 @@ export function lAppelEnCours(o: PourLAppel) {
     chaqueSeconde: () => {
       jugerCellesQuiAttendent();
       direLesLignes();
-      const attend = leSuit() && aJour() && appel!.definitive(Date.now()) && !partagee(appel!);
+      const attend = leSuit() && appel!.definitive(Date.now()) && !partagee(appel!);
       sansFeuilleDepuis = attend ? sansFeuilleDepuis || Date.now() : 0;
-      if (!attend || Date.now() - sansFeuilleDepuis < SANS_FEUILLE_MS) return;
+      if (!attend || !aJour() || Date.now() - sansFeuilleDepuis < SANS_FEUILLE_MS) return;
       suivi = undefined;
       sauver();
       o.prendreLaSuite(appel!);

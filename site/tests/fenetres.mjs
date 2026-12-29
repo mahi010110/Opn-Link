@@ -133,7 +133,7 @@ try {
   await tab.getByText('Signer sur ma tablette').click();
   await aGauche(tab).getByText('1 sur 4').waitFor();
   vu = await aLEcran(tab);
-  verifier(vu.fenetres === 'Mes cours,Centre Exemple,Classe' && /^Inès Roux.*sur ta tablette · 9:02$/.test(vu.focus) && !vu.choisie, `Inès a signé : la fenêtre se ferme, et le focus revient à sa ligne (${JSON.stringify(vu)})`);
+  verifier(vu.fenetres === 'Mes cours,Centre Exemple,Classe' && /^Inès Roux.*sur ton appareil\s*9:02$/.test(vu.focus) && !vu.choisie, `Inès a signé : la fenêtre se ferme, et le focus revient à sa ligne (${JSON.stringify(vu)})`);
 
   // Un message en cours d'écriture : une présence arrive, la tablette tourne, on va voir Noah.
   await tab.click('[data-geste="messages"]');

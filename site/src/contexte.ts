@@ -29,7 +29,7 @@ export function faits(relais: Relais, texte?: string): string {
   const refus = neSeGardePas();
   const perte = refus ? `<p class="faits commun"><span class="attend">${PERTE[refus]}</span></p>` : '';
   const n = relais.attend;
-  if (n) return `${perte}<p class="faits commun"><span class="attend">${relais.ouvert ? '' : 'Pas de réseau · '}${n} envoi${n > 1 ? 's attendent' : ' attend'}</span></p>`;
+  if (n) return `${perte}<p class="faits commun"><span class="attend">${relais.horsLigne ? 'Pas de réseau · ' : ''}${n} envoi${n > 1 ? 's attendent' : ' attend'}</span></p>`;
   return `${perte}<p class="faits${texte ? '' : ' commun'}"><span>${texte ?? 'Tout est parti'}</span></p>`;
 }
 

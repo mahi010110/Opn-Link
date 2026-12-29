@@ -155,7 +155,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
 // téléphone. Elle n'accepte la connexion qu'une fois le relais joint, comme un vrai réseau :
 // un relais tombé derrière elle reste injoignable, au lieu de s'ouvrir puis se fermer aussitôt.
 // Retardée, elle ne joint le relais qu'au bout du délai : un relais lent, ou une connexion que le
-// navigateur fait attendre.
+// navigateur fait attendre. Muettes, ses connexions ne portent plus rien, et personne ne le dit : c'est ce que
+// retrouve un téléphone qui a dormi. Celles qui s'ouvrent ensuite passent.
 export async function lancerPasserelle(vers) {
   const http = createServer();
   const serveur = new WebSocketServer({ noServer: true });
@@ -173,10 +174,10 @@ export async function lancerPasserelle(vers) {
         return socket.destroy();
       }
       serveur.handleUpgrade(requete, socket, tete, (client) => {
-        const liaison = { client, relais };
+        const liaison = { client, relais, muette: false };
         liaisons.add(liaison);
         client.on('error', () => {});
-        relais.on('message', (m) => client.readyState === 1 && client.send(m.toString()));
+        relais.on('message', (m) => !liaison.muette && client.readyState === 1 && client.send(m.toString()));
         client.on('message', (m) => relais.readyState === 1 && relais.send(m.toString()));
         const fermer = () => {
           liaisons.delete(liaison);
@@ -202,6 +203,12 @@ export async function lancerPasserelle(vers) {
     },
     retarder: (ms) => {
       retard = ms;
+    },
+    rendreMuettes: () => {
+      for (const l of liaisons) {
+        l.muette = true;
+        l.client.pause();
+      }
     },
     fermer: () => new Promise((ok) => {
       for (const l of liaisons) {

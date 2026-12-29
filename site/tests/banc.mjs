@@ -592,6 +592,7 @@ export async function reseau(...relais) {
     couper: () => passerelles.forEach((x) => x.couper()),
     retablir: () => passerelles.forEach((x) => x.retablir()),
     retarder: (n, ms) => passerelles[n].retarder(ms),
+    rendreMuettes: () => passerelles.forEach((x) => x.rendreMuettes()),
     fermer: () => Promise.all(passerelles.map((x) => x.fermer())),
   };
 }

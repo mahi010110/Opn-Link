@@ -1,0 +1,190 @@
+{
+ "nostr.sathoarder.com": {
+  "aucun événement demandé": [
+   {
+    "reponse": "EOSE",
+    "recus": 0,
+    "ms": 164
+   },
+   {
+    "reponse": "EOSE",
+    "recus": 0,
+    "ms": 192
+   },
+   {
+    "reponse": "EOSE",
+    "recus": 0,
+    "ms": 227
+   },
+   {
+    "reponse": "EOSE",
+    "recus": 0,
+    "ms": 158
+   }
+  ],
+  "une étiquette que personne n’utilise": [
+   {
+    "reponse": "EOSE",
+    "recus": 0,
+    "ms": 116
+   },
+   {
+    "reponse": "EOSE",
+    "recus": 0,
+    "ms": 116
+   },
+   {
+    "reponse": "EOSE",
+    "recus": 0,
+    "ms": 117
+   },
+   {
+    "reponse": "EOSE",
+    "recus": 0,
+    "ms": 116
+   }
+  ],
+  "notices": []
+ },
+ "nos.lol": {
+  "aucun événement demandé": [
+   {
+    "reponse": "EOSE",
+    "recus": 0,
+    "ms": 122
+   },
+   {
+    "reponse": "EOSE",
+    "recus": 0,
+    "ms": 121
+   },
+   {
+    "reponse": "EOSE",
+    "recus": 0,
+    "ms": 146
+   },
+   {
+    "reponse": "EOSE",
+    "recus": 0,
+    "ms": 129
+   }
+  ],
+  "une étiquette que personne n’utilise": [
+   {
+    "reponse": "EOSE",
+    "recus": 0,
+    "ms": 120
+   },
+   {
+    "reponse": "EOSE",
+    "recus": 0,
+    "ms": 121
+   },
+   {
+    "reponse": "EOSE",
+    "recus": 0,
+    "ms": 125
+   },
+   {
+    "reponse": "EOSE",
+    "recus": 0,
+    "ms": 122
+   }
+  ],
+  "notices": []
+ },
+ "nostr-relay.corb.net": {
+  "aucun événement demandé": [
+   {
+    "reponse": "rien",
+    "recus": 0,
+    "ms": 5004
+   },
+   {
+    "reponse": "rien",
+    "recus": 0,
+    "ms": 5003
+   },
+   {
+    "reponse": "rien",
+    "recus": 0,
+    "ms": 5006
+   },
+   {
+    "reponse": "rien",
+    "recus": 0,
+    "ms": 5006
+   }
+  ],
+  "une étiquette que personne n’utilise": [
+   {
+    "reponse": "EOSE",
+    "recus": 0,
+    "ms": 42
+   },
+   {
+    "reponse": "EOSE",
+    "recus": 0,
+    "ms": 21
+   },
+   {
+    "reponse": "EOSE",
+    "recus": 0,
+    "ms": 22
+   },
+   {
+    "reponse": "EOSE",
+    "recus": 0,
+    "ms": 26
+   }
+  ],
+  "notices": []
+ },
+ "nostr-01.yakihonne.com": {
+  "aucun événement demandé": [
+   {
+    "reponse": "EOSE",
+    "recus": 0,
+    "ms": 212
+   },
+   {
+    "reponse": "EOSE",
+    "recus": 0,
+    "ms": 212
+   },
+   {
+    "reponse": "EOSE",
+    "recus": 0,
+    "ms": 212
+   },
+   {
+    "reponse": "EOSE",
+    "recus": 0,
+    "ms": 216
+   }
+  ],
+  "une étiquette que personne n’utilise": [
+   {
+    "reponse": "EOSE",
+    "recus": 0,
+    "ms": 211
+   },
+   {
+    "reponse": "EOSE",
+    "recus": 0,
+    "ms": 212
+   },
+   {
+    "reponse": "EOSE",
+    "recus": 0,
+    "ms": 216
+   },
+   {
+    "reponse": "EOSE",
+    "recus": 0,
+    "ms": 212
+   }
+  ],
+  "notices": []
+ }
+}

@@ -16,6 +16,7 @@ node sonde-morceaux.mjs     # un fichier de 1 Mo en morceaux par 4 relais
 node sonde-pages.mjs        # combien d'événements 4 relais rendent d'un coup, et la suite
 node sonde-copie.mjs        # une copie gardée des mois : durée, remplacement, effacement
 node sonde-copie.mjs relire # les témoins qu'elle a laissés sont-ils encore là
+node sonde-reveil.mjs       # une question qui ne ramène rien : répondent-ils, et en combien de temps
 node sonde-fichiers.mjs     # les serveurs Blossom
 node sonde-horodatage.mjs   # OpenTimestamps : dépôt, et ce qu'autorisent ses réponses
 ```

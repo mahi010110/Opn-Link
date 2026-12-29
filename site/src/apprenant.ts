@@ -25,6 +25,7 @@ import { type MessageGarde, afficherConversation, avec, bullesHtml, dejaGarde, l
 import { type PourQui, afficherMoi, afficherNom, gestesDesAppareils, ligneDeLaPhrase, unSeRetire } from './moi';
 import { type Page, charger, ouvrirLeLien } from './pages';
 import { laSemaineDu, taRecherche } from './recherche';
+import { JOINDRE_MS } from './relais';
 import { nomCorrige, porteAJour, suivreLaClasse } from './responsables';
 import { type CeQueSaitLeTelephone, absences, ajusterLaSemaine, lAbsenceDuJour, semaineHtml, toutesLesAbsences } from './semaine';
 import { lesSupportsRecus } from './supports-recus';
@@ -65,8 +66,6 @@ const HUIT_SEMAINES = 56;
 const UNE_SEMAINE = 7;
 // Safari efface les données d'un site après sept jours sans visite (docs/mesures.md).
 const SANS_VISITE_JOURS = 7;
-// Le temps de joindre un relais au démarrage, avant de conclure qu'il n'y a pas de réseau.
-const HORS_LIGNE_MS = 5_000;
 const MENU = `<nav class="menu" aria-label="Entrées"><a href="#" data-geste="classe">Classe</a><a href="#" data-geste="messages">Messages</a><a href="#" data-geste="documents">Mes documents</a><a href="#" data-geste="moi">Moi</a></nav>`;
 const POUR_LES_RESPONSABLES: PourQui = {
   voit: 'le nom que voient les responsables',
@@ -98,7 +97,6 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
   // accepté : sinon, on relierait le téléphone d'un camarade pour qu'il signe à sa place.
   const signeIci = !estRelie();
   const lAutre = () => lAppareil('ton', mesAppareils()?.autres[0]?.sorte);
-  const demarrage = Date.now();
   const depuis = (jours: number) => plusJours(dateIso(Date.now()), -jours);
   let presences!: PresenceGardee[];
   let annonces!: AnnonceGardee[];
@@ -201,7 +199,6 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
   const quiADit = (c: Creneau) => correctionDe(c)?.par ?? annonces.find((a) => pareil(a, c))?.par;
   const debutDe = (c: Creneau) => horaire((c.demi === 'matin' ? porte.matin : porte.apres_midi).split('-')[0]);
   const nomDeLaDemi = (d: string) => (d === 'matin' ? 'matin' : 'après-midi');
-  const horsLigne = () => !relais.ouvert && Date.now() - demarrage > HORS_LIGNE_MS;
   // La barre dit où l'app croit que tu es : au centre, en entreprise, ou le centre fermé le week-end.
   // Avec plusieurs classes, le nom de la classe est écrit à côté, et permet d'en changer.
   const barre = (ouvert = false) => {
@@ -825,7 +822,7 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
       const dite = corrigee ? `corrigée à ${heure(corrigee.quand)} par ${esc(nomDuResponsable(corrigee.par))}` : `appel clos à ${heure(annonce.quand)} par ${qui}`;
       reponse = `${ic('square-alert', 'ic-32')}<div><h2 class="tres-gros">Une absence</h2><p class="mono">${nomDeLaDemiCourante} · ${dite}</p></div>`;
       touche = toucheJustifier(annonce);
-    } else if (signeIci && !estLa && !corrigee && horsLigne() && appelAttendu()) {
+    } else if (signeIci && !estLa && !corrigee && relais.horsLigne && appelAttendu()) {
       reponse = `${ic('qr-code', 'ic-32')}<div><h2 class="tres-gros">Ta présence</h2><p class="mono">${moment}</p></div>`;
       touche = toucheSigner;
     } else if (absence) {
@@ -1171,7 +1168,7 @@ export function apprenant(ctx: Contexte, code: string, nav: Navigation): Suivi {
   envoyerLeNomALHeure();
   envoyerLesJustificatifs();
   void suivreLesFichiers();
-  const reseauAttendu = setTimeout(() => vue.ecran === 'jour' && rendre(), HORS_LIGNE_MS + 100);
+  const reseauAttendu = setTimeout(() => vue.ecran === 'jour' && rendre(), JOINDRE_MS + 100);
   ecouterLAppel();
   arrets.push(ecouterLaPorte(coeur, relais, classe.code, laPorte.lire));
 

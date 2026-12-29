@@ -348,6 +348,12 @@ dans OpenContact, l'utilisateur peut changer la liste, et l'app écarte
 d'elle-même, sur l'appareil, un relais qui refuse ses messages. La liste se
 remesure avec `mesures/sonde-relais.mjs`.
 
+Un téléphone endort une page qu'on ne regarde plus et coupe ses connexions,
+et le navigateur ne le dit pas toujours. Au réveil, et après trente secondes de
+silence, l'app demande à chaque relais s'il est encore là. Sans réponse en cinq
+secondes, elle rouvre la connexion et relit ce qu'elle a manqué. Au réveil, elle
+ne se dit pas à jour avant d'avoir cette réponse (28 décembre 2026).
+
 ## Nostr, écrit à la main
 
 La bibliothèque rust-nostr se compile pour le navigateur, mais elle ajoute

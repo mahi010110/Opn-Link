@@ -50,9 +50,9 @@ export function seRelier(coeur: Coeur, code: string): void {
       'Rien n’a encore changé',
     );
   const attendre = () =>
-    relais.ouvert
-      ? ecran('Relier · attente', '<p class="mono" role="status">Je demande à l’autre appareil…</p>')
-      : ecran('Relier · attente', reponse('reload', 'Pas de réseau', 'je demande à l’autre appareil dès qu’il revient'));
+    relais.horsLigne
+      ? ecran('Relier · attente', reponse('reload', 'Pas de réseau', 'je demande à l’autre appareil dès qu’il revient'))
+      : ecran('Relier · attente', '<p class="mono" role="status">Je demande à l’autre appareil…</p>');
   const leNombre = (nombre: string) =>
     ecran(
       'Relier · nombre',

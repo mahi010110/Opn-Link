@@ -70,6 +70,20 @@ const DELAI_DE_CONNEXION_MS = 8000;
 // le relais qui a la réponse peut s'ouvrir après le délai d'une recherche.
 const RECHERCHE_AU_PLUS_MS = 20_000;
 const ECARTE_MS = 10 * 60 * 1000;
+// Un téléphone endort la page qu'on ne regarde plus et coupe ses connexions, un réseau en perd, et le navigateur ne le
+// dit pas toujours. À une connexion muette, on demande si le relais est encore là. Un des quatre laisse `limit: 0` sans
+// réponse. À cette question, ils répondent tous en moins d'un quart de seconde (docs/mesures.md).
+const ES_TU_LA = 'es-tu-la';
+const QUESTION = JSON.stringify(['REQ', ES_TU_LA, { kinds: [8571], '#x': [ES_TU_LA], limit: 1 }]);
+const MUETTE_MS = 30_000;
+const SANS_REPONSE_MS = 5000;
+// À l'écran, une page regarde l'heure toutes les secondes. Cachée depuis cinq minutes, le navigateur ne la laisse plus
+// faire qu'une fois par minute. Un trou plus long : la page dormait.
+const SOMMEIL_MS = 5000;
+const CACHEE_DEPUIS_MS = 5 * 60 * 1000;
+const SOMMEIL_CACHEE_MS = 90_000;
+/// Le temps, à l'ouverture ou au réveil, de joindre un relais.
+export const JOINDRE_MS = 5000;
 const PRINCIPAUX_VOULUS = 2;
 const ENVOIS_GARDES = 300;
 // Un relais rend d'abord les plus récents, et s'arrête à 500 (docs/mesures.md). Une page plus courte que
@@ -86,6 +100,11 @@ class Connexion {
   readonly demandes = new Map<string, Demande>();
   private depuis = 0;
   private reprise?: ReturnType<typeof setTimeout>;
+  /// La dernière fois que ce relais a parlé, et l'heure de la question qui attend sa réponse.
+  private entendu = 0;
+  private question = 0;
+  /// La page dormait : ce que ce relais a envoyé pendant ce temps a pu se perdre.
+  private dormait = false;
 
   constructor(
     readonly url: string,
@@ -112,12 +131,13 @@ class Connexion {
     ws.onopen = () => {
       clearTimeout(pendue);
       this.ouverte = true;
-      this.depuis = Date.now();
+      this.depuis = this.entendu = Date.now();
       this.lues.clear();
       this.demandes.clear();
       this.relais.ouverte(this);
     };
     ws.onmessage = (m) => {
+      this.entendu = Date.now();
       try {
         this.relais.message(this, JSON.parse(String(m.data)));
       } catch {
@@ -126,13 +146,51 @@ class Connexion {
     };
     ws.onclose = () => {
       clearTimeout(pendue);
-      this.ws = undefined;
-      this.ouverte = false;
-      // La reprise d'abord : sans elle, les secours rouverts aussitôt par fermee() se
-      // reconnecteraient en boucle à un relais mort.
-      this.plusTard();
-      this.relais.fermee(this);
+      this.perdue();
     };
+  }
+
+  private perdue(): void {
+    const attendait = this.question > 0;
+    this.ws = undefined;
+    this.ouverte = this.dormait = false;
+    this.question = 0;
+    // La reprise d'abord : sans elle, les secours rouverts aussitôt par fermee() se
+    // reconnecteraient en boucle à un relais mort.
+    if (attendait) this.rouvrir();
+    else this.plusTard();
+    this.relais.fermee(this);
+  }
+
+  private rouvrir(): void {
+    clearTimeout(this.reprise);
+    this.reprise = undefined;
+    if (this.voulue) this.ouvrir();
+    if (!this.ws) this.plusTard();
+  }
+
+  /// Une fois par seconde. `reveil` : la page vient de dormir.
+  regarder(maintenant: number, reveil: boolean): void {
+    if (!this.ouverte) {
+      if (reveil && this.reprise) this.rouvrir();
+    } else if (!this.question && (reveil || maintenant - this.entendu > MUETTE_MS)) {
+      this.dormait = reveil;
+      this.question = maintenant;
+      this.envoyer(QUESTION);
+    } else if (this.question && maintenant - Math.max(this.question, this.entendu) > SANS_REPONSE_MS) {
+      // Le navigateur mettrait encore dix secondes à dire la connexion fermée.
+      const ws = this.ws!;
+      ws.onmessage = ws.onclose = null;
+      ws.close();
+      this.perdue();
+    }
+  }
+
+  /// Le relais est là. Il répond dans l'ordre : ce qu'il avait envoyé avant est arrivé.
+  repond(): void {
+    this.question = 0;
+    this.dormait = false;
+    this.envoyer(JSON.stringify(['CLOSE', ES_TU_LA]));
   }
 
   fermer(): void {
@@ -152,7 +210,7 @@ class Connexion {
 
   /// Un relais qui ne dit jamais qu'il a fini ne fait pas attendre les autres.
   aLu(ecoute: string): boolean {
-    return this.lues.has(ecoute) || Date.now() - this.depuis > RECHERCHE_AU_PLUS_MS;
+    return !this.dormait && (this.lues.has(ecoute) || Date.now() - this.depuis > RECHERCHE_AU_PLUS_MS);
   }
 
   private plusTard(): void {
@@ -178,6 +236,11 @@ export class Relais {
   private compteur = 0;
   private aGarder = false;
   private aOter?: ReturnType<typeof setTimeout>;
+  /// La dernière fois que la page a regardé l'heure, et depuis quand elle est cachée.
+  private battu = Date.now();
+  private cachee = document.hidden ? Date.now() : Infinity;
+  /// La dernière fois qu'un relais était ouvert.
+  private joint = Date.now();
   changement: () => void = () => {};
 
   constructor(
@@ -190,7 +253,23 @@ export class Relais {
     addEventListener('pagehide', this.oter);
     for (const c of this.principaux) c.ouvrir();
     this.equilibrer();
+    setInterval(this.battre, 1000);
+    document.addEventListener('visibilitychange', () => {
+      this.battre();
+      this.cachee = document.hidden ? Date.now() : Infinity;
+    });
   }
+
+  private get dormait(): boolean {
+    return Date.now() - this.battu > (Date.now() - this.cachee > CACHEE_DEPUIS_MS ? SOMMEIL_CACHEE_MS : SOMMEIL_MS);
+  }
+
+  private battre = (): void => {
+    const [reveil, maintenant] = [this.dormait, Date.now()];
+    this.battu = maintenant;
+    if (reveil || this.ouvert) this.joint = maintenant;
+    for (const c of this.toutes) c.regarder(maintenant, reveil);
+  };
 
   private get toutes(): Connexion[] {
     return [...this.principaux, ...this.secours];
@@ -198,6 +277,11 @@ export class Relais {
 
   get ouvert(): boolean {
     return this.toutes.some((c) => c.ouverte);
+  }
+
+  /// Aucun relais n'est ouvert, et ils ont eu le temps de l'être.
+  get horsLigne(): boolean {
+    return !this.ouvert && Date.now() - this.joint > JOINDRE_MS;
   }
 
   /// Ce qu'aucun relais n'a encore accepté. Un fichier compte pour un, quel que soit son poids.
@@ -246,11 +330,12 @@ export class Relais {
     for (const lot of this.lots) lot.enRoute.delete(c);
     // D'abord les secours, pour qu'une recherche en cours les attende avant de conclure.
     this.equilibrer();
-    this.oublier(c);
+    if (!c.ws) this.oublier(c);
     this.changement();
   }
 
   message(c: Connexion, [sorte, a, b, raison]: [string, string, unknown, unknown]): void {
+    if (a === ES_TU_LA && sorte !== 'EVENT') return c.repond();
     const recherche = this.recherches.get(a);
     const demande = c.demandes.get(a);
     if (recherche && sorte === 'EVENT') {
@@ -438,6 +523,6 @@ export class Relais {
 
   /// Tout ce que les relais gardaient pour une écoute est arrivé.
   aLu(ecoute: string): boolean {
-    return this.ouvert && this.toutes.every((c) => !c.ouverte || c.aLu(ecoute));
+    return this.ouvert && !this.dormait && this.toutes.every((c) => !c.ouverte || c.aLu(ecoute));
   }
 }

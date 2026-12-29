@@ -1624,8 +1624,12 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
   };
   arrets.push(ecouterLaPorte(coeur, relais, classe.code, noterPuis(laPorte.lire)));
   if (classe.fil) arrets.push(ecouterLeFil(coeur, relais, classe.fil, noterPuis(leFil.lire)));
+  // La touche de clôture attend de savoir ce qu'ont noté les autres appareils, ou qu'il n'y a pas de réseau.
+  let savait = enCours.sait();
   const chaqueSeconde = setInterval(() => {
     enCours.chaqueSeconde();
+    const saitAutreChose = savait !== (savait = enCours.sait());
+    if (saitAutreChose && tientLAppel() && seVoit('cours')) rendre();
     feuilles.chaqueSeconde(enCours.aPartager());
     const annonce = classe.annonceEnAttente;
     annonces.envoyerALHeure();
