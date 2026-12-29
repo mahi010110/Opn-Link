@@ -68,7 +68,7 @@ try {
   await attendreEveille(44_000);
   await compte('tel', 1);
   verifier(horloge() - parti < 60_000, 'sa présence part dans une connexion morte : elle repart à temps, et compte');
-  await telLea.getByText(/reçue par Awa Diallo/).first().waitFor();
+  await telLea.getByText(/· reçue par Awa Diallo/).first().waitFor();
 
   // L'ordinateur d'Awa dort pendant que son téléphone compte.
   const ordi = await ouvrir('ordi', ORDI, DE_AWA.ordi);

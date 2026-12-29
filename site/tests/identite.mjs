@@ -271,7 +271,7 @@ try {
   await telNoah.click('[data-geste="signer"]');
   const encore = (await stocke(telAwa, 'awa', 'appels'))[code];
   for (const n of coeur.Appel.relire(encore.journal, encore.secret, awa).qr(await telAwa.evaluate(() => Date.now())).code) await telNoah.click(`[data-geste="chiffre"][data-n="${n}"]`);
-  await telNoah.getByText('reçue par Awa Diallo').waitFor();
+  await telNoah.getByText('· reçue par Awa Diallo').waitFor();
   await aLEntree(telAwa);
   await telAwa.getByRole('heading', { name: '1 sur 4' }).waitFor();
   verifier((await laLigne(telAwa, 'Noah Petit').innerText()).includes('identité à vérifier'), 'Noah signe sa présence avant d’être vérifié : elle compte');
