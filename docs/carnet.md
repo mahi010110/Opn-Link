@@ -910,3 +910,25 @@ refusés.
   partie « Les choix du prototype, à valider ». Une question attend le mainteneur dans
   [questions-ouvertes.md](questions-ouvertes.md) : l'identité, après une place reprise.
 - La suite est de relier un autre appareil.
+
+## 28 et 29 décembre 2026 : relier un autre appareil
+
+- « Moi » relie un ordinateur ou une tablette au téléphone. Il montre un code, les deux
+  écrans le même nombre, et rien ne part sans un oui. L'appareil relié reçoit toutes les
+  classes, et ce qu'on fait sur l'un se retrouve sur l'autre.
+- Le téléphone reste le seul à signer la présence et à montrer la phrase de secours, comme
+  le veut [projet.md](projet.md).
+- Un formateur tient l'appel sur les deux. La feuille ne part qu'une fois.
+- L'écran de la salle est dans l'app. Il avait une page à part, qui croyait des lettres
+  non signées : un apprenant aurait pu les écrire. Un téléphone seul montre le QR, et
+  « Liste » met les noms à la place. À l'ordinateur, le QR prend tout l'écran, un second
+  écran, ou une bande au-dessus des diapositives.
+- Au réveil, l'app vérifie ses connexions. Un téléphone les coupe quand la page dort, et le
+  navigateur ne le dit pas toujours. La question posée aux relais a été mesurée le 28
+  ([mesures.md](mesures.md)).
+- Corrigé : la feuille d'un appel clos moins de trente secondes avant d'en lancer un autre
+  était perdue.
+- Choisis en codant, à valider : la liste est dans [prototype.md](prototype.md),
+  partie « Les choix du prototype, à valider ». Deux questions attendent le mainteneur dans
+  [questions-ouvertes.md](questions-ouvertes.md) : l'ordinateur d'une salle, et le téléphone
+  perdu sans avoir noté sa phrase.

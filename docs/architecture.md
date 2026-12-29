@@ -33,8 +33,8 @@ Le cœur sert à deux endroits :
   navigateurs savent exécuter depuis 2017.
 
 Sur le site, il se compile en deux versions. Celle d'un apprenant ou d'un
-tuteur laisse de côté ce que seuls les responsables et l'écran de la salle
-appellent : 26 Ko de moins à télécharger ([mesures.md](mesures.md)). Les règles
+tuteur laisse de côté ce que seuls les responsables appellent :
+26 Ko de moins à télécharger ([mesures.md](mesures.md)). Les règles
 et les formats restent les mêmes : seul change ce que la page peut demander.
 
 L'écran est une page web (HTML, CSS et TypeScript), la même dans le
@@ -301,6 +301,37 @@ Ce que ça ne fait pas :
 Les formats sont dans [contrat.md](contrat.md), parties « La phrase de secours » et « Le
 coffre ».
 
+## Les appareils d'une même personne
+
+Un formateur a un téléphone et un ordinateur, un apprenant aussi parfois. Leurs classes
+sont les mêmes sur les deux, sans serveur entre les deux.
+
+- L'appareil relié reçoit les clés de la personne. Il ouvre donc la même boîte aux
+  lettres, et ce que les autres lui envoient arrive aux deux.
+- Ce que la personne fait d'elle-même, ses appareils se le disent par un fil à elle, tiré
+  de ses clés. Ce qui s'y trouve vient forcément de l'un d'eux. Une lettre, elle, peut
+  venir de n'importe qui : rien de ce qui touche à l'appel ne se croit sur une lettre.
+- Chacun garde tout, et réunit ce qu'il apprend à ce qu'il a. Chaque champ d'une classe a
+  sa règle, écrite à un seul endroit (`site/src/unir.ts`). L'ordre d'arrivée ne change pas
+  le résultat.
+- Les feuilles closes et les signatures sont trop grosses pour voyager avec la classe.
+  Elles suivent par paquets, un mois à la fois, et tout est vérifié à l'arrivée.
+- Un seul appareil tient la place : le téléphone. Lui seul signe la présence, montre la
+  phrase, relie et retire les autres. C'est l'app qui l'impose, pas les clés, qui sont les
+  mêmes.
+- Un appel tenu sur deux appareils est un seul journal. Chacun y rejoue ce que l'autre a
+  noté, à son heure. Un seul répond aux apprenants et envoie la feuille, et l'autre prend
+  sa suite s'il ne répond plus.
+
+Pour relier un appareil, le téléphone montre un code, et les deux écrans un même nombre. Ce
+nombre se calcule avec ce que les deux ont tiré au hasard, et l'appareil qui demande s'est
+engagé d'avance sur sa part. Quelqu'un qui a lu le code par-dessus une épaule ne peut donc
+pas présenter le sien avec le même nombre.
+
+Les formats sont dans [contrat.md](contrat.md), parties « Le fil de ses appareils » et
+« Relier un autre appareil ». Ce qui n'est pas couvert est dans
+[prototype.md](prototype.md), « Relier un autre appareil ».
+
 ## Ce qui ne passe pas par le fil de la classe
 
 - Le tuteur ne reçoit pas le code de la classe, qui ouvrirait les annonces.
@@ -427,10 +458,10 @@ d'un vrai centre se découvriront à la première vraie utilisation.
   passerait plus, et serait à couper en deux.
 - Avant 15 ans, il faut l'accord des parents. Ce qui part sur des relais
   publics est presque impossible à effacer.
-- Le poids du site. Le premier chargement d'un apprenant fait 286 Ko
+- Le poids du site. Le premier chargement d'un apprenant fait 295 Ko
   compressés, polices comprises, pour un plafond de 300. Un responsable en
-  charge 121 de plus, et le travail sur les PDF ne se charge qu'au premier
-  document ou au premier export (mesuré le 24 décembre 2026).
+  charge 130 de plus, et le travail sur les PDF ne se charge qu'au premier
+  document ou au premier export (mesuré le 29 décembre 2026).
 - La caméra d'un site ajouté à l'écran d'accueil d'un iPhone a des bugs
   connus jusqu'en 2025. Un code de 6 chiffres sous le QR sert de secours. À
   vérifier sur de vrais iPhone et de vieux Android.

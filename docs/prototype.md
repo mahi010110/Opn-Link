@@ -25,14 +25,14 @@ Pour une nouvelle discussion, dans un conteneur neuf.
    2026. Pour changer la version d'OpenContact (`VERSION_OC` dans
    `maquettes/outils/prendre-style.mjs`), cloner `Open-Contact` à côté de
    `opn-link`, puis lancer `npm run style` dans `maquettes/`.
-3. Vérifier que tout passe, comme le 28 décembre 2026 :
+3. Vérifier que tout passe, comme le 29 décembre 2026 :
    - `cd coeur && cargo test` : 189 tests ;
    - `cargo test --target wasm32-unknown-unknown` : les mêmes, dans
      Chromium ;
    - `cd ../papier && cargo test` : 65 tests, sur ce qui fabrique les PDF ;
    - `cd ../site && npm run construire && npm run verifier` : le cœur
      d'abord, dont les types de l'interface ont besoin ;
-   - les trente et un scénarios de « Lancer les tests », plus bas, sans aucun échec ;
+   - les quarante-deux scénarios de « Lancer les tests », plus bas, sans aucun échec ;
    - `node outils/planches.mjs` : les captures en planches, à regarder.
 4. Reprendre la suite, dans l'ordre de « La suite » plus bas. Les
    questions qui attendent le mainteneur sont dans
@@ -40,7 +40,7 @@ Pour une nouvelle discussion, dans un conteneur neuf.
 
 - Le travail avance sur une branche avant d'arriver sur `main`. Si une
   branche de travail a des commits que `main` n'a pas, demander au
-  mainteneur de les fusionner avant de reprendre. Le 28 décembre 2026, c'est
+  mainteneur de les fusionner avant de reprendre. Le 29 décembre 2026, c'est
   `claude/quirky-fermat-tgb4d4`.
 - Pousser sur `main` demande l'accord explicite du mainteneur, à chaque
   fois. La session le bloque sinon.
@@ -903,8 +903,9 @@ ligne reste alors sur « Chargement… », sans rien expliquer :
   dit lequel des trois, et rien n'est effacé ;
 - « Cette classe ne s'ouvre pas » : une seule classe est en cause, et les autres
   marchent. L'app demande la nouvelle version, et se recharge quand elle arrive ;
-- l'écran de la salle le dit aussi quand le téléphone du formateur a une version
-  plus récente que lui, et prend la nouvelle version tout seul ;
+- l'écran de la salle le disait aussi quand le téléphone du formateur avait une version
+  plus récente que lui. Depuis le 29 décembre 2026, c'est le cours qui le dit, sur
+  l'appareil relié, avec « Recharger » ;
 - « Ce navigateur ne garde rien », avant de créer une classe ou d'en rejoindre
   une : elle s'effacerait en fermant la page ;
 - quand l'appareil n'a plus de place, la ligne de faits le dit. Ce qui n'a pas pu
@@ -1129,6 +1130,60 @@ Ce qui n'est pas couvert, et qui reste écrit ici pour ne pas l'oublier :
 - un apprenant qui change de téléphone sans sa phrase a une clé neuve : il est accepté
   de nouveau, et il a deux lignes dans le mois.
 
+### Relier un autre appareil
+
+Fait les 28 et 29 décembre 2026.
+
+- « Moi » montre les appareils de la personne, et « Relier un autre appareil ». Le
+  téléphone montre un QR et un code, valables cinq minutes. Les deux écrans montrent le
+  même nombre, et rien ne part sans un oui sur le téléphone. « Retirer » laisse trente
+  secondes, puis l'autre appareil s'efface.
+- L'appareil relié reçoit toutes les classes, puis les feuilles closes, les signatures et
+  les fichiers, le mois le plus récent d'abord. « Présences » dit ce qui arrive encore.
+- Il lit, écrit et signe les documents. La présence se signe sur le téléphone, et la
+  phrase de secours reste sur lui.
+- Ce qu'on fait sur l'un se retrouve sur l'autre, même s'il était éteint depuis des
+  semaines : un message, une signature, un réglage, un adjoint accepté, un export.
+- Un formateur tient l'appel sur les deux. Chacun compte, note, clôt ou annule, et la
+  feuille ne part qu'une fois. Si celui qui a clos s'éteint, l'autre l'envoie.
+- La salle est dans l'app. Un téléphone seul montre le QR, et « Liste » met les noms à la
+  place. À l'ordinateur et à la tablette, le QR prend tout l'écran. Il va aussi sur un
+  second écran, ou se réduit en une bande au-dessus des diapositives. « Montrer à la
+  salle », sur le téléphone, agit sur l'ordinateur relié.
+- Au réveil, l'app vérifie ses connexions. Un téléphone coupe celles d'une page qu'il
+  endort, et le navigateur ne le dit pas toujours.
+
+Onze scénarios jouent tout ça : 202 vérifications, et 188 défauts posés exprès, tous vus.
+Une quinzaine passaient inaperçus au premier essai : leur vérification a été renforcée.
+`unir.mjs` réunit deux copies d'une classe de quinze cents façons, tirées au hasard. Elles
+arrivent toujours à la même classe, et rien ne s'y perd.
+
+Ces scénarios ont fait corriger des défauts qui étaient déjà là :
+
+- la feuille d'un appel clos moins de trente secondes avant d'en lancer un autre était
+  perdue ;
+- la page de l'écran de la salle croyait des lettres que personne ne signait. Un apprenant
+  aurait pu les écrire. Cette page n'existe plus ;
+- un vieux téléphone sans réseau pouvait vider la copie de secours d'un autre, au retour du
+  réseau.
+
+Ce qui n'est pas couvert :
+
+- sans réseau, les deux appareils ne se voient pas. L'appel se tient alors sur un seul :
+  lancé sur chacun, il fait deux feuilles, et les autres responsables ne gardent que la
+  première reçue ;
+- quelqu'un qui a lu le code pourrait répondre « oui » à la place du téléphone. Il
+  n'aurait rien de la personne, mais l'appareil neuf s'ouvrirait sur les classes d'un
+  autre. S'il gardait déjà des classes, il dit de qui viennent les nouvelles, et laisse
+  trente secondes. S'il était vide, « Moi » montre le nom ;
+- un appareil relié a les mêmes clés que le téléphone. Volé, il s'efface à sa prochaine
+  ouverture si on le retire, mais quelqu'un qui sait lire sa mémoire les a déjà ;
+- un ordinateur qui s'endort ne dit pas qu'il ne montre plus le QR. Le téléphone affiche
+  encore « Ton ordinateur montre le QR à la salle » ;
+- relier un troisième appareil fait reprendre au deuxième les mois passés qu'il a déjà ;
+- un fichier qu'un apprenant a joint il y a plus d'un mois ne s'ouvre sur son autre
+  appareil que si celui qui l'a envoyé se rouvre.
+
 ## La suite : la première version complète
 
 Le mainteneur ne veut ni bêta ni essai avec une classe (17 novembre 2026) :
@@ -1175,9 +1230,9 @@ on construit directement la première version complète
 7. Le suivi de la recherche, le tableau de la classe et le bureau du centre. Fait les
    23 et 24 décembre 2026 (« Étape 7 », plus haut).
 8. Plusieurs appareils et la phrase de secours. La place et la vitesse sont faites le
-   24 décembre 2026, et la phrase de secours le 28 (« Étape 8 », plus haut). Restent
-   relier un autre appareil, avec l'écran de la salle depuis l'ordinateur relié, puis
-   redemander aux autres responsables ce qui manque à un appareil.
+   24 décembre 2026, la phrase de secours le 28, et relier un autre appareil le 29, avec
+   l'écran de la salle (« Étape 8 », plus haut). Reste redemander aux autres responsables
+   ce qui manque à un appareil.
 9. Fermer la classe. C'est aussi ce qui rendra de la place sur un appareil plein,
    et la façon de se défaire d'une classe qui ne s'ouvre plus.
 
@@ -1235,15 +1290,26 @@ npm run identite                                # vérifier l'identité de chacu
 npm run identite-preuves                        # l'identité dans les PDF, un nouvel adjoint, la caméra refusée
 npm run ouvertures                              # rouvrir l'app : rien ne se redit, rien ne se perd
 npm run hors-ligne                              # sans réseau, puis avec une nouvelle version
-npm run pannes                                  # l'app, une classe ou la salle ne s'ouvre pas, rien ne se garde
+npm run pannes                                  # l'app, une classe ou un appel ne s'ouvre pas, rien ne se garde
 npm run place                                   # la base des classes : reprise, fermée, vidée, pleine
 npm run beaucoup                                # beaucoup de textes d'un coup, et les signatures retenues
 npm run secours                                 # la phrase de secours et la copie, chez un apprenant
 npm run secours-responsables                    # chez les responsables, et sur un appareil qui ne s'ouvre plus
+npm run unir                                    # deux copies d'une classe réunies, au hasard (`npm run unir 42` rejoue le tirage 42)
+npm run appareils                               # relier un ordinateur, s'en servir, le retirer
+npm run appareils-appel                         # un appel tenu sur le téléphone et l'ordinateur
+npm run appareils-coupures                      # le même, quand l'un des deux dort ou perd le réseau
+npm run appareils-paquets                       # les feuilles et les fichiers que reçoit l'appareil relié
+npm run reveil                                  # un téléphone se réveille, ses connexions coupées
+npm run appareils-responsables                  # un chef règle sa classe depuis deux appareils
+npm run appareils-envois                        # le centre envoie depuis l'ordinateur, le téléphone suit
+npm run appareils-apprenant                     # un apprenant avec son ordinateur, puis un téléphone neuf
+npm run salle                                   # l'écran de la salle, sur un téléphone ou un ordinateur seul
+npm run appareils-salle                         # le même, avec le téléphone et l'ordinateur reliés
 node outils/planches.mjs                        # les captures en planches
 ```
 
-Les trente et un scénarios ont chacun leurs relais. Quatre se jouent en même temps sur
+Les quarante-deux scénarios ont chacun leurs relais. Quatre se jouent en même temps sur
 une machine à quatre cœurs. `classe` prend moins de quatre minutes, les autres
 moins d'une.
 
@@ -1705,8 +1771,9 @@ Quand l'app ne s'ouvre pas (23 décembre 2026) :
 - le « mode Isolement » d'un iPhone bloque ce dont le cœur a besoin. L'écran le
   nomme, parce que rien d'autre ne le dit à la personne ;
 - une page ouverte se recharge seule pour prendre une nouvelle version dans deux
-  cas : l'écran de la salle, et une classe qui ne s'ouvre pas. Ailleurs, elle
-  attend qu'on la rouvre, pour ne pas effacer ce qui s'écrit.
+  cas : une classe qui ne s'ouvre pas, et un appel lancé sur un autre appareil avec
+  une version plus récente. Ailleurs, elle attend qu'on la rouvre, pour ne pas
+  effacer ce qui s'écrit.
 
 Pour le tuteur (22 décembre 2026) :
 
@@ -1912,6 +1979,37 @@ Pour la phrase de secours (28 décembre 2026) :
   retrouve. « Effacer ce téléphone » laisse trente secondes ;
 - sans copie, sur un appareil vide, la clé revient tout de suite : il n'y a rien à
   annuler.
+
+Pour relier un autre appareil (29 décembre 2026) :
+
+- le téléphone relie et retire les autres. Un appareil relié ne voit que lui et le
+  téléphone dans « Moi », et peut s'effacer de lui-même ;
+- l'appareil qui se relie efface ce qu'il gardait. Il dit quelles classes s'effacent, de
+  qui viennent les nouvelles, et laisse trente secondes. S'il était vide, il s'ouvre tout
+  de suite ;
+- un appareil retiré pendant qu'il est éteint s'efface quand on le rouvre ;
+- un fichier qu'un apprenant a joint ne se charge sur son autre appareil que s'il
+  l'ouvre ;
+- pendant l'appel, celui qui l'a lancé répond aux apprenants. L'autre juge une présence
+  restée cinq secondes sans réponse, et envoie la feuille si elle n'est pas partie deux
+  minutes après la clôture ;
+- un appel relancé sur l'un prend la place de celui d'avant sur l'autre, sauf si quelqu'un
+  y a signé et qu'il n'est pas clos.
+
+Pour l'écran de la salle (29 décembre 2026) :
+
+- l'appel s'ouvre sur le QR là où on le lance, et sur l'ordinateur relié. Le téléphone
+  passe alors aux noms de lui-même, dans les cinq premières secondes seulement. Ensuite,
+  rien ne change sans un geste ;
+- au bureau du centre, l'appel lancé sur le téléphone s'ouvre sur les noms : cet
+  ordinateur-là n'est pas devant une salle ;
+- un appel resté ouvert depuis une autre demi-journée s'ouvre sur les noms ;
+- après la clôture, l'ordinateur garde « Appel clos », sans aucun nom. « Revenir au
+  cours » les remontre ;
+- « Montrer à la salle » n'est sur un téléphone que s'il a un ordinateur ou une tablette
+  reliés. À l'ordinateur, il ouvre l'écran de la salle dans la même fenêtre ;
+- « Sur l'autre écran » et « Réduire » n'existent qu'à l'ordinateur, quand le navigateur
+  sait le faire. Safari ne sait pas faire la bande.
 
 ## Ce qu'il tranche
 

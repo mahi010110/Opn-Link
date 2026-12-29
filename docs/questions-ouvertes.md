@@ -51,7 +51,10 @@ de la recherche : quand on est « sans nouvelles », et l'ordre du tableau. Puis
 fenêtres côte à côte, et, le 24 décembre 2026, le retour du téléphone, les grilles de
 l'ordinateur et le bureau du centre : quand une feuille manque, ce qui règle une
 absence, et jusqu'où c'est complet. Puis, le 28 décembre 2026, la phrase de secours : ce
-que la copie contient, quand elle part, et ce que les responsables en savent.
+que la copie contient, quand elle part, et ce que les responsables en savent. Puis, le 29
+décembre 2026, les appareils reliés : qui relie et qui retire, ce qui s'efface, et lequel
+des deux répond pendant l'appel. Enfin l'écran de la salle : quand l'app montre le QR
+d'elle-même, et quand elle montre les noms.
 
 ### Rejoindre une autre classe
 
@@ -156,6 +159,30 @@ Recommandation : ne rien redemander d'office, car la clé et la pièce n'ont pas
 Ajouter « Vérifier de nouveau » sous le nom de qui a changé de téléphone, pour le centre
 qui a un doute. Le format le permet déjà : la vérification la plus récente compte.
 
+### L'ordinateur d'une salle
+
+Un formateur projette souvent depuis l'ordinateur du centre, qui n'est pas à lui. Le
+relier lui donne toutes ses classes, ses messages et ses clés. Il peut l'effacer en
+partant, et il peut l'oublier. Avant le 29 décembre 2026, l'écran de la salle était une
+page où on tapait le code de la classe. Elle ne recevait rien d'autre que le QR et le
+compte, mais rien ne prouvait que ça venait du formateur.
+
+Recommandation : relier cet ordinateur « pour la salle seulement ». Le geste est le même,
+le code puis le nombre, et le téléphone dit « Montrer seulement ». L'ordinateur reçoit ce
+que la salle voit, jamais un nom ni une clé, et s'arrête à la fin de la journée. En
+attendant, le téléphone montre le QR, et les six chiffres s'écrivent au tableau.
+
+### Un téléphone perdu, sans avoir noté sa phrase
+
+La phrase de secours est sur le téléphone seulement. Quelqu'un qui le perd sans l'avoir
+notée peut avoir un ordinateur relié, avec ses clés et ses classes. Cet ordinateur ne peut
+pas relier un téléphone neuf : seul celui qui tient la place le peut. Un apprenant est
+donc accepté de nouveau, et un responsable invité de nouveau.
+
+Recommandation : laisser l'ordinateur d'un responsable donner la place à un téléphone
+neuf, avec une nouvelle phrase. Pas celui d'un apprenant : un ordinateur prêté servirait à
+faire signer un camarade à sa place. Un responsable le connaît, et l'accepte de nouveau.
+
 ### Deux niveaux au plus, au téléphone
 
 La règle dit deux niveaux au plus sous l'écran d'entrée ([regles.md](regles.md),
@@ -231,7 +258,7 @@ quand la caméra ne marche pas, le QR quand il n'y a pas de réseau.
   plus haut). Les relais ne limitent pas : ils acceptent de 20 à 200 abonnements par
   connexion, et un seul peut suivre plusieurs classes.
 - Le plafond de poids du site de l'apprenant : 300 Ko compressés au premier
-  chargement sont retenus. Mesuré le 28 décembre 2026 : 290 Ko, dont 170 pour
+  chargement sont retenus. Mesuré le 29 décembre 2026 : 295 Ko, dont 171 pour
   le cœur et 73 pour les polices. S'il manque de la place, IBM Plex Mono réduite aux
   lettres du français en rendrait 24. Sa licence veut alors qu'elle change de nom dans
   les styles, ou l'accord d'IBM. Recommandation : ne pas y toucher tant que ça tient.

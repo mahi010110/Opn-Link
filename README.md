@@ -78,6 +78,11 @@ quelques secondes parfois.
   ligne porte son geste, et une date dit jusqu'à quand tout est complet, avant un
   contrôle. Un nom se trouve même mal écrit.
 - Plusieurs classes par téléphone. L'app s'ouvre sur la classe du moment.
+- L'ordinateur à côté du téléphone. « Moi » les relie avec un code, sans compte : les
+  deux écrans montrent le même nombre, et rien ne part sans un oui. Ce qu'on fait sur l'un
+  se retrouve sur l'autre. Le formateur lance l'appel sur son téléphone, et l'ordinateur
+  montre le QR à la salle, en grand, sur un second écran ou en bande au-dessus des
+  diapositives.
 - Un téléphone perdu ne fait pas perdre sa place. Douze mots écrits sur papier la rendent
   sur un autre, avec ses classes, ses messages et ce qu'on a signé. L'ancien s'arrête, et
   les responsables voient que la personne a changé de téléphone.
@@ -88,15 +93,15 @@ quelques secondes parfois.
 
 ## Où en est le projet
 
-Au 28 décembre 2026, le cadrage, la recherche, la conception, les 71
+Au 29 décembre 2026, le cadrage, la recherche, la conception, les 71
 maquettes et les règles sont faits et validés. La première version complète
-est construite à environ 75 % : l'appel, la feuille de présence et son PDF, les
+est construite à environ 80 % : l'appel, la feuille de présence et son PDF, les
 classes et les responsables, les annonces, les messages, la justification des
 absences, la page du tuteur, les documents à signer, la vérification de
 l'identité, les demandes, la documentation, le suivi de la recherche de stage, le
-bureau du centre et la phrase de secours marchent de bout en bout. À la tablette et à
-l'ordinateur, les responsables ont plusieurs fenêtres côte à côte. Restent relier
-plusieurs appareils, la fermeture d'une classe, et l'app pour ordinateur. L'ordre est
+bureau du centre, la phrase de secours et l'ordinateur relié au téléphone marchent de
+bout en bout. À la tablette et à l'ordinateur, les responsables ont plusieurs fenêtres
+côte à côte. Restent la fermeture d'une classe, et l'app pour ordinateur. L'ordre est
 dans [docs/prototype.md](docs/prototype.md).
 
 ## Les choix techniques
@@ -116,13 +121,15 @@ dans [docs/prototype.md](docs/prototype.md).
 - Les formats sont décrits à l'octet près dans
   [docs/contrat.md](docs/contrat.md), chacun avec son vecteur de test et un
   numéro de version. Une version future devra toujours lire les anciennes.
-- Un site léger. Le premier chargement d'un apprenant pèse 290 Ko
+- Un site léger. Le premier chargement d'un apprenant pèse 295 Ko
   compressés, pour un plafond de 300 Ko. Le cœur se compile en deux versions :
   celle d'un apprenant laisse de côté ce que seuls les responsables appellent.
   Leurs écrans, la page du tuteur et ce qui lit un PDF se chargent à part.
 - Le PDF signé se fabrique sur l'appareil, en Rust, sans service extérieur :
   rien n'est réécrit dans le fichier du centre, et un sceau PAdES montre s'il a
   changé depuis.
+- Deux appareils d'une même personne gardent chacun la classe entière, et la réunissent
+  sans serveur : l'ordre dans lequel les nouvelles arrivent ne change pas le résultat.
 - Le site reste utilisable sans réseau : il s'installe sur l'écran
   d'accueil, et ce qui attend de partir est gardé et dit à l'écran.
 - L'accessibilité compte dès les maquettes : texte agrandi à 200 %,
@@ -135,8 +142,8 @@ dans [docs/prototype.md](docs/prototype.md).
   formats sont vérifiés contre leurs vecteurs. 65 autres tests portent sur ce qui
   fabrique les PDF. Un programme à part fait relire 25 sortes de documents signés
   par poppler, OpenSSL et pyHanko, et les feuilles de présence par veraPDF.
-- Trente et un scénarios Playwright jouent la classe de bout en bout, sur plusieurs
-  appareils et des relais locaux : 1 108 vérifications. Le plus long crée une
+- Quarante-deux scénarios Playwright jouent la classe de bout en bout, sur plusieurs
+  appareils et des relais locaux : 1 314 vérifications. Le plus long crée une
   classe, la rejoint, fait l'appel sur dix appareils, coupe le réseau, décale les
   horloges et essaie de tricher. Les autres jouent le justificatif d'une absence,
   le tuteur, les annonces avec un fichier, les documents à signer et les jours
@@ -145,8 +152,9 @@ dans [docs/prototype.md](docs/prototype.md).
   documentation, le suivi de la recherche, le bureau du centre, ce qui se passe de
   novembre à janvier, les fenêtres côte à côte et le clavier, le retour du
   téléphone, les téléphones qu'on rouvre, le site sans réseau, puis avec une nouvelle
-  version, l'app qui ne peut pas s'ouvrir ou rien garder, et le téléphone perdu dont on
-  reprend la place.
+  version, l'app qui ne peut pas s'ouvrir ou rien garder, le téléphone perdu dont on
+  reprend la place, et le téléphone et l'ordinateur d'une même personne, dont l'un dort,
+  perd le réseau ou se fait retirer.
 - Le banc d'essai surveille à chaque écran que le focus ne se perd pas, pour
   qui navigue au clavier ou avec un lecteur d'écran.
 - Chaque vérification nouvelle se prouve en cassant exprès ce qu'elle garde,
@@ -186,7 +194,7 @@ cd ../site && npm run construire && npm run verifier && npm run classe
 ```
 
 `npm run classe` joue le plus long des scénarios, et range ses captures dans
-`site/captures/`. Les vingt-six autres sont dans
+`site/captures/`. Les quarante et un autres sont dans
 [docs/prototype.md](docs/prototype.md), partie « Lancer les tests ».
 `node outils/planches.mjs` réunit les captures en planches. Le site construit est
 dans `site/dist/`, et se publie sur GitHub Pages à chaque arrivée sur `main`.
@@ -223,12 +231,13 @@ attendance by rotating QR code (it also works offline), signed attendance
 sheets exported as PDF/A and dated by a public register, documents to sign,
 identity checks done face to face, class announcements, tracked requests, shared
 course material, job-search follow-up, private messages, absence reporting, and an
-office for the centre that lists what is missing across all its classes. Data stays
-on the devices and travels end-to-end encrypted through public Nostr relays. The core
-is written in Rust and compiled to WebAssembly; the site is TypeScript without a
-framework. It is tested by 178 core tests and twenty-nine Playwright scenarios (1,033
-checks, up to ten devices at once), and every new check is proven by breaking on
-purpose what it guards.
+office for the centre that lists what is missing across all its classes. A phone and a
+computer can be linked without any account, and a lost phone is recovered with twelve
+words on paper. Data stays on the devices and travels end-to-end encrypted through
+public Nostr relays. The core is written in Rust and compiled to WebAssembly; the site
+is TypeScript without a framework. It is tested by 189 core tests and forty-two
+Playwright scenarios (1,314 checks, up to ten devices at once), and every new check is
+proven by breaking on purpose what it guards.
 
 ## Licence
 
