@@ -7,7 +7,7 @@ import { nomDe } from './contexte';
 import { type Creneau, enTexte, pareil } from './creneaux';
 import { type ClasseGardee, type MailPrepare, type TuteurGarde, classes, estResponsable } from './etat';
 import { ceQuiCompte } from './feuilles';
-import { TROIS_SEMAINES_MS, boiteLue, envoyerPourUnMois } from './lettres';
+import { TROIS_SEMAINES_MS, boiteLue, classesLues, envoyerPourUnMois } from './lettres';
 import * as mails from './mail';
 import { direLeMailPrepare, direLeTuteur } from './partage';
 import { dateIso } from './vue';
@@ -154,14 +154,15 @@ export function lesTuteurs(o: PourLesTuteurs) {
     for (const t of avant.filter(actif)) if (apprenant(t.cle) && de(t.cle)?.secret !== t.secret) relais.publier(evenement(t, true));
   };
 
-  // Rien ne part à un tuteur avant que la boîte soit lue : une lettre peut dire que son partage est
-  // arrêté. Un texte à la fois par relais, comme les morceaux d'un fichier : à la clôture, une classe
-  // entière d'apprentis en fait partir trente.
+  // Rien ne part à un tuteur avant que la boîte et le fil soient lus : une lettre peut dire que son
+  // partage est arrêté, et une annonce que l'autre groupe fait encore l'appel. Un texte à la fois par
+  // relais, comme les morceaux d'un fichier : à la clôture, une classe entière d'apprentis en fait
+  // partir trente.
   let enRoute = false;
   const prochaineFois = () => (o.classe().feuilles ?? []).map((f) => o.finDeLAttente(f)).find(Boolean) ?? Date.now() + TROIS_SEMAINES_MS;
   const dire = () => {
     const presses = tous().filter((t) => prevu(t) <= Date.now() && !arret(t.cle));
-    if (enRoute || !presses.length || !boiteLue(relais)) return;
+    if (enRoute || !presses.length || !boiteLue(relais) || !classesLues(relais)) return;
     enRoute = true;
     const fixer = (lesquels: TuteurActif[], quand: number) => o.noter({ ...o.classe(), tuteursADire: calendrier(lesquels, quand) });
     // La lettre à l'apprenant quitte aussi les relais au bout de trente jours : elle repart avec.

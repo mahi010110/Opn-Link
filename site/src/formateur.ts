@@ -279,11 +279,17 @@ export function formateur(ctx: ContexteEntier, code: string, nav: Navigation): S
   // peut-être une présence là-bas : elle attend l'autre feuille. Un appel se clôt parfois bien après le
   // cours, mais celui qu'on oublie ne retient rien au-delà du jour même.
   const autresAppels = () => (classe.annoncesAppel ?? []).filter((a) => a.date === dateIso(Date.now()));
-  const feuillesAttendues = (c: Creneau) => autresAppels().filter((a) => pareil(a, c) && !feuilles.toutes().some((f) => f.par === a.par && pareil(f, a)));
-  const finDeLAttente = (c: Creneau) => (feuillesAttendues(c).length ? enJour(plusJours(c.date, 1)).getTime() : undefined);
+  const sansSaFeuille = (a: Creneau & { par: string }) => !feuilles.toutes().some((f) => f.par === a.par && pareil(f, a));
+  const feuillesAttendues = (c: Creneau) => autresAppels().filter((a) => pareil(a, c) && sansSaFeuille(a));
+  /// L'appel d'ici peut démentir l'autre feuille, lui aussi, tant que la sienne n'est pas gardée.
+  const leMienAttend = ({ date, demi }: Creneau) => {
+    const a = appel();
+    return a?.date() === date && a.demi() === demi && date === dateIso(Date.now()) && sansSaFeuille({ date, demi, par: moi.cle() });
+  };
+  const finDeLAttente = (c: Creneau) => (feuillesAttendues(c).length || leMienAttend(c) ? enJour(plusJours(c.date, 1)).getTime() : undefined);
   // Au-delà du jour, une annonce ne se garde que tant que sa feuille n'est pas là : le bureau la réclame.
   const lesAnnonces = () => (classe.annoncesAppel ?? []).filter(aGarder);
-  const aGarder = (a: AnnonceGardee) => a.date === dateIso(Date.now()) || (a.date >= huitSemainesAvant() && !feuilles.toutes().some((f) => f.par === a.par && pareil(f, a)));
+  const aGarder = (a: AnnonceGardee) => a.date === dateIso(Date.now()) || (a.date >= huitSemainesAvant() && sansSaFeuille(a));
   const noterUnAppel = (a: AnnonceGardee) => {
     const ajour = a.par !== moi.cle() && aGarder(a) && garderLAppel(lesAnnonces(), a);
     if (!ajour) return;

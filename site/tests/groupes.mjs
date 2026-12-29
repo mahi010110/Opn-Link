@@ -9,13 +9,13 @@
 
 import { lancerRelais } from '../outils/relais.mjs';
 import { TEL, adresses, coeur, horloge, lancerLeNavigateur, pages, regler, serveur, uneClasse } from './banc.mjs';
-import { agrandir, avancer, boiteDe, capturer, capturerLEchec, classeDe, conclure, eteindre, jusqua, ouvrirUnAppareil, publierSur, rallumer, reseau, stocke, verifier } from './banc.mjs';
+import { agrandir, avancer, boiteDe, capturer, capturerLEchec, classeDe, conclure, eteindre, gardesDe, jusqua, ouvrirUnAppareil, publierSur, rallumer, reseau, stocke, verifier } from './banc.mjs';
 
 const MINUTE = 60_000;
 const a = (quand) => new Date(`${quand}:00+01:00`).getTime();
 regler(a('2026-11-17T09:00'));
 const relais = await lancerRelais(0, { horloge });
-const reseauDeJulien = await reseau(relais);
+const [reseauDAwa, reseauDeJulien] = [await reseau(relais), await reseau(relais)];
 const LISTE = { principaux: [relais.url], secours: [] };
 const navigateur = await lancerLeNavigateur();
 
@@ -73,7 +73,7 @@ const clore = async (page) => {
 };
 
 try {
-  const telAwa = await responsable('awa', awa);
+  const telAwa = await responsable('awa', awa, { liste: { principaux: reseauDAwa.urls, secours: [] } });
   const telJulien = await responsable('julien', julien, { liste: { principaux: reseauDeJulien.urls, secours: [] } });
   const telSandrine = await responsable('sandrine', sandrine);
   const [telKarim, telLea, telYanis, telNoah] = [await apprenant('karim', karim, 0), await apprenant('lea', lea, 1), await apprenant('yanis', yanis, 2), await apprenant('noah', noah, 3)];
@@ -88,7 +88,7 @@ try {
   // Le refus d'un formateur arrive avant le reçu de l'autre, ou après.
   await signer(telKarim, await chiffresDe('awa', awa));
   await signer(telYanis, await chiffresDe('julien', julien));
-  for (const [tel, qui] of [[telKarim, 'Awa Diallo'], [telYanis, 'Julien Morel']]) await tel.getByText(new RegExp(`reçue par ${qui}`)).waitFor();
+  for (const [tel, qui] of [[telKarim, 'Awa Diallo'], [telYanis, 'Julien Morel']]) await tel.getByText(new RegExp(`· reçue par ${qui}`)).waitFor();
   await jusqua(() => lettresPour(karim, 'refus').length === 1 && lettresPour(yanis, 'refus').length === 1, 'chacun refusé par l’appel de l’autre salle');
   await telKarim.waitForTimeout(500);
   verifier(
@@ -119,7 +119,7 @@ try {
   const [sienne] = (await classeDe('noah')).presences;
   verifier((await telNoah.getByRole('heading', { name: 'Présence envoyée' }).count()) === 1 && sienne.refus.length === 1, 'rouvert, son téléphone relit les refus d’avant : ils ne visent pas sa nouvelle présence');
   await rallumer('julien');
-  await telNoah.getByText(/reçue par Julien Morel/).waitFor();
+  await telNoah.getByText(/· reçue par Julien Morel/).waitFor();
   verifier((await telNoah.getByRole('heading', { name: 'Présence signée' }).count()) === 1, 'et Julien la compte');
 
   // Awa clôt. Julien, qui n'a plus de réseau, fait encore l'appel : personne ne manque encore.
@@ -175,14 +175,24 @@ try {
   await telJulien.click('[data-geste="lancer"]');
   await telLea.getByText('Après-midi, 13 h 30 à 17 h · Julien Morel').waitFor();
   await signer(telLea, await chiffresDe('julien', julien));
-  await telLea.getByText(/reçue par Julien Morel/).waitFor();
-  verifier((await telLea.getByRole('heading', { name: 'Présence signée' }).count()) === 1, 'un appel du matin jamais clos ne cache pas celui de l’après-midi');
+  await telLea.getByText(/· reçue par Julien Morel/).waitFor();
+  const chezLea = sansEspaces(await telLea.locator('main').innerText());
+  verifier(/^Présence signée/.test(chezLea), `un appel du matin jamais clos ne cache pas celui de l’après-midi (${chezLea})`);
 
   // Awa clôt le sien, Julien oublie. Le lendemain, on ne l'attend plus.
   await telAwa.click('[data-geste="lancer"]');
   await clore(telAwa);
   await avancer(31_000);
   await telAwa.getByText('la feuille de Julien Morel n’est pas encore là').waitFor();
+  // Le téléphone de Julien parle aussi au tuteur de Yanis pendant que son appel est ouvert : Awa vient de
+  // corriger sa feuille du matin.
+  const feuilleDAwa = `${code} 2026-11-17 matin ${awa.cle()}`;
+  await jusqua(async () => (await classeDe('julien')).feuilles.some((f) => f.demi === 'apres-midi' && f.par === awa.cle()), 'la feuille d’Awa chez Julien');
+  const duMatin = coeur.Appel.relire((await gardesDe('awa', 'feuilles')).get(feuilleDAwa).journal, undefined, awa);
+  duMatin.corriger(yanis.cle(), false, undefined, undefined, 'Avec l’autre groupe', horloge());
+  const dejaDitsAYanis = auTuteur(deYanis).length;
+  await publierSur(relais, boiteDe(julien), coeur.sceller(julien.boite(), JSON.stringify({ v: 1, t: 'feuille', code, journal: duMatin.journal(), porte: classe.porte })), 30);
+  await jusqua(() => auTuteur(deYanis).length > dejaDitsAYanis, 'ce que dit le téléphone de Julien au tuteur de Yanis');
   await avancer(a('2026-11-17T18:00') - horloge());
   await telAwa.waitForTimeout(1500);
   const leSoir = auTuteur(deYanis, '2026-11-17 apres-midi');
@@ -191,7 +201,7 @@ try {
   await rallumer('awa');
   await telAwa.locator('[data-geste="lancer"]').waitFor();
   await jusqua(() => auTuteur(deYanis, '2026-11-17 apres-midi').includes('absent'), 'l’absence de l’après-midi chez le tuteur de Yanis');
-  verifier(leSoir.length > 1 && leSoir.every((dit) => dit === 'rien'), 'un appel que personne ne clôt retient les absences jusqu’au lendemain, pas plus');
+  verifier(leSoir.length > 1 && leSoir.every((dit) => dit === 'rien'), `un appel que personne ne clôt retient les absences jusqu’au lendemain, pas plus (${leSoir.join()})`);
   const gardees = (await classeDe('awa')).annoncesAppel.map((x) => `${x.demi} ${x.par === julien.cle() ? 'Julien' : x.par === sandrine.cle() ? 'Sandrine' : 'Awa'}`);
   verifier(gardees.sort().join() === 'apres-midi Julien,matin Sandrine', `le lendemain, seules restent les annonces des appels dont la feuille n’est pas là (${gardees.join(', ') || 'aucune'})`);
 
@@ -213,6 +223,24 @@ try {
   await jusqua(() => auTuteur(deLea, '2026-11-18 matin').includes('absent'), 'l’absence de mercredi chez le tuteur de Léa');
   verifier(sansJulien.every((dit) => dit === 'rien'), 'la feuille de l’autre groupe arrive après : Awa écrit de nouveau aux tuteurs');
 
+  // L'après-midi, le téléphone d'Awa n'a plus de réseau quand Julien ouvre son appel. Au retour, sa boîte se
+  // relit avant le fil, qui dit qu'une partie de la classe est chez Julien.
+  await avancer(a('2026-11-18T13:30') - horloge());
+  await telAwa.locator('[data-geste="lancer"]').waitFor();
+  reseauDAwa.couper();
+  const deLApresMidi = classe.tenirLAppel(julien, '2026-11-18', 'apres-midi', horloge(), [[lea, 'reseau', 1]]);
+  const leFil = coeur.etiquette_du_fil(classe.fil);
+  await publierSur(relais, leFil, coeur.chiffrer_pour_le_fil(classe.fil, deLApresMidi.annonce(classe.fil, horloge())), 30);
+  await telAwa.click('[data-geste="lancer"]');
+  await clore(telAwa);
+  await avancer(31_000);
+  relais.lectureMs = (filtres) => (filtres.some((f) => f['#x']?.includes(leFil)) ? 3000 : 0);
+  const avantLeRetour = auTuteur(deLea).length;
+  reseauDAwa.retablir();
+  await jusqua(() => auTuteur(deLea).length > avantLeRetour, 'ce que la feuille de mercredi après-midi dit au tuteur de Léa');
+  const auRetour = auTuteur(deLea, '2026-11-18 apres-midi');
+  verifier(auRetour.every((dit) => dit === 'rien'), `rien ne part aux tuteurs avant que le fil soit lu : il dit que Julien fait encore l’appel (${auRetour.join()})`);
+
   const inconnues = [...adresses].filter((h) => !h.startsWith('127.0.0.1:'));
   verifier(!inconnues.length, `aucune requête ne quitte la machine (${inconnues.join(', ') || 'locales'})`);
 } catch (e) {
@@ -220,7 +248,7 @@ try {
   throw e;
 } finally {
   await navigateur.close();
-  await reseauDeJulien.fermer();
+  await Promise.all([reseauDAwa.fermer(), reseauDeJulien.fermer()]);
   await relais.fermer();
   serveur.close();
 }

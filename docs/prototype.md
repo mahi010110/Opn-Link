@@ -872,6 +872,14 @@ En relisant pour les deux groupes, quatre défauts du site en ligne sont apparus
 - un accent tapé en deux caractères, comme le font certains claviers, donnait
   deux écritures au même nom. Le PDF signé aurait montré un « ? » à sa place.
 
+Le 29 décembre 2026, deux cas de plus, où un tuteur pouvait lire une absence que
+l'autre groupe allait démentir :
+
+- un téléphone qui retrouve le réseau écrivait au tuteur avant d'avoir relu le fil
+  de la classe, donc sans savoir que l'autre groupe faisait encore l'appel ;
+- celui dont l'appel est encore ouvert ne le comptait pas, quand il écrivait au
+  tuteur pour autre chose.
+
 Le même jour, la vérification de l'identité, la fin de l'étape 5 :
 
 - le cœur écrit le QR qu'un téléphone montre, et la vérification qu'un
