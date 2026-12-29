@@ -8,7 +8,7 @@
 
 import { lancerRelais } from '../outils/relais.mjs';
 import { ORDI, TEL, coeur, horloge, lancerLeNavigateur, pages, regler, serveur, uneClasse } from './banc.mjs';
-import { agrandir, avancer, boiteDe, capturer, capturerLEchec, conclure, eteindre, guetterLesNoms, jusqua, nomsALaSalle, ouvrirUnAppareil, publierSur, rallumer, reseau, stocke, texteDe, tientEnLargeur, tropPetits, verifier } from './banc.mjs';
+import { agrandir, attendreEveille, avancer, boiteDe, capturer, capturerLEchec, conclure, eteindre, guetterLesNoms, jusqua, nomsALaSalle, ouvrirUnAppareil, publierSur, rallumer, reseau, stocke, texteDe, tientEnLargeur, tropPetits, verifier } from './banc.mjs';
 
 const HEURE = 3_600_000;
 const LUNDI_9 = new Date('2026-11-16T09:00:00+01:00').getTime();
@@ -84,12 +84,14 @@ async function unTelephoneSeul() {
   await compte(tel, 1);
   verifier((await tel.locator('[data-qr]').count()) === 1 && !(await unNom(tel)), 'Inès tape les six chiffres qu’elle y lit : le compte passe à « 1 sur 2 », sans dire qui');
 
+  // Le reçu d'Inès est parti, et l'app n'a pas dormi : rien d'autre que l'heure ne redessine l'écran.
+  await tel.getByText('Tout est parti').first().waitFor();
   const avant = await leQr(tel);
-  await avancer(10_000);
-  await jusqua(async () => (await leQr(tel)) !== avant, 'le QR suivant');
+  await attendreEveille(12_000);
+  verifier((await leQr(tel)) !== avant, 'dix secondes plus tard, l’écran montre le QR suivant');
   await jusqua(async () => (await leQr(tel)) === (await appelDe('julien', mco.code, julien)).qr(horloge()).texte, 'le QR du moment');
   await jusqua(() => tel.evaluate(() => window.veilles === 1), 'l’écran gardé allumé');
-  verifier(true, 'dix secondes plus tard, l’écran montre le QR suivant, et il ne s’éteint pas');
+  verifier(true, 'et il ne s’éteint pas');
 
   await tel.click('[data-geste="voirLesNoms"]');
   const auxNoms = /Inès Roux.*Tom Garcia|Tom Garcia.*Inès Roux/.test(await texteDe(tel)) && (await nEstPlusLa(tel, '[data-qr], [data-code]'));
@@ -160,7 +162,7 @@ async function unOrdinateurSeul() {
   await ordi.locator('.rangee', { hasText: 'Zoé Perrin' }).first().waitFor();
   const revenu = (await nEstPlusLa(ordi, '[data-qr], .salle-corps')) && (await ordi.inputValue('#annonce')) === 'Apportez votre convention.';
   await ordi.click('[data-geste="voirLeQr"]');
-  verifier(revenu && (await ordi.locator('.salle-qr').count()) === 1 && !(await unNom(ordi)), '« Voir les noms » rend les fenêtres, avec le texte commencé, et « QR » remet l’écran de la salle');
+  verifier(revenu && (await ordi.locator('.salle-qr').count()) === 1 && !(await unNom(ordi)), '« Voir les noms » rend les fenêtres, avec l’annonce commencée, et « QR » remet l’écran de la salle');
 
   // Sans réseau.
   chezNadia.couper();

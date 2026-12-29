@@ -61,7 +61,10 @@ try {
   await auCours(ordi);
   await jusqua(() => relais.connexions.length >= 2, 'les deux appareils joignent le relais');
 
-  // L'appel du matin, lancé du téléphone.
+  // L'appel du matin, lancé du téléphone pendant qu'elle tape son nom à l'ordinateur.
+  await ordi.click('[data-geste="moi"]');
+  await ordi.click('[data-geste="corrigerNom"]');
+  await ordi.fill('#nom', 'Diallo-S');
   await tel.click('.touche[data-geste="lancer"]');
   await aLaSalle(ordi, 'Appel · BTS SIO 2');
   await ilLeDit(tel);
@@ -69,21 +72,24 @@ try {
     !(await nombre(tel, '[data-qr]')) && /Léa Martin/.test(await texteDe(tel)) && (await nombre(ordi, '.salle-qr[data-qr]')) === 1,
     'lancé du téléphone, l’appel s’affiche tout seul à l’ordinateur. Le téléphone passe aux noms, et dit qui montre le QR',
   );
-  await capturer(tel, '343-telephone-et-ordinateur');
-
+  // Elle remet aussitôt le QR sur son téléphone : quelqu'un le vise.
+  await tel.click('[data-geste="voirLeQr"]');
   await ordi.click('[data-geste="voirLesNoms"]');
+  const saisi = await ordi.inputValue('#nom');
+  await ilNeLeDitPlus(tel);
+  await ordi.click('[data-geste="voirLeQr"]');
+  await ilLeDit(tel);
+  verifier((await nombre(tel, '[data-qr]')) === 1, 'elle remet le QR sur son téléphone : l’ordinateur qui le montre aussi ne l’en enlève pas');
+  verifier(saisi === 'Diallo-S', '« Voir les noms », à l’ordinateur : elle y retrouve le nom qu’elle tapait');
+
+  await tel.click('[data-geste="voirLesNoms"]');
+  await capturer(tel, '343-telephone-et-ordinateur');
+  await ordi.click('[data-geste="voirLesNoms"]');
+  for (let n = 0; n < 2; n++) await ordi.click('main [data-geste="retour"], footer [data-geste="retour"]');
   await ilNeLeDitPlus(tel);
   await ordi.click('[data-geste="voirLeQr"]');
   await ilLeDit(tel);
   verifier(!(await nombre(tel, '[data-qr]')), 'l’ordinateur passe aux noms, puis revient au QR : le téléphone le dit à chaque fois, sans changer d’écran');
-
-  // Awa a remis le QR sur son téléphone : quelqu'un le vise.
-  await tel.click('[data-geste="voirLeQr"]');
-  await ordi.click('[data-geste="voirLesNoms"]');
-  await ilNeLeDitPlus(tel);
-  await ordi.click('[data-geste="voirLeQr"]');
-  await ilLeDit(tel);
-  verifier((await nombre(tel, '[data-qr]')) === 1, 'Awa a remis le QR sur son téléphone : l’ordinateur qui le montre aussi ne l’en enlève pas');
 
   await eteindre('ordi');
   await ilNeLeDitPlus(tel);
@@ -212,6 +218,9 @@ try {
   await bureau.waitForTimeout(1500);
   const auBureau = !(await nombre(bureau, '.salle-corps')) && (await bureau.title()) === avant;
   verifier(auBureau && (await nombre(telSandrine, '[data-qr]')) === 1, 'au centre, l’appel lancé du téléphone de Sandrine ne prend pas l’écran de son bureau : son téléphone garde le QR');
+  await bureau.locator('.cote .rangee', { hasText: 'BTS SIO 2' }).click();
+  await bureau.locator('.rangee', { hasText: 'Yanis Haddad' }).first().waitFor();
+  verifier(!(await nombre(bureau, '.salle-corps, [data-qr]')), 'elle y ouvre la classe : l’ordinateur montre les noms, et pas le QR');
   vus.push(...(await Promise.all([telSandrine, bureau].map(nomsALaSalle))));
   verifier(!vus.some(Boolean), `à aucun moment un écran n’a montré à la fois ce que voit la salle et le nom d’un apprenant${vus.filter(Boolean).map((v) => ` (${v})`).join('')}`);
 } catch (e) {

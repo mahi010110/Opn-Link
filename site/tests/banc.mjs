@@ -216,6 +216,14 @@ export async function avancer(ms) {
   regler(horloge() + ms);
   await Promise.all(Object.values(pages).map(async ({ page, contexte }) => contexte.clock.setSystemTime((await page.evaluate(() => Date.now())) + ms)));
 }
+/// Le même temps, par petits bonds : une page regarde l'heure chaque seconde, et croit avoir dormi si elle en a perdu
+/// plus de cinq.
+export async function attendreEveille(ms) {
+  for (const fin = horloge() + ms; horloge() < fin; ) {
+    await avancer(3000);
+    await new Promise((ok) => setTimeout(ok, 1050));
+  }
+}
 
 /// Prend l'écran en photo. Aucun geste n'y est caché : une ligne qui s'ouvre le montre à son bout, sauf
 /// dans « Mes cours » rangé en colonne, où tout s'ouvre à côté.

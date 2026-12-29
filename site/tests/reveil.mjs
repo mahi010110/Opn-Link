@@ -7,7 +7,7 @@
 
 import { lancerRelais } from '../outils/relais.mjs';
 import { ORDI, TEL, coeur, horloge, lancerLeNavigateur, pages, regler, serveur, uneClasse } from './banc.mjs';
-import { avancer, capturer, capturerLEchec, conclure, deuxAppareils, jusqua, ouvrirUnAppareil, reseau, stocke, texteDe, verifier } from './banc.mjs';
+import { attendreEveille, avancer, capturer, capturerLEchec, conclure, deuxAppareils, jusqua, ouvrirUnAppareil, reseau, stocke, texteDe, verifier } from './banc.mjs';
 
 const MARDI = new Date('2026-11-17T09:05:00+01:00');
 const ENTREE = MARDI.getTime() - 9 * 86_400_000;
@@ -34,13 +34,6 @@ const codeDeLAppel = async () => {
   return coeur.Appel.relire(journal, secret, awa).qr(horloge()).code;
 };
 const enAttente = (page) => page.locator('.touche.attend', { hasText: 'j’attends ce qu’a noté ton téléphone' });
-/// Le temps passe par petits bonds : la page, qui regarde l'heure chaque seconde, ne croit pas avoir dormi.
-const attendreEveille = async (ms) => {
-  for (const fin = horloge() + ms; horloge() < fin; ) {
-    await avancer(3000);
-    await pages.tel.page.waitForTimeout(1050);
-  }
-};
 
 try {
   const [tel, telLea] = await Promise.all([

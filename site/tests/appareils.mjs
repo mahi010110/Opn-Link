@@ -116,6 +116,23 @@ try {
   verifier(sousLeCode(secondCode).map((m) => m.t).join() === 'offre,engagement', 'cinq minutes passées, le téléphone ne répond plus à ce code');
   await ordi.click('[data-geste="retour"]');
 
+  // Un autre a lu le code, et attend le défi pour choisir sa boîte : il viserait le nombre que montre le vrai appareil.
+  await tel.click('[data-geste="unAutreCode"]');
+  const vise = await tel.locator('.grand-code[data-code]').getAttribute('data-code');
+  const dire = (mot) => publierSur(relais, coeur.etiquette_de_classe(vise), coeur.chiffrer_pour_la_classe(vise, JSON.stringify({ v: 1, ...mot })));
+  const [promise, choisie] = [new coeur.Appareil().boite(), new coeur.Appareil().boite()];
+  const alea = coeur.nouvel_identifiant();
+  const engagement = coeur.engagement(promise, alea);
+  await dire({ t: 'engagement', engagement, sorte: 'ordinateur', navigateur: 'Chrome sur Linux' });
+  await jusqua(() => sousLeCode(vise).some((m) => m.t === 'defi'), 'le défi du téléphone');
+  await dire({ t: 'ouverture', engagement, boite: choisie, alea });
+  await tel.waitForTimeout(800);
+  const nombreMontre = await tel.locator('#nombre').count();
+  // Vingt secondes suffisent, et l'écran se redessine à chaque minute.
+  await avancer(60_000);
+  await titre(tel, 'Ce code ne vaut plus').waitFor();
+  verifier(!nombreMontre, 'un appareil n’a pas ouvert ce qu’il avait promis : le téléphone ne montre aucun nombre, et ce code ne vaut plus');
+
   // Pour de bon. Sans réseau d'abord : rien ne se montre qui ne marcherait pas.
   leReseau.couper();
   await tel.click('[data-geste="unAutreCode"]');
